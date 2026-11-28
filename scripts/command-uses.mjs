@@ -34,8 +34,9 @@ import { castCopy, finite } from "./sheet-values.mjs";
  * workflow, as if the player had used it in Foundry: Midi checks the hit, has the targets roll their
  * saving throws and, once the damage is rolled, applies it, as the Gamemaster has it set up. An
  * area around its user that Midi would target itself is used at the targets picked, put back as
- * Midi confirms them, Midi's circle still drawn. Otherwise dnd5e's own cards are posted, for the Gamemaster to apply what they show. What would
- * open a dialog on the Gamemaster's screen is refused beforehand, where it can be known.
+ * Midi confirms them, Midi's circle still drawn. Otherwise dnd5e's own cards are posted, for the
+ * Gamemaster to apply what they show. What would open a dialog on the Gamemaster's screen is
+ * refused beforehand, where it can be known.
  *
  * A spell an item casts, such as a staff's Silvery Barbs, is cast from the item by its Cast
  * activity: through the activity of the copy of the spell dnd5e keeps for it, as dnd5e's Cast
