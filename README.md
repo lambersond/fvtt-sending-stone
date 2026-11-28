@@ -371,6 +371,9 @@ an attack hit only where the game shows players.
   it's cast, with the rest beneath it. An activity used after a spell is cast without spending a
   slot, such as Spirit Guardians' save each turn, is used at the level the player picks, slots left
   or not, as dnd5e uses it.
+- **Midi-QOL's names.** Midi-QOL's own names for an activity's kind, such as "Midi Attack", aren't
+  sent where an activity has no name of its own: players see dnd5e's. A name stored on the item
+  shows as it's written.
 - **Spells cast from items.** A staff's, a wand's or a scroll's spells, cast with its Cast
   activities, are cast from the item, spending its charges, or using up the scroll, rather than a
   spell slot, as Foundry casts them. The app lists the item under each kind of action it has: a

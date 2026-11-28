@@ -310,6 +310,24 @@ rielle.system.favorites.pop()
 items.delete('mm-wand')
 items.delete('missile-copy')
 
+// ---- Since module 0.55.0: an activity named only by Midi-QOL's title, made a favorite ----
+// Shaped as Midi's prepared activity is under its Activity Prefix: named by its title, "Midi Use",
+// storing no name, with dnd5e's title beside Midi's.
+translations['midi-qol.UTILITY.Title.one'] = 'Midi Use'
+translations['DND5E.UTILITY.Title'] = 'Use'
+item('midi-charm', 'equipment', 'Charm of Glowing', { system: { equipped: true }, activities: [
+  activity('charm-glow', 'utility', 'action', { name: 'Midi Use', _source: { name: '' },
+    metadata: { title: 'midi-qol.UTILITY.Title.one', dnd5eTitle: 'DND5E.UTILITY.Title' } }),
+] })
+rielle.system.favorites.push({ type: 'activity', id: '.Item.midi-charm.Activity.charm-glow', sort: 960000 })
+sendCharacter('rielle')
+await wait(50)
+const withCharm = take().find(e => e.type === 'character.updated').data.character.sheet
+assert.deepEqual(['charm-glow', 'castfire'].map(id => withCharm.favorites.find(f => (f.type === 'activity') && (f.id === id))?.name), ['Use', 'Cast Fireball'])
+ok("since 0.55.0 an activity named only by Midi-QOL's title, made a favorite, is named as dnd5e names its kind, Use; one named of its own keeps its name")
+rielle.system.favorites.pop()
+items.delete('midi-charm')
+
 // ---- A change of favorites in Foundry ----
 rielle.system.favorites = [{ type: 'skill', id: 'ste', sort: 100 }, { type: 'item', id: '.Item.rapier', sort: 200 }]
 rielle.system.resources.primary.value = 2

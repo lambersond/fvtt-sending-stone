@@ -315,6 +315,27 @@ made = await spend({ item: 'beads' }, 1)
 assert.equal(made.line.content, '<p>Spends 1 · Bead &lt;b&gt;of&lt;/b&gt; Force &amp; Fire</p>')
 ok("an activity's own uses go through updateActivity, a resource through the actor, each named in its line, a name escaped")
 
+if (MIDI) {
+  // Since module 0.55.0: a staff's unnamed use, built under Midi's Activity Prefix, titled "Midi Use",
+  // is named in its line as dnd5e names its kind.
+  const { Item5e } = await import('./activity5e.mjs')
+  const { midi } = await import('./midi-fake.mjs')
+  midi.settings.activityNamePrefix = true
+  try {
+    thorin.items.set('staff', new Item5e(thorin, feat('staff', 'Staff', [
+      utility('staff-use', { uses: { max: 3, spent: 0, recovery: [] }, consumption: [{ type: 'activityUses', value: 1 }] }),
+    ])))
+    assert.equal(thorin.items.get('staff').system.activities.get('staff-use').name, 'Midi Use')
+    made = await spend({ item: 'staff', activity: 'staff-use' }, 1)
+    assert.equal(made.result.status, 'done', JSON.stringify(made.result))
+    assert.equal(made.line.content, '<p>Spends 1 · Staff: Use</p>')
+  } finally {
+    midi.settings.activityNamePrefix = false
+    thorin.items.delete('staff')
+  }
+  ok("since 0.55.0 an activity Midi's Activity Prefix titles Midi Use is named in its line as dnd5e names its kind: Spends 1 · Staff: Use")
+}
+
 const unchanged = writes.length
 for (const [counter, why] of [
   [{ item: 'ring' }, 'an item not identified yet'], [{ item: 'potion' }, 'one used up as it runs out'], [{ item: 'hellish' }, 'a spell'],

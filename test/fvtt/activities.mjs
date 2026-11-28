@@ -72,6 +72,9 @@ CONFIG.DND5E = {
   healingTypes: { healing: { label: 'Healing' }, temphp: { label: 'Temporary HP' } },
   limitedUsePeriods: { lr: { label: 'Long Rest' } },
 }
+// Since module 0.55.0: the word dnd5e's spell-config advancement puts in a free casting's name, as
+// dnd5e's en.json gives it under both releases.
+game.i18n.translations['DND5E.ADVANCEMENT.SPELLCONFIG.FreeCasting'] = 'Free Casting'
 settings.set('messageMode', 'public')
 settings.set('criticalDamageModifiers', false)
 settings.set('criticalDamageMaxDice', false)
@@ -1022,6 +1025,99 @@ ok('refuses another\'s check, one not offered, one not to be used, a check activ
   delete CONFIG.DND5E.skills.eti
 }
 ok('a check activity on Sanity, and one on Insight or Etiquette on Honor: not on the sheet sent to an app before 0.52.0, and refused there; sent again with them, whole, its description hashed for that app, once a heartbeat\'s answer says the app reads them (an integer, 1 or more; a hello\'s answer sends nothing again of itself), and rolled against its DC')
+
+// ---- Since 0.55.0: an activity named only by its kind, as dnd5e names it ----
+{
+  const { activityName } = await import(`${MODULE}/scripts/sheet-rolls.mjs`)
+  const { characterSheet } = await import(`${MODULE}/scripts/sheet.mjs`)
+  const { SheetTexts } = await import(`${MODULE}/scripts/sheet-texts.mjs`)
+  const { CastActivity } = activity5e
+  const { MidiCastActivity } = await import('./midi-fake.mjs')
+  // A kit of every kind the port has, none named; one stored "Bonus Hex Damage", one stored "Midi
+  // Use" by hand; a save spell with a free casting dnd5e named from Midi's title, and a free casting
+  // of that; and a wand whose Cast is named for its spell's copy, listed after it.
+  const kit = prefix => ({
+    id: 'kit', name: 'Kit', type: 'feat', system: { properties: [] },
+    activities: [
+      { id: 'k-atk', type: 'attack', sort: 0 },
+      { id: 'k-save', type: 'save', save: ['dex'], dc: 12, activation: { type: 'bonus', value: 1 }, sort: 1 },
+      { id: 'k-dmg', type: 'damage', sort: 2 },
+      { id: 'k-heal', type: 'heal', sort: 3 },
+      { id: 'k-use', type: 'utility', name: '', sort: 4 },
+      { id: 'k-sum', type: 'summon', sort: 5 },
+      { id: 'k-chk', type: 'check', check: { ability: 'str' }, activation: { type: 'action', value: 1 }, sort: 6 },
+      { id: 'k-fwd', type: 'forward', activity: { id: 'k-use' }, sort: 7 },
+      { id: 'k-hex', name: 'Bonus Hex Damage', type: 'damage', sort: 8 },
+      { id: 'k-typed', name: 'Midi Use', type: 'utility', sort: 9 },
+    ],
+  })
+  const knife = {
+    id: 'knife', name: 'Ice Knife', type: 'spell', system: { level: 1, method: 'spell', properties: [], uses: { max: 1, spent: 0 } },
+    activities: [
+      { id: 'ik-save', type: 'save', save: ['dex'], dc: 13, sort: 0 },
+      { ...free('ik-free', 'ik-save'), name: 'Midi Save (free casting)', sort: 1 },
+      { ...free('ik-again', 'ik-free'), name: 'Midi Save (free casting) (free casting)', sort: 2 },
+    ],
+  }
+  const wand = [
+    { id: 'wand', name: 'Wand of Magic Missiles', type: 'equipment', system: { properties: [] }, activities: [{ id: 'w-cast', type: 'cast' }] },
+    { id: 'wand-mm', name: 'Magic Missile', type: 'spell', flags: { dnd5e: { cachedFor: '.Item.wand.Activity.w-cast' } },
+      system: { level: 1, method: 'spell', properties: [] }, activities: [{ id: 'mm-darts', type: 'damage' }] },
+  ]
+  const nellOf = (id, prefix) => {
+    if (MIDI) midi.settings.activityNamePrefix = prefix
+    const before = activityTypes.cast
+    activityTypes.cast = MIDI ? MidiCastActivity : CastActivity
+    try {
+      const actor = new Actor5e({ id, name: 'Nell', owners: [], mods: { dex: 2 }, prof: 2 })
+      return equip(actor, { items: [kit(prefix), knife, ...wand] })
+    } finally {
+      activityTypes.cast = before
+      if (MIDI) midi.settings.activityNamePrefix = false
+    }
+  }
+  const namesOf = (actor, itemId) => Object.fromEntries([...actor.items.get(itemId).system.activities.values()]
+    .map(activity => [activity.id, activityName(activity)]))
+  const KINDS = { 'k-atk': 'Attack', 'k-save': 'Save', 'k-dmg': 'Damage', 'k-heal': 'Heal', 'k-use': 'Use', 'k-sum': 'Summon', 'k-chk': 'Check', 'k-fwd': 'Forward' }
+  const nell = nellOf('nell', true)
+  const kitActivities = nell.items.get('kit').system.activities
+  if (MIDI) {
+    // As Midi's own prepared activities are under its prefix: each unnamed one named by its title.
+    assert.deepEqual(['k-atk', 'k-save', 'k-use', 'k-fwd'].map(id => kitActivities.get(id).name), ['Midi Attack', 'Midi Save', 'Midi Use', 'Midi Forward'])
+  } else {
+    // As dnd5e names them: a fixture's blank name named too.
+    assert.deepEqual(['k-save', 'k-use'].map(id => [kitActivities.get(id).name, kitActivities.get(id)._source.name]), [['Save', ''], ['Use', '']])
+  }
+  assert.deepEqual(namesOf(nell, 'kit'), { ...KINDS, 'k-hex': 'Bonus Hex Damage', 'k-typed': 'Midi Use' })
+  // Each row the item lists by its activities, and a section's lead, as sent.
+  const rows = rollsOf(nell.items.get('kit'), undefined, { list: true }).activities
+  assert.ok(rows.length >= 4, `the kit's rows: ${JSON.stringify(rows.map(entry => entry.id))}`)
+  for (const entry of rows) assert.equal(entry.name, { ...KINDS, 'k-hex': 'Bonus Hex Damage', 'k-typed': 'Midi Use' }[entry.id], `${entry.id}'s row`)
+  foundry.applications.ux.TextEditor = { implementation: { async enrichHTML(html) { return html } } }
+  try {
+    const bonus = characterSheet(nell, new SheetTexts({}), {}).actions.find(section => section.id === 'bonus')
+      ?.actions.find(action => action.id === 'kit')
+    assert.equal(bonus?.activityName, 'Save', `the Bonus Action section's lead: ${JSON.stringify(bonus?.activityName)}`)
+  } finally {
+    delete foundry.applications.ux.TextEditor
+  }
+  // A free casting dnd5e named from Midi's title, and one of it: dnd5e's title in its place.
+  assert.deepEqual(namesOf(nell, 'knife'), MIDI
+    ? { 'ik-save': 'Save', 'ik-free': 'Save (free casting)', 'ik-again': 'Save (free casting) (free casting)' }
+    : { 'ik-save': 'Save', 'ik-free': 'Midi Save (free casting)', 'ik-again': 'Midi Save (free casting) (free casting)' })
+  // The Cast named for its spell, on the item's own activity and on a clone of the item, as dnd5e's
+  // use makes one.
+  const wandItem = nell.items.get('wand')
+  assert.deepEqual([activityName(wandItem.system.activities.get('w-cast')), activityName(wandItem.clone({}).system.activities.get('w-cast'))],
+    ['Magic Missile', 'Magic Missile'])
+  if (MIDI) {
+    // With Midi's prefix off, the same stored names stay as stored: matched by Midi's title, not its word.
+    const off = nellOf('nell-off', false)
+    assert.deepEqual(namesOf(off, 'knife'), { 'ik-save': 'Save', 'ik-free': 'Midi Save (free casting)', 'ik-again': 'Midi Save (free casting) (free casting)' })
+    assert.deepEqual(namesOf(off, 'kit'), { ...KINDS, 'k-hex': 'Bonus Hex Damage', 'k-typed': 'Midi Use' })
+  }
+  ok(`since 0.55.0 an activity with no name of its own is named as dnd5e names its kind${MIDI ? ", even under Midi's Activity Prefix" : ''}: Attack, Save, Damage, Heal, Use, Summon, Check and Forward, in its rows and a section's lead; a stored name stays (Bonus Hex Damage, a typed Midi Use); ${MIDI ? 'a free casting dnd5e built from Midi\'s title, and one of it, reads Save (free casting) and Save (free casting) (free casting), and with the prefix off stays as stored; ' : ''}a Cast reads its spell's name, on its item and a clone of it`)
+}
 
 console.log(`${MIDI ? 'midi' : 'dnd5e'}: done`)
 process.exit(0)

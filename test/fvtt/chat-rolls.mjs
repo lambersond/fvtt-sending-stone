@@ -116,6 +116,8 @@ const add = actor => { actors.set(actor.id, actor); return actor }
 const thorin = add(new Actor5e({ id: 'thorin', name: 'Thorin', owners: ['alice'], mods: { str: 3, dex: 2, wis: 2 } }))
 alice.character = thorin
 equip(thorin, {
+  // Since module 0.55.0, for the 2014 Bless below.
+  spells: { spell1: { value: 4, max: 4, level: 1 } },
   items: [
     // Corvin's dagger: piercing, and poison as part of its own damage.
     { id: 'dagger', name: 'Dagger (Melee)', type: 'weapon', system: { properties: ['fin'], quantity: 1, attackType: 'melee' },
@@ -128,6 +130,16 @@ equip(thorin, {
     // A utility with a roll of its own.
     { id: 'omen', name: 'Fey Omen', type: 'feat', system: { properties: [] },
       activities: [{ id: 'foresee', type: 'utility', affects: '', formula: '1d4' }] },
+    // Since module 0.55.0: dnd5e's 2014 Bless, its one activity stored as "Cast"
+    // (investigate/bless-targets/dnd5e-packs, spells/bless.yml); and Hex, its spell's activity
+    // unnamed and its Bonus Hex Damage named, as the 2014 pack has them.
+    { id: 'bless14', name: 'Bless', type: 'spell', system: { level: 1, method: 'spell', properties: [] },
+      activities: [{ id: 'bless-cast', name: 'Cast', type: 'utility', affects: 'ally', count: '@item.level + 2' }] },
+    { id: 'hex', name: 'Hex', type: 'feat', system: { properties: [] },
+      activities: [
+        { id: 'hex-curse', type: 'utility', affects: 'creature', count: 1 },
+        { id: 'hex-bonus', name: 'Bonus Hex Damage', type: 'utility', affects: 'creature', count: 1 },
+      ] },
   ],
 })
 
@@ -387,6 +399,39 @@ if (!MIDI) {
   assert.deepEqual(resent.changes, ['flags'])
   assert.deepEqual(resent.message.rolls, before)
   ok("Midi's card sent again with no workflow, its rolls rebuilt from what Foundry stored, says the same of every roll")
+}
+
+// ---- Since module 0.55.0: the activity a card with no rolls is labelled by ----
+{
+  const cardName = async (item, activity) => {
+    const made = await use(item, activity, { targets: [], ...((item === 'bless14') && { slot: 'spell1' }) })
+    assert.equal(made.status, 'done', JSON.stringify(made))
+    await settle()
+    const sent = told(useCard(made.id).id)
+    assert.equal(sent?.dnd5e?.activity?.id, activity, `${item}'s card names its activity`)
+    return sent.dnd5e.activity.name
+  }
+  // dnd5e's 2014 Bless: one activity, stored "Cast", and no name at all, whatever it stores.
+  assert.equal(thorin.items.get('bless14').system.activities.get('bless-cast').name, 'Cast')
+  assert.equal(await cardName('bless14', 'bless-cast'), null, "the 2014 Bless's one activity, stored Cast")
+  // Hex, two activities: the named one keeps its name, the unnamed one has none, Midi's or dnd5e's.
+  assert.equal(thorin.items.get('hex').system.activities.get('hex-curse').name, 'Use')
+  assert.equal(await cardName('hex', 'hex-bonus'), 'Bonus Hex Damage', 'a named one of two')
+  assert.equal(await cardName('hex', 'hex-curse'), null, 'an unnamed one of two')
+  if (MIDI) {
+    // With Midi's Activity Prefix on, Hex built again: its unnamed activity titled "Midi Use".
+    midi.settings.activityNamePrefix = true
+    thorin.items.get('hex').updateSource({})
+    try {
+      assert.equal(thorin.items.get('hex').system.activities.get('hex-curse').name, 'Midi Use')
+      assert.equal(await cardName('hex', 'hex-curse'), null, "Midi's Midi Use, an unnamed one of two")
+      assert.equal(await cardName('hex', 'hex-bonus'), 'Bonus Hex Damage', 'a named one of two, under the prefix')
+    } finally {
+      midi.settings.activityNamePrefix = false
+      thorin.items.get('hex').updateSource({})
+    }
+  }
+  ok(`since 0.55.0 a card with no rolls names no activity where its item has one, whatever it stores, as the 2014 Bless's Cast; of an item with two, a named one by its name, Bonus Hex Damage, and an unnamed one by none${MIDI ? ", Midi's Midi Use among them" : ''}`)
 }
 
 console.log(`${MIDI ? 'midi' : 'dnd5e'}: done`)
