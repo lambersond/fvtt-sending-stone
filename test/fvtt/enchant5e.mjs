@@ -360,6 +360,7 @@ export class EnchantmentError extends Error {}
  */
 export class EnchantActivity extends Activity {
   static type = 'enchant'
+  static title = 'Enchant'
 
   constructor(item, data) {
     super(item, { ...data, affects: data.affects ?? '' })

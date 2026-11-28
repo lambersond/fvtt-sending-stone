@@ -302,9 +302,10 @@ function viewedScene() {
  */
 export class TransformActivity extends Activity {
   static type = 'transform'
+  static title = 'Transform'
 
   constructor(item, data) {
-    super(item, { ...data, name: data.name ?? 'Transform' })
+    super(item, data)
     this.profiles = (data.profiles ?? []).map(profile => ({
       ...deepClone(profile), movement: new Set(profile.movement ?? []), sizes: new Set(profile.sizes ?? []), types: new Set(profile.types ?? []),
     }))

@@ -19,7 +19,9 @@
 // (5.3.3 and 6.0.5's message), an activation's own consumption, as a legendary action spends its
 // pool (mixin.mjs:426-437, 539-563, where the world's config says so), an attribute's consumption
 // (consumption-targets-field.mjs:152-179), and, where a harness asks (`port.targets`), a card's
-// targets as the Gamemaster's, as mixin.mjs:136-142 has them.
+// targets as the Gamemaster's, as mixin.mjs:136-142 has them. Since module 0.55.0, base-activity.mjs's
+// naming of an activity with no name of its own by its kind's title (:559), and cast-data.mjs's of a
+// Cast by its spell (:51).
 
 const { mergeObject, deepClone, getProperty, setProperty, isEmpty } = foundry.utils
 
@@ -380,6 +382,10 @@ export class Item5e {
 export function equip(actor, { items = [], spells = {}, ac = 15, concentrationLimit = 1 } = {}) {
   actor.items = new Collection()
   for (const data of items) actor.items.set(data.id, new Item5e(actor, data))
+  // Since module 0.55.0, each item prepared again once all are on the actor, as dnd5e prepares an
+  // actor's items before their final data: so that a Cast finds its spell's copy wherever that is
+  // listed (cast-data.mjs:51).
+  for (const item of actor.items.values()) item.updateSource({})
   Object.defineProperty(actor, 'itemTypes', {
     configurable: true,
     get() {
@@ -483,11 +489,19 @@ function concentrationOf(item, data) {
  */
 export class Activity {
   static type = 'utility'
+  /**
+   * Since module 0.55.0, dnd5e's own title for the kind, `DND5E.<KIND>.Title` as localized, which
+   * the stub gives as it is: each kind's class has its own.
+   */
+  static title = 'Use'
 
   constructor(item, data) {
     this.item = item
     this._data = data
-    Object.assign(this, { id: data.id, type: this.constructor.type, name: data.name ?? 'Use' })
+    // Since module 0.55.0, base-activity.mjs:559 (6.0.5 :588): one with no name of its own, or a
+    // blank one, is named by its kind's title, as prepared; its source keeps the name it was given.
+    const title = this.constructor.title
+    Object.assign(this, { id: data.id, type: this.constructor.type, name: data.name || title })
     this.activation = data.activation ?? { type: 'action', value: 1 }
     // What dnd5e prepares for the sheet: the bonus to hit and the damage, as labelled.
     this.labels = deepClone(data.labels ?? {})
@@ -499,7 +513,7 @@ export class Activity {
       affects: { type: data.affects ?? 'creature', count: countOf(data.count, item.getRollData()) },
       prompt: true,
     }
-    this._source = { target: { affects: { count: (data.count === undefined) ? '' : String(data.count) } } }
+    this._source = { name: data.name ?? '', target: { affects: { count: (data.count === undefined) ? '' : String(data.count) } } }
     this.damage = {
       parts: (data.damage ?? []).map(part => new DamageData(part)),
       critical: { bonus: data.criticalBonus ?? '', allow: data.criticalAllow === true },
@@ -519,7 +533,7 @@ export class Activity {
       this.uses = { ...deepClone(data.uses), max, spent, value: max ? Math.min(Math.max(max - spent, 0), max) : 0 }
       prepareRecharge(this.uses, this)
     }
-    this.metadata = { usage: { dialog: null, chatCard: 'activity-card.hbs', actions: {} } }
+    this.metadata = { title, usage: { dialog: null, chatCard: 'activity-card.hbs', actions: {} } }
   }
 
   get actor() { return this.item.actor }
@@ -944,9 +958,10 @@ export class Activity {
 
 export class AttackActivity extends Activity {
   static type = 'attack'
+  static title = 'Attack'
 
   constructor(item, data) {
-    super(item, { ...data, name: data.name ?? 'Attack' })
+    super(item, data)
     // attack-data.mjs:199-205: a weapon's own damage, here its attack's first part, is its base
     // damage, which its attacks include unless told not to.
     if ((item.type === 'weapon') && (data.includeBase !== false) && this.damage.parts[0]) this.damage.parts[0].base = true
@@ -1178,6 +1193,7 @@ export class AttackActivity extends Activity {
 /** save.mjs and save-data.mjs */
 export class SaveActivity extends Activity {
   static type = 'save'
+  static title = 'Save'
 
   constructor(item, data) {
     super(item, data)
@@ -1204,6 +1220,7 @@ export class SaveActivity extends Activity {
 /** damage.mjs and damage-data.mjs */
 export class DamageActivity extends Activity {
   static type = 'damage'
+  static title = 'Damage'
 
   /** damage-data.mjs:66-74 */
   getDamageConfig(config = {}) {
@@ -1223,6 +1240,7 @@ export class DamageActivity extends Activity {
 /** heal.mjs and heal-data.mjs */
 export class HealActivity extends Activity {
   static type = 'heal'
+  static title = 'Heal'
 
   constructor(item, data) {
     super(item, data)
@@ -1255,6 +1273,7 @@ export class HealActivity extends Activity {
 /** utility.mjs and utility-data.mjs */
 export class UtilityActivity extends Activity {
   static type = 'utility'
+  static title = 'Use'
 
   constructor(item, data) {
     super(item, data)
@@ -1342,6 +1361,7 @@ async function drawingDocument() {
  */
 export class SummonActivity extends Activity {
   static type = 'summon'
+  static title = 'Summon'
 
   constructor(item, data) {
     super(item, data)
@@ -1354,8 +1374,9 @@ export class SummonActivity extends Activity {
     this.creatureTypes = new Set(data.creatureTypes ?? [])
     this.summon = { mode: data.summon?.mode ?? '', prompt: data.summon?.prompt ?? true }
     this.visibility = { identifier: data.visibility?.identifier ?? data.classIdentifier ?? '' }
-    // summon.mjs:29-43
+    // summon.mjs:29-43, its title kept.
     this.metadata = {
+      title: this.metadata.title,
       usage: { dialog: SummonUsageDialog, chatCard: 'activity-card.hbs', actions: { placeSummons: SummonActivity.#placeSummons } },
     }
   }
@@ -1777,6 +1798,7 @@ export async function summonCardHtml(card, { asGm = true } = {}) {
  */
 export class CastActivity extends Activity {
   static type = 'cast'
+  static title = 'Cast'
   constructor(item, data) {
     super(item, data)
     this.spell = { uuid: data.spell?.uuid ?? `Compendium.spells.${data.id}`, level: data.spell?.level ?? null, spellbook: true }
@@ -1784,6 +1806,10 @@ export class CastActivity extends Activity {
     // cast-data.mjs:21-39: whether it may be cast higher, and how many levels at most, a formula.
     this.consumption.scaling = { allowed: data.scaling?.allowed ?? (data.scaling === true), max: data.scaling?.max ?? '' }
     if (data.uses) this.uses = data.uses
+    // Since module 0.55.0, cast-data.mjs:51 (6.0.5 :53): named as stored, else for its spell, where
+    // the copy dnd5e keeps for it is on the actor already (`equip` prepares each item again once
+    // all are on it), else by its kind's title.
+    this.name = this._source.name || (this.actor?.items ? this.cachedSpell?.name : null) || this.name
   }
   /** mixin.mjs:1187-1190: the item's roll data, as the usage dialog works out the most levels from. */
   getRollData({ deterministic = false } = {}) { return this.item.getRollData({ deterministic }) }
@@ -1814,6 +1840,7 @@ const simplified = (formula, rollData) => (formula ? (countOf(formula, rollData)
 /** check.mjs and check-data.mjs: an activity calling for checks, a button on its card for each. */
 export class CheckActivity extends Activity {
   static type = 'check'
+  static title = 'Check'
 
   constructor(item, data) {
     super(item, data)
@@ -1919,6 +1946,7 @@ export class CheckActivity extends Activity {
 /** forward.mjs and forward-data.mjs: an activity used through another of its item's. */
 export class ForwardActivity extends Activity {
   static type = 'forward'
+  static title = 'Forward'
 
   constructor(item, data) {
     super(item, data)

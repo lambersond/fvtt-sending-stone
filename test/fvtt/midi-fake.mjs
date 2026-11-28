@@ -22,8 +22,9 @@
 // 0.49.0, its look for reactions as an attack's targets are attacked, then hit or missed
 // (utils.ts:5925-6105, Workflow.ts:7299-7301, 7337, 7371), and its Cast activity's activation
 // (CastActivity.ts:44-61). Since module 0.54.0 its summon activity inherits activity5e.mjs's port of
-// dnd5e's, card, Summon button and dialog alike, as Midi keeps dnd5e's (SummonActivity.ts:35-56). It
-// can't stand for Midi itself.
+// dnd5e's, card, Summon button and dialog alike, as Midi keeps dnd5e's (SummonActivity.ts:35-56).
+// Since module 0.55.0, its activities' titles, "Midi Attack" and the like while its Activity Prefix
+// is on, and dnd5e's beside them (`midiTitled`). It can't stand for Midi itself.
 // Install it before the module is imported.
 
 import {
@@ -66,6 +67,12 @@ export const midi = {
     // tick for tick; later-dice.mjs sets "all". The players' own setting (`doReactions`,
     // settings.ts:175) isn't modelled: this one is read for every target.
     gmDoReactions: 'none',
+    // Since module 0.55.0: Midi's Activity Prefix, which titles each of its activities "Midi Attack",
+    // "Midi Use" and the like (settings.ts:121; AttackActivity.ts:133-134 and its like). Midi's own
+    // default is on; the stand-in's is off, so that every other harness and the e2e keep their
+    // names. A case that turns it on builds its items after, as Midi fixes its titles as its
+    // classes are set up (`midiTitled`).
+    activityNamePrefix: false,
   },
   /**
    * Midi's client setting AutoRemoveTargets (settings.ts:1860-1869, 988-991), at its default: which
@@ -755,6 +762,23 @@ class Workflow {
   }
 }
 
+/**
+ * Since module 0.55.0, the titles each of Midi's activity classes carries (AttackActivity.ts:133-134,
+ * CastActivity.ts:35-36, SaveActivity.ts:33-34 and their like): `metadata.title` Midi's,
+ * "Midi <dnd5e's>", while its Activity Prefix is on, else dnd5e's; and `metadata.dnd5eTitle`
+ * dnd5e's always. An activity with no name of its own is then named by it, as dnd5e names one
+ * (base-activity.mjs:559, 6.0.5 :588); a Cast keeps its spell's name where it found its spell
+ * (cast-data.mjs:51). Called as each is built, after dnd5e's constructor.
+ * @param {Activity} activity
+ */
+function midiTitled(activity) {
+  const title = activity.metadata?.title
+  activity.metadata = {
+    ...activity.metadata, dnd5eTitle: title, title: midi.settings.activityNamePrefix ? `Midi ${title}` : title,
+  }
+  if (!activity._source?.name && ((activity.type !== 'cast') || (activity.name === title))) activity.name = activity.metadata.title
+}
+
 /** The target descriptors Midi puts on its card, from the workflow's targets. */
 const descriptors = targets => [...targets].map(token => ({
   name: token.name, img: token.actor.img, uuid: token.actor.uuid, ac: token.actor.system.attributes.ac.value,
@@ -762,6 +786,11 @@ const descriptors = targets => [...targets].map(token => ({
 
 /** What each of Midi's activities does in place of dnd5e's. */
 export const MidiActivity = Base => class extends Base {
+  constructor(item, data) {
+    super(item, data)
+    midiTitled(this)
+  }
+
   get midiProperties() { return this._data.midiProperties ?? {} }
   get effectiveActivationType() { return this.activation.type }
   get hasDamage() { return this.damage?.parts?.length > 0 }
@@ -1086,6 +1115,11 @@ export class MidiSummonActivity extends MidiActivity(SummonActivity) {}
  * itself, as enchant.mjs does its Enchant activity.
  */
 export class MidiCastActivity extends CastActivity {
+  constructor(item, data) {
+    super(item, data)
+    midiTitled(this)
+  }
+
   get effectiveActivationType() {
     if (this.activation?.override) return this.activation.type
     const activities = [...(this.cachedSpell?.system?.activities?.values?.() ?? [])]
@@ -1104,6 +1138,11 @@ export class MidiCheckActivity extends MidiActivity(CheckActivity) {}
  * to Midi's activity it names, which makes the workflow.
  */
 export class MidiForwardActivity extends ForwardActivity {
+  constructor(item, data) {
+    super(item, data)
+    midiTitled(this)
+  }
+
   async setupTargets() { return true }
 }
 
