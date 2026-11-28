@@ -364,8 +364,10 @@ an attack hit only where the game shows players.
   attack is one roll, and the app shows whether it hit each target, where the game shows players.
 - **Spell slots.** A spell is cast with the slot the player chose, from those dnd5e's usage dialog
   offers, or else with its own level's, or the first one left at a higher level, as the dialog
-  picks it. Upcast spells scale their damage and number of targets as in Foundry. A spell cast
-  from an item is cast at a level, not with a slot, as below.
+  picks it. Upcast spells scale their damage as in Foundry, and their number of targets where
+  that number is written as a formula, as dnd5e's own Bless is; a spell whose count is a plain
+  number takes that many at every level. A spell cast from an item is cast at a level, not with a
+  slot, as below.
 - **Items with several activities.** Each of an item's activities can be used, as Foundry's
   activity dialog offers them: Hex's curse and its Bonus Hex Damage, Channel Divinity's choices, an
   unarmed strike's grapple. The app shows an item as its first activity, which for a spell is how
