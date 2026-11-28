@@ -24,12 +24,28 @@
 // (CastActivity.ts:44-61). Since module 0.54.0 its summon activity inherits activity5e.mjs's port of
 // dnd5e's, card, Summon button and dialog alike, as Midi keeps dnd5e's (SummonActivity.ts:35-56).
 // Since module 0.55.0, its activities' titles, "Midi Attack" and the like while its Activity Prefix
-// is on, and dnd5e's beside them (`midiTitled`). It can't stand for Midi itself.
+// is on, and dnd5e's beside them (`midiTitled`); and Midi's area around its user, placed or ranged:
+// targeted as Midi targets it as the card is made and after; no wait for a template Midi places; and
+// its state hooks. Modelled on the pinned source (GitLab 2ac2f66): the workflow filed under the
+// activity dnd5e's preUseActivity is given, and under DND5E6=1, as midi-dnd6 does, the scaled one
+// its consumption gives too (MidiActivityMixin.ts:797, midi-dnd6 :805-807); a Self `radius` or
+// `squareRadius` placed and targeted as `_placeEmanationTemplate` does (:1943-2007), through Midi's
+// own Auto Target where the workflow isn't found or the activity's own setting isn't "none"
+// (`selectTargetsFromTemplates`' defaults, activityHelpers.ts:529-560), and an emanation without a
+// template targeted by `setRangedTargets` (utils.ts:9937-9985), both as the card is made
+// (`_usageChatContext`, :2157-2176); the after-card `selectAllTemplateTargets` (Workflow.ts:1787-1806);
+// the templates a workflow expects (:1543-1547, 1231-1233); and the `midi-qol.pre<State>` hook
+// before each state, a false stopping it (:1938-1945; the suffixed and premades hooks and on-use
+// macros aren't modelled). Under DND5E6=1, AoETargetConfirmation copies the Gamemaster's targets as
+// the 5 build's `postTemplateConfirmTargets` does (activityHelpers.ts:333-354): midi-dnd6's helpers
+// aren't on disk to read; `midi.keepsTargets` stands for a build that keeps the targets the workflow
+// holds there, a supposed build, not one read. Midi's refreshMeasuredTemplate hook (Hooks.ts:88-117)
+// isn't modelled. It can't stand for Midi itself.
 // Install it before the module is imported.
 
 import {
   AttackActivity, CastActivity, CheckActivity, DamageActivity, ForwardActivity, HealActivity, SaveActivity, SummonActivity,
-  UtilityActivity, activityTypes, screen,
+  UtilityActivity, activityTypes, screen, targetsField,
 } from './activity5e.mjs'
 
 export const midi = {
@@ -174,6 +190,24 @@ export const midi = {
    * 0.36.0's damage on its own among them.
    */
   ammunition: new Map(),
+  /**
+   * Since module 0.55.0: the ids of the tokens inside the area Midi draws around its user, a template
+   * it places or the range of an emanation without one; null, every token on the canvas.
+   */
+  inArea: null,
+  /** Since module 0.55.0: each template Midi placed around its user, in order: { uuid, activity }. */
+  templates: [],
+  /**
+   * Since module 0.55.0: AoETargetConfirmation keeps the targets the workflow holds, as a build whose
+   * `postTemplateConfirmTargets` doesn't copy the Gamemaster's would. Supposed, not read; off.
+   */
+  keepsTargets: false,
+  /**
+   * Since module 0.55.0: called with the workflow, and awaited, once, as its saving throws are asked
+   * (Workflow.ts:2373-2420), where Midi may wait on its players' saves: what a harness does then is
+   * done while the use is still under way. None by default; cleared as it's called.
+   */
+  beforeSaves: null,
 }
 
 /**
@@ -239,6 +273,42 @@ function setTargets(ids) {
 
 /** utils.ts:9543-9545 */
 const hasArea = activity => !!activity.target?.template?.type
+
+/** Is dnd5e 6 the system, as a harness's `DND5E6=1` makes it, midi-dnd6's build? */
+const sixth = () => String(game.system?.version ?? '').startsWith('6')
+
+/**
+ * Since module 0.55.0, utils.ts:9240-9246 (getActivityAutoTargetAction): the activity's own Auto
+ * Target, unless unset or "default", else Midi's.
+ * @param {Activity} activity
+ * @returns {string}
+ */
+export function autoTargetOf(activity) {
+  const own = activity?.midiProperties?.autoTargetAction
+  return (!own || (own === 'default')) ? midi.settings.autoTarget : own
+}
+
+/** Since module 0.55.0, utils.ts:9268-9270: an area Midi places around its user itself. */
+const autoPlaced = activity => ['self', undefined].includes(activity?.range?.units)
+  && ['radius', 'squareRadius'].includes(activity?.target?.template?.type)
+
+/** Since module 0.55.0, utils.ts:9272-9274: Midi's emanation without a template. */
+const rangedArea = activity => activity?.target?.template?.type === 'emanationNoTemplate'
+
+/** Since module 0.55.0: the token on the canvas of an activity's user, as Midi's getToken finds it. */
+const userToken = activity => [...placeables.values()].find(token => token.actor?.id === activity?.actor?.id) ?? null
+
+/** Since module 0.55.0: the tokens inside the area around its user, `midi.inArea`'s, or every one. */
+const tokensInArea = () => [...placeables.values()].filter(token => !midi.inArea || midi.inArea.includes(token.id))
+
+/** Since module 0.55.0: does an activity's target carry Midi's "-self", which leaves its user out? */
+const leavesSelf = activity => String(activity?.target?.affects?.special ?? '').split(';').map(s => s.trim()).includes('-self')
+
+/** Since module 0.55.0: the workflow each activity instance was filed under, as Midi's `useWorkflows`. */
+const filed = new WeakMap()
+
+/** How many templates Midi placed, for their ids. */
+let templatesPlaced = 0
 
 /**
  * Since module 0.44.0, utils.ts:28-40, labels aside: a damage type as Midi reads it, no type at all
@@ -347,12 +417,50 @@ class Workflow {
     this.chatCard = null
     this.itemUseComplete = false
     this.deferredConcentration = null
-    // Workflow.ts:1541-1545: an area without a template placed for it waits for one.
-    this.needTemplate = hasArea(activity)
+    // Workflow.ts:1541-1547: an area waits for its templates; since module 0.55.0, one Midi places
+    // around its user itself expects none.
+    this.expectedTemplateCount = (hasArea(activity) && !autoPlaced(activity))
+      ? (Number(activity.target?.template?.count) || 1) : 0
+    this.templateUuids = []
     midi.made.push(this)
   }
 
-  setTargets(targets) { this.targets = new Set(targets) }
+  /** Workflow.ts:1231-1233: since module 0.55.0, by the templates it expects and has. */
+  get needTemplate() { return (this.expectedTemplateCount > 0) && (this.templateUuids.length < this.expectedTemplateCount) }
+
+  /**
+   * Workflow.ts:1327-1338: since module 0.55.0 every target failing its save until it's rolled, and
+   * none hit.
+   */
+  setTargets(targets) {
+    this.targets = new Set(targets)
+    this.saves = new Set()
+    this.failedSaves = new Set(this.targets)
+    this.hitTargets = new Set()
+    this.hitTargetsEC = new Set()
+  }
+
+  /**
+   * Since module 0.55.0, Workflow.ts:1787-1806 and utils.ts:9248-9261: after the card, those in the
+   * templates placed become the Gamemaster's targets and the workflow's, unless the activity's Auto
+   * Target is "none": its user left out by "-self", of the activity's kind of target or Midi's own
+   * for it, so many as it takes.
+   * @param {Activity} activity
+   */
+  selectAllTemplateTargets(activity = this.activity) {
+    if (autoTargetOf(activity) === 'none') return
+    const self = userToken(activity)
+    const own = self?.document?.disposition
+    const type = activity.midiProperties?.autoTargetType
+    const kind = (type && (type !== 'any')) ? type : (({ ally: 'ally', enemy: 'enemy' })[activity.target?.affects?.type] ?? 'any')
+    let tokens = tokensInArea().filter(token => !(leavesSelf(activity) && (token === self))
+      && ((kind !== 'ally') || (token.document?.disposition === own))
+      && ((kind !== 'enemy') || (token.document?.disposition === -own)))
+    const most = Number(activity.target?.affects?.count) || 0
+    if (most > 0) tokens = tokens.slice(0, most)
+    setTargets(tokens.map(token => token.id))
+    this.setTargets(new Set(game.user.targets))
+  }
 
   /** The workflow's item, as Midi keeps it. */
   get item() { return this.activity?.item }
@@ -504,6 +612,12 @@ class Workflow {
   async performState(state, context = {}) {
     let current = state
     while (current) {
+      // Since module 0.55.0, Workflow.ts:1938-1945: before each change of state, `midi-qol.pre<State>`
+      // with the workflow; a false goes to RollFinished.
+      if ((current !== this.currentAction) && (current !== this.WorkflowState_Suspend) && (typeof Hooks.call === 'function')) {
+        const name = current.name.replace(/^WorkflowState_/, '')
+        if (Hooks.call(`midi-qol.pre${name}`, this) === false) current = this.WorkflowState_RollFinished
+      }
       this.currentAction = current
       const next = await current.call(this, context)
       context = {}
@@ -523,21 +637,37 @@ class Workflow {
 
   WorkflowState_Suspend() { return null }
 
-  /** Workflow.ts:1990-2008: an area auto-targeted waits for its template. */
+  /**
+   * Workflow.ts:1990-2011: an area auto-targeted waits for its template; since module 0.55.0 by the
+   * activity's own Auto Target, and an emanation without a template, targeted as it's used, goes on.
+   */
   WorkflowState_Start() {
-    if ((midi.settings.autoTarget !== 'none') && hasArea(this.activity)) return this.WorkflowState_AwaitTemplate
+    if (rangedArea(this.activity)) return this.WorkflowState_AoETargetConfirmation
+    if ((autoTargetOf(this.activity) !== 'none') && hasArea(this.activity)) return this.WorkflowState_AwaitTemplate
     return this.WorkflowState_AoETargetConfirmation
   }
 
-  /** Workflow.ts:2024-2036 */
+  /** Workflow.ts:2024-2036: since module 0.55.0, on at once where the templates it expects are placed. */
   WorkflowState_AwaitTemplate(context) {
+    if (this.templateUuids.length >= this.expectedTemplateCount) return this.WorkflowState_TemplatePlaced
     if (context.itemUseComplete || !this.needTemplate) return this.WorkflowState_AoETargetConfirmation
     return this.WorkflowState_Suspend
   }
 
-  /** Workflow.ts:2060-2077 and activityHelpers.ts:314-339: an area's targets are the Gamemaster's. */
+  /** Since module 0.55.0, Workflow.ts:2038-2056: none hit yet. */
+  WorkflowState_TemplatePlaced() {
+    this.hitTargets = new Set()
+    this.hitTargetsEC = new Set()
+    return this.WorkflowState_AoETargetConfirmation
+  }
+
+  /**
+   * Workflow.ts:2060-2077 and activityHelpers.ts:314-354: an area's targets are the Gamemaster's,
+   * under DND5E6=1 too, as midi-dnd6's unread helpers are taken to have them; since module 0.55.0
+   * kept as the workflow holds them where `midi.keepsTargets` stands for a build that doesn't copy them.
+   */
   WorkflowState_AoETargetConfirmation() {
-    if (hasArea(this.activity)) this.setTargets(new Set(game.user.targets))
+    if (hasArea(this.activity) && !midi.keepsTargets) this.setTargets(new Set(game.user.targets))
     const allowed = Number(this.activity.target?.affects?.count)
     if (allowed && (this.targets.size > allowed)) {
       screen.notifications.push('midi-qol.wrongNumberTargets')
@@ -665,7 +795,7 @@ class Workflow {
    * is rolled; then a bonus macro's damage is rolled.
    */
   async WorkflowState_DamageRollStarted() {
-    if ((midi.settings.autoTarget === 'none') && hasArea(this.activity) && (this.activity.type !== 'attack')) {
+    if ((autoTargetOf(this.activity) === 'none') && hasArea(this.activity) && (this.activity.type !== 'attack')) {
       this.targets = new Set(game.user.targets)
       this.hitTargets = new Set(game.user.targets)
       this.hitTargetsEC = new Set()
@@ -682,6 +812,12 @@ class Workflow {
 
   /** Workflow.ts:2373-2420: the targets roll their saving throws, the Gamemaster's unless told not to. */
   WorkflowState_WaitForSaves() {
+    // Since module 0.55.0: what a harness does while a use waits on its saves (`midi.beforeSaves`).
+    if (midi.beforeSaves) {
+      const before = midi.beforeSaves
+      midi.beforeSaves = null
+      return Promise.resolve(before(this)).then(() => this.WorkflowState_WaitForSaves())
+    }
     const self = this.activity.target?.affects?.type === 'self'
     if (!this.workflowOptions.ignoreUserTargets && (this.activity.type !== 'attack') && !self) {
       this.targets = new Set(game.user.targets)
@@ -779,6 +915,37 @@ function midiTitled(activity) {
   if (!activity._source?.name && ((activity.type !== 'cast') || (activity.name === title))) activity.name = activity.metadata.title
 }
 
+/**
+ * Since module 0.55.0, activityHelpers.ts:529-560 (selectTargetsFromTemplates) with the defaults the
+ * placement calls it with: every token in the template, its user whatever "-self" says, of any
+ * disposition, by Midi's own Auto Target; none, the Gamemaster's cleared, under "none".
+ */
+function selectTargetsFromTemplates() {
+  setTargets((midi.settings.autoTarget === 'none') ? [] : tokensInArea().map(token => token.id))
+}
+
+/**
+ * Since module 0.55.0, utils.ts:9937-9985 (setRangedTargets), whatever Auto Target says: those in
+ * range by disposition, every one for "creature", its user's for "ally", the opposite for any other
+ * kind; its user left out only by "-self"; so many as it takes, where that isn't blank.
+ * @param {object} user        Its user's token.
+ * @param {Activity} activity
+ */
+function rangedTargets(user, activity) {
+  const affects = activity.target?.affects ?? {}
+  const own = user.document?.disposition ?? 0
+  const dispositions = (affects.type === 'creature') ? [-1, 0, 1] : (affects.type === 'ally') ? [own] : [-own]
+  const most = ((affects.count ?? '') === '') ? Infinity : Number(affects.count)
+  const ids = []
+  for (const token of tokensInArea()) {
+    if (ids.length >= most) break
+    if (!dispositions.includes(token.document?.disposition ?? 0)) continue
+    if (leavesSelf(activity) && (token === user)) continue
+    ids.push(token.id)
+  }
+  setTargets(ids)
+}
+
 /** The target descriptors Midi puts on its card, from the workflow's targets. */
 const descriptors = targets => [...targets].map(token => ({
   name: token.name, img: token.actor.img, uuid: token.actor.uuid, ac: token.actor.system.attributes.ac.value,
@@ -791,7 +958,8 @@ export const MidiActivity = Base => class extends Base {
     midiTitled(this)
   }
 
-  get midiProperties() { return this._data.midiProperties ?? {} }
+  /** MidiActivityMixin.ts: its own, kept; since module 0.55.0 one kept where none was given. */
+  get midiProperties() { return this._data.midiProperties ??= {} }
   get effectiveActivationType() { return this.activation.type }
   get hasDamage() { return this.damage?.parts?.length > 0 }
   get hasHealing() { return !!this.healing?.formula }
@@ -919,6 +1087,8 @@ export const MidiActivity = Base => class extends Base {
     const preUse = (activity, usageConfig, dialogConfig, messageConfig) => {
       if (workflow.activity.uuid !== activity.uuid) return true
       workflow.activity = activity
+      // Since module 0.55.0, :797: filed under the instance it's given, before dnd5e scales it.
+      filed.set(activity, workflow)
       const flags = messageConfig?.data?.flags?.dnd5e
       if (flags) flags.targets = descriptors(workflow.targets)
       return true
@@ -928,6 +1098,8 @@ export const MidiActivity = Base => class extends Base {
       if (workflow.activity.uuid !== activity.uuid) return
       workflow.activity = activity
       usageConfig.workflow = workflow
+      // Since module 0.55.0, midi-dnd6 :805-807: the scaled copy filed too.
+      if (sixth()) filed.set(activity, workflow)
     }
     Hooks.on('dnd5e.preUseActivity', preUse)
     Hooks.on('dnd5e.activityConsumption', consumption)
@@ -948,9 +1120,44 @@ export const MidiActivity = Base => class extends Base {
     workflow.itemCardUuid = results.message.uuid
     workflow.chatCard = results.message
     Workflow.addWorkflow(workflow)
+    // Since module 0.55.0, :868-876 (processPlacedTemplates): the templates the card placed, then
+    // those in them targeted.
+    const placed = workflow.activity.templates ?? []
+    delete workflow.activity.templates
+    if (placed.length) {
+      for (const uuid of placed) if (!workflow.templateUuids.includes(uuid)) workflow.templateUuids.push(uuid)
+      workflow.selectAllTemplateTargets(workflow.activity)
+    }
     workflow.itemUseComplete = true
     await workflow.performState(workflow.WorkflowState_Start, {})
     return results
+  }
+
+  /**
+   * Since module 0.55.0, the 5 build's `_usageChatContext` (MidiActivityMixin.ts:2157-2176) and
+   * midi-dnd6's `_midiUsageContext` (:2226-2243), as the card is made, before dnd5e's: an area Midi
+   * places around its user is placed and targeted, as `_placeEmanationTemplate` does (:1943-2007);
+   * an emanation without a template is targeted by `setRangedTargets` (utils.ts:9937-9985), the
+   * workflow's targets set only where its workflow is found, and the card names them.
+   * @param {object} message
+   */
+  async _createUsageMessage(message) {
+    const workflow = filed.get(this)
+    const token = userToken(this)
+    if (token && autoPlaced(this)) {
+      const uuid = `Scene.scene.Region.midi-template-${++templatesPlaced}`
+      midi.templates.push({ uuid, activity: this.id })
+      this.templates = [uuid]
+      if (workflow) workflow.templateUuids.push(uuid)
+      if (!workflow || (autoTargetOf(this) !== 'none')) selectTargetsFromTemplates()
+    }
+    if (token && rangedArea(this)) {
+      rangedTargets(token, this)
+      workflow?.setTargets(new Set(game.user.targets))
+      if (sixth()) foundry.utils.setProperty(message, 'data.system.targets', targetsField().getDescriptors())
+      else foundry.utils.setProperty(message, 'data.flags.dnd5e.targets', descriptors(game.user.targets))
+    }
+    return super._createUsageMessage(message)
   }
 
   /** dnd5e's damage dialog stays shut: the workflow rolls damage. */

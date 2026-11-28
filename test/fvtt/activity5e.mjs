@@ -21,7 +21,11 @@
 // (consumption-targets-field.mjs:152-179), and, where a harness asks (`port.targets`), a card's
 // targets as the Gamemaster's, as mixin.mjs:136-142 has them. Since module 0.55.0, base-activity.mjs's
 // naming of an activity with no name of its own by its kind's title (:559), and cast-data.mjs's of a
-// Cast by its spell (:51).
+// Cast by its spell (:51); an item's source data (`system._source`), and an activity's kind and
+// number of targets taken from its item's unless it overrides them (base-activity.mjs:829-839), with
+// Midi-QOL's "-self" in `special`; and under DND5E6=1 a use's card naming the Gamemaster's targets in
+// `system.targets`, as 6.0.5's mixin.mjs:239-243 has them, by dnd5e 6's TargetsField
+// (targets-field.mjs:32-48), set up where dnd5e keeps it (`targetsField`).
 
 const { mergeObject, deepClone, getProperty, setProperty, isEmpty } = foundry.utils
 
@@ -56,6 +60,38 @@ const datasetOf = (data = {}) => Object.entries(data)
 
 /** Is dnd5e 6 the system, as a harness's `DND5E6=1` makes it? */
 const sixth = () => String(game.system?.version ?? '').startsWith('6')
+
+/**
+ * Since module 0.55.0, dnd5e 6's TargetsField (targets-field.mjs:32-48), as far as its descriptors of
+ * tokens go: each by its token, with its actor, armor class, image and name.
+ */
+export class TargetsField {
+  /**
+   * @param {Iterable<object>} [tokens]   The Gamemaster's targets, unless given.
+   * @returns {{actor: string, ac: number|null, img: string|undefined, name: string, token: string}[]}
+   */
+  static getDescriptors(tokens = game.user?.targets ?? []) {
+    const targets = new Map()
+    for (const target of tokens) {
+      const token = target.document ?? target
+      const { statuses, system, uuid: actor } = token.actor ?? {}
+      if (!actor) continue
+      const ac = statuses?.has?.('coverTotal') ? null : system?.attributes?.ac?.value
+      targets.set(token.uuid, { actor, ac: ac ?? null, img: token.texture?.src, name: token.name, token: token.uuid })
+    }
+    return [...targets.values()]
+  }
+}
+
+/**
+ * Since module 0.55.0: dnd5e 6's TargetsField where dnd5e keeps it,
+ * `dnd5e.dataModels.chatMessage.fields.TargetsField`, the stand-in's set up there where none is.
+ * @returns {typeof TargetsField}
+ */
+export function targetsField() {
+  const fields = (((globalThis.dnd5e ??= {}).dataModels ??= {}).chatMessage ??= {}).fields ??= {}
+  return (fields.TargetsField ??= TargetsField)
+}
 
 /**
  * What a harness turns on of dnd5e that the port leaves out by default, so that every other
@@ -272,6 +308,8 @@ export class Item5e {
           .sort((a, b) => a.label.localeCompare(b.label))
       },
     }
+    // Since module 0.55.0: the item's data as stored, as a DataModel keeps it, not listed among its own.
+    Object.defineProperty(this.system, '_source', { value: deepClone(system), configurable: true, enumerable: false })
     if (system.damage?.base) this.system.damage = { ...system.damage, base: new DamageData(system.damage.base) }
     /** spell.mjs:251-260: the Cast activity a spell dnd5e keeps for an item is cast by. */
     if (data.type === 'spell') {
@@ -508,10 +546,20 @@ export class Activity {
     this.range = { units: data.range ?? 'ft' }
     this.duration = { concentration: concentrationOf(item, data) }
     // target-field.mjs:47-60: the count is a formula of the scaling, worked out as the item is prepared.
+    // Since module 0.55.0, base-activity.mjs:829-839 (_setOverride): unless it overrides it, the item's
+    // target, where it has one, its kind and number of targets merged in before the count is worked
+    // out; `special` holds Midi-QOL's "-self".
+    const override = data.targetOverride === true
+    const merged = (!override && item.system?.target?.affects) ? item.system.target.affects : null
     this.target = {
       template: { type: data.template ?? '' },
-      affects: { type: data.affects ?? 'creature', count: countOf(data.count, item.getRollData()) },
+      affects: {
+        type: merged?.type ?? data.affects ?? 'creature',
+        count: countOf(merged ? merged.count : data.count, item.getRollData()),
+        special: merged?.special ?? data.special ?? '',
+      },
       prompt: true,
+      override,
     }
     this._source = { name: data.name ?? '', target: { affects: { count: (data.count === undefined) ? '' : String(data.count) } } }
     this.damage = {
@@ -586,7 +634,11 @@ export class Activity {
     const dialogConfig = mergeObject({ configure: true, applicationClass: this.metadata.usage.dialog }, dialog)
     const messageConfig = mergeObject({
       create: true,
-      data: { flags: { dnd5e: this.messageFlags }, system: { effects: this.applicableEffects } },
+      // Since module 0.55.0, under DND5E6=1, 6.0.5's mixin.mjs:239-243: the Gamemaster's targets.
+      data: {
+        flags: { dnd5e: this.messageFlags },
+        system: { effects: this.applicableEffects, ...(sixth() && { targets: targetsField().getDescriptors() }) },
+      },
       hasConsumption: usageConfig.hasConsumption,
     }, message)
 
