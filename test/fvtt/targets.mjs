@@ -14,8 +14,12 @@
 // plain "3" taking no more. The 6.0.5 runs reuse activity5e.mjs's port of 5.3.3's preparation
 // (base-activity.mjs:829-839): they pin the port twice, not dnd5e 6's own.
 //
-// Areas, MIDI=1, midi-fake.mjs taught Midi's area around its user: a ranged sphere and a Self cone
-// keep the picks. X=1: a Self radius and a sphere through dnd5e alone, the card naming the picks.
+// Item 115, MIDI=1: a spell around its user, a Self radius or squareRadius that Midi places, or its
+// emanation with no template, used at the creatures the player picked, and the caster only if Self
+// was ticked, whatever Midi would target itself, at its own level and higher; a use of the
+// Gamemaster's own while the player's waits on its saves, its targets its own. And what was right
+// before: a ranged sphere and a Self cone keep the picks. X=1: the same Self radius and a sphere
+// through dnd5e alone, the card naming the picks.
 import assert from 'node:assert/strict'
 import { settings, user, actors, combat, combatant } from './stub.mjs'
 import { DND5E5, DND5E6 as DND5E6_ROOT } from './paths.mjs'
@@ -283,7 +287,7 @@ const three = await use('blessThree000000', 'dnd5eactivity000', { targets: four,
 assert.deepEqual([three.status, three.reason], ['failed', 'target'], 'a plain "3" at the 2nd level')
 ok(`dnd5e's own Bless, its count on the spell, takes three and one more a level, said to the app and taken at a 2nd-level slot${MIDI ? ', all four in Midi\'s workflow' : ''}; a fifth refused, as is a fourth for a count of a plain "3"`)
 
-// ---- Areas: used at those picked ----
+// ---- Item 115: an area around its user, used at those picked ----
 // Each case: Midi's Auto Target as given, every token in the fight inside the area, the shaman's
 // outside it, the Gamemaster targeting Vex beforehand.
 const IN_AREA = ['tok-lyra', 'tok-vex', 'tok-goblin', 'tok-ogre', 'tok-hobgoblin', 'tok-kobold']
@@ -297,6 +301,113 @@ const fresh = (autoTarget = 'wallsBlock') => {
   midi.saves.clear()
   game.user.targets = new Set([placeables.get('tok-vex')])
 }
+// The states a workflow passed through, as Midi's hooks before each tell them.
+const passed = new Map()
+for (const state of ['AwaitTemplate', 'TemplatePlaced', 'AoETargetConfirmation']) {
+  Hooks.on(`midi-qol.pre${state}`, workflow => { passed.set(workflow, [...(passed.get(workflow) ?? []), state]) })
+}
+
+if (MIDI) {
+  // 1, 2, 4: a Self radius, and a squareRadius, save with damage, at its own level; the caster
+  // only where Self is ticked.
+  for (const [item, activity, picks, self, want, why] of [
+    ['clap', 'clap-boom', [target('cb-gob')], false, ['tok-goblin'], 'a Self radius (case 1)'],
+    ['clap', 'clap-boom', [target('cb-gob')], true, ['tok-goblin', 'tok-lyra'], 'a Self radius, Self ticked (case 2)'],
+    ['stomp', 'stomp-quake', [target('cb-ogre')], false, ['tok-ogre'], 'a squareRadius (case 4)'],
+  ]) {
+    fresh()
+    const cast = await use(item, activity, { targets: picks, ...(self && { self: true }) })
+    assert.equal(cast.status, 'done', `${why}: ${JSON.stringify(cast)}`)
+    const workflow = workflowOf(cast.id)
+    assert.deepEqual([idsOf(workflow.targets), idsOf(workflow.failedSaves)], [want, want], `${why}: the workflow's targets`)
+    assert.equal(midi.templates.length, 1, `${why}: Midi drew its template`)
+    assert.deepEqual(passed.get(workflow), ['AwaitTemplate', 'TemplatePlaced', 'AoETargetConfirmation'], `${why}: no wait for the template`)
+    assert.deepEqual(gmTargets(), ['tok-vex'], `${why}: the Gamemaster's targets as they were`)
+    const dealt = await damage(cast.id, diceFor(cast.damage, 4))
+    assert.equal(dealt.status, 'done', `${why}: ${JSON.stringify(dealt)}`)
+    await until(() => midi.applied.length >= want.length, `${why}: the damage`)
+    assert.deepEqual([savesAt(13), hurt()], [want, want], `${why}: saves and damage`)
+  }
+  ok('a Self radius or squareRadius from the app, which Midi places and would target itself, is used at those picked alone, its user only where Self is ticked: their saves and damage; Midi\'s template drawn and not waited for; the Gamemaster\'s targets as they were')
+
+  // 3: the activity's own Auto Target on, Midi's off.
+  fresh('none')
+  const dnd = lyra.items.get('clap').system.activities.get('clap-boom')
+  dnd._data.midiProperties = { autoTargetAction: 'wallsBlock' }
+  try {
+    const cast = await use('clap', 'clap-boom', { targets: [target('cb-hob')] })
+    assert.equal(cast.status, 'done', JSON.stringify(cast))
+    assert.deepEqual(idsOf(workflowOf(cast.id).targets), ['tok-hobgoblin'], 'the activity\'s own Auto Target (case 3)')
+    await damage(cast.id, diceFor(cast.damage, 2))
+    await until(() => midi.applied.length >= 1, 'the damage')
+    assert.deepEqual([savesAt(13), hurt()], [['tok-hobgoblin'], ['tok-hobgoblin']], 'its saves and damage (case 3)')
+  } finally {
+    delete dnd._data.midiProperties
+  }
+  ok('the same where the activity\'s own Auto Target is on and Midi\'s off')
+
+  // 5, 6: a save with no damage, at its own level and a level higher, under Auto Target on and off.
+  for (const [autoTarget, slot, why] of [
+    ['wallsBlock', 'spell1', 'at its own level (case 5)'], ['wallsBlock', 'spell2', 'upcast, Auto Target on (case 6)'],
+    ['none', 'spell2', 'upcast, Auto Target off (case 6)'],
+  ]) {
+    fresh(autoTarget)
+    const cast = await use('dread', 'dread-ring', { targets: [target('cb-ogre')], slot })
+    assert.equal(cast.status, 'done', `${why}: ${JSON.stringify(cast)}`)
+    assert.deepEqual(savesAt(14), ['tok-ogre'], `${why}: only the pick is asked`)
+    assert.deepEqual(gmTargets(), ['tok-vex'], `${why}: the Gamemaster's targets`)
+  }
+  ok('a save with no damage around its user asks those picked alone, at its own level or higher, Midi\'s Auto Target on or off')
+
+  // 7, 7b: Midi's emanation with no template, which targets as it's used.
+  fresh('none')
+  const calm = await use('calm', 'calm-aura', { targets: [target('cb-gob')] })
+  assert.equal(calm.status, 'done', JSON.stringify(calm))
+  assert.deepEqual(savesAt(15), ['tok-goblin'], 'an emanation with no template asks the pick alone (case 7)')
+  const card = useCard(calm.id)
+  assert.deepEqual(card.flags.dnd5e.targets.map(t => t.uuid), ['Actor.goblin'], 'its card names the pick alone')
+  if (DND5E6) {
+    assert.deepEqual(card.system.targets, [{ actor: 'Actor.goblin', ac: 13, img: 'goblin-token.webp', name: 'Goblin', token: 'Scene.scene.Token.tok-goblin' }],
+      'and dnd5e 6\'s targets, in its own shape')
+  }
+  fresh()
+  const blaze = await use('blaze', 'blaze-aura', { targets: [target('cb-kob')] })
+  assert.equal(blaze.status, 'done', JSON.stringify(blaze))
+  await damage(blaze.id, diceFor(blaze.damage, 3))
+  await until(() => midi.applied.length >= 1, 'the damage')
+  assert.deepEqual([savesAt(15), hurt()], [['tok-kobold'], ['tok-kobold']], 'with damage, Auto Target on (case 7b)')
+  ok(`Midi's emanation with no template is used at the pick alone, its card naming them${DND5E6 ? ', dnd5e 6\'s targets too' : ''}; with damage, its saves and damage theirs`)
+
+  // 8: the Gamemaster's own use while the player's waits on its saves.
+  fresh()
+  let theirs = null
+  midi.beforeSaves = async () => {
+    game.user.targets = new Set([placeables.get('tok-ogre')])
+    theirs = await shaman.items.get('curse').system.activities.get('curse-hex').use({}, { configure: false }, {})
+  }
+  const waited = await use('dread', 'dread-ring', { targets: [target('cb-gob')] })
+  assert.equal(waited.status, 'done', JSON.stringify(waited))
+  assert.ok(theirs?.message, 'the Gamemaster\'s own use was made meanwhile')
+  assert.deepEqual([savesAt(14), savesAt(12)], [['tok-goblin'], ['tok-ogre']], 'each use asks its own (case 8)')
+  ok('a use of the Gamemaster\'s own, made while the player\'s waits on its saves, asks its own target, never the player\'s picks')
+
+  // 10: a spell attack around its user, its own Auto Target "none", a level higher.
+  fresh()
+  const halo = await attack('halo', 'halo-burn', { targets: [target('cb-ogre')], slot: 'spell2' })
+  assert.equal(halo.status, 'done', JSON.stringify(halo))
+  assert.deepEqual(idsOf(workflowOf(halo.id).targets), ['tok-ogre'], 'only the pick is attacked (case 10)')
+  ok('a spell attack around its user, its own Auto Target "none", cast higher, attacks the pick alone')
+
+  // 12: a build that keeps the workflow's targets as Midi confirms them.
+  fresh()
+  midi.keepsTargets = true
+  const kept = await use('dread', 'dread-ring', { targets: [target('cb-hob')] })
+  assert.equal(kept.status, 'done', JSON.stringify(kept))
+  assert.deepEqual(savesAt(14), ['tok-hobgoblin'], 'a build that keeps the workflow\'s targets (case 12)')
+  midi.keepsTargets = false
+  ok('the same where Midi keeps the workflow\'s targets as it confirms them, as a build may')
+}
+
 // 11: what was right before, through Midi and through dnd5e alone.
 const unchanged = MIDI
   ? [['shatter', 'shatter-burst', 'a ranged sphere'], ['hands', 'hands-cone', 'a Self cone']]

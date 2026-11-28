@@ -358,8 +358,9 @@ an attack hit only where the game shows players.
   viewing their target. With **Allow targets off your screen** on, it's made anyway: the card
   names every target, Midi does what it does for those your screen shows, and you apply the rest
   from the card.
-- **Areas are picked, not placed.** No template is placed for an area spell or attack, such as a
-  breath weapon's cone: its targets are the combatants the player ticked in the app. An area
+- **Areas are picked, not placed.** The module places no template, and an area's targets are the
+  combatants the player ticked. Under Midi-QOL, Midi still draws its own circle around the caster
+  for a spell whose area spreads from them, but the spell is used only at those ticked. An area
   attack is one roll, and the app shows whether it hit each target, where the game shows players.
 - **Spell slots.** A spell is cast with the slot the player chose, from those dnd5e's usage dialog
   offers, or else with its own level's, or the first one left at a higher level, as the dialog
