@@ -503,9 +503,10 @@ an attack hit only where the game shows players.
 - **Heroic Inspiration.** With the same switch, a player can use or gain Heroic Inspiration, as
   dnd5e's sheet header toggles it.
 - **Spell slots.** Since 0.42.1, with the same switch, a player can spend one of their character's
-  spell slots, or restore one, from the dots on the app's Spells tab or a spell-slots favorite, one
-  at a time, asked first, as dnd5e's sheet's pips do; Pact Magic too. One the count of which changed
-  in Foundry meanwhile is refused, and none while the character is in Wild Shape.
+  spell slots, or restore one, from the dots on the app's Spells tab, in Spell slots at the top of
+  its Actions tab, or on a spell-slots favorite, one at a time, asked first, as dnd5e's sheet's pips
+  do; Pact Magic too. One the count of which changed in Foundry meanwhile is refused, and none while
+  the character is in Wild Shape.
 - **A line in chat.** dnd5e posts nothing for what's changed on its sheet, so each spend, and each
   use or gain of Heroic Inspiration, posts a line as the character, such as "Spends 2 · Sorcery
   Points", "Gains Heroic Inspiration" or "Spends a spell slot · 1st Level", never how many are left.
