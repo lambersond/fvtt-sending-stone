@@ -2818,8 +2818,11 @@ An ask:
 - Module 0.55.0 uses a spell whose area spreads from its user under Midi-QOL, a Self `radius` or
   `squareRadius` or Midi's emanation without a template, at the targets picked, at any level it's
   cast ([Spells and features](#spells-and-features)), putting the picks back as Midi confirms its
-  targets. No field, refusal or feature is added: an older app sends the picks as before, and a
-  module before 0.55.0 leaves Midi to target such an area itself.
+  targets. No field, refusal or feature is added: an older app sends the picks as before. A module
+  before 0.55.0 uses such an area, with Midi's Auto Target on, at whom Midi targets, which can
+  include its user; with it off, at the picks, but, with no damage or healing, at whom Midi targets
+  for its emanation without a template, and, for one Midi places, at no one when cast higher under
+  dnd5e 5.
 
 ## Changes from protocol 1
 
