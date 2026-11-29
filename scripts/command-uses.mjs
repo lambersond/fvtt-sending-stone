@@ -34,9 +34,9 @@ import { castCopy, finite } from "./sheet-values.mjs";
  * workflow, as if the player had used it in Foundry: Midi checks the hit, has the targets roll their
  * saving throws and, once the damage is rolled, applies it, as the Gamemaster has it set up. An
  * area around its user that Midi would target itself is used at the targets picked, put back as
- * Midi confirms them, Midi's circle still drawn. Otherwise dnd5e's own cards are posted, for the
- * Gamemaster to apply what they show. What would open a dialog on the Gamemaster's screen is
- * refused beforehand, where it can be known.
+ * Midi confirms them, its template still placed where Midi places one. Otherwise dnd5e's own cards
+ * are posted, for the Gamemaster to apply what they show. What would open a dialog on the
+ * Gamemaster's screen is refused beforehand, where it can be known.
  *
  * A spell an item casts, such as a staff's Silvery Barbs, is cast from the item by its Cast
  * activity: through the activity of the copy of the spell dnd5e keeps for it, as dnd5e's Cast
@@ -1111,9 +1111,10 @@ async function midiUseNow(command, campaign, actor, use) {
       }
     };
     // Since 0.55.0, the picks put back as Midi confirms an area's targets, the last before it takes
-    // them, the Gamemaster's and the workflow's alike: whatever Midi targeted as it placed its circle,
-    // after the card or by its user's surroundings, and a build that keeps the workflow's. Only this
-    // use's workflow, which Midi puts on the usage; never one stopped.
+    // them, the Gamemaster's and the workflow's alike: whatever Midi targeted as it placed its
+    // template, after the card, by its user's surroundings or as anything targets its template again
+    // before then, and a build that keeps the workflow's. Only this use's workflow, which Midi puts
+    // on the usage; never one stopped.
     const putBack = midiWorkflow => {
       if ( midiWorkflow !== midiCall.workflow ) return;
       setTargets(tokens.map(token => token.id));

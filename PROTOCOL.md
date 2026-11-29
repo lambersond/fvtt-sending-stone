@@ -2808,14 +2808,18 @@ An ask:
   module before 0.54.0 says no `summons`, sends no block, and refuses a `use` of a summon activity
   `"activity"`, spending nothing.
 - Module 0.55.0 names an activity with no name of its own as dnd5e names its kind, never as
-  Midi-QOL's Activity Prefix does (sheets' `activities` and `activityName`, activity favorites,
-  [dice asks](#dice-asks)' `label`, the charge line), a free casting's name dnd5e built from
-  Midi's word with dnd5e's; and in a [chat message](#chat-message) sends no `activity.name` where
-  the item has but one activity, or where the activity is named only by its kind. Under Midi-QOL
-  a spell whose area spreads from its user, a Self radius or squareRadius or Midi's emanation
-  without a template, is used at the targets picked, at any level it's cast. No field, refusal or
-  feature is added: an older app reads them as before, and a module before 0.55.0 sends
-  Midi-QOL's names, and leaves Midi to target such an area itself, as it did.
+  Midi-QOL's Activity Prefix does: the [character sheet](#character-sheet)'s `activities` and
+  `activityName`, an activity [favorite](#favorites)'s `name`, a [dice ask](#dice-asks)'s
+  `label` and [the charge line](#concentration-charges-and-heroic-inspiration), a free casting's
+  name dnd5e built from Midi's word given dnd5e's; and in a [chat message](#chat-message) it sends
+  no `activity.name` where the item has but one activity, or where the activity is named only by
+  its kind. No field, refusal or feature is added: an older app reads these names as before, and a
+  module before 0.55.0 sends Midi-QOL's.
+- Module 0.55.0 uses a spell whose area spreads from its user under Midi-QOL, a Self `radius` or
+  `squareRadius` or Midi's emanation without a template, at the targets picked, at any level it's
+  cast ([Spells and features](#spells-and-features)), putting the picks back as Midi confirms its
+  targets. No field, refusal or feature is added: an older app sends the picks as before, and a
+  module before 0.55.0 leaves Midi to target such an area itself.
 
 ## Changes from protocol 1
 
@@ -3350,9 +3354,9 @@ it spends, and its damage or healing, if any, is rolled once the player rolls it
 A use has no dice. The module uses the activity as an attack's, without placing a template: an
 area's targets are those the player picked. Since module 0.55.0 this holds under Midi-QOL for a
 spell whose area spreads from its user, an emanation from Self or Midi's emanation without a
-template, at any level it's cast. Midi still draws its circle, but the use is made at those
-picked, its user only where the player picked Self (`self`). An area attack Midi would target
-itself is still refused (`"area"`). Then:
+template, at any level it's cast: the use is made at those picked, its user only where the player
+picked Self (`self`), though Midi still places its template around its user for a Self `radius`
+or `squareRadius`. An area attack Midi would target itself is still refused (`"area"`). Then:
 
 - **dnd5e's cards.** The use's card is posted as the character's player, naming the targets, its
   user among them where the player chose `self`, or its user for one used on its user alone. The
