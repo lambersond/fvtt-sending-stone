@@ -34,7 +34,9 @@ const realSetTimeout = globalThis.setTimeout
 globalThis.setTimeout = (fn, ms = 0, ...args) => realSetTimeout(fn, ms >= 1000 ? ms / 100 : ms, ...args)
 globalThis.document = { hidden: false }
 
-const { messages } = await import('./dice-core.mjs')
+const { messages, associateItems } = await import('./dice-core.mjs')
+// Since module 0.55.0: a message's item found as dnd5e finds it, whose name the module sends.
+associateItems()
 const { default: BasicDie } = await import(`${DND5E}/basic-die.mjs`)
 const { default: BasicRoll } = await import(`${DND5E}/basic-roll.mjs`)
 const { default: D20Die } = await import(`${DND5E}/d20-die.mjs`)
@@ -401,38 +403,45 @@ if (!MIDI) {
   ok("Midi's card sent again with no workflow, its rolls rebuilt from what Foundry stored, says the same of every roll")
 }
 
-// ---- Since module 0.55.0: the activity a card with no rolls is labelled by ----
-{
+// ---- Since module 0.55.0: the activity a card with no rolls is labeled by ----
+// Each case twice: with the card's item found as dnd5e finds it (getAssociatedItem), and with only
+// its activity found, as for a card whose item dnd5e can't find, the activity's own item read.
+for (const found of [true, false]) {
+  associateItems(found)
+  const how = found ? 'its item found' : 'its activity alone found'
   const cardName = async (item, activity) => {
     const made = await use(item, activity, { targets: [], ...((item === 'bless14') && { slot: 'spell1' }) })
     assert.equal(made.status, 'done', JSON.stringify(made))
     await settle()
     const sent = told(useCard(made.id).id)
     assert.equal(sent?.dnd5e?.activity?.id, activity, `${item}'s card names its activity`)
+    // dnd5e's item found names it; with only the activity found, none, as before 0.55.0.
+    assert.equal(sent.dnd5e.item?.name, found ? thorin.items.get(item).name : null, `${item}'s card, ${how}: its item's name`)
     return sent.dnd5e.activity.name
   }
   // dnd5e's 2014 Bless: one activity, stored "Cast", and no name at all, whatever it stores.
   assert.equal(thorin.items.get('bless14').system.activities.get('bless-cast').name, 'Cast')
-  assert.equal(await cardName('bless14', 'bless-cast'), null, "the 2014 Bless's one activity, stored Cast")
+  assert.equal(await cardName('bless14', 'bless-cast'), null, `the 2014 Bless's one activity, stored Cast, ${how}`)
   // Hex, two activities: the named one keeps its name, the unnamed one has none, Midi's or dnd5e's.
   assert.equal(thorin.items.get('hex').system.activities.get('hex-curse').name, 'Use')
-  assert.equal(await cardName('hex', 'hex-bonus'), 'Bonus Hex Damage', 'a named one of two')
-  assert.equal(await cardName('hex', 'hex-curse'), null, 'an unnamed one of two')
+  assert.equal(await cardName('hex', 'hex-bonus'), 'Bonus Hex Damage', `a named one of two, ${how}`)
+  assert.equal(await cardName('hex', 'hex-curse'), null, `an unnamed one of two, ${how}`)
   if (MIDI) {
     // With Midi's Activity Prefix on, Hex built again: its unnamed activity titled "Midi Use".
     midi.settings.activityNamePrefix = true
     thorin.items.get('hex').updateSource({})
     try {
       assert.equal(thorin.items.get('hex').system.activities.get('hex-curse').name, 'Midi Use')
-      assert.equal(await cardName('hex', 'hex-curse'), null, "Midi's Midi Use, an unnamed one of two")
-      assert.equal(await cardName('hex', 'hex-bonus'), 'Bonus Hex Damage', 'a named one of two, under the prefix')
+      assert.equal(await cardName('hex', 'hex-curse'), null, `Midi's Midi Use, an unnamed one of two, ${how}`)
+      assert.equal(await cardName('hex', 'hex-bonus'), 'Bonus Hex Damage', `a named one of two, under the prefix, ${how}`)
     } finally {
       midi.settings.activityNamePrefix = false
       thorin.items.get('hex').updateSource({})
     }
   }
-  ok(`since 0.55.0 a card with no rolls names no activity where its item has one, whatever it stores, as the 2014 Bless's Cast; of an item with two, a named one by its name, Bonus Hex Damage, and an unnamed one by none${MIDI ? ", Midi's Midi Use among them" : ''}`)
 }
+associateItems()
+ok(`since 0.55.0 a card with no rolls names no activity where its item has one, whatever it stores, as the 2014 Bless's Cast; of an item with two, a named one by its name, Bonus Hex Damage, and an unnamed one by none${MIDI ? ", Midi's Midi Use among them" : ''}; its item found as dnd5e finds it, and named, or only its activity`)
 
 console.log(`${MIDI ? 'midi' : 'dnd5e'}: done`)
 process.exit(0)

@@ -752,6 +752,40 @@ const messageMethods = {
 }
 
 /**
+ * Since module 0.55.0, as dnd5e's getAssociatedItem (5.3.3 chat-message.mjs:987-994, 6.0.5
+ * :719-728): the item a message is of, by the uuid it records, dnd5e 6's `system.item` before its
+ * flags; here, as `getAssociatedActivity` finds one, a token's by `fromUuidSync` and any other as
+ * the associated actor's item of the id recorded; else one made of the item's data it or its
+ * originating message stored (`flags.dnd5e.item.data`), its actor the parent, where the world has
+ * an `Item.implementation`. Put on every message by `associateItems`, not by default: the harnesses
+ * and suites written before it read the module's messages with no item found, its name sent as null.
+ * @this {ChatMessage}
+ * @returns {Item|undefined}
+ */
+function associatedItem() {
+  const { id, uuid } = this.system?.item ?? this.flags?.dnd5e?.item ?? {}
+  const byUuid = ((typeof uuid === 'string') && uuid.startsWith('Scene.')) ? globalThis.fromUuidSync?.(uuid, { strict: false }) : null
+  if (byUuid) return byUuid
+  const actor = this.getAssociatedActor()
+  if (!actor) return undefined
+  const own = (id !== undefined) ? actor.items?.get(id) : undefined
+  if (own) return own
+  const stored = this.getFlag('dnd5e', 'item.data') ?? messages.get(this.flags?.dnd5e?.originatingMessage)?.getFlag('dnd5e', 'item.data')
+  const Item = globalThis.Item?.implementation
+  return (stored && Item) ? new Item(stored, { parent: actor }) : undefined
+}
+
+/**
+ * Since module 0.55.0: dnd5e's getAssociatedItem on every message from now on (`associatedItem`),
+ * or, given false, taken off again. Called by a harness or suite before the module is imported.
+ * @param {boolean} [on=true]
+ */
+export function associateItems(on = true) {
+  if (on) messageMethods.getAssociatedItem = associatedItem
+  else delete messageMethods.getAssociatedItem
+}
+
+/**
  * The actor of the token a speaker names on its scene, as Foundry's speakerActor and dnd5e's
  * getAssociatedActor find it, where the world has scenes (token-core.mjs's); null otherwise.
  * @param {object} [speaker]
