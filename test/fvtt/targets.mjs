@@ -85,6 +85,7 @@ const { AttackActivity, SaveActivity, DamageActivity, HealActivity, equip, scree
 const { midi, placeables, installMidi } = await import('./midi-fake.mjs')
 globalThis.dnd5e = {
   settings: { rulesVersion: 'modern' },
+  dice: { DamageRoll },
   documents: { activity: { AttackActivity, SaveActivity, DamageActivity, HealActivity } },
   registry: {
     messages: {
@@ -267,6 +268,7 @@ await Hooks.callAll('ready')
 const { diceStatus } = await import(`${MODULE}/scripts/dice-plan.mjs`)
 await until(() => app.polls.length > 0, 'the first fetch')
 assert.equal(diceStatus.ready, true, `self-test: ${diceStatus.error}`)
+assert.equal(diceStatus.modifiers, true, `modifiers self-test: ${diceStatus.modifiersError}`)
 await until(() => app.events.some(e => (e.type === 'character.updated') && (e.data.character.id === 'lyra')), 'the sheet after the hello')
 
 // ---- Item 114: as many as a spell takes at the slot it's cast with ----
