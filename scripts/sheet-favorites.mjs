@@ -1,4 +1,4 @@
-import { describeActivity, shownActivity } from "./sheet-rolls.mjs";
+import { activityName, describeActivity, shownActivity } from "./sheet-rolls.mjs";
 import { describeTool } from "./sheet-details.mjs";
 import { castFrom, hiddenCopy } from "./sheet-spells.mjs";
 import { effectIdOf, hiddenFromPlayer } from "./sheet-effects.mjs";
@@ -121,7 +121,9 @@ function activityFavorite(actor, { item, activity }, texts) {
     itemId: item.id,
     itemType: item.type,
     itemName: item.name,
-    name: activity.name || item.name,
+    // Since 0.55.0 dnd5e's name for its kind where it has none of its own, never Midi-QOL's; the
+    // item's where it has no name at all.
+    name: (activity.name && activityName(activity)) || item.name,
     img: activity.img || item.img || null,
     ...describeActivity(item, activity, texts)
   };

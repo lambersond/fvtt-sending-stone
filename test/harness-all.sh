@@ -131,4 +131,8 @@ for v in X=1 "X=1 DND5E6=1"; do run health $v; done
 # dialog when its Summon button is clicked (dnd5e 5.3.3 and 6.0.5 stand-ins, with and without
 # Midi-QOL's).
 for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "MIDI=1 DND5E6=1"; do run summons $v; done
+# Module 0.55.0: dnd5e's own Bless, its count on the spell, takes one more a level, said to the app and
+# taken at a higher slot; and a spell's area used at those picked, through dnd5e alone and Midi-QOL's
+# stand-ins, taught Midi's area around its user (dnd5e 5.3.3 and 6.0.5).
+for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "MIDI=1 DND5E6=1"; do run targets $v; done
 exit $fail

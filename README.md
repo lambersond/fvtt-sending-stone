@@ -358,19 +358,29 @@ an attack hit only where the game shows players.
   viewing their target. With **Allow targets off your screen** on, it's made anyway: the card
   names every target, Midi does what it does for those your screen shows, and you apply the rest
   from the card.
-- **Areas are picked, not placed.** No template is placed for an area spell or attack, such as a
-  breath weapon's cone: its targets are the combatants the player ticked in the app. An area
-  attack is one roll, and the app shows whether it hit each target, where the game shows players.
+- **Areas are picked, not placed.** The module places no template, and an area's targets are the
+  combatants the player ticked. Since 0.55.0, under Midi-QOL, a spell whose area spreads from the
+  caster is used only at those ticked too, though Midi still draws its circle around the caster
+  where it places one. An area attack is one roll, and the app shows whether it hit each target,
+  where the game shows players.
 - **Spell slots.** A spell is cast with the slot the player chose, from those dnd5e's usage dialog
   offers, or else with its own level's, or the first one left at a higher level, as the dialog
-  picks it. Upcast spells scale their damage and number of targets as in Foundry. A spell cast
-  from an item is cast at a level, not with a slot, as below.
+  picks it. Upcast spells scale their damage as in Foundry, and their number of targets where
+  that number is written as a formula, as dnd5e's own Bless is; a spell whose count is a plain
+  number takes that many at every level. A spell cast from an item is cast at a level, not with a
+  slot, as below.
 - **Items with several activities.** Each of an item's activities can be used, as Foundry's
   activity dialog offers them: Hex's curse and its Bonus Hex Damage, Channel Divinity's choices, an
   unarmed strike's grapple. The app shows an item as its first activity, which for a spell is how
   it's cast, with the rest beneath it. An activity used after a spell is cast without spending a
   slot, such as Spirit Guardians' save each turn, is used at the level the player picks, slots left
   or not, as dnd5e uses it.
+- **Midi-QOL's names, since 0.55.0.** Midi-QOL's own names for an activity's kind, such as
+  "Midi Attack", aren't sent where an activity has no name of its own: players see dnd5e's, and a
+  free casting that dnd5e named from Midi's word reads as dnd5e names it without Midi, as a
+  2024 Bless a feat casts for free reads "Use (free casting)". Any other name stored on the item
+  shows as written, but in chat an item with one activity is named alone: dnd5e's 2014 Bless, whose
+  one activity is stored "Cast", reads "Spell · Bless".
 - **Spells cast from items.** A staff's, a wand's or a scroll's spells, cast with its Cast
   activities, are cast from the item, spending its charges, or using up the scroll, rather than a
   spell slot, as Foundry casts them. The app lists the item under each kind of action it has: a
@@ -494,9 +504,10 @@ an attack hit only where the game shows players.
 - **Heroic Inspiration.** With the same switch, a player can use or gain Heroic Inspiration, as
   dnd5e's sheet header toggles it.
 - **Spell slots.** Since 0.42.1, with the same switch, a player can spend one of their character's
-  spell slots, or restore one, from the dots on the app's Spells tab or a spell-slots favorite, one
-  at a time, asked first, as dnd5e's sheet's pips do; Pact Magic too. One the count of which changed
-  in Foundry meanwhile is refused, and none while the character is in Wild Shape.
+  spell slots, or restore one, from the dots on the app's Spells tab, in Spell slots at the top of
+  its Actions tab, or on a spell-slots favorite, one at a time, asked first, as dnd5e's sheet's pips
+  do; Pact Magic too. One the count of which changed in Foundry meanwhile is refused, and none while
+  the character is in Wild Shape.
 - **A line in chat.** dnd5e posts nothing for what's changed on its sheet, so each spend, and each
   use or gain of Heroic Inspiration, posts a line as the character, such as "Spends 2 · Sorcery
   Points", "Gains Heroic Inspiration" or "Spends a spell slot · 1st Level", never how many are left.

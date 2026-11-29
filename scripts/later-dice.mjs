@@ -7,6 +7,7 @@ import { activityNamed, failedResult } from "./command-rolls.mjs";
 import { commandActor } from "./creatures.mjs";
 import { costTargetClass, isOwnRoll, planAlive, registerDiceAsks, registerLaterDice, withPlan, wrap } from "./dice-plan.mjs";
 import { isOpen } from "./midi-prompts.mjs";
+import { activityName } from "./sheet-rolls.mjs";
 import { send } from "./transport.mjs";
 
 /**
@@ -696,14 +697,16 @@ function purposeOf(rolls, process) {
 
 /**
  * What an ask says rolls: the item's name, and its activity's after a colon where that's another;
- * the run's item's where there's none.
+ * the run's item's where there's none. Since 0.55.0 the activity named as dnd5e names its kind
+ * where it has no name of its own, "Dagger: Attack", never Midi-QOL's "Midi Attack"
+ * (`activityName`).
  * @param {object} [activity]
  * @param {Run} run
  * @returns {string}
  */
 function labelOf(activity, run) {
   const item = (typeof activity?.item?.name === "string") ? activity.item.name : run.itemName;
-  const own = (typeof activity?.name === "string") ? activity.name.trim() : "";
+  const own = (typeof activity?.name === "string") ? activityName(activity).trim() : "";
   const label = (item && own && (own !== item)) ? `${item}: ${own}` : (item || own || "");
   return label.slice(0, LONGEST.label);
 }

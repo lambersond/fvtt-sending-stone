@@ -8,6 +8,7 @@ import {
   midiTotalShown, outcomeOf as attackOutcome, readSetting, resultRules, resultsTold
 } from "./results.mjs";
 import { traitLabel } from "./sheet-details.mjs";
+import { ownActivityName } from "./sheet-rolls.mjs";
 import { localize } from "./sheet-values.mjs";
 
 /**
@@ -936,12 +937,25 @@ function dnd5eData(message, campaign, rules) {
       id: src.activity?.id ?? activity?.id ?? null,
       uuid: src.activity?.uuid ?? activity?.uuid ?? null,
       type: src.activity?.type ?? activity?.type ?? null,
-      name: activity?.name ?? null
+      // Since 0.55.0 none where the item has but one activity, whatever it stores, so that the app
+      // labels its card by its item alone, as dnd5e's 2014 Bless, whose one is stored "Cast"; and
+      // none where the activity is named only by its kind, Midi-QOL's "Midi Use" among them.
+      name: isSingleActivity(item ?? activity?.item) ? null : ownActivityName(activity)
     } : null,
     targets,
     originatingMessage: src.originatingMessage ?? null,
     ...(result && { [result.field]: result.value })
   };
+}
+
+/**
+ * Whether an item has but one activity, since 0.55.0: its card is then labeled by its item alone,
+ * the activity's name adding nothing a player could need.
+ * @param {Item} [item]
+ * @returns {boolean}
+ */
+function isSingleActivity(item) {
+  return item?.system?.activities?.size === 1;
 }
 
 /* -------------------------------------------- */

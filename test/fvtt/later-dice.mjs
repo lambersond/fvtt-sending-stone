@@ -767,6 +767,33 @@ used = await using
 assert.deepEqual([answer.status, used.status, usesOf('staff'), asked().length - count, checks()], ['done', 'done', 2, 1, []])
 ok("a spell cast from an item, its Cast activity's 1d4 cost: asked once, as the spell's use spends it, typed 2, 2 of the staff's charges spent; while it waits, the Gamemaster's code's d20 attack roll of that very activity, no click, never asked, their manual dice at once")
 
+if (MIDI) {
+  // Since module 0.55.0: a dagger whose attack spends 1d4 of its charges, added under Midi's Activity
+  // Prefix, on while it's used, as Midi's titles are fixed with its classes, its unnamed attack
+  // titled "Midi Attack": the ask and the Gamemaster's window name it as dnd5e names its kind.
+  const { Item5e } = await import('./activity5e.mjs')
+  midi.settings.activityNamePrefix = true
+  try {
+    thorin.items.set('midi-dagger', new Item5e(thorin, {
+      id: 'midi-dagger', name: 'Dagger', type: 'weapon', system: { properties: [], quantity: 1, attackType: 'melee', uses: { max: 10, spent: 0 } },
+      activities: [{ id: 'md-stab', attack: { ability: 'dex' }, damage: [{ number: 1, denomination: 4, types: ['piercing'] }], consumption: [{ type: 'itemUses', value: '1d4' }] }],
+    }))
+    assert.equal(thorin.items.get('midi-dagger').system.activities.get('md-stab').name, 'Midi Attack')
+    count = asked().length
+    using = attack('midi-dagger', 'md-stab', 14)
+    ask = await nextAsk(count)
+    assert.deepEqual([ask.purpose, ask.label, ask.rolls[0].formula], ['cost', 'Dagger: Attack', '0 + 1d4'])
+    assert.match(dialogs.at(-1).options.content, /SENDINGSTONE\.DiceAsk\.Waiting \{"name":"Thorin","label":"Dagger: Attack","dice":"1d4"\}/)
+    answer = await make(answerOf(ask, [{ roll: 0, term: 0, results: [2] }]))
+    used = await using
+    assert.deepEqual([answer.status, used.status, usesOf('midi-dagger')], ['done', 'done', 2], JSON.stringify(used))
+  } finally {
+    midi.settings.activityNamePrefix = false
+    thorin.items.delete('midi-dagger')
+  }
+  ok("since 0.55.0 an attack Midi's Activity Prefix titles Midi Attack is asked for as dnd5e names its kind: the ask's label and the Gamemaster's window read Dagger: Attack")
+}
+
 // Damage on its own, spending what its use would: the module works out what it spends twice, before
 // and as it's spent, each thrown away, Foundry's computer dice; the cost dnd5e spends asked once.
 count = asked().length

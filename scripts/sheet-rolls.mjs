@@ -543,13 +543,61 @@ function activityEntry(item, activity, texts) {
 }
 
 /**
- * An activity's name, such as "Bonus Hex Damage", or else its kind's, such as "Attack". A Cast
- * activity is named for its spell.
+ * An activity's name, such as "Bonus Hex Damage", or else its kind's as dnd5e names it, such as
+ * "Attack": since 0.55.0 dnd5e's own word even where Midi-QOL's Activity Prefix titles the kind
+ * "Midi Attack", by the title Midi keeps beside its own (`metadata.dnd5eTitle`). A Cast activity
+ * is named for its spell.
  * @param {Activity} activity
  * @returns {string}
  */
 export function activityName(activity) {
-  return activity.name || localize(activity.metadata?.title) || activity.type;
+  return ownActivityName(activity) || localize(activity.metadata?.dnd5eTitle ?? activity.metadata?.title)
+    || activity.type;
+}
+
+/**
+ * An activity's name of its own, since 0.55.0: null where there's no activity, or where it's named
+ * only by its kind, as dnd5e names one it stores no name for (base-activity.mjs), by its kind's
+ * title, Midi-QOL's or dnd5e's. A name stored on the item is its own, whatever it says, one typed
+ * by hand as "Midi Use" and dnd5e's 2014 "Cast" among them; but a free casting's that dnd5e built
+ * from Midi's title is given dnd5e's in its place, as `freeCastingName` has it. An unnamed Cast,
+ * named for its spell, keeps that name.
+ * @param {Activity} [activity]
+ * @returns {string|null}
+ */
+export function ownActivityName(activity) {
+  if ( !activity ) return null;
+  const stored = activity._source?.name;
+  if ( (typeof stored === "string") && stored.trim() ) return freeCastingName(activity) ?? (activity.name || stored);
+  const titles = [activity.metadata?.title, activity.metadata?.dnd5eTitle].filter(Boolean).map(localize);
+  if ( !activity.name || titles.includes(activity.name) ) return null;
+  return activity.name;
+}
+
+/**
+ * A free casting's stored name as dnd5e would have built it without Midi-QOL's Activity Prefix,
+ * since 0.55.0: dnd5e's spell-config advancement names a forward for each activity that spends a
+ * slot by that activity's name, or its kind's title, and " (free casting)", and a forward of a
+ * forward by that one's name and the same again; so that with Midi's prefix on, the stored name
+ * reads "Midi Use (free casting)". Where the name is the title Midi gives the activity at the end
+ * of its chain (`forwardTarget`) followed by one or more of that suffix, the title is put back as
+ * dnd5e's: "Use (free casting) (free casting)". Null for any other name, any other activity, and
+ * while Midi's title and dnd5e's are one, as without Midi or with its prefix off.
+ * @param {Activity} activity
+ * @returns {string|null}
+ */
+function freeCastingName(activity) {
+  const stored = activity._source?.name;
+  if ( (activity.type !== "forward") || (typeof stored !== "string") ) return null;
+  const root = forwardTarget(activity);
+  const title = localize(root?.metadata?.title);
+  const dnd5eTitle = localize(root?.metadata?.dnd5eTitle);
+  if ( !title || !dnd5eTitle || (title === dnd5eTitle) || !stored.startsWith(title) ) return null;
+  const suffix = ` (${localize("DND5E.ADVANCEMENT.SPELLCONFIG.FreeCasting").toLowerCase()})`;
+  const rest = stored.slice(title.length);
+  const times = rest.length / suffix.length;
+  if ( !rest || !Number.isInteger(times) || (rest !== suffix.repeat(times)) ) return null;
+  return `${dnd5eTitle}${rest}`;
 }
 
 /**

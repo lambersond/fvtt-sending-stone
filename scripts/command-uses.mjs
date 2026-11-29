@@ -32,9 +32,11 @@ import { castCopy, finite } from "./sheet-values.mjs";
  *
  * Where Midi-QOL's activities make every use of an item a workflow, the use goes through that
  * workflow, as if the player had used it in Foundry: Midi checks the hit, has the targets roll their
- * saving throws and, once the damage is rolled, applies it, as the Gamemaster has it set up.
- * Otherwise dnd5e's own cards are posted, for the Gamemaster to apply what they show. What would
- * open a dialog on the Gamemaster's screen is refused beforehand, where it can be known.
+ * saving throws and, once the damage is rolled, applies it, as the Gamemaster has it set up. An
+ * area around its user that Midi would target itself is used at the targets picked, put back as
+ * Midi confirms them, its template still placed where Midi places one. Otherwise dnd5e's own cards
+ * are posted, for the Gamemaster to apply what they show. What would open a dialog on the
+ * Gamemaster's screen is refused beforehand, where it can be known.
  *
  * A spell an item casts, such as a staff's Silvery Barbs, is cast from the item by its Cast
  * activity: through the activity of the copy of the spell dnd5e keeps for it, as dnd5e's Cast
@@ -969,6 +971,21 @@ async function markUnseenEconomy(economy, actor) {
 }
 
 /**
+ * Since 0.55.0, the area around its user that Midi-QOL targets itself as the activity is used:
+ * "template", a Self radius or squareRadius, which Midi places around its user and targets those in
+ * (its activityHasAutoPlaceTemplate); "range", its own emanation with no template, whose user's
+ * surroundings it targets; or null, any other.
+ * @param {Activity} activity
+ * @returns {"template"|"range"|null}
+ */
+function midiAreaAroundUser(activity) {
+  const type = activity.target?.template?.type;
+  if ( type === "emanationNoTemplate" ) return "range";
+  const placed = ["self", undefined].includes(activity.range?.units) && ["radius", "squareRadius"].includes(type);
+  return placed ? "template" : null;
+}
+
+/**
  * Does Midi-QOL pick an area's targets itself, as it uses the activity, in place of the player's:
  * an area around its user, which Midi places and targets those in, unless it's told not to target
  * them, or one with no template, whose user's surroundings it targets.
@@ -977,11 +994,11 @@ async function markUnseenEconomy(economy, actor) {
  * @returns {boolean}
  */
 function midiPicksTargets(activity, settings) {
-  const type = activity.target?.template?.type;
-  if ( type === "emanationNoTemplate" ) return true;
-  const placed = ["self", undefined].includes(activity.range?.units) && ["radius", "squareRadius"].includes(type);
+  const around = midiAreaAroundUser(activity);
+  if ( around === "range" ) return true;
   const action = activity.midiProperties?.autoTargetAction;
-  return placed && (((!action || (action === "default")) ? (settings.autoTarget ?? "none") : action) !== "none");
+  return (around === "template")
+    && (((!action || (action === "default")) ? (settings.autoTarget ?? "none") : action) !== "none");
 }
 
 /**
@@ -1078,18 +1095,41 @@ async function midiUseNow(command, campaign, actor, use) {
 
     let card = null;
     let workflow = null;
+    // Since 0.55.0 an area around its user that Midi targets itself, as it places it or by its
+    // user's surroundings, at its own level or higher, is used at those picked.
+    const around = midiAreaAroundUser(activity);
     // Midi names the workflow's targets on the card, which can't hold one the canvas lacks; the card
-    // names every target, for the Gamemaster to apply what Midi can't.
-    const nameAll = (used, message) => {
+    // names every target, for the Gamemaster to apply what Midi can't. Since 0.55.0 so does the card
+    // of an area Midi targets by its user's surroundings as the card is made; and where dnd5e 6
+    // names the targets on it, there too, in dnd5e 6's shape, as Midi writes them.
+    const ownCard = (used, message) => {
       if ( message?.data?.flags?.[MODULE_ID]?.use !== command.id ) return;
       foundry.utils.setProperty(message.data, "flags.dnd5e.targets", targets);
+      const field = globalThis.dnd5e?.dataModels?.chatMessage?.fields?.TargetsField;
+      if ( (around === "range") && Array.isArray(message.data.system?.targets) && field ) {
+        message.data.system.targets = field.getDescriptors(tokens.map(token => token.document));
+      }
     };
-    if ( offCanvas ) Hooks.on("dnd5e.preCreateUsageMessage", nameAll);
+    // Since 0.55.0, the picks put back as Midi confirms an area's targets, the last before it takes
+    // them, the Gamemaster's and the workflow's alike: whatever Midi targeted as it placed its
+    // template, after the card, by its user's surroundings or as anything targets its template again
+    // before then, and a build that keeps the workflow's. Only this use's workflow, which Midi puts
+    // on the usage; never one stopped.
+    const putBack = midiWorkflow => {
+      if ( midiWorkflow !== midiCall.workflow ) return;
+      setTargets(tokens.map(token => token.id));
+      midiWorkflow.setTargets(new Set(tokens));
+    };
+    if ( offCanvas || (around === "range") ) Hooks.on("dnd5e.preCreateUsageMessage", ownCard);
+    if ( around ) Hooks.on("midi-qol.preAoETargetConfirmation", putBack);
     const state = await withPlan(command, async () => {
       const using = activity.use(midiCall, { configure: false }, {
         rollMode: PUBLIC,
         data: { flags: { [MODULE_ID]: { ...appFlags(command, "use"), ...summonFlag(use) } } }
-      }).finally(() => Hooks.off("dnd5e.preCreateUsageMessage", nameAll));
+      }).finally(() => {
+        Hooks.off("dnd5e.preCreateUsageMessage", ownCard);
+        Hooks.off("midi-qol.preAoETargetConfirmation", putBack);
+      });
       // Since 0.44.0 its rolls are its run's: the dice they throw later are asked of a typing player.
       bindWorkflow(command.id, midiCall.workflow);
       // A use with nothing more of the player's to roll that has its workflow wait on a save asked in
