@@ -530,12 +530,13 @@ activity also lists each in `activities`, its first first, so that each can be r
 | `trigger` | When it's used, as the activity's activation condition says it, such as what a reaction is taken in answer to: `"when you are hit by an attack"`. Left out where it says nothing. Module 0.17.0. |
 | `text` | Under dnd5e 6, which gives an activity a description of its own, that [description](#descriptions)'s hash, enriched with its item's numbers. Left out where it has none, as always under dnd5e 5, where an activity has only a line of chat flavor. Module 0.17.0. |
 
-An activity favorite has the same fields, its `name` since module 0.55.0 dnd5e's name for its kind where it has none of its own, never Midi-QOL's, and of an item not identified yet keeps them all back,
-`duration`, `trigger`, `text` and `spellId` too. `consumesSlot` is `false` for a spell's activity
-used after it's cast without spending a slot, such as Spirit Guardians' save each turn or Hex's
-Bonus Hex Damage: dnd5e still asks the level it's used at, which its damage may scale with, but
-spends nothing, so it's used whether any slot is left or not. Of the copy of a spell an item casts,
-it marks an activity that spends none of the item's uses either, a cantrip's too since module
+An activity favorite has the same fields, its `name` since module 0.55.0 dnd5e's name for its kind
+where it has none of its own, never Midi-QOL's, and of an item not identified yet keeps them all
+back, `duration`, `trigger`, `text` and `spellId` too. `consumesSlot` is `false` for a spell's
+activity used after it's cast without spending a slot, such as Spirit Guardians' save each turn or
+Hex's Bonus Hex Damage: dnd5e still asks the level it's used at, which its damage may scale with,
+but spends nothing, so it's used whether any slot is left or not. Of the copy of a spell an item
+casts, it marks an activity that spends none of the item's uses either, a cantrip's too since module
 0.20.0. A spell with one activity, or an item with none, has no `activities`.
 
 Since module 0.15.0 a Cast activity, by which an item casts a spell, such as a staff's Silvery
@@ -3667,9 +3668,10 @@ character, by their player, as a roll from the app is, with `flags["sending-ston
 command's `id`, marked on its card, and for the Gamemaster's, `by` `"gm"`, marked "GM", sent with
 [`gmRoll`](#chat-message) and listed in their result's `messages`. Its `content` is one paragraph in
 the game's language: `Spends {count} · {name}`, `name` the item's, for an activity's own uses
-`<item>: <activity>`, since module 0.55.0 the activity named as dnd5e names its kind where it has
-no name of its own, never Midi-QOL's, or the resource's label, escaped, never how many are left, which other players
-don't see in Foundry; `Uses Heroic Inspiration`; `Gains Heroic Inspiration`; or since module 0.42.1
+`<item>: <activity>`, since module 0.55.0 the activity named as dnd5e names its kind where it has no
+name of its own, never Midi-QOL's, or the resource's label, escaped, never how many are left, which
+other players don't see in Foundry; `Uses Heroic Inspiration`; `Gains Heroic Inspiration`; or since
+module 0.42.1
 `Spends a spell slot · {name}` or `Regains a spell slot · {name}`, `name` the pool's label as dnd5e
 prepares it, such as `1st Level` or `Pact Magic`, else its level's, else its key, escaped, never the
 count. The result has its
