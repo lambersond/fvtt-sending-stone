@@ -359,10 +359,10 @@ an attack hit only where the game shows players.
   names every target, Midi does what it does for those your screen shows, and you apply the rest
   from the card.
 - **Areas are picked, not placed.** The module places no template, and an area's targets are the
-  combatants the player ticked. Under Midi-QOL, a spell whose area spreads from the caster is used
-  only at those ticked too, though Midi still draws its circle around the caster where it places
-  one. An area attack is one roll, and the app shows whether it hit each target, where the game
-  shows players.
+  combatants the player ticked. Since 0.55.0, under Midi-QOL, a spell whose area spreads from the
+  caster is used only at those ticked too, though Midi still draws its circle around the caster
+  where it places one. An area attack is one roll, and the app shows whether it hit each target,
+  where the game shows players.
 - **Spell slots.** A spell is cast with the slot the player chose, from those dnd5e's usage dialog
   offers, or else with its own level's, or the first one left at a higher level, as the dialog
   picks it. Upcast spells scale their damage as in Foundry, and their number of targets where
@@ -375,11 +375,12 @@ an attack hit only where the game shows players.
   it's cast, with the rest beneath it. An activity used after a spell is cast without spending a
   slot, such as Spirit Guardians' save each turn, is used at the level the player picks, slots left
   or not, as dnd5e uses it.
-- **Midi-QOL's names.** Midi-QOL's own names for an activity's kind, such as "Midi Attack", aren't
-  sent where an activity has no name of its own: players see dnd5e's, and a free casting that dnd5e
-  named from Midi's word reads "Use (free casting)". Any other name stored on the item shows as
-  written, but in chat an item with one activity is named alone: dnd5e's 2014 Bless, whose one
-  activity is stored "Cast", reads "Spell · Bless".
+- **Midi-QOL's names, since 0.55.0.** Midi-QOL's own names for an activity's kind, such as
+  "Midi Attack", aren't sent where an activity has no name of its own: players see dnd5e's, and a
+  free casting that dnd5e named from Midi's word reads as dnd5e names it without Midi, as a
+  2024 Bless a feat casts for free reads "Use (free casting)". Any other name stored on the item
+  shows as written, but in chat an item with one activity is named alone: dnd5e's 2014 Bless, whose
+  one activity is stored "Cast", reads "Spell · Bless".
 - **Spells cast from items.** A staff's, a wand's or a scroll's spells, cast with its Cast
   activities, are cast from the item, spending its charges, or using up the scroll, rather than a
   spell slot, as Foundry casts them. The app lists the item under each kind of action it has: a
