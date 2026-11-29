@@ -940,7 +940,7 @@ function dnd5eData(message, campaign, rules) {
       // Since 0.55.0 none where the item has but one activity, whatever it stores, so that the app
       // labels its card by its item alone, as dnd5e's 2014 Bless, whose one is stored "Cast"; and
       // none where the activity is named only by its kind, Midi-QOL's "Midi Use" among them.
-      name: onlyActivity(item ?? activity?.item) ? null : ownActivityName(activity)
+      name: isSingleActivity(item ?? activity?.item) ? null : ownActivityName(activity)
     } : null,
     targets,
     originatingMessage: src.originatingMessage ?? null,
@@ -949,12 +949,12 @@ function dnd5eData(message, campaign, rules) {
 }
 
 /**
- * Has an item but one activity, since 0.55.0: its card is then labelled by its item alone, the
- * activity's name adding nothing a player could need.
+ * Whether an item has but one activity, since 0.55.0: its card is then labeled by its item alone,
+ * the activity's name adding nothing a player could need.
  * @param {Item} [item]
  * @returns {boolean}
  */
-function onlyActivity(item) {
+function isSingleActivity(item) {
   return item?.system?.activities?.size === 1;
 }
 
