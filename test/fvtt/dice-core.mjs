@@ -757,8 +757,10 @@ const messageMethods = {
  * flags; here, as `getAssociatedActivity` finds one, a token's by `fromUuidSync` and any other as
  * the associated actor's item of the id recorded; else one made of the item's data it or its
  * originating message stored (`flags.dnd5e.item.data`), its actor the parent, where the world has
- * an `Item.implementation`. Put on every message by `associateItems`, not by default: the harnesses
- * and suites written before it read the module's messages with no item found, its name sent as null.
+ * an `Item.implementation`. Put on every message by `associateItems`, not by default: the module's
+ * harnesses but `chat-rolls.mjs` read its messages with no item found, its name sent as null; the
+ * app's e2e world (`world-030.mjs`'s `foundryWorld()`) finds one by its own patch, by the item's id
+ * on the actor.
  * @this {ChatMessage}
  * @returns {Item|undefined}
  */
