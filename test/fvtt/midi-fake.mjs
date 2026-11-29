@@ -40,7 +40,9 @@
 // the 5 build's `postTemplateConfirmTargets` does (activityHelpers.ts:333-354): midi-dnd6's helpers
 // aren't on disk to read; `midi.keepsTargets` stands for a build that keeps the targets the workflow
 // holds there, a supposed build, not one read. Midi's refreshMeasuredTemplate hook (Hooks.ts:88-117)
-// isn't modelled. It can't stand for Midi itself.
+// isn't modelled as it fires; `midi.retargetsTemplate` stands for its retargeting, or a TemplatePlaced
+// macro's, between Start and the targets' confirmation, a supposed path. It can't stand for Midi
+// itself.
 // Install it before the module is imported.
 
 import {
@@ -203,6 +205,15 @@ export const midi = {
    */
   keepsTargets: false,
   /**
+   * Since module 0.55.0: everyone in a template Midi placed around its user targeted again on the
+   * Gamemaster's canvas as its workflow reaches TemplatePlaced, after Start and before Midi
+   * confirms the targets, as Midi's template refresh or a TemplatePlaced macro might. Supposed, not
+   * traced; off.
+   */
+  retargetsTemplate: false,
+  /** Since module 0.55.0: how many times `midi.retargetsTemplate` targeted a template again. */
+  templateRetargets: 0,
+  /**
    * Since module 0.55.0: called with the workflow, and awaited, once, as its saving throws are asked
    * (Workflow.ts:2373-2420), where Midi may wait on its players' saves: what a harness does then is
    * done while the use is still under way. None by default; cleared as it's called.
@@ -303,6 +314,23 @@ const tokensInArea = () => [...placeables.values()].filter(token => !midi.inArea
 
 /** Since module 0.55.0: does an activity's target carry Midi's "-self", which leaves its user out? */
 const leavesSelf = activity => String(activity?.target?.affects?.special ?? '').split(';').map(s => s.trim()).includes('-self')
+
+/**
+ * Since module 0.55.0, utils.ts:9248-9261 (getAoETargetType) and activityHelpers.ts:529-560: the
+ * tokens in the template around an activity's user Midi would target, its user left out by "-self",
+ * of the activity's kind of target or Midi's own for it (`midiProperties.autoTargetType`).
+ * @param {Activity} activity
+ * @returns {object[]}
+ */
+function templateTokens(activity) {
+  const self = userToken(activity)
+  const own = self?.document?.disposition
+  const type = activity.midiProperties?.autoTargetType
+  const kind = (type && (type !== 'any')) ? type : (({ ally: 'ally', enemy: 'enemy' })[activity.target?.affects?.type] ?? 'any')
+  return tokensInArea().filter(token => !(leavesSelf(activity) && (token === self))
+    && ((kind !== 'ally') || (token.document?.disposition === own))
+    && ((kind !== 'enemy') || (token.document?.disposition === -own)))
+}
 
 /** Since module 0.55.0: the workflow each activity instance was filed under, as Midi's `useWorkflows`. */
 const filed = new WeakMap()
@@ -449,13 +477,7 @@ class Workflow {
    */
   selectAllTemplateTargets(activity = this.activity) {
     if (autoTargetOf(activity) === 'none') return
-    const self = userToken(activity)
-    const own = self?.document?.disposition
-    const type = activity.midiProperties?.autoTargetType
-    const kind = (type && (type !== 'any')) ? type : (({ ally: 'ally', enemy: 'enemy' })[activity.target?.affects?.type] ?? 'any')
-    let tokens = tokensInArea().filter(token => !(leavesSelf(activity) && (token === self))
-      && ((kind !== 'ally') || (token.document?.disposition === own))
-      && ((kind !== 'enemy') || (token.document?.disposition === -own)))
+    let tokens = templateTokens(activity)
     const most = Number(activity.target?.affects?.count) || 0
     if (most > 0) tokens = tokens.slice(0, most)
     setTargets(tokens.map(token => token.id))
@@ -654,10 +676,20 @@ class Workflow {
     return this.WorkflowState_Suspend
   }
 
-  /** Since module 0.55.0, Workflow.ts:2038-2056: none hit yet. */
+  /**
+   * Since module 0.55.0, Workflow.ts:2038-2056: none hit yet. Where `midi.retargetsTemplate` says so,
+   * the Gamemaster's targets are everyone in the template placed again here, by Midi's own Auto
+   * Target, as its refreshMeasuredTemplate hook does on the client that placed it (Hooks.ts:88-117,
+   * the template's activity unset once placed) were it to fire now, or as a TemplatePlaced on-use
+   * macro might: a supposed path, not one traced.
+   */
   WorkflowState_TemplatePlaced() {
     this.hitTargets = new Set()
     this.hitTargetsEC = new Set()
+    if (midi.retargetsTemplate && this.templateUuids.length && (midi.settings.autoTarget !== 'none')) {
+      setTargets(templateTokens(this.activity).map(token => token.id))
+      midi.templateRetargets++
+    }
     return this.WorkflowState_AoETargetConfirmation
   }
 

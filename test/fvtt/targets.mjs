@@ -16,10 +16,11 @@
 //
 // Item 115, MIDI=1: a spell around its user, a Self radius or squareRadius that Midi places, or its
 // emanation with no template, used at the creatures the player picked, and the caster only if Self
-// was ticked, whatever Midi would target itself, at its own level and higher; a use of the
-// Gamemaster's own while the player's waits on its saves, its targets its own. And what was right
-// before: a ranged sphere and a Self cone keep the picks. X=1: the same Self radius and a sphere
-// through dnd5e alone, the card naming the picks.
+// was ticked, whatever Midi would target itself, at its own level and higher, and where Midi
+// targets its template again before it confirms its targets (`midi.retargetsTemplate`, a supposed
+// path); a use of the Gamemaster's own while the player's waits on its saves, its targets its own.
+// And what was right before: a ranged sphere and a Self cone keep the picks. X=1: the same Self
+// radius and a sphere through dnd5e alone, the card naming the picks.
 import assert from 'node:assert/strict'
 import { settings, user, actors, combat, combatant } from './stub.mjs'
 import { DND5E5, DND5E6 as DND5E6_ROOT } from './paths.mjs'
@@ -73,7 +74,7 @@ settings.set('messageMode', 'public')
 settings.set('criticalDamageModifiers', false)
 settings.set('criticalDamageMaxDice', false)
 settings.set('attackRollVisibility', 'hideAC')
-// Core's Localization#format and dnd5e 6's _loc, which its rolls' messages are labelled by.
+// Core's Localization#format and dnd5e 6's _loc, which its rolls' messages are labeled by.
 game.i18n.format = function (key, data = {}) {
   return this.localize(key).replace(/\{(\w+)\}/g, (match, name) => ((name in data) ? String(data[name]) : match))
 }
@@ -296,6 +297,8 @@ const fresh = (autoTarget = 'wallsBlock') => {
   midi.inArea = IN_AREA
   midi.templates.length = 0
   midi.keepsTargets = false
+  midi.retargetsTemplate = false
+  midi.templateRetargets = 0
   midi.rolledSaves.length = 0
   midi.applied.length = 0
   midi.saves.clear()
@@ -306,6 +309,10 @@ const passed = new Map()
 for (const state of ['AwaitTemplate', 'TemplatePlaced', 'AoETargetConfirmation']) {
   Hooks.on(`midi-qol.pre${state}`, workflow => { passed.set(workflow, [...(passed.get(workflow) ?? []), state]) })
 }
+// The Gamemaster's targets as Midi is about to confirm a workflow's, before the module's own hook,
+// which is registered later, as each use is made.
+const atConfirm = new Map()
+Hooks.on('midi-qol.preAoETargetConfirmation', workflow => { atConfirm.set(workflow, gmTargets()) })
 
 if (MIDI) {
   // 1, 2, 4: a Self radius, and a squareRadius, save with damage, at its own level; the caster
@@ -406,6 +413,19 @@ if (MIDI) {
   assert.deepEqual(savesAt(14), ['tok-hobgoblin'], 'a build that keeps the workflow\'s targets (case 12)')
   midi.keepsTargets = false
   ok('the same where Midi keeps the workflow\'s targets as it confirms them, as a build may')
+
+  // 13: everyone in Midi's template targeted again after Start, before Midi confirms its targets, as
+  // a refresh of the template or a TemplatePlaced macro might: the picks, put back as Midi is about
+  // to take them, still hold.
+  fresh()
+  midi.retargetsTemplate = true
+  const again = await use('dread', 'dread-ring', { targets: [target('cb-gob')] })
+  assert.equal(again.status, 'done', JSON.stringify(again))
+  assert.deepEqual([midi.templateRetargets, atConfirm.get(workflowOf(again.id))], [1, [...IN_AREA].sort()], 'Midi targeted its template again before confirming (case 13)')
+  assert.deepEqual([idsOf(workflowOf(again.id).targets), savesAt(14)], [['tok-goblin'], ['tok-goblin']], 'a template targeted again before its targets are confirmed (case 13)')
+  assert.deepEqual(gmTargets(), ['tok-vex'], 'the Gamemaster\'s targets as they were (case 13)')
+  midi.retargetsTemplate = false
+  ok('the same where everyone in Midi\'s template is targeted again between Start and its targets\' confirmation')
 }
 
 // 11: what was right before, through Midi and through dnd5e alone.
