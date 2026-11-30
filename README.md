@@ -367,8 +367,12 @@ an attack hit only where the game shows players.
   offers, or else with its own level's, or the first one left at a higher level, as the dialog
   picks it. Upcast spells scale their damage as in Foundry, and their number of targets where
   that number is written as a formula, as dnd5e's own Bless is; a spell whose count is a plain
-  number takes that many at every level. A spell cast from an item is cast at a level, not with a
-  slot, as below.
+  number takes that many at every level. Since 0.56.0, an app that says so may send more targets
+  than a use's count, as Foundry takes any number; under Midi-QOL a spell's count written as a
+  formula (a feature's or an item's only where its activity overrides its item's target, as Midi
+  reads it), or any count while Midi's Requires Targets is on, takes no more, as Midi refuses them,
+  and the sheet tells that app which counts Midi holds beforehand. A spell cast from an item is
+  cast at a level, not with a slot, as below.
 - **Items with several activities.** Each of an item's activities can be used, as Foundry's
   activity dialog offers them: Hex's curse and its Bonus Hex Damage, Channel Divinity's choices, an
   unarmed strike's grapple. The app shows an item as its first activity, which for a spell is how
@@ -1378,6 +1382,7 @@ between releases; check the published manifest, not this file, to see what actua
 | `scripts/sheet-texts.mjs` | Sheets' descriptions: enriched, their links marked, hashed, and sent only when a campaign lacks them; a group's without secrets and without links to act on, under hashes of their own |
 | `scripts/sheet-links.mjs` | The links in a description the app can act on, marked as its own spans, and one read back from a description by its number |
 | `scripts/check-abilities.mjs` | Which abilities a check sent to a campaign's app may be made with, from 0.52.0: dnd5e's six to an app before 0.52.0, and any the game has, by a key the app takes, to one that reads them. It imports nothing: every script that sends a check, from the sheets up, asks it |
+| `scripts/target-counts.mjs` | How many targets a use is made at past its count, from 0.56.0: which campaigns' apps send more and read which counts the game holds, and where Midi-QOL holds a use to its count, a formula as Midi reads one or any count while its Requires Targets is "always". It imports only midi-economy.mjs: the sheets mark those uses, and the uses refuse past them |
 | `scripts/sheet-values.mjs` | Helpers for describing a sheet as plain JSON; which counter a count is, and whether its player may spend it; whether a spell is the copy an item casts, and whether an item is a leveled spell; the kinds of item the inventory lists, and its sections |
 | `scripts/groups.mjs` | A campaign's groups (party sheets): the world's Group actors to pick from, the primary party first, and which of the campaign's characters see each, by their players' ownership |
 | `scripts/sheet-group.mjs` | A group's sheet: its members' names and portraits, its description, and its inventory without what items roll or are used through |
@@ -1404,7 +1409,7 @@ between releases; check the published manifest, not this file, to see what actua
 | `scripts/command-texts.mjs` | Asking the table for a description's save or check, and rolling a description's damage, healing or roll with a player's dice |
 | `scripts/command-uses.mjs` | Making a player's attack, spell or feature and its damage or healing, through dnd5e's cards or Midi-QOL's workflow; a spell an item casts at the level chosen; check activities, and forwards used through the activity they name; an enchant activity used, by dnd5e's card or Midi-QOL's workflow, with what `command-enchant.mjs` chose and applies; from 0.54.0 a summon activity cast with nothing placed |
 | `scripts/command-alone.mjs` | An action's damage or healing on its own, dnd5e's card with no targets for the Gamemaster to apply, and a spent recharge rolled, each with the player's dice, outside Midi-QOL's workflow; from 0.41.0, at the level, in the attack mode and with the ammunition chosen, spending what its use would where asked |
-| `scripts/midi-economy.mjs` | Midi-QOL's Bonus Actions and reactions, from 0.41.0: whether Midi makes uses and enforces them for an actor, whether one is used, and marking one used, for uses, damage on its own and Wild Shape; from 0.53.0, which encounter a creature fights in, which a use at its user reads too, and taking off at its next turn there a mark written in an encounter you don't have up |
+| `scripts/midi-economy.mjs` | Midi-QOL's Bonus Actions and reactions, from 0.41.0: whether Midi makes uses and enforces them for an actor, whether one is used, and marking one used, for uses, damage on its own and Wild Shape; from 0.53.0, which encounter a creature fights in, which a use at its user reads too, and taking off at its next turn there a mark written in an encounter you don't have up; and from 0.56.0 which activities are Midi's, read by the uses and the sheets' marks alike |
 | `scripts/dnd5e-generation.mjs` | Which generation of dnd5e the world runs, 5 or 6, by the first number of the system's version: for damage on its own, a plain roll, the dishes and, from 0.50.0, how hurt a creature is |
 | `scripts/command-enchant.mjs` | Enchant activities (Magic Weapon, Shillelagh, Flame Tongue…) on the character's own items: the profile and item a use is made with, as the player chose them, the enchantment applied as the card's tray would, and enchantments ended; sending a character's sheet ahead of what a command changed |
 | `scripts/command-summon.mjs` | Summoning from the app, from 0.54.0: the creature, type and size a use names, checked at the level it's cast at; written on its card where dnd5e would ask; and chosen beforehand in dnd5e's dialog when that card's Summon button is clicked |
