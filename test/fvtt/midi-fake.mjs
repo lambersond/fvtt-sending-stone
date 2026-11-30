@@ -316,6 +316,36 @@ const tokensInArea = () => [...placeables.values()].filter(token => !midi.inArea
 const leavesSelf = activity => String(activity?.target?.affects?.special ?? '').split(';').map(s => s.trim()).includes('-self')
 
 /**
+ * Since module 0.56.0, activityHelpers.ts:176-188 (activityHasScaledTargetCount): is an activity's
+ * count of targets a formula, as Midi reads one? The count as typed, the activity's own where it
+ * overrides its item's target (`target.override`), else its item's (`system._source`), with no
+ * fallback to the activity's own: a string, not empty, with a character outside 0-9 and ".".
+ * midi-dnd6 imports the same (Workflow.ts:123, MidiActivityMixin.ts:83), its body taken to be this.
+ * @param {Activity} activity
+ * @returns {boolean}
+ */
+const scaledCount = activity => {
+  const typed = activity?.target?.override
+    ? activity._source?.target?.affects?.count
+    : activity?.item?.system?._source?.target?.affects?.count
+  return (typeof typed === 'string') && (typed !== '') && /[^0-9.]/.test(typed)
+}
+
+/**
+ * Since module 0.56.0, MidiActivityMixin.ts:1762-1764 (midi-dnd6 :1785-1787): does Midi's Requires
+ * Targets apply to a use by this actor now? "always"; "tokens" with tokens on the scene; "combat"
+ * with the actor in a fight.
+ * @param {Actor} actor
+ * @returns {boolean}
+ */
+const requiresTargets = actor => {
+  const rule = midi.settings.requiresTargets
+  return (rule === 'always')
+    || ((rule === 'tokens') && ((globalThis.canvas?.scene?.tokens?.size ?? 0) > 0))
+    || ((rule === 'combat') && Boolean(actor?.inCombat))
+}
+
+/**
  * Since module 0.55.0, utils.ts:9248-9261 (getAoETargetType) and activityHelpers.ts:529-560: the
  * tokens in the template around an activity's user Midi would target, its user left out by "-self",
  * of the activity's kind of target or Midi's own for it (`midiProperties.autoTargetType`).
@@ -697,11 +727,14 @@ class Workflow {
    * Workflow.ts:2060-2077 and activityHelpers.ts:314-354: an area's targets are the Gamemaster's,
    * under DND5E6=1 too, as midi-dnd6's unread helpers are taken to have them; since module 0.55.0
    * kept as the workflow holds them where `midi.keepsTargets` stands for a build that doesn't copy them.
+   * Since module 0.56.0, 2070-2077 (midi-dnd6 2480-2488): more targets than its count are refused
+   * here only where the count is a formula as Midi reads one (`scaledCount`), whatever Requires
+   * Targets says; a plain count is held, where it is, by the use's checks.
    */
   WorkflowState_AoETargetConfirmation() {
     if (hasArea(this.activity) && !midi.keepsTargets) this.setTargets(new Set(game.user.targets))
     const allowed = Number(this.activity.target?.affects?.count)
-    if (allowed && (this.targets.size > allowed)) {
+    if (scaledCount(this.activity) && allowed && (this.targets.size > allowed)) {
       screen.notifications.push('midi-qol.wrongNumberTargets')
       return this.WorkflowState_Abort
     }
@@ -1092,12 +1125,23 @@ export const MidiActivity = Base => class extends Base {
     }
     setTargets([...workflow.targets].map(t => t.id))
 
-    // preChatChecks, 1801-1860: a creature to target is needed, where Midi requires targets.
-    const rule = midi.settings.requiresTargets
-    const needed = (rule === 'always') || ((rule === 'combat') && this.actor.inCombat)
+    // preChatChecks, 1801-1860: a creature to target is needed, where Midi requires targets; since
+    // module 0.56.0 "tokens" with tokens on the scene too (`requiresTargets`).
+    const needed = requiresTargets(this.actor)
     const creatures = ['creature', 'enemy', 'ally', 'willing'].includes(this.target?.affects?.type)
     if (needed && creatures && !self && !hasArea(this) && !workflow.targets.size) {
       screen.notifications.push('midi-qol.noTargets')
+      Workflow.removeWorkflow(workflow.id)
+      return false
+    }
+    // Since module 0.56.0, postChatCardChecks, MidiActivityMixin.ts:1786-1810 (midi-dnd6 :1805-1830):
+    // where Requires Targets applies, more targets than a count written as a plain number are refused
+    // and the workflow removed. Midi refuses after its card is made, refunding what it spent and
+    // deleting the card; the stand-in refuses here, before the card, and a use that returns false
+    // reads as aborted either way. No product path reaches it: the module refuses first.
+    const count = this.target?.affects?.count
+    if (needed && count && !scaledCount(this) && (workflow.targets.size > Number(count))) {
+      screen.notifications.push('midi-qol.wrongNumberTargets')
       Workflow.removeWorkflow(workflow.id)
       return false
     }
