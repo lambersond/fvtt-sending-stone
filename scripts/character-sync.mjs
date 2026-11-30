@@ -2,6 +2,7 @@ import { EVENTS, MODULE_ID } from "./constants.mjs";
 import { canSend } from "./bridge-role.mjs";
 import { anyAbilityReader, noteAnyAbilityFormat } from "./check-abilities.mjs";
 import { noteSummonFormat, summonReader } from "./sheet-summon.mjs";
+import { noteMoreTargetFormat } from "./target-counts.mjs";
 import { getCampaigns } from "./campaigns.mjs";
 import { activeForm, campaignActors, noteFormDeleted, originalOf, rosterEntry, transformed } from "./characters.mjs";
 import {
@@ -229,6 +230,18 @@ export function noteAnyAbilityReader(campaignId, features, type) {
 export function noteSummonReader(campaignId, features, type) {
   const was = noteSummonFormat(campaignId, features);
   if ( (was !== summonReader(campaignId)) && (type !== EVENTS.HELLO) ) sendSheetsAgain(campaignId);
+}
+
+/**
+ * Note whether a campaign's app sends a use more targets than its count, since 0.56.0:
+ * `features.moreTargets`, 1 or later, kept by target-counts.mjs, whose uses then take more. One
+ * that says nothing of it, as an older app, is refused more, as before.
+ * @param {string} campaignId
+ * @param {object|null} features
+ * @returns {void}
+ */
+export function noteMoreTargetReader(campaignId, features) {
+  noteMoreTargetFormat(campaignId, features);
 }
 
 /* -------------------------------------------- */

@@ -430,8 +430,9 @@ const activityOf = (sheet, id) => rowOf(sheet, id)?.activity ?? null
   assert.ok(!JSON.stringify(plain).includes('"summon":{') && (activityOf(plain, 'findFamiliar') === null), 'a sheet built with no option has none')
   assert.deepEqual(characterSheet(thorin, undefined, { summons: false }), plain, 'nor one built without summons')
   // The hello's rolls end with summons, true whatever the rolls.
+  // Changed on purpose (module 0.56.0, item 121): `moreTargets` after it, last.
   const hello = app.events.filter(e => (e.type === 'bridge.hello') && (e.campaign.id === 'camp-a')).at(-1)
-  assert.deepEqual(Object.keys(hello.data.features.rolls).slice(-2), ['anyAbility', 'summons'], 'summons last')
+  assert.deepEqual(Object.keys(hello.data.features.rolls).slice(-3), ['anyAbility', 'summons', 'moreTargets'], 'summons, then moreTargets last')
   assert.equal(hello.data.features.rolls.summons, true)
   // Rolls off: still summons, true.
   const { rollFeatures } = await import(`${MODULE}/scripts/commands.mjs`)

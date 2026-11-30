@@ -28,7 +28,7 @@ import { runDamageCommand, runUseCommand } from "./command-uses.mjs";
 import { isId } from "./command-checks.mjs";
 import { attacksUnavailable, failedResult, HIT_DICE_KINDS, runRollCommand } from "./command-rolls.mjs";
 import { runAskCommand, runTextDamageCommand, runTextRollCommand, textKinds } from "./command-texts.mjs";
-import { noteAloneReader, noteAnyAbilityReader, noteSummonReader } from "./character-sync.mjs";
+import { noteAloneReader, noteAnyAbilityReader, noteMoreTargetReader, noteSummonReader } from "./character-sync.mjs";
 import { gmRollOf } from "./chat-data.mjs";
 import { healthReader, noteHealthReader } from "./creature-health.mjs";
 import { noteCompanionReader } from "./creature-sync.mjs";
@@ -247,14 +247,17 @@ const made = new Map();
  * checks whatever they are: checks on any ability the game has are sent to an app that answers
  * `anyAbility` 1 or later. And since 0.54.0, last, `summons`, true whatever the rolls: a summon
  * activity is cast from the app, its creature placed by the Gamemaster from its card, by an app
- * that answers `summons` 1 or later, whose sheets carry them.
+ * that answers `summons` 1 or later, whose sheets carry them. And since 0.56.0, last,
+ * `moreTargets`, wherever `"use"` is among the kinds: a use or an area attack is made at more
+ * targets than its count, from an app that answers `moreTargets` 1 or later, but where Midi-QOL
+ * would refuse them.
  * @param {Campaign} campaign
  * @returns {{enabled: boolean, kinds: string[], reason: string|null, modifiers: boolean,
  *   areaAttacks: boolean, prompts: boolean, activityChecks: boolean, signedDice: boolean,
  *   selfTargets: boolean, gmRolls: boolean, gmRollMessages: boolean, manualDice: boolean,
  *   midiPrompts: boolean, aloneChoices: boolean, companionPrompts: boolean, effectDice: boolean,
  *   keptRerolls: boolean, diceAsks: boolean, diceAsksReason: string|null, anyAbility: boolean,
- *   summons: boolean}}
+ *   summons: boolean, moreTargets: boolean}}
  */
 export function rollFeatures(campaign) {
   const asks = diceAskFeatures(campaign);
@@ -262,7 +265,7 @@ export function rollFeatures(campaign) {
     enabled: false, kinds: [], modifiers: false, areaAttacks: false, prompts: false, activityChecks: false,
     signedDice: false, selfTargets: false, gmRolls: false, gmRollMessages: false, manualDice: false,
     midiPrompts: false, aloneChoices: false, companionPrompts: false, effectDice: false, keptRerolls: false,
-    diceAsks: false, diceAsksReason: asks.diceAsksReason, anyAbility: true, summons: true
+    diceAsks: false, diceAsksReason: asks.diceAsksReason, anyAbility: true, summons: true, moreTargets: false
   };
   if ( !campaign.rolls ) return { ...off, reason: "off" };
   if ( !diceStatus.ready ) return { ...off, reason: diceStatus.reason };
@@ -299,7 +302,8 @@ export function rollFeatures(campaign) {
     diceAsks: asks.diceAsks,
     diceAsksReason: asks.diceAsksReason,
     anyAbility: true,
-    summons: true
+    summons: true,
+    moreTargets: attacks
   };
 }
 
@@ -373,7 +377,8 @@ export function registerCommandHooks() {
  * answer (character-sync.mjs); since 0.53.0 whether it reads every message a Gamemaster's
  * command makes, `gmRollMessages`; and since 0.54.0 whether it reads summon activities, `summons`,
  * to which the campaign's sheets, its companions' too, are sent again where it starts or stops in a
- * heartbeat's answer (character-sync.mjs). A hello's answer wakes the campaign's fetching, which may
+ * heartbeat's answer (character-sync.mjs); and since 0.56.0 whether it sends a use more targets
+ * than its count, `moreTargets` (target-counts.mjs). A hello's answer wakes the campaign's fetching, which may
  * be waiting as an answer given before the hello was taken asked; since 0.50.0 it fetches in full
  * at its usual pace again, for two minutes at least.
  * @param {string} campaignId
@@ -398,6 +403,7 @@ export function noteListenerFeatures(campaignId, features, type) {
   noteAloneReader(campaignId, features, type);
   noteAnyAbilityReader(campaignId, features, type);
   noteSummonReader(campaignId, features, type);
+  noteMoreTargetReader(campaignId, features);
   noteNotesReader(campaignId, features, type);
   noteTidyReader(campaignId, features, type);
   noteCompanionReader(campaignId, features, type);

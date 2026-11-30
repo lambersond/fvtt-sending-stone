@@ -86,6 +86,7 @@ const LAYERS = [
       'bridge-role.mjs',            // which client sends, asked from far below bridge.mjs
       'command-checks.mjs',         // imports only constants.mjs; journals.mjs, below the commands, asks it
       'check-abilities.mjs',        // imports nothing: which abilities checks are sent on, read from Sheets up
+      'target-counts.mjs',          // imports nothing: which apps send more targets than a count, and Midi-QOL's rules for one
     ],
   },
   {
