@@ -12,7 +12,8 @@ import { midiIntegration, resultsAlways } from "./config.mjs";
 import { commandActor } from "./creatures.mjs";
 import { bindWorkflow } from "./later-dice.mjs";
 import {
-  fightOf, markMidiBonusAction, markMidiReaction, midiActivities, midiBonusActionUsed, midiReactionUsed
+  fightOf, isMidiActivity, markMidiBonusAction, markMidiReaction, midiActivities, midiBonusActionUsed,
+  midiReactionUsed
 } from "./midi-economy.mjs";
 import { midiPromptWaits } from "./midi-prompts.mjs";
 import { outcomeOf } from "./results.mjs";
@@ -110,15 +111,6 @@ export { midiActivities };
  */
 function offCanvasTargets() {
   return game.settings.get(MODULE_ID, SETTINGS.OFF_CANVAS_TARGETS) === true;
-}
-
-/**
- * Is this one of Midi-QOL's activities, each use of which is a workflow?
- * @param {Activity} activity
- * @returns {boolean}
- */
-function isMidiActivity(activity) {
-  return typeof activity?.setupTargets === "function";
 }
 
 /* -------------------------------------------- */

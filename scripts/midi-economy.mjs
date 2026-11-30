@@ -8,7 +8,8 @@ import { MODULE_ID } from "./constants.mjs";
  * leaf but for `constants.mjs`, so that the uses, Wild Shape and damage on its own share it. Midi
  * keeps a Bonus Action or reaction used as a marker effect on the actor it was used by, which ends at
  * that actor's next turn; Midi itself refuses one used again only where its Enforce setting is "all"
- * or the actor's type, and marks one under those and "displayOnly".
+ * or the actor's type, and marks one under those and "displayOnly". And since 0.56.0 which
+ * activities are Midi's, which the uses read, here so that what's lower than them may read it too.
  */
 
 /**
@@ -32,6 +33,16 @@ export function midiActivities() {
   } catch {
     return true;
   }
+}
+
+/**
+ * Is this one of Midi-QOL's activities, each use of which is a workflow? Here since 0.56.0, from
+ * command-uses.mjs, which routes a use by it.
+ * @param {Activity} activity
+ * @returns {boolean}
+ */
+export function isMidiActivity(activity) {
+  return typeof activity?.setupTargets === "function";
 }
 
 /**
