@@ -28,7 +28,11 @@
 // used on its user alone, nor the same one twice; an area around its user, and an area attack, past
 // their counts. Under MIDI=1, past a count Midi-QOL reads as a formula refused beforehand, as Midi
 // would refuse it, and past any count while its Requires Targets applies ("always", "tokens" with
-// tokens on the scene, "combat" with the caster in a fight).
+// tokens on the scene, "combat" with the caster in a fight). And the sheet's mark, `capped`, for
+// that app alone: under MIDI=1, each use Midi holds to its count whatever the fight or the scene (a
+// count it reads as a formula, or any while its Requires Targets is "always"), a forward's and a
+// wand's Cast's too; never without Midi-QOL; the sheet sent again where the app's answer or Midi's
+// settings change a mark, and once after a hello.
 import assert from 'node:assert/strict'
 import { settings, user, actors, combat, combatant } from './stub.mjs'
 import { DND5E5, DND5E6 as DND5E6_ROOT } from './paths.mjs'
@@ -138,6 +142,13 @@ const bless = (id, count, activityName) => ({
   activities: [{ id: 'dnd5eactivity000', name: activityName, type: 'utility', duration: { override: false }, effects: ['Blessed'] }],
 })
 
+const freeBless = bless('8dzaFree', '@item.level + 2', 'Cast')
+freeBless.system.uses = { max: 1, spent: 0, recovery: [{ period: 'day' }] }
+freeBless.activities.push({
+  id: 'blessFreeCast', name: 'Cast (free casting)', type: 'forward', activity: { id: 'dnd5eactivity000' },
+  consumption: [{ type: 'itemUses', target: '', value: '1' }],
+})
+
 // Lyra, Alice's bard: charisma +3, slots to the 3rd, twenty of each to the 3rd, as item 121's
 // casts would run nine out and nothing here reads how many are left.
 const lyra = add(new Actor5e({ id: 'lyra', name: 'Lyra', owners: ['alice'], mods: { cha: 3, dex: 2 }, hp: { value: 20, max: 20, temp: 0 } }))
@@ -177,6 +188,25 @@ equip(lyra, {
     spell('spray', 'Acid Spray', 1, {
       id: 'spray-attack', type: 'attack', ability: 'cha', range: 'ft', template: 'sphere', affects: 'creature', count: '2', damage: d6(1, 'fire'),
     }),
+    // Item 121's marks: a feature whose sum of targets is written on its activity, its item having
+    // no target, which Midi doesn't read as a formula; and its twin overriding its item's target,
+    // whose own count Midi does read as one.
+    { id: 'wisps', name: 'Guiding Wisps', type: 'feat', system: { properties: [] }, activities: [{ id: 'wisps-guide', type: 'utility', affects: 'ally', count: '1 + 1' }] },
+    { id: 'wispsOwn', name: 'Guiding Wisps', type: 'feat', system: { properties: [] }, activities: [{ id: 'wisps-own', type: 'utility', affects: 'ally', count: '1 + 1', targetOverride: true }] },
+    // A free casting of the 2014 Bless, as dnd5e's spell-config.mjs adds one (activities.mjs builds
+    // them so): a forward to its activity, spending a use a day.
+    freeBless,
+    // A wand that casts a 1st-level spell counting a formula of its level on the spell, as dnd5e's
+    // own spells do, before the copy of the spell dnd5e keeps, as uses.mjs builds its wands.
+    { id: 'sparks-wand', name: 'Wand of Sparks', type: 'consumable', system: { properties: [], quantity: 1, uses: { max: 7, spent: 0 } },
+      activities: [{ id: 'cast-sparks', type: 'cast', spell: { level: 1 }, scaling: { allowed: true, max: 'min(@item.uses.value,3)' },
+        consumption: [{ type: 'itemUses', value: '1', scaling: { mode: 'amount' } }] }] },
+    { id: 'sparks', name: 'Guiding Sparks', type: 'spell', flags: { dnd5e: { cachedFor: '.Item.sparks-wand.Activity.cast-sparks' } },
+      system: {
+        level: 1, method: 'spell', properties: [],
+        target: { affects: { type: 'creature', count: '@item.level + 1', choice: false, special: '' }, template: { units: '', contiguous: false, type: '' } },
+      },
+      activities: [{ id: 'sparks-guide', type: 'utility', duration: { override: false }, effects: ['Guided'] }] },
   ],
 })
 const vex = add(new Actor5e({ id: 'vex', name: 'Vex', owners: ['bob'], mods: { dex: 3 }, hp: { value: 20, max: 20, temp: 0 } }))
@@ -473,6 +503,25 @@ ok(MIDI ? 'a ranged sphere and a Self cone keep the picks, as before' : 'through
 // ---- Item 121: more targets than a use's count, from an app that says it sends them ----
 const { heartbeat } = await import(`${MODULE}/scripts/heartbeat.mjs`)
 const settle = () => new Promise(resolve => realSetTimeout(resolve, 320))
+// How many of Lyra's sheets were posted since an event: once as many as are wanted have come, or a
+// while longer where none is.
+const lyraSheets = async (from, want) => {
+  const posted = () => app.events.slice(from).filter(e => (e.type === 'character.updated') && (e.data.character.id === 'lyra')).length
+  if (want > 0) await until(() => posted() >= want, `${want} of Lyra's sheets`)
+  await settle()
+  if (want === 0) await settle()
+  return posted()
+}
+// The port's actor is no Foundry document, so the module hears nothing of a concentration the port
+// begins or ends, and the sheet last told may hold one she no longer has, or lack one she has.
+// Ending them, and telling the module of a change to Lyra as Foundry's hook would, brings it up to
+// date before the sheets an answer posts are counted.
+const toldUpToDate = async () => {
+  for (const effect of [...lyra.concentration.effects.values()]) await lyra.endConcentration(effect.id)
+  await Hooks.callAll('updateActor', lyra, {}, {}, game.user.id)
+  await until(() => !lastSheet().concentration?.effects?.length, "Lyra's sheet without her concentrations")
+  await lyraSheets(app.events.length, 0)
+}
 // The app's answer to a heartbeat, the clock moved past the next beat.
 const answer = async said => {
   app.answers['camp-a'] = said
@@ -485,14 +534,13 @@ const answer = async said => {
 // Midi's Requires Targets, saved as its settings window saves them, a world setting's hooks called;
 // how many of Lyra's sheets followed.
 const savedSettings = new Set()
-const midiConfig = async rule => {
+const midiConfig = async (rule, want = 0) => {
   const before = app.events.length
   const key = 'midi-qol.ConfigSettings'
   midi.settings.requiresTargets = rule
   await Hooks.callAll(savedSettings.has(key) ? 'updateSetting' : 'createSetting', { key })
   savedSettings.add(key)
-  await settle()
-  return app.events.slice(before).filter(e => (e.type === 'character.updated') && (e.data.character.id === 'lyra')).length
+  return lyraSheets(before, want)
 }
 const made = (result, why) => assert.equal(result.status, 'done', `${why}: ${JSON.stringify(result)}`)
 const refused = (result, why) => assert.deepEqual([result.status, result.reason], ['failed', 'target'], `${why}: ${JSON.stringify(result)}`)
@@ -509,9 +557,62 @@ if (MIDI) fresh()
 refused(await attack('spray', 'spray-attack', { targets: foes.slice(0, 3), slot: 'spell1' }), 'an area attack at three, its count 2, from an older app')
 ok("the hello's rolls end with moreTargets, true; an older app is refused more than a count, a use's and an area attack's")
 
+// M1: an older app is sent no mark, though under MIDI=1 the formula Blesses are Midi's to hold.
+assert.equal(JSON.stringify(lastSheet()).includes('"capped"'), false, 'no mark for an older app')
+ok('an older app is sent no mark of the counts the game holds')
+
+// M2: the reader turned on. Under Midi-QOL the sheet is posted again, once, with its marks; without
+// it nothing is marked, so the sheet is built as it was and nothing is posted.
+{
+  await toldUpToDate()
+  let from = app.events.length
+  await answer(READS)
+  assert.equal(await lyraSheets(from, MIDI ? 1 : 0), MIDI ? 1 : 0, 'the sheet again where turning the reader on changes it')
+  if (!MIDI) assert.equal(JSON.stringify(lastSheet()).includes('"capped"'), false, 'no mark without Midi-QOL')
+  from = app.events.length
+  await answer(READS)
+  assert.equal(await lyraSheets(from, 0), 0, 'nothing again for the same answer')
+  ok(MIDI ? "an answer that turns the reader on posts Lyra's sheet again, once, with its marks; the same answer again, nothing"
+    : 'an answer that turns the reader on posts nothing without Midi-QOL, whose sheet marks nothing; the same answer again, nothing')
+}
+
+if (MIDI) {
+  // M3: where Midi holds a count, Requires Targets "none": a count it reads as a formula.
+  const targetsOf = id => spellOf(id).activity.targets
+  const capped = targets => Boolean(targets && ('capped' in targets))
+  const featureOf = id => lastSheet().features.flatMap(section => section.features).find(entry => entry.id === id)
+  const inventoryOf = id => lastSheet().inventory.sections.flatMap(section => section.items).find(entry => entry.id === id)
+  const freeCast = () => spellOf('8dzaFree').activities.find(entry => entry.id === 'blessFreeCast').activity.targets
+  for (const [id, which] of BLESSES) {
+    assert.deepEqual(targetsOf(id), { self: false, area: false, count: 3, perLevel: 1, affects: 'creature', fromSelf: false, capped: true }, `${which}, marked`)
+  }
+  const marks = () => ({
+    plain: capped(targetsOf('blessThree000000')), spray: capped(spellOf('spray').attackArea), ring: capped(targetsOf('ring')),
+    ward: capped(targetsOf('ward')), wisps: capped(featureOf('wisps').activity.targets), wispsOwn: capped(featureOf('wispsOwn').activity.targets),
+    free: capped(freeCast()), wand: capped(inventoryOf('sparks-wand').activity.targets), copy: capped(targetsOf('sparks')),
+  })
+  const formulas = { plain: false, spray: false, ring: false, ward: false, wisps: false, wispsOwn: true, free: true, wand: true, copy: true }
+  assert.deepEqual(marks(), formulas, 'marked where Midi reads a formula')
+  ok("under Midi-QOL, the uses Midi holds to a count it reads as a formula are marked: dnd5e's Blesses, a feature's own count, a free casting of a Bless, a wand's Cast and its copy; not a plain count, a sum Midi doesn't read, nor one used on its user alone")
+
+  // M4: Requires Targets, saved in Midi's settings window: "always" marks every count but its
+  // user's alone, and posts the sheet once; "combat" marks as before, once; "tokens" and "none"
+  // change no mark, and post nothing.
+  try {
+    assert.equal(await midiConfig('always', 1), 1, 'the sheet again for "always"')
+    assert.deepEqual(marks(), { ...formulas, plain: true, spray: true, ring: true, wisps: true }, 'marked while Requires Targets is "always"')
+    assert.equal(await midiConfig('combat', 1), 1, 'the sheet again for "combat"')
+    assert.deepEqual(marks(), formulas, 'marked as before under "combat"')
+    assert.equal(await midiConfig('tokens', 0), 0, 'nothing again for "tokens"')
+    assert.equal(await midiConfig('none', 0), 0, 'nothing again for "none"')
+  } finally {
+    await midiConfig('none')
+  }
+  ok('under Midi-QOL, Requires Targets "always" marks every count but one used on its user alone, the sheet posted once; back to "combat", as before, once; "tokens" and "none", nothing posted')
+}
+
 // L2: to an app that answers moreTargets 1, a plain "3" at four, at 1st and 2nd, and at three with
 // its caster: as Foundry takes any number. Lyra's own token is drawn, so all four reach Midi.
-await answer(READS)
 for (const slot of ['spell1', 'spell2']) {
   const cast = await use('blessThree000000', 'dnd5eactivity000', { targets: four, slot })
   made(cast, `a plain "3" at four, ${slot}`)
@@ -592,8 +693,26 @@ for (const [said, takes] of [[2, true], [true, false], ['1', false], [0, false],
   if (takes) made(cast, `moreTargets ${JSON.stringify(said)}`)
   else refused(cast, `moreTargets ${JSON.stringify(said)}`)
 }
-await answer(OLDER)
 ok('moreTargets read as a whole number of 1 or more: 2 and 1 take more; true, "1", 0, 1.5 and nothing do not')
+
+// M5: the reader turned off, the sheet posted again without its marks where it had any; then a
+// hello answered moreTargets 1, which forgets what was told, its sheets posted once after it.
+{
+  await toldUpToDate()
+  let from = app.events.length
+  await answer(OLDER)
+  assert.equal(await lyraSheets(from, MIDI ? 1 : 0), MIDI ? 1 : 0, 'the sheet again where turning the reader off changes it')
+  assert.equal(JSON.stringify(lastSheet()).includes('"capped"'), false, 'no mark once the reader is off')
+  const { HELLO_WANTED_HOOK } = await import(`${MODULE}/scripts/constants.mjs`)
+  from = app.events.length
+  app.answers['camp-a'] = READS
+  await Hooks.callAll(HELLO_WANTED_HOOK, 'camp-a')
+  await until(() => app.events.slice(from).some(e => (e.type === 'bridge.hello') && (e.campaign?.id === 'camp-a')), 'the hello')
+  assert.equal(await lyraSheets(from, 1), 1, "the hello's sheet, once")
+  assert.equal(JSON.stringify(lastSheet()).includes('"capped"'), MIDI, MIDI ? 'with its marks' : 'with no mark without Midi-QOL')
+  ok(MIDI ? "an answer that turns the reader off posts Lyra's sheet again, unmarked; a hello answered moreTargets 1, her sheet once, marked"
+    : "an answer that turns the reader off posts nothing without Midi-QOL; a hello answered moreTargets 1, Lyra's sheet once, unmarked")
+}
 
 console.log(`targets${MIDI ? ' (Midi)' : ''}${DND5E6 ? ' (dnd5e 6)' : ''}: done, ${oks} ok`)
 process.exit(0)

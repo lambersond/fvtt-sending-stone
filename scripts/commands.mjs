@@ -250,7 +250,7 @@ const made = new Map();
  * that answers `summons` 1 or later, whose sheets carry them. And since 0.56.0, last,
  * `moreTargets`, wherever `"use"` is among the kinds: a use or an area attack is made at more
  * targets than its count, from an app that answers `moreTargets` 1 or later, but where Midi-QOL
- * would refuse them.
+ * would refuse them, and that app's sheets mark the uses Midi holds to their count.
  * @param {Campaign} campaign
  * @returns {{enabled: boolean, kinds: string[], reason: string|null, modifiers: boolean,
  *   areaAttacks: boolean, prompts: boolean, activityChecks: boolean, signedDice: boolean,
@@ -378,9 +378,11 @@ export function registerCommandHooks() {
  * command makes, `gmRollMessages`; and since 0.54.0 whether it reads summon activities, `summons`,
  * to which the campaign's sheets, its companions' too, are sent again where it starts or stops in a
  * heartbeat's answer (character-sync.mjs); and since 0.56.0 whether it sends a use more targets
- * than its count, `moreTargets` (target-counts.mjs). A hello's answer wakes the campaign's fetching, which may
- * be waiting as an answer given before the hello was taken asked; since 0.50.0 it fetches in full
- * at its usual pace again, for two minutes at least.
+ * than its count and reads which counts the game holds, `moreTargets` (target-counts.mjs), to which
+ * the campaign's sheets, its companions' too, are sent again where it starts or stops in a
+ * heartbeat's answer. A hello's answer wakes the campaign's fetching, which may be waiting as an
+ * answer given before the hello was taken asked; since 0.50.0 it fetches in full at its usual pace
+ * again, for two minutes at least.
  * @param {string} campaignId
  * @param {object|null} features   Such as `{commands: true}`; null when it said nothing.
  * @param {string} [type]          The event answered, a hello or a heartbeat.
@@ -403,7 +405,7 @@ export function noteListenerFeatures(campaignId, features, type) {
   noteAloneReader(campaignId, features, type);
   noteAnyAbilityReader(campaignId, features, type);
   noteSummonReader(campaignId, features, type);
-  noteMoreTargetReader(campaignId, features);
+  noteMoreTargetReader(campaignId, features, type);
   noteNotesReader(campaignId, features, type);
   noteTidyReader(campaignId, features, type);
   noteCompanionReader(campaignId, features, type);

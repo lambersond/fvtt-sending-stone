@@ -1,14 +1,18 @@
+import { isMidiActivity } from "./midi-economy.mjs";
+
 /**
  * How many targets a use is made at past its count, since 0.56.0: which campaigns' apps send a use,
- * or an area attack, more targets than its count (`moreTargets`); and where Midi-QOL holds a use to
- * its count, as its own checks read it, which the uses refuse past. A script of its own, as
- * check-abilities.mjs is: the uses ask it, and the sheets will, and it keeps which apps send more,
- * which character-sync.mjs and command-uses.mjs read.
+ * or an area attack, more targets than its count, and read which counts the game holds
+ * (`moreTargets`); and where Midi-QOL holds a use to its count, as its own checks read it, which the
+ * sheets mark for those apps (`capped`) and the uses refuse past. A script of its own, as
+ * check-abilities.mjs is: the Sheets and the Commands both ask it, and it keeps which apps send
+ * more, which character-sync.mjs, creature-sync.mjs and command-uses.mjs read.
  */
 
 /**
- * The campaigns whose app sends a use, or an area attack, more targets than its count, by id, as
- * their latest answer to a hello or heartbeat said: `moreTargets` 1 or later, since 0.56.0.
+ * The campaigns whose app sends a use, or an area attack, more targets than its count and reads
+ * `capped`, by id, as their latest answer to a hello or heartbeat said: `moreTargets` 1 or later,
+ * since 0.56.0.
  * @type {Set<string>}
  */
 const readers = new Set();
@@ -70,4 +74,18 @@ export function midiRequiresTargets(actor, settings) {
   const rule = settings?.requiresTargets;
   return (rule === "always") || ((rule === "combat") && Boolean(actor?.inCombat))
     || ((rule === "tokens") && ((canvas?.scene?.tokens?.size ?? 0) > 0));
+}
+
+/**
+ * Does Midi-QOL hold this activity's use to its count, whatever the fight or the scene: one of its
+ * activities (`isMidiActivity`) whose count is a formula as it reads one (`midiScalesCount`), or any
+ * while its Requires Targets is "always". Its other settings hang on the fight and the scene as it's
+ * used, and are read then (`midiRequiresTargets`). With Midi off, or its activities not replacing
+ * dnd5e's, no activity is Midi's, and it's never true.
+ * @param {Activity} activity
+ * @param {object} [settings]   Midi's settings.
+ * @returns {boolean}
+ */
+export function midiHoldsCount(activity, settings=globalThis.MidiQOL?.configSettings?.() ?? {}) {
+  return isMidiActivity(activity) && (midiScalesCount(activity) || (settings.requiresTargets === "always"));
 }

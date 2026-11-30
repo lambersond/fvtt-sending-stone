@@ -9,7 +9,7 @@ import { MODULE_ID } from "./constants.mjs";
  * keeps a Bonus Action or reaction used as a marker effect on the actor it was used by, which ends at
  * that actor's next turn; Midi itself refuses one used again only where its Enforce setting is "all"
  * or the actor's type, and marks one under those and "displayOnly". And since 0.56.0 which
- * activities are Midi's, which the uses read, here so that what's lower than them may read it too.
+ * activities are Midi's, which the uses and the sheets' marks read alike.
  */
 
 /**
@@ -37,7 +37,7 @@ export function midiActivities() {
 
 /**
  * Is this one of Midi-QOL's activities, each use of which is a workflow? Here since 0.56.0, from
- * command-uses.mjs, which routes a use by it.
+ * command-uses.mjs, which routes a use by it; target-counts.mjs marks a sheet's uses by it too.
  * @param {Activity} activity
  * @returns {boolean}
  */

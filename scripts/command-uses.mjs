@@ -915,7 +915,7 @@ function midiRefusal(use, actor) {
   }
   // Since 0.56.0, more targets than it takes where Midi-QOL refuses them itself: past a count written
   // as a formula, always (its AoETargetConfirmation), and past any count while its Requires Targets
-  // applies (its postChatCardChecks).
+  // applies (its postChatCardChecks). The sheet marks those it can tell beforehand.
   if ( (drawn.length > use.most) && (midiScalesCount(activity) || midiRequiresTargets(actor, settings)) ) {
     return "target";
   }

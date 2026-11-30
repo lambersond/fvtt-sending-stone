@@ -2,7 +2,7 @@ import { EVENTS, MODULE_ID } from "./constants.mjs";
 import { canSend } from "./bridge-role.mjs";
 import { anyAbilityReader, noteAnyAbilityFormat } from "./check-abilities.mjs";
 import { noteSummonFormat, summonReader } from "./sheet-summon.mjs";
-import { noteMoreTargetFormat } from "./target-counts.mjs";
+import { moreTargetReader, noteMoreTargetFormat } from "./target-counts.mjs";
 import { getCampaigns } from "./campaigns.mjs";
 import { activeForm, campaignActors, noteFormDeleted, originalOf, rosterEntry, transformed } from "./characters.mjs";
 import {
@@ -127,8 +127,10 @@ const warned = new Set();
 /**
  * The world's settings that change how a critical hit's damage is rolled: dnd5e's, and Midi-QOL's,
  * which keeps its rules for critical hits among its own. Since 0.32.0 the app's rolls follow
- * dnd5e's rules whatever Midi's say, so a change to Midi's leaves every sheet as it was, and none is
- * posted.
+ * dnd5e's rules whatever Midi's say, so a change to Midi's rules for critical hits leaves every
+ * sheet as it was, and none is posted; since 0.56.0 a change to its Requires Targets, to or from
+ * "always", changes the uses a sheet built for an app that reads them marks `capped`, and those
+ * sheets alone are posted again.
  * @type {Set<string>}
  */
 const CRITICAL_SETTINGS = new Set([
@@ -234,14 +236,18 @@ export function noteSummonReader(campaignId, features, type) {
 
 /**
  * Note whether a campaign's app sends a use more targets than its count, since 0.56.0:
- * `features.moreTargets`, 1 or later, kept by target-counts.mjs, whose uses then take more. One
- * that says nothing of it, as an older app, is refused more, as before.
+ * `features.moreTargets`, 1 or later, kept by target-counts.mjs, whose sheets then mark each use the
+ * game holds to its count (`capped`), and whose uses then take more. One that says nothing of it, as
+ * an older app, is sent no marks, and refused more, as before. An answer to a heartbeat that changes
+ * it sends the campaign's sheets and its companions' again; a hello's are sent after it anyway.
  * @param {string} campaignId
  * @param {object|null} features
+ * @param {string} [type]   The event answered.
  * @returns {void}
  */
-export function noteMoreTargetReader(campaignId, features) {
-  noteMoreTargetFormat(campaignId, features);
+export function noteMoreTargetReader(campaignId, features, type) {
+  const was = noteMoreTargetFormat(campaignId, features);
+  if ( (was !== moreTargetReader(campaignId)) && (type !== EVENTS.HELLO) ) sendSheetsAgain(campaignId);
 }
 
 /* -------------------------------------------- */
@@ -528,8 +534,9 @@ function sendSheet(campaign, actor) {
  * A character's sheet as a campaign's app is sent it: to one that takes Wild Shape, its active form's
  * while it has one, with `form`, and her `wildShape` where she's a 2024 druid; else her own, as before.
  * Since 0.41.0, to one that reads damage on its own's choices, with them; since 0.52.0, to one
- * that reads checks on any ability the game has, with its check activities on any; and since
- * 0.54.0, to one that reads summon activities, with those it may cast, her form's too.
+ * that reads checks on any ability the game has, with its check activities on any; since 0.54.0,
+ * to one that reads summon activities, with those it may cast, her form's too; and since 0.56.0, to
+ * one that sends more targets than a count, with the uses the game holds to theirs marked.
  * @param {Campaign} campaign
  * @param {Actor} actor
  * @param {SheetTexts} texts
@@ -539,10 +546,11 @@ function seatSheet(campaign, actor, texts) {
   const aloneChoices = aloneReader(campaign.id);
   const anyAbility = anyAbilityReader(campaign.id);
   const summons = summonReader(campaign.id);
-  if ( !wildShapeReader(campaign.id) ) return characterSheet(actor, texts, { aloneChoices, anyAbility, summons });
+  const capped = moreTargetReader(campaign.id);
+  if ( !wildShapeReader(campaign.id) ) return characterSheet(actor, texts, { aloneChoices, anyAbility, summons, capped });
   const form = activeForm(actor);
-  const sheet = form ? characterSheet(form, texts, { ops: false, aloneChoices, anyAbility, summons })
-    : characterSheet(actor, texts, { aloneChoices, anyAbility, summons });
+  const sheet = form ? characterSheet(form, texts, { ops: false, aloneChoices, anyAbility, summons, capped })
+    : characterSheet(actor, texts, { aloneChoices, anyAbility, summons, capped });
   if ( !sheet ) return sheet;
   const shape = form ? formBlock(form, actor, campaign) : undefined;
   const block = wildShapeBlock(actor, form ?? actor, campaign);
@@ -583,8 +591,8 @@ export function aloneTermsChanged(campaignId) {
 /**
  * Send a campaign whose app has changed how it reads its sheets, in answer to a heartbeat, every
  * character and companion again, as it's now sent them: since 0.41.0 with or without damage on its
- * own's choices, since 0.52.0 with or without checks on any ability, and since 0.54.0 with or
- * without summon activities.
+ * own's choices, since 0.52.0 with or without checks on any ability, since 0.54.0 with or without
+ * summon activities, and since 0.56.0 with or without the marks of the counts the game holds.
  * @param {string} campaignId
  * @returns {void}
  */
@@ -908,7 +916,9 @@ function effectsRunningDown() {
 
 /**
  * Note that every campaign character may have changed when one of the world's settings for critical
- * hits does, since its sheet says how their damage is rolled.
+ * hits does, since its sheet says how their damage is rolled; since 0.56.0 a change to Midi-QOL's
+ * Requires Targets, to or from "always", changes the uses a sheet built for an app that reads them
+ * marks `capped`, and those sheets alone are posted again.
  * @param {Setting} setting   The setting stored or changed.
  * @returns {void}
  */

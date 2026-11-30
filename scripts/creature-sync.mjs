@@ -2,6 +2,7 @@ import { EVENTS, MODULE_ID } from "./constants.mjs";
 import { canSend } from "./bridge-role.mjs";
 import { anyAbilityReader } from "./check-abilities.mjs";
 import { summonReader } from "./sheet-summon.mjs";
+import { moreTargetReader } from "./target-counts.mjs";
 import { recheckCombats } from "./campaign-combats.mjs";
 import { getCampaigns } from "./campaigns.mjs";
 import { combatEnabled } from "./config.mjs";
@@ -329,11 +330,13 @@ export function sendCompanion(campaign, entry, actor) {
       const aloneChoices = aloneReader(campaign.id);
       // Since 0.54.0 the summon activities it may cast, to an app that reads them.
       const summons = summonReader(campaign.id);
+      // Since 0.56.0 each use the game holds to its count marked, to an app that sends more.
+      const capped = moreTargetReader(campaign.id);
       return {
         texts,
         data: {
           companion: { ...entry },
-          sheet: sheet ? characterSheet(actor, texts, { secrets, ops: false, aloneChoices, anyAbility, summons }) : null
+          sheet: sheet ? characterSheet(actor, texts, { secrets, ops: false, aloneChoices, anyAbility, summons, capped }) : null
         }
       };
     }
