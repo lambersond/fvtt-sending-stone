@@ -334,7 +334,9 @@ const scaledCount = activity => {
 /**
  * Since module 0.56.0, MidiActivityMixin.ts:1762-1764 (midi-dnd6 :1785-1787): does Midi's Requires
  * Targets apply to a use by this actor now? "always"; "tokens" with tokens on the scene; "combat"
- * with the actor in a fight.
+ * with the actor in the encounter the Gamemaster has up (Foundry's `inCombat`), as the module reads
+ * it, not as Midi's `isInCombat` does (utils.ts:7172-7187: any encounter Foundry has for the scene
+ * viewed), so no harness here has an actor in a second encounter.
  * @param {Actor} actor
  * @returns {boolean}
  */
@@ -1138,7 +1140,8 @@ export const MidiActivity = Base => class extends Base {
     // where Requires Targets applies, more targets than a count written as a plain number are refused
     // and the workflow removed. Midi refuses after its card is made, refunding what it spent and
     // deleting the card; the stand-in refuses here, before the card, and a use that returns false
-    // reads as aborted either way. No product path reaches it: the module refuses first.
+    // reads as aborted either way. No product path reaches it here, where "combat" is read as the
+    // module reads it (`requiresTargets`): the module refuses first.
     const count = this.target?.affects?.count
     if (needed && count && !scaledCount(this) && (workflow.targets.size > Number(count))) {
       screen.notifications.push('midi-qol.wrongNumberTargets')

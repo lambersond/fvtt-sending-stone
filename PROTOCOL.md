@@ -2831,7 +2831,9 @@ An ask:
   `moreTargets`, `true` wherever `"use"` is among the kinds. Still refused (`"target"`): any for
   one used on its user alone, the same target twice, and, under Midi-QOL, more than a count written
   as a formula, as Midi reads one, or more than any count while Midi's *Requires Targets* applies,
-  as Midi would refuse them. No result field is added. A listener before 0.56.0 never answers
+  as Midi would refuse them, its `"combat"` read by the encounter the Gamemaster has up where Midi
+  reads any on the scene they view: a creature only in another of those is let past a plain count
+  and refused by Midi after its card (`"midi"`). No result field is added. A listener before 0.56.0 never answers
   `"moreTargets": 1`, ignores the new hello field, and is refused more than the count, as before. A
   module before 0.56.0 says no `moreTargets` and refuses more than the count.
 - Module 0.56.0 marks, `capped`, an activity's `targets` and an `attackArea` on the [character
@@ -3473,10 +3475,14 @@ transformation, which dnd5e would ask the Gamemaster about, or before module 0.5
 more targets than it takes, its user among them (since module 0.56.0, from a listener that
 answers `"moreTargets": 1`, only under Midi-QOL where Midi would refuse them itself: past a count
 written as a formula, as Midi reads one, as dnd5e's own Bless's is, or past any count while Midi's
-*Requires Targets* applies, `"always"`, `"combat"` with the creature in a fight, or `"tokens"` with
-tokens on the Gamemaster's scene; its sheet marks those it can tell beforehand, `capped`), or any
-for one used on its user alone (`"target"`); and, with Midi, a utility whose roll prompts for its
-formula (`"midi-dialog"`).
+*Requires Targets* applies, `"always"`, `"combat"` with the creature in the encounter the
+Gamemaster has up (Foundry's `inCombat`), or `"tokens"` with tokens on the Gamemaster's scene; its
+sheet marks those it can tell beforehand, `capped`), or any for one used on its user alone
+(`"target"`); and, with Midi, a utility whose roll prompts for its formula (`"midi-dialog"`). Midi
+reads `"combat"` by any encounter Foundry has for the scene the Gamemaster views
+(`game.combats.combats`): a creature only in one of those other than the one up, such as a
+second encounter there, is let past a plain count here, and Midi refuses the use after its card
+is made (`"midi"`).
 
 `command.result` for a use adds:
 

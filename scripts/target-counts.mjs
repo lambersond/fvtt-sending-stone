@@ -63,9 +63,12 @@ export function midiScalesCount(activity) {
 
 /**
  * Does Midi-QOL's *Requires Targets* apply to a use by this actor now, as its postChatCardChecks
- * reads it (v14 MidiActivityMixin.ts:1762-1764, midi-dnd6 :1785-1787): "always"; "combat" with the
- * actor in a fight; "tokens" with tokens on the Gamemaster's scene. Where it applies, Midi refuses a
- * use at no one that needs a target, and more targets than a plain count.
+ * reads it (v14 MidiActivityMixin.ts:1762-1764, midi-dnd6 :1785-1787): "always"; "tokens" with
+ * tokens on the Gamemaster's scene; "combat" with the actor in the encounter the Gamemaster has up
+ * (Foundry's `Actor#inCombat`). Midi reads "combat" by any encounter Foundry has for the scene they
+ * view (its `isInCombat`, utils.ts:7172-7187), so for an actor only in another this is false
+ * while Midi refuses past a plain count, after the card. Where it applies, Midi refuses a use at no
+ * one that needs a target, and more targets than a plain count.
  * @param {Actor} actor
  * @param {object} settings   Midi's settings.
  * @returns {boolean}
