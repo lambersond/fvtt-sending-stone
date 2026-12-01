@@ -2144,7 +2144,8 @@ await settle(); await settle()
 // 14. Under Midi-QOL, a companion away attacks and uses as ever: what the Gamemaster's canvas
 // doesn't draw, as the den's tokens while they view the arena, is refused "scene", unless they allow
 // targets off their screen, and then only where Midi doesn't need a target. A Wolf of Alice's and a
-// goblin, both on the den.
+// goblin, both on the den. Since module 0.57.0, Requires Targets "in combat" read as Midi reads it,
+// the Wolf by its own token.
 if (MIDI) {
   const denWolf = await createToken(den, wolf, { id: 'wolf9', name: 'Wolf' })
   const denGoblin = placeToken(den, goblin, { id: 'gob9', name: 'Goblin', actorLink: true })
@@ -2157,6 +2158,7 @@ if (MIDI) {
   const howlAt = () => send(use({ actorId: 'den-wolf9', of: 'thorin', item: 'howl', activity: 'howl-use', self: true }), 'camp-w')
   const flowOf = () => [...(midi.made.at(-1)?.targets ?? [])]
   const required = midi.settings.requiresTargets
+  const linked = brawl._source.scene
   try {
     const unseen = await bite()
     assert.deepEqual([unseen.status, unseen.reason], ['failed', 'scene'], 'at a goblin the canvas doesn\'t draw')
@@ -2170,10 +2172,26 @@ if (MIDI) {
     assert.deepEqual([useCard(own.id).flags.dnd5e.targets.map(t => t.name), flowOf()], [['Wolf'], []], 'at itself: its card names it, Midi works on no one')
     midi.settings.requiresTargets = 'always'
     for (const made of [await bite(), await howlAt()]) assert.deepEqual([made.status, made.reason], ['failed', 'scene'], 'where Midi needs a target it can draw')
+    // Since module 0.57.0, "in combat" as Midi reads it, on the arena's fight, the one up, which the
+    // Wolf isn't in: its brawl linked to no scene, it's in a fight by its own token, and its Howl at
+    // itself, its only pick its undrawn token, refused "scene"; linked to the den, which the
+    // Gamemaster isn't viewing, made at no one, though another token of its actor is in the fight up.
+    midi.settings.requiresTargets = 'combat'
+    game.combat = fight
+    assert.equal(denWolf.actor.inCombat, false, "the Wolf not in the fight the Gamemaster has up, by core's reading")
+    brawl._source.scene = null
+    const unlinked = await howlAt()
+    assert.deepEqual([unlinked.status, unlinked.reason], ['failed', 'scene'], 'its brawl linked to no scene')
+    brawl._source.scene = 'den'
+    const elsewhere = await howlAt()
+    assert.equal(elsewhere.status, 'done', JSON.stringify(elsewhere))
+    assert.deepEqual(flowOf(), [], 'Midi works on no one')
   } finally {
     midi.settings.requiresTargets = required
+    brawl._source.scene = linked
     await game.settings.set('sending-stone', 'offCanvasTargets', false)
   }
+  ok('since module 0.57.0, under Midi-QOL\'s Requires Targets "in combat", a Wolf away on the den read by its own token: its encounter linked to no scene, its Howl at itself refused scene; linked to the den, which the Gamemaster isn\'t viewing, made at no one, though another token of its actor is in the encounter up')
 
   // 14b. Since module 0.53.0, Midi-QOL's Bonus Actions and reactions in an encounter the Gamemaster
   // doesn't have up: the den's brawl, begun and its scene's chosen one, while they view the arena's

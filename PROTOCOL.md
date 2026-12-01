@@ -2831,11 +2831,12 @@ An ask:
   `moreTargets`, `true` wherever `"use"` is among the kinds. Still refused (`"target"`): any for one
   used on its user alone, the same target twice, and, under Midi-QOL, more than a count written as a
   formula, as Midi reads one, or more than any count while Midi's *Requires Targets* applies, as
-  Midi would refuse them, its `"combat"` read by the encounter the Gamemaster has up where Midi
-  reads any on the scene they view: a creature only in another of those is let past a plain count
-  and refused by Midi after its card (`"midi"`). No result field is added. A listener before 0.56.0
-  never answers `"moreTargets": 1`, ignores the new hello field, and is refused more than the count,
-  as before. A module before 0.56.0 says no `moreTargets` and refuses more than the count.
+  Midi would refuse them, its `"combat"` read by the encounter the Gamemaster has up, where Midi
+  reads any it has for the scene they view, those linked to none among them: a creature only in
+  another of those is let past a plain count and refused by Midi after its card (`"midi"`), until
+  module 0.57.0 reads it as Midi does. No result field is added. A listener before 0.56.0 never
+  answers `"moreTargets": 1`, ignores the new hello field, and is refused more than the count, as
+  before. A module before 0.56.0 says no `moreTargets` and refuses more than the count.
 - Module 0.56.0 marks, `capped`, an activity's `targets` and an `attackArea` on the [character
   sheet](#character-sheet) where Midi-QOL holds the use to its `count` beforehand: a count written
   as a formula, as Midi reads one, or any count while its *Requires Targets* is `"always"`; never
@@ -2844,6 +2845,18 @@ An ask:
   form's and a companion's, and they are sent again when that answer turns it on or off, or when a
   change to Midi's settings changes a mark. A listener before 0.56.0 never answers
   `"moreTargets": 1` and is never sent `capped`. A module before 0.56.0 sends no `capped`.
+- Module 0.57.0 reads Midi-QOL's *Requires Targets* `"combat"` as Midi does ([Spells and
+  features](#spells-and-features)): a combatant for the creature in any encounter Foundry has for
+  the scene the Gamemaster views, those linked to it and those linked to none, up or not, begun or
+  not; a token's own creature by its token, any other by the actor id its combatant stored. A `use`
+  or attack by a creature only in an encounter other than the one up is refused beforehand past a
+  plain count (`"target"`), and with no target where Midi needs one (`"target"`, or `"scene"` where
+  its only picks aren't on the Gamemaster's canvas), where 0.56.0 let it through and Midi refused it
+  after its card (`"midi"`). One only in an encounter linked to another scene is made, as Midi makes
+  it. A Wild Shape form is read by the actor its combatant stored, as Midi reads it, which can
+  differ from Foundry's `inCombat` that 0.56.0 read. No field, refusal or feature is added: a
+  listener reads `"target"` and `"scene"` as it does now. A module before 0.57.0 reads `"combat"` by
+  the encounter the Gamemaster has up.
 
 ## Changes from protocol 1
 
@@ -3238,7 +3251,7 @@ roll it, its damage, on the same use, with their dice. It takes two rolls, an `a
 | `kind` | `"attack"`. |
 | `item`, `activity` | The item and its attack activity: an action's `id` and `attackId` in the sheet, or a spell's, feature's or inventory item's, or an activity favorite's `itemId` and `attackId`; or the item's `id` and the `attackId` of any of its `activities`. |
 | `target` | `{ combatId, combatantId }`: the combatant attacked, in a combat its player can see; or `null`. |
-| `targets` | For an attack with an `attackArea` (module 0.16.0), in place of `target`: the combatants in its area the player picked, each `{ combatId, combatantId }`, in one combat its player can see: up to 20, none twice, and no more than its `count`, at the level it's cast at, or, since module 0.56.0, from a listener that answers `"moreTargets": 1`, more, as Foundry takes any number, but not where its `attackArea` is `capped`, nor under Midi-QOL past a count written as a formula nor past any count while its *Requires Targets* applies as the module reads it, its `"combat"` by the encounter the Gamemaster has up ([Spells and features](#spells-and-features)) (`"target"`); empty for none. An attack at one target with `targets` is refused (`"target"`), and one with both is `"invalid"`. |
+| `targets` | For an attack with an `attackArea` (module 0.16.0), in place of `target`: the combatants in its area the player picked, each `{ combatId, combatantId }`, in one combat its player can see: up to 20, none twice, and no more than its `count`, at the level it's cast at, or, since module 0.56.0, from a listener that answers `"moreTargets": 1`, more, as Foundry takes any number, but not where its `attackArea` is `capped`, nor under Midi-QOL past a count written as a formula nor past any count while its *Requires Targets* applies, its `"combat"` read as Midi reads it since module 0.57.0, by the encounter the Gamemaster has up before it ([Spells and features](#spells-and-features)) (`"target"`); empty for none. An attack at one target with `targets` is refused (`"target"`), and one with both is `"invalid"`. |
 | `slot` | Optional: the spell slot a spell is cast with, such as `"spell3"` or `"pact"`, as a `spells` section's `id`. For a spell cast from an item, since module 0.20.0, the level it's cast at, `"spell"` and one of its `cast`'s `levels`' `level`, such as `"spell2"`, or for its copy's activities its Cast activity's; never `"pact"`. |
 | `ammunition` | Optional: the `id` of the ammunition fired, one of the action's `ammunition`. |
 | `attackMode` | Optional: the attack mode, one of the action's `attackModes`' `value`, such as `"twoHanded"` or `"thrown"`. |
@@ -3292,9 +3305,10 @@ fights in: the one the Gamemaster has up, or else one that has begun and is its 
 it to her; in one Midi doesn't see, the module marks the reaction or Bonus Action a use spent, and
 takes a mark it wrote in an encounter the Gamemaster didn't have up off at the creature's next turn
 there); an activity that always opens Midi's roll, consume or damage dialog, or has Midi ask which
-effects to apply; and a target Midi can't target, or no
-target where Midi needs one. Midi targets only tokens the Gamemaster's canvas draws, on the level
-and scene they're viewing: any other is refused (`"scene"`), unless the Gamemaster turns on
+effects to apply; and a target Midi can't target, or no target where Midi needs one (its *Requires
+Targets*, since module 0.57.0 its `"combat"` read as Midi reads it: [Spells and
+features](#spells-and-features)). Midi targets only tokens the Gamemaster's canvas draws, on the
+level and scene they're viewing: any other is refused (`"scene"`), unless the Gamemaster turns on
 **Allow targets off your screen**. Then the use is made; Midi works only on the targets it can
 see, and the card names every target, for the Gamemaster to apply the rest. Its user, picked with
 [`self`](#spells-and-features), is always treated so, whatever the setting, named, since module
@@ -3369,7 +3383,7 @@ it spends, and its damage or healing, if any, is rolled once the player rolls it
 | --- | --- |
 | `kind` | `"use"`. |
 | `item`, `activity` | The item and the activity used: an action's `id` and its `activity`'s `id` in the sheet, or a spell's, feature's or inventory item's, or an activity favorite's `itemId` and `activity`'s `id`, or the item's `id` and the `activity`'s `id` of any of its `activities`: a `save`, `damage`, `heal` or `utility` activity, or since module 0.15.0 a Cast activity whose spell's first activity is one, or since module 0.21.0 a `check` or `enchant` activity, or a forward used through any of them but an `enchant`. |
-| `targets` | The combatants it's used at, each `{ combatId, combatantId }`, in a combat its player can see: up to 20, none twice, and no more than its `count`, at the level it's cast at, or, since module 0.56.0, from a listener that answers `"moreTargets": 1`, more, as Foundry takes any number, but not where its `targets` are `capped`, nor under Midi-QOL past a count written as a formula nor past any count while its *Requires Targets* applies as the module reads it, its `"combat"` by the encounter the Gamemaster has up ([Spells and features](#spells-and-features)) (`"target"`); none for one used on its user alone. Empty out of combat. |
+| `targets` | The combatants it's used at, each `{ combatId, combatantId }`, in a combat its player can see: up to 20, none twice, and no more than its `count`, at the level it's cast at, or, since module 0.56.0, from a listener that answers `"moreTargets": 1`, more, as Foundry takes any number, but not where its `targets` are `capped`, nor under Midi-QOL past a count written as a formula nor past any count while its *Requires Targets* applies, its `"combat"` read as Midi reads it since module 0.57.0, by the encounter the Gamemaster has up before it ([Spells and features](#spells-and-features)) (`"target"`); none for one used on its user alone. Empty out of combat. |
 | `slot` | The spell slot a spell is cast with, as for an attack; or `null` for the usage dialog's own. For an activity used without spending a slot (`consumesSlot` `false`), the level it's used at, as that slot's: one with none left too, since none is spent. For a spell cast from an item, the level it's cast at, as for an attack (module 0.20.0). Ignored for a forward, which spends none and is cast at the level dnd5e casts it at (module 0.21.0); a spell's check activity that doesn't cast it is used at it, as any marked `consumesSlot` `false`. |
 | `self` | Optional, since module 0.22.0, where the hello says `selfTargets`: `true` to use it at its user too, beside the `targets`, counted among them toward its `count`: at their own combatant's token in the combat the Gamemaster has up, or else at their token on the scene the Gamemaster views, or else, since module 0.53.0, at their combatant's token in an encounter that has begun and is its scene's chosen one, or else at the character alone, whom the card names all the same. Ignored for one used on its user alone, which is used at them anyway. `false`, `null` or left out for not. Anything else, or `self` on an attack, is refused (`"invalid"`, `error` `"self"`); their own combatant among the `targets` too, more than its `count` with them (since module 0.56.0, only from a listener that doesn't answer `"moreTargets": 1`, or under Midi-QOL where it refuses them, as below), or an enchant activity (`"target"`). With Midi-QOL, a user whose token the Gamemaster's canvas doesn't draw, or who has none, is named on the card alone, whether or not targets the Gamemaster isn't viewing are allowed, and Midi uses it at the other `targets`, or at no one; it's refused (`"scene"`) only where Midi then needs a target. |
 | `enchant` | For an enchant activity, since module 0.21.0: `{ profile, item }`, the profile chosen, one of its `enchant`'s `profiles`' `id`, and the item it enchants, one of its `items`, left out to leave it on the card, and never for one that enchants its own item. See [Enchantments](#enchantments). On anything else, refused (`"invalid"`, `error` `"enchant"`). |
@@ -3472,17 +3486,21 @@ thrown away, is Foundry's computer dice, never the Gamemaster's Manual Dice nor 
 
 Refused beforehand, beyond what an attack is: an activity of another kind (`"activity"`), such as a
 transformation, which dnd5e would ask the Gamemaster about, or before module 0.54.0 a summoning;
-more targets than it takes, its user among them (since module 0.56.0, from a listener that
-answers `"moreTargets": 1`, only under Midi-QOL where Midi would refuse them itself: past a count
-written as a formula, as Midi reads one, as dnd5e's own Bless's is, or past any count while Midi's
-*Requires Targets* applies, `"always"`, `"combat"` with the creature in the encounter the
-Gamemaster has up (Foundry's `inCombat`), or `"tokens"` with tokens on the Gamemaster's scene; its
-sheet marks those it can tell beforehand, `capped`), or any for one used on its user alone
-(`"target"`); and, with Midi, a utility whose roll prompts for its formula (`"midi-dialog"`). Midi
-reads `"combat"` by any encounter Foundry has for the scene the Gamemaster views
-(`game.combats.combats`): a creature only in one of those other than the one up, such as a
-second encounter there, is let past a plain count here, and Midi refuses the use after its card
-is made (`"midi"`).
+more targets than it takes, its user among them (since module 0.56.0, from a listener that answers
+`"moreTargets": 1`, only under Midi-QOL where Midi would refuse them itself: past a count written as
+a formula, as Midi reads one, as dnd5e's own Bless's is, or past any count while Midi's *Requires
+Targets* applies, `"always"`, `"combat"` with the creature in a fight as Midi reads one (below), or
+`"tokens"` with tokens on the Gamemaster's scene; its sheet marks those it can tell beforehand,
+`capped`), or any for one used on its user alone (`"target"`); and, with Midi, a utility whose roll
+prompts for its formula (`"midi-dialog"`). Since module 0.57.0 a fight for `"combat"`, past a count
+or with no target where Midi needs one, is read as Midi reads it on the Gamemaster's client: a
+combatant for the creature in any encounter Foundry has for the scene they view
+(`game.combats.combats`: those linked to that scene and those linked to none), up or not, begun or
+not; a token's own creature by its token alone, any other, a Wild Shape form among them, by the
+actor id its combatant stored. Refused so with no target, it is `"target"`, or `"scene"` where its
+only picks aren't drawn on the Gamemaster's canvas, its user among them. A module before 0.57.0
+reads `"combat"` by the encounter the Gamemaster has up (Foundry's `inCombat`): a creature only in
+another of those is let through, and Midi refuses the use after its card is made (`"midi"`).
 
 `command.result` for a use adds:
 

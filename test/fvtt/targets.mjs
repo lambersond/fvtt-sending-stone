@@ -35,6 +35,13 @@
 // count; never without Midi-QOL; the sheet sent again where the app's answer or Midi's settings
 // change a mark, and once after a hello. (A companion's sheet and a Wild Shape form's carry the
 // mark as a character's does: companions.mjs and wildshape.mjs pin those.)
+//
+// Items 101 and 124 (module 0.57.0), MIDI=1: Requires Targets "combat" read as Midi reads it, by
+// any encounter Foundry has for the scene viewed (stub.mjs's `combats`): a caster only in a second
+// encounter, up or not, begun or not, linked to that scene or to none, refused beforehand past a
+// plain count and at no one; one linked to another scene, made. Called directly: a token's own
+// creature found by its token alone, a world actor by the actor id its combatant stored, a Wild
+// Shape form not by its druid's.
 import assert from 'node:assert/strict'
 import { settings, user, actors, combat, combatant } from './stub.mjs'
 import { DND5E5, DND5E6 as DND5E6_ROOT } from './paths.mjs'
@@ -670,6 +677,78 @@ if (MIDI) {
     await midiConfig('none')
   }
   ok('under Midi-QOL, past a plain count refused while Requires Targets applies, "always", "tokens" with tokens on the scene, "combat" with the caster in a fight; made with it "none"')
+}
+
+// L9: items 101 and 124 (module 0.57.0), Requires Targets "combat" read as Midi reads it: Lyra only
+// in a second encounter, never begun and not up, as linked to the scene viewed, to another and to
+// none; then back in the encounter up.
+if (MIDI) {
+  const order = [...fight.combatants.entries()]
+  const cbLyra = fight.combatants.get('cb-lyra')
+  fight.combatants.delete('cb-lyra')
+  const second = combat('second')
+  second.active = false
+  combatant(second, 'cb2-lyra', lyra, { token: tokens.lyra })
+  try {
+    await midiConfig('combat')
+    assert.equal(lyra.inCombat, false, 'Lyra not in the encounter the Gamemaster has up, by Foundry\'s reading')
+    for (const [link, refusedHere] of [['scene', true], ['ridge', false], [null, true]]) {
+      second._source.scene = link
+      const warned = screen.notifications.length
+      const slots = lyra.system.spells.spell1.value
+      const past = await use('blessThree000000', 'dnd5eactivity000', { targets: four, slot: 'spell1' })
+      const none = await use('blessThree000000', 'dnd5eactivity000', { targets: [], slot: 'spell1' })
+      if (refusedHere) {
+        refused(past, `past a plain "3", the second encounter linked to ${link}`)
+        refused(none, `at no one, the second encounter linked to ${link}`)
+        assert.deepEqual(screen.notifications.slice(warned).filter(n => String(n).startsWith('midi-qol.')), [], `no warning of Midi's, linked to ${link}`)
+        assert.equal(lyra.system.spells.spell1.value, slots, `no slot spent, linked to ${link}`)
+      } else {
+        made(past, `past a plain "3", the second encounter linked to ${link}`)
+        made(none, `at no one, the second encounter linked to ${link}`)
+        assert.deepEqual([madeAt(past.id), madeAt(none.id)], [4, 0], `made at four and at no one, linked to ${link}`)
+      }
+    }
+    // Back in the encounter up, the second gone: refused at no one (L5 has past a count).
+    fight.combatants.clear()
+    for (const [id, cb] of order) fight.combatants.set(id, cb)
+    game.combats.delete('second')
+    refused(await use('blessThree000000', 'dnd5eactivity000', { targets: [], slot: 'spell1' }), 'at no one, in the encounter up')
+  } finally {
+    fight.combatants.clear()
+    for (const [id, cb] of order) fight.combatants.set(id, cb)
+    assert.equal(fight.combatants.get('cb-lyra'), cbLyra, 'Lyra back in the fight')
+    game.combats.delete('second')
+    await midiConfig('none')
+  }
+  ok('under Midi-QOL, Requires Targets "in combat" read as Midi reads it: a caster only in an encounter other than the one up, never begun, linked to the scene viewed or to none, refused beforehand past a plain count and at no one, nothing spent and no warning of Midi\'s; linked to another scene, made; in the encounter up, refused at no one')
+}
+
+// L10: who is in a fight as Midi reads one, called directly: an encounter of its own, linked to the
+// scene viewed and not up, its tokens and ids its own. A Wolf's combatant stored its token and its
+// base actor's id; a druid's stored her id, its actor now her form, as core's follows the token.
+if (MIDI) {
+  const { midiRequiresTargets } = await import(`${MODULE}/scripts/target-counts.mjs`)
+  const third = combat('third')
+  third.active = false
+  const form = { id: 'form', uuid: 'Actor.form' }
+  combatant(third, 'cb3-wolf', null, { actorId: 'wolfBase', tokenId: 'tok-wolfA' })
+  combatant(third, 'cb3-druid', form, { actorId: 'druid' })
+  try {
+    const rule = { requiresTargets: 'combat' }
+    const rows = [
+      ['a token\'s own creature, by its token', { id: 'wolfBase', uuid: 'Scene.scene.Token.tok-wolfA.Actor.wolfBase' }, true],
+      ['another token of the same actor, though a combatant stored its id', { id: 'wolfBase', uuid: 'Scene.scene.Token.tok-wolfB.Actor.wolfBase' }, false],
+      ['the world actor, by the actor id stored', { id: 'wolfBase', uuid: 'Actor.wolfBase' }, true],
+      ['a Wild Shape form, though the combatant\'s actor is the form', form, false],
+      ['the druid, by the actor id stored', { id: 'druid', uuid: 'Actor.druid' }, true],
+      ['no actor', null, false],
+    ]
+    for (const [what, actor, fights] of rows) assert.equal(midiRequiresTargets(actor, rule), fights, what)
+  } finally {
+    game.combats.delete('third')
+  }
+  ok("who is in a fight as Midi reads one: a token's own creature by its token alone, a world actor by the actor id its combatant stored, a Wild Shape form not by the combatant that stored its druid's")
 }
 
 // L6: an area around its user, past its plain count of 2: made at all four picked, Midi's template
