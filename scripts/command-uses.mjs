@@ -1107,6 +1107,9 @@ async function midiUseNow(command, campaign, actor, use) {
   // Midi works on the targets the Gamemaster's canvas draws; any other, where they allow it, and its
   // user with no token drawn, is only named on the card, for them to apply what it does.
   const tokens = use.targets.map(target => target.token?.object).filter(Boolean);
+  // Since 0.57.0, the scene those are drawn on, read with them: the Gamemaster may move to another
+  // before the use is made.
+  const sceneId = canvas?.scene?.id ?? null;
   const targets = use.targets.map(targetDescriptor);
   const offCanvas = tokens.length < use.targets.length;
   if ( attack && ammunition ) await fireAmmunition(activity, ammunition);
@@ -1232,7 +1235,7 @@ async function midiUseNow(command, campaign, actor, use) {
       : null;
     await storeUse(card, {
       path: "midi", type: activity.type, attackMode: mode, ammunition: ammo?.id ?? null, critical, targets,
-      tokenIds: tokens.map(token => token.id), sceneId: canvas?.scene?.id ?? null,
+      tokenIds: tokens.map(token => token.id), sceneId,
       area: Boolean(activity.target?.template?.type), preview, actor: actor.uuid
     });
     if ( !attack ) return useResult(command, card, use.character ?? actor, campaign, activity, preview);

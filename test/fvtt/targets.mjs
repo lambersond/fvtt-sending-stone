@@ -52,7 +52,7 @@
 // they allow targets off their screen, and made once they're back; made as before for a target
 // deleted since, a use from before 0.57.0, an area under Auto Target on, an area attack and one
 // target; Auto Target read as the damage comes in, the activity's own before Midi's, "default" as
-// Midi's.
+// Midi's; the scene the picks are on read with them, though the Gamemaster moves as it's cast.
 import assert from 'node:assert/strict'
 import { settings, user, actors, combat, combatant } from './stub.mjs'
 import { DND5E5, DND5E6 as DND5E6_ROOT } from './paths.mjs'
@@ -887,6 +887,25 @@ if (MIDI) {
       delete shatter._data.midiProperties
     }
     ok(`the spell's own Auto Target "default" read as Midi's, off: the card keeps Place Template, and the damage is refused off the screen (S13)`)
+
+    // S14: the Gamemaster moves to another scene while the area is cast, after its picks are taken
+    // from their canvas: the card keeps the scene the picks are on.
+    area('none')
+    const moving = Hooks.once('midi-qol.preWaitForDamageRoll', () => { viewScene('away') })
+    try {
+      cast = await shatterAt()
+      assert.equal(canvas.scene.id, 'away', 'the Gamemaster moved as it was cast (S14)')
+      assert.equal(useCard(cast.id).flags['sending-stone'].usage.sceneId, 'scene', 'the scene the picks were taken on, kept on the card (S14)')
+      offScreen(await rolled(cast), 'another scene viewed since the picks were taken (S14)')
+      nothingRolled(cast.id, 'S14')
+    } finally {
+      Hooks.off('midi-qol.preWaitForDamageRoll', moving)
+      viewScene('scene')
+    }
+    done(await rolled(cast), 'sent again, back on the scene (S14)')
+    await ended(cast.id)
+    assert.deepEqual([savesAt(13), hurt()], [BOTH, BOTH], 'its saves and damage, back on the scene (S14)')
+    ok("the scene an area's picks are on is read with them: the Gamemaster moving as it's cast, the card keeps theirs, the damage is refused while they're away, and made once back (S14)")
   } finally {
     putBack()
     await game.settings.set('sending-stone', 'offCanvasTargets', false)
