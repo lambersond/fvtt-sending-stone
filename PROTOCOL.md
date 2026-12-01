@@ -2828,16 +2828,20 @@ An ask:
 - Module 0.56.0 makes a `use`, or an area attack, at more targets than its `count` ([Spells and
   features](#spells-and-features)), its `targets` up to 20 and its user beside them where `self`,
   for a listener that answers `"moreTargets": 1`; the hello's `features.rolls` ends with
-  `moreTargets`, `true` wherever `"use"` is among the kinds. That listener's sheets mark, `capped`,
-  an activity's `targets` and an `attackArea` where Midi-QOL holds the use to its `count`
-  beforehand (a count written as a formula, as Midi reads one, or any while its *Requires Targets*
-  is `"always"`), and are sent again when the answer or Midi's settings change a mark. Still
-  refused (`"target"`): any for one used on its user alone, and, under Midi-QOL, more than a count
-  written as a formula, or more than any count while Midi's *Requires Targets* applies, as Midi
-  would refuse them. No result field is added. A listener before 0.56.0 never answers
-  `"moreTargets": 1`, is never sent `capped`, ignores the new hello field, and is refused more than
-  the count, as before. A module before 0.56.0 says no `moreTargets`, sends no `capped`, and refuses
-  more than the count.
+  `moreTargets`, `true` wherever `"use"` is among the kinds. Still refused (`"target"`): any for
+  one used on its user alone, the same target twice, and, under Midi-QOL, more than a count written
+  as a formula, as Midi reads one, or more than any count while Midi's *Requires Targets* applies,
+  as Midi would refuse them. No result field is added. A listener before 0.56.0 never answers
+  `"moreTargets": 1`, ignores the new hello field, and is refused more than the count, as before. A
+  module before 0.56.0 says no `moreTargets` and refuses more than the count.
+- Module 0.56.0 marks, `capped`, an activity's `targets` and an `attackArea` on the [character
+  sheet](#character-sheet) where Midi-QOL holds the use to its `count` beforehand: a count written
+  as a formula, as Midi reads one, or any count while its *Requires Targets* is `"always"`; never
+  one used on its user alone, nor one with no count, and never without Midi-QOL. It is sent only in
+  the sheets built for a listener that answers `"moreTargets": 1`, a character's, its Wild Shape
+  form's and a companion's, and they are sent again when that answer turns it on or off, or when a
+  change to Midi's settings changes a mark. A listener before 0.56.0 never answers
+  `"moreTargets": 1` and is never sent `capped`. A module before 0.56.0 sends no `capped`.
 
 ## Changes from protocol 1
 
