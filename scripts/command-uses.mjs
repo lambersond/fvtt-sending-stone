@@ -49,10 +49,10 @@ import { midiRequiresTargets, midiScalesCount, moreTargetReader } from "./target
  * Since 0.56.0, for an app that says it sends them, a use or an area attack is made at more targets
  * than its count, as Foundry takes any number, but where Midi-QOL would refuse them.
  *
- * Since 0.57.0, under Midi-QOL, an area whose Auto Target would make whoever is in a template placed
- * from its card its targets has no Place Template on its card; and an area's damage, where Midi takes
- * its targets from the Gamemaster's as it's rolled, waits while a target it was used at is off their
- * canvas.
+ * Since 0.57.0, under Midi-QOL, an area whose Auto Target, as it's cast, would make whoever is in a
+ * template placed from its card its targets has no Place Template on its card; and an area's damage,
+ * where Midi takes its targets from the Gamemaster's as it's rolled, waits while a target it was
+ * used at is off their canvas.
  */
 
 /**

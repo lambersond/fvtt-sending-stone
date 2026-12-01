@@ -2860,10 +2860,10 @@ An ask:
   where Midi takes the area's targets from the Gamemaster's as the damage is rolled, its Auto
   Target off for an area that isn't an attack, and a target the use was made at is no longer drawn
   on their canvas, unless **Allow targets off your screen** is on. It keeps the use's scene on its
-  card for that; a use from before is rolled as before. Where Midi's Auto Target would retarget an
-  area to a template placed from its card, the card has no Place Template button. Nothing is sent or
-  taken that wasn't: a listener reads the refusal as it reads `"scene"` for an attack, and offers
-  the damage again.
+  card for that; a use from before is rolled as before. Where Midi's Auto Target, as the use is
+  made, would retarget an area to a template placed from its card, the card has no Place Template
+  button. Nothing is sent or taken that wasn't: a listener reads the refusal as it reads `"scene"`
+  for an attack, and offers the damage again.
 
 ## Changes from protocol 1
 
@@ -3316,15 +3316,15 @@ effects to apply; and a target Midi can't target, or no target where Midi needs 
 Targets*, since module 0.57.0 its `"combat"` read as Midi reads it: [Spells and
 features](#spells-and-features)). Midi targets only tokens the Gamemaster's canvas draws, on the
 level and scene they're viewing: any other is refused (`"scene"`), unless the Gamemaster turns on
-**Allow targets off your screen**. Since module 0.57.0, so is an area's damage where Midi takes its
-targets as it's rolled ([Spells and features](#spells-and-features)). Then the use is made; Midi
-works only on the targets it can see, and the card names every target, for the Gamemaster to apply
-the rest. Its user, picked with
+**Allow targets off your screen**. Then the use is made; Midi works only on the targets it can
+see, and the card names every target, for the Gamemaster to apply the rest. Its user, picked with
 [`self`](#spells-and-features), is always treated so, whatever the setting, named, since module
 0.53.0, by its combatant's token in an encounter begun elsewhere where the Gamemaster's canvas draws
-no token of it, as such a use was made at no one before module 0.22.0. What's left may ask
-the Gamemaster, as it would in Foundry, such as a target's reaction; an attack made after its
-`"timeout"` is reported again.
+no token of it, as such a use was made at no one before module 0.22.0. Since module 0.57.0, an
+area's damage where Midi takes its targets as it's rolled is refused alike (`"scene"`) while a
+target the use was made at isn't drawn, unless that setting is on ([Spells and
+features](#spells-and-features)). What's left may ask the Gamemaster, as it would in Foundry, such
+as a target's reaction; an attack made after its `"timeout"` is reported again.
 
 `command.result` for an attack adds:
 
