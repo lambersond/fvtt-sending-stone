@@ -2118,6 +2118,62 @@ ok('transform into the Wolf: one use spent on her own Wild Shape (2 → 1) befor
 }
 ok("since 0.52.0, a form's check activity on Sanity, and one of an unshaped character's, sent with its check once a heartbeat's answer says the app reads checks on any ability, and without it once it doesn't")
 
+// Since 0.56.0 (item 121): a form's sheet marks, `capped`, each use Midi-QOL holds to its count, for
+// an app that answers moreTargets 1, as a character's own does (targets.mjs); as does Rowan's own,
+// unshaped, to an app that takes Wild Shape. Each is given a Bless of its own, its count written as a
+// formula on the spell as dnd5e writes its own (Rowan's own Bless, which effects here name as
+// their origin, is left as it is). Without Midi-QOL nothing is marked. Dropped, the form's sheet is
+// sent again unmarked under Midi-QOL, as an older app is sent it.
+{
+  const { Item5e } = await import('./activity5e.mjs')
+  const blessItem = (actor, id) => new Item5e(actor, {
+    id, name: 'Bless', type: 'spell',
+    system: {
+      level: 1, method: 'spell', properties: [], description: { value: '<p>A blessing.</p>' },
+      target: { affects: { type: 'creature', count: '@item.level + 2', choice: false, special: '' }, template: { units: '', contiguous: false, type: '' } },
+    },
+    activities: [{ id: `${id.slice(0, 12)}Cast`, type: 'utility', duration: { override: false }, effects: ['Blessed'] }],
+  })
+  wolf.items.set('wolfBlessing0000', blessItem(wolf, 'wolfBlessing0000'))
+  rowan.items.set('rowanBlessing000', blessItem(rowan, 'rowanBlessing000'))
+  // A use's targets on a sheet, wherever it lists the activity.
+  const targetsOn = (sheet, activityId) => {
+    let found
+    const walk = value => {
+      if (found || !value || (typeof value !== 'object')) return
+      if (value.activity?.id === activityId) found = value.activity.targets
+      else Object.values(value).forEach(walk)
+    }
+    walk(sheet)
+    return found
+  }
+  const sheetsOf = (from, id) => sent('character.updated').filter(e => (app.events.indexOf(e) >= from) && (e.data.character.id === id))
+  const answer = features => {
+    const from = app.events.length
+    app.features.set('camp-a', features)
+    send('bridge.heartbeat', {}, campaign(), { sequenced: false })
+    return from
+  }
+  let from = answer({ commands: true, wildShape: 1, moreTargets: 1 })
+  // Both sent again, as the Bless new on each changes them, and under Midi-QOL its mark.
+  await until(() => sheetsOf(from, 'elowen').some(e => targetsOn(e.data.character.sheet, 'wolfBlessingCast'))
+    && sheetsOf(from, 'rowan').some(e => targetsOn(e.data.character.sheet, 'rowanBlessinCast')), "her form's sheet and Rowan's again, with their Blesses")
+  await settle(80)
+  const [formBless, rowanBless] = [targetsOn(lastSheet(), 'wolfBlessingCast'), targetsOn(lastSheet('rowan'), 'rowanBlessinCast')]
+  assert.deepEqual([lastSheet().form?.name, formBless?.count, formBless?.capped], ['Wolf', 3, MIDI ? true : undefined], `the form's Bless: ${JSON.stringify(formBless)}`)
+  assert.deepEqual([lastSheet('rowan').form, rowanBless?.count, rowanBless?.capped], [undefined, 3, MIDI ? true : undefined], `Rowan's own Bless, unshaped: ${JSON.stringify(rowanBless)}`)
+  from = answer({ commands: true, wildShape: 1 })
+  if (MIDI) await until(() => sheetsOf(from, 'elowen').length && sheetsOf(from, 'rowan').length, "her form's sheet and Rowan's again, unmarked")
+  await settle(MIDI ? 80 : 320)
+  assert.deepEqual([lastSheet().form?.name, JSON.stringify(lastSheet()).includes('"capped"'), JSON.stringify(lastSheet('rowan')).includes('"capped"')], ['Wolf', false, false], 'no mark to an app before 0.56.0')
+  assert.deepEqual([sheetsOf(from, 'elowen').length, sheetsOf(from, 'rowan').length], MIDI ? [1, 1] : [0, 0], MIDI ? 'each sent again once, as its mark goes' : 'nothing to send again without Midi-QOL')
+  wolf.items.delete('wolfBlessing0000')
+  rowan.items.delete('rowanBlessing000')
+  app.features.delete('camp-a')
+}
+ok(MIDI ? "since 0.56.0, a form's Bless and an unshaped character's, their counts formulas as Midi-QOL reads one, marked capped once a heartbeat's answer says the app sends more targets than a count; dropped, each sheet sent again unmarked"
+  : "since 0.56.0, a form's sheet and an unshaped character's marked nothing without Midi-QOL, whatever the app's answer says of more targets")
+
 /* -------------------------------------------- */
 /*  11. revert                                  */
 /* -------------------------------------------- */

@@ -7,6 +7,7 @@ import {
   previewDamage, slotChoice
 } from "./sheet-links.mjs";
 import { castCopy, countedUses, finite, limitedUses, localize, RESOURCES } from "./sheet-values.mjs";
+import { midiHoldsCount } from "./target-counts.mjs";
 
 /**
  * What an item rolls, or is used through, as the sheet tells the app: its bonus to hit and the
@@ -169,27 +170,38 @@ let tablingAbilities = false;
 let tablingSummons = false;
 
 /**
+ * Does the sheet being built mark, since 0.56.0, each use the game holds to its count (`capped`),
+ * for an app that sends more?
+ * @type {boolean}
+ */
+let tablingCapped = false;
+
+/**
  * Build a sheet, working out each activity's damage on its own once; since 0.41.0 with its choices
- * where asked, since 0.52.0 its check activities on any ability where asked, and since 0.54.0 its
- * summon activities where asked. A sheet built within another on other terms works out its own
- * damage; its checks and summons, which aren't kept, need not.
+ * where asked, since 0.52.0 its check activities on any ability where asked, since 0.54.0 its
+ * summon activities where asked, and since 0.56.0 each use the game holds to its count marked where
+ * asked. A sheet built within another on other terms works out its own damage; its checks, summons
+ * and marks, which aren't kept, need not.
  * @template T
  * @param {() => T} build
  * @param {object} [options]
  * @param {boolean} [options.choices]      With `choices` and `spends`?
  * @param {boolean} [options.anyAbility]   With checks on any ability the game has?
  * @param {boolean} [options.summons]      With the summon activities the app may cast?
+ * @param {boolean} [options.capped]       With each use the game holds to its count marked?
  * @returns {T}
  */
-export function tablingSheet(build, { choices=false, anyAbility=false, summons=false }={}) {
+export function tablingSheet(build, { choices=false, anyAbility=false, summons=false, capped=false }={}) {
   const outer = tabled;
   const outerChoices = tablingChoices;
   const outerAbilities = tablingAbilities;
   const outerSummons = tablingSummons;
+  const outerCapped = tablingCapped;
   tabled = (outer && (outerChoices === choices)) ? outer : new Map();
   tablingChoices = choices;
   tablingAbilities = anyAbility;
   tablingSummons = summons;
+  tablingCapped = capped;
   try {
     return build();
   } finally {
@@ -197,6 +209,7 @@ export function tablingSheet(build, { choices=false, anyAbility=false, summons=f
     tablingChoices = outerChoices;
     tablingAbilities = outerAbilities;
     tablingSummons = outerSummons;
+    tablingCapped = outerCapped;
   }
 }
 
@@ -1205,28 +1218,32 @@ function forwardCount(item, forward, target) {
  * user among them; for an enchant activity, what it may enchant, and with what, as
  * `describeEnchant` has it; since 0.29.0, what using it spends, `spends`, as `spendsOf` has it,
  * where it spends anything, so that the app can tell a count it shows is the one using it spends;
- * and since 0.54.0, for a summon activity, what it may summon, as `describeSummon` has it.
+ * since 0.54.0, for a summon activity, what it may summon, as `describeSummon` has it; and since
+ * 0.56.0, to an app that sends more targets than a count, `capped` where Midi-QOL holds it to its
+ * count (`midiHoldsCount`), left out otherwise, never false.
  * @param {Item} item
  * @param {Activity} activity
  * @returns {{id: string, type: string, targets: {self: boolean, area: boolean, count: number|null,
- *   perLevel: number|null, affects: string|null, fromSelf: boolean}, enchant?: object,
- *   summon?: object, spends?: {counter: object, amount: number|null}[]}}
+ *   perLevel: number|null, affects: string|null, fromSelf: boolean, capped?: true},
+ *   enchant?: object, summon?: object, spends?: {counter: object, amount: number|null}[]}}
  */
 export function describeUse(item, activity) {
   const target = activity.target ?? {};
   const affects = target.affects?.type || null;
   const area = Boolean(target.template?.type);
   const count = finite(target.affects?.count);
+  const self = (affects === "self") || (!area && !affects && (activity.range?.units === "self"));
   return {
     id: activity.id,
     type: activity.type,
     targets: {
-      self: (affects === "self") || (!area && !affects && (activity.range?.units === "self")),
+      self,
       area,
       count: (count > 0) ? count : null,
       perLevel: (count > 0) ? countPerLevel(item, activity, count) : null,
       affects,
-      fromSelf: activity.range?.units === "self"
+      fromSelf: activity.range?.units === "self",
+      ...((tablingCapped && !self && (count > 0) && midiHoldsCount(activity)) && { capped: true })
     },
     ...((activity.type === "enchant") && { enchant: describeEnchant(item, activity) }),
     ...((activity.type === "summon") && { summon: describeSummon(activity) }),
@@ -1236,16 +1253,17 @@ export function describeUse(item, activity) {
 
 /**
  * Whom an attack at an area, such as a breath weapon's cone, is made at, as a use's targets are
- * told: as many as it takes, or any number, and more for each level a spell is cast above its own.
- * Null for an attack at one target.
+ * told: as many as it takes, or any number, and more for each level a spell is cast above its own;
+ * and since 0.56.0, to an app that sends more targets than a count, `capped` where Midi-QOL holds
+ * it to its count, as a use's are. Null for an attack at one target.
  * @param {Item} item
  * @param {Activity} activity
- * @returns {{count: number|null, perLevel: number|null, affects: string|null}|null}
+ * @returns {{count: number|null, perLevel: number|null, affects: string|null, capped?: true}|null}
  */
 function attackAreaOf(item, activity) {
   if ( !activity.target?.template?.type ) return null;
-  const { count, perLevel, affects } = describeUse(item, activity).targets;
-  return { count, perLevel, affects };
+  const { count, perLevel, affects, capped } = describeUse(item, activity).targets;
+  return { count, perLevel, affects, ...(capped && { capped }) };
 }
 
 /**

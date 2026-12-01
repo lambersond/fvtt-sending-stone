@@ -12,7 +12,8 @@ import { midiIntegration, resultsAlways } from "./config.mjs";
 import { commandActor } from "./creatures.mjs";
 import { bindWorkflow } from "./later-dice.mjs";
 import {
-  fightOf, markMidiBonusAction, markMidiReaction, midiActivities, midiBonusActionUsed, midiReactionUsed
+  fightOf, isMidiActivity, markMidiBonusAction, markMidiReaction, midiActivities, midiBonusActionUsed,
+  midiReactionUsed
 } from "./midi-economy.mjs";
 import { midiPromptWaits } from "./midi-prompts.mjs";
 import { outcomeOf } from "./results.mjs";
@@ -23,6 +24,7 @@ import {
   castSpellOf, checkUsable, followUpCheck, forwardTarget, FORWARDED, freeCheck, offeredLevels, USES
 } from "./sheet-rolls.mjs";
 import { castCopy, finite } from "./sheet-values.mjs";
+import { midiRequiresTargets, midiScalesCount, moreTargetReader } from "./target-counts.mjs";
 
 /**
  * Making a player's attack, spell or feature from the Sending Stone app: using the item as in
@@ -43,6 +45,9 @@ import { castCopy, finite } from "./sheet-values.mjs";
  * activity would cast it, which spends the item's uses rather than a spell slot; at the level the
  * player chose, where the Cast activity lets it be cast higher for more of them, as a wand of magic
  * missiles does.
+ *
+ * Since 0.56.0, for an app that says it sends them, a use or an area attack is made at more targets
+ * than its count, as Foundry takes any number, but where Midi-QOL would refuse them.
  */
 
 /**
@@ -112,15 +117,6 @@ function offCanvasTargets() {
   return game.settings.get(MODULE_ID, SETTINGS.OFF_CANVAS_TARGETS) === true;
 }
 
-/**
- * Is this one of Midi-QOL's activities, each use of which is a workflow?
- * @param {Activity} activity
- * @returns {boolean}
- */
-function isMidiActivity(activity) {
-  return typeof activity?.setupTargets === "function";
-}
-
 /* -------------------------------------------- */
 /*  Uses                                        */
 /* -------------------------------------------- */
@@ -144,7 +140,7 @@ export async function runUseCommand(command, campaign, { signal }={}) {
   const found = commandActor(command, campaign);
   if ( !found ) return failedResult(command, "unknown");
   const { actor } = found;
-  const use = await prepareUse(command, actor);
+  const use = await prepareUse(command, actor, { pastCount: moreTargetReader(campaign.id) });
   if ( use.refusal ) return failedResult(command, use.refusal, use.error ?? null);
   use.character = found.character;
   use.companion = found.companion;
@@ -166,12 +162,16 @@ export async function runUseCommand(command, campaign, { signal }={}) {
  * whatever slot the player chose. An enchant activity is used with the profile and item the player
  * chose, as `enchantChoice` has them. Since 0.54.0 a summon activity is cast with nothing placed,
  * the creature, type and size the player chose noted where dnd5e would ask, as `summonChoice` has
- * them.
+ * them. Since 0.56.0, for an app that says it sends them, at more targets than it takes.
  * @param {object} command
  * @param {Actor} actor
- * @returns {Promise<object>}   `{refusal, error}`, or what the use is made with.
+ * @param {object} [options]
+ * @param {boolean} [options.pastCount]   Since 0.56.0: more targets than it takes are taken, for an
+ *                                        app that says it sends them.
+ * @returns {Promise<object>}   `{refusal, error}`, or what the use is made with: since 0.56.0 with
+ *                              `most`, how many it takes at the level it's cast at.
  */
-async function prepareUse(command, actor) {
+async function prepareUse(command, actor, { pastCount=false }={}) {
   const attack = command.kind === "attack";
   const named = actor.items.get(command.item);
   if ( !named || (named.system?.identified === false) || (named.system?.quantity === 0) ) return { refusal: "item" };
@@ -251,10 +251,10 @@ async function prepareUse(command, actor) {
     targets.push({ ...target, picked: { combatId: picked.combatId, combatantId: picked.combatantId } });
   }
   // As many as it takes at the level it's cast at, as a spell may take more for each level higher,
-  // its user among them.
-  if ( (!attack || area) && (targets.length > mostTargets(scaledActivity(activity, slot))) ) {
-    return { refusal: "target" };
-  }
+  // its user among them; since 0.56.0 more, for an app that says it sends them, as Foundry takes
+  // any number; never any for one used on its user alone. An attack at one target isn't counted.
+  const most = (!attack || area) ? mostTargets(scaledActivity(activity, slot)) : Infinity;
+  if ( (targets.length > most) && (!pastCount || (most === 0)) ) return { refusal: "target" };
 
   Object.assign(usage, {
     create: { ...usage.create, measuredTemplate: false, ...(summons && { summons: false }) },
@@ -281,8 +281,8 @@ async function prepareUse(command, actor) {
   }
 
   return {
-    attack, area, item, activity, targets, usage, prepared, attackMode: weapon.attackMode, ammunition: weapon.ammunition,
-    cast: linked ? cast : null, forward, enchanting, summoning
+    attack, area, item, activity, targets, most, usage, prepared, attackMode: weapon.attackMode,
+    ammunition: weapon.ammunition, cast: linked ? cast : null, forward, enchanting, summoning
   };
 }
 
@@ -882,9 +882,10 @@ export function midiSettled() {
  * would: Active Defence, which has an attack's target roll instead; an area attack whose targets
  * Midi picks itself; an activity that always opens Midi's dialogs, asks which of its effects to
  * apply, or prompts for its roll; a target that can't be targeted; a target the Gamemaster's canvas
- * doesn't draw, unless they allow it, though never its user; none Midi can target where one is
- * needed; or a reaction or bonus action already used this round, where they're enforced, in the
- * encounter the creature fights in (`midiEconomyOf`).
+ * doesn't draw, unless they allow it, though never its user; since 0.56.0, more targets than its
+ * count where Midi would refuse them; none Midi can target where one is needed; or a reaction or
+ * bonus action already used this round, where they're enforced, in the encounter the creature
+ * fights in (`midiEconomyOf`).
  * @param {object} use   What `prepareUse` found, with its character and form.
  * @param {Actor} actor
  * @returns {string|null}
@@ -911,6 +912,12 @@ function midiRefusal(use, actor) {
   if ( unseen.length && !offCanvasTargets() ) return "scene";
   for ( const target of drawn ) {
     if ( MidiQOL.isTargetable && !MidiQOL.isTargetable(target.token.object) ) return "target";
+  }
+  // Since 0.56.0, more targets than it takes where Midi-QOL refuses them itself: past a count written
+  // as a formula, always (its AoETargetConfirmation), and past any count while its Requires Targets
+  // applies (its postChatCardChecks). The sheet marks those it can tell beforehand.
+  if ( (drawn.length > use.most) && (midiScalesCount(activity) || midiRequiresTargets(actor, settings)) ) {
+    return "target";
   }
   if ( !drawn.length && midiNeedsTargets(activity, actor, settings) ) return targets.length ? "scene" : "target";
 
@@ -1010,9 +1017,7 @@ function midiPicksTargets(activity, settings) {
  * @returns {boolean}
  */
 function midiNeedsTargets(activity, actor, settings) {
-  const rule = settings.requiresTargets;
-  const needed = (rule === "always") || ((rule === "combat") && actor.inCombat)
-    || ((rule === "tokens") && ((canvas?.scene?.tokens?.size ?? 0) > 0));
+  const needed = midiRequiresTargets(actor, settings);
   const affects = activity.target?.affects?.type ?? "";
   if ( !needed || !affects || (affects === "self") || activity.target?.template?.type ) return false;
   return CREATURES.has(affects) || (activity.type === "attack") || rollsDamage(activity) || (activity.type === "save")
