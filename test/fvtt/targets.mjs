@@ -43,10 +43,14 @@
 // creature found by its token alone, a world actor by the actor id its combatant stored, a Wild
 // Shape form not by its druid's.
 //
-// Item 116 (module 0.57.0), MIDI=1: an area cast from the app whose Auto Target, the activity's own
-// or Midi's, would have Midi target whoever is in a template placed from its card has no Place
-// Template on its card, its save's button kept; with it off the button stays and a press changes no
-// target; another card made meanwhile keeps its own; a saves-only area alike.
+// Items 116 and 117 (module 0.57.0), MIDI=1: an area cast from the app whose Auto Target, the
+// activity's own or Midi's, would have Midi target whoever is in a template placed from its card has
+// no Place Template on its card, its save's button kept; with it off the button stays and a press
+// changes no target; another card made meanwhile keeps its own; a saves-only area alike. And an
+// area's damage under Auto Target off refused (`"scene"`) while a target it was used at is off the
+// Gamemaster's canvas, another scene's or another level's, unless they allow targets off their
+// screen, and made once they're back; made as before for a target deleted since, a use from before
+// 0.57.0, an area under Auto Target on, an area attack and one target.
 import assert from 'node:assert/strict'
 import { settings, user, actors, combat, combatant } from './stub.mjs'
 import { DND5E5, DND5E6 as DND5E6_ROOT } from './paths.mjs'
@@ -111,7 +115,7 @@ game.i18n.format = function (key, data = {}) {
 globalThis._loc ??= (key, data) => (data ? game.i18n.format(key, data) : game.i18n.localize(key))
 
 const { Actor5e } = await import('./actor5e.mjs')
-const { AttackActivity, SaveActivity, DamageActivity, HealActivity, equip, screen } = await import('./activity5e.mjs')
+const { AttackActivity, SaveActivity, DamageActivity, HealActivity, Collection, equip, screen } = await import('./activity5e.mjs')
 const { midi, placeables, installMidi, pressPlaceTemplate } = await import('./midi-fake.mjs')
 globalThis.dnd5e = {
   settings: { rulesVersion: 'modern' },
@@ -229,10 +233,11 @@ equip(lyra, {
 })
 const vex = add(new Actor5e({ id: 'vex', name: 'Vex', owners: ['bob'], mods: { dex: 3 }, hp: { value: 20, max: 20, temp: 0 } }))
 // Items 116 and 117: Vex's cantrips, so that Lyra's sheet, which item 121's rows read, is as it was:
-// a ranged cube that asks saves and deals no damage.
+// a ranged cube that asks saves and deals no damage, and damage at one target.
 equip(vex, {
   items: [
     spell('mire', 'Sinking Mire', 0, { id: 'mire-pull', type: 'save', range: 'ft', template: 'cube', affects: 'creature', save: ['str'], dc: 17, effects: ['Restrained'] }),
+    spell('lash', 'Thunder Lash', 0, { id: 'lash-crack', type: 'save', range: 'ft', affects: 'creature', count: 1, save: ['con'], dc: 18, damage: d6(1, 'thunder') }),
   ],
 })
 bob.character = vex
@@ -247,7 +252,9 @@ equip(shaman, {
   ],
 })
 
-// The tokens on the Gamemaster's canvas, each with its disposition, as Midi targets by it.
+// The tokens on the Gamemaster's canvas, each with its disposition, as Midi targets by it; since
+// module 0.57.0 its scene's tokens too, by id, as the scene the canvas shows holds them.
+const sceneTokens = new Collection()
 const place = (actor, disposition) => {
   const token = {
     id: `tok-${actor.id}`, name: actor.name, uuid: `Scene.scene.Token.tok-${actor.id}`, actor, hidden: false, disposition,
@@ -256,6 +263,7 @@ const place = (actor, disposition) => {
   const placeable = { id: token.id, name: actor.name, document: token, actor }
   token.object = placeable
   placeables.set(token.id, placeable)
+  sceneTokens.set(token.id, token)
   return token
 }
 const foe = (id, name, ac) => {
@@ -331,7 +339,7 @@ const use = (item, activity, fields = {}) => send({ id: `use-${++ids}`, actorId:
 const attack = (item, activity, fields = {}) => send({
   id: `atk-${++ids}`, actorId: 'lyra', kind: 'attack', item, activity, mode: 0, explicit: false, extras: [], dice: [{ faces: 20, results: [19] }], ...fields,
 })
-const damage = (useId, dice) => send({ id: `dmg-${++ids}`, actorId: 'lyra', kind: 'damage', use: useId, dice })
+const damage = (useId, dice, fields = {}) => send({ id: `dmg-${++ids}`, actorId: 'lyra', kind: 'damage', use: useId, dice, ...fields })
 // The dice a preview says, each showing the value given.
 const diceFor = (preview, value) => preview.rolls.flatMap(roll => roll.dice)
   .map(({ faces, number }) => ({ faces, results: Array.from({ length: number }, () => Math.min(value, faces)) }))
@@ -535,7 +543,10 @@ ok(MIDI ? 'a ranged sphere and a Self cone keep the picks, as before' : 'through
 // alone, Lyra's Shatter at the goblin and the ogre at a 2nd-level slot, their saves left to fail.
 if (MIDI) {
   assert.equal(canvas.scene.id, 'scene', "the Gamemaster's canvas shows the scene its tokens are on")
-  const kept = { autoTarget: midi.settings.autoTarget, inArea: midi.inArea, slots: lyra.system.spells.spell2.value }
+  const kept = {
+    autoTarget: midi.settings.autoTarget, inArea: midi.inArea, slots: lyra.system.spells.spell2.value,
+    firstSlots: lyra.system.spells.spell1.value,
+  }
   const shatter = lyra.items.get('shatter').system.activities.get('shatter-burst')
   const quake = shaman.items.get('quake').system.activities.get('quake-grasp')
   const pair = [target('cb-gob'), target('cb-ogre')]
@@ -567,6 +578,30 @@ if (MIDI) {
     }
     await until(() => workflow.currentAction === workflow.WorkflowState_Completed, `${item}'s workflow to end`)
     return { buttons, pressed, drawn, targets, saved: savesAt(dc), hurt: hurt() }
+  }
+  // Item 117: what the Gamemaster's canvas draws. The scene its tokens are on, every one drawn; or
+  // another, where none is, each token's drawing torn down; or one token off the level viewed; or
+  // another scene viewed while the documents keep a drawing, as a stale one would.
+  const home = canvas.scene
+  const drawn = new Map(placeables)
+  const documents = new Map(sceneTokens.entries())
+  const ALL = [...drawn.keys()]
+  const drawOnly = ids => {
+    placeables.clear()
+    for (const [id, placeable] of drawn) if (ids.includes(id)) placeables.set(id, placeable)
+    for (const token of sceneTokens) token.object = placeables.get(token.id) ?? null
+  }
+  const viewScene = id => {
+    drawOnly((id === 'scene') ? ALL : [])
+    canvas.scene = (id === 'scene') ? home : { id, tokens: { size: 0 } }
+  }
+  const offLevel = id => drawOnly(ALL.filter(other => other !== id))
+  const onLevel = () => drawOnly(ALL)
+  const staleAway = () => { canvas.scene = { id: 'away', tokens: { size: 0 } } }
+  const putBack = () => {
+    sceneTokens.clear()
+    for (const [id, token] of documents) sceneTokens.set(id, token)
+    viewScene('scene')
   }
   const NO_TEMPLATE = { buttons: ['rollSave'], pressed: false, drawn: 0, targets: BOTH, saved: BOTH, hurt: BOTH }
   const TEMPLATE = { buttons: ['rollSave', 'placeTemplate'], pressed: true, drawn: 1, targets: BOTH, saved: BOTH, hurt: BOTH }
@@ -621,11 +656,181 @@ if (MIDI) {
     area('wallsBlock')
     assert.deepEqual(await castAndPress('mire', 'mire-pull', { actorId: 'vex' }, 17, false), { ...NO_TEMPLATE, hurt: [] }, 'an area with saves and no damage (P6)')
     ok('an area that asks saves and deals no damage alike: no Place Template, its saves asked of the picks alone (P6)')
+
+    // ---- Item 117: an area's damage while a target it was used at is off the Gamemaster's canvas ----
+    game.scenes = new Collection([['scene', { id: 'scene', tokens: sceneTokens }]])
+    const shatterAt = async () => {
+      const cast = await use('shatter', 'shatter-burst', { targets: pair, slot: 'spell2' })
+      assert.equal(cast.status, 'done', `Shatter: ${JSON.stringify(cast)}`)
+      return cast
+    }
+    const rolled = (cast, fields) => damage(cast.id, diceFor(cast.damage, 4), fields)
+    const ended = async id => {
+      const workflow = workflowOf(id)
+      await until(() => workflow.currentAction === workflow.WorkflowState_Completed, `${id}'s workflow to end`)
+    }
+    const done = (result, why) => assert.equal(result.status, 'done', `${why}: ${JSON.stringify(result)}`)
+    const offScreen = (result, why) => assert.deepEqual([result.status, result.reason], ['failed', 'scene'], `${why}: ${JSON.stringify(result)}`)
+    // Nothing of a damage refused was rolled: no save, no one hurt, the card not marked damaged, and
+    // the workflow still waiting for its damage.
+    const nothingRolled = (id, why) => {
+      const workflow = workflowOf(id)
+      assert.deepEqual(
+        [midi.rolledSaves.length, midi.applied.length, useCard(id).flags['sending-stone'].damage ?? null, workflow.suspended, workflow.currentAction === workflow.WorkflowState_WaitForDamageRoll],
+        [0, 0, null, true, true], `${why}: nothing rolled`)
+    }
+
+    // S1: another scene viewed, then back.
+    area('none')
+    let cast = await shatterAt()
+    assert.equal(useCard(cast.id).flags['sending-stone'].usage.sceneId, 'scene', 'the scene the picks are on, kept on the card')
+    viewScene('away')
+    try {
+      offScreen(await rolled(cast), 'another scene viewed (S1)')
+      nothingRolled(cast.id, 'S1')
+    } finally {
+      viewScene('scene')
+    }
+    done(await rolled(cast), 'sent again, back on the scene (S1)')
+    await ended(cast.id)
+    assert.deepEqual([savesAt(13), hurt()], [BOTH, BOTH], 'its saves and damage, back on the scene (S1)')
+    ok("under Auto Target off, an area's damage is refused while the Gamemaster views another scene, nothing rolled, and made at the picks once they're back (S1)")
+
+    // S2: one pick on another level of the same scene, then drawn again.
+    area('none')
+    cast = await shatterAt()
+    offLevel('tok-ogre')
+    try {
+      offScreen(await rolled(cast), 'a pick on another level (S2)')
+      nothingRolled(cast.id, 'S2')
+    } finally {
+      onLevel('tok-ogre')
+    }
+    done(await rolled(cast), 'sent again, the level viewed (S2)')
+    await ended(cast.id)
+    assert.deepEqual([savesAt(13), hurt()], [BOTH, BOTH], 'its saves and damage, the level viewed (S2)')
+    ok("the same while one pick is on a level the Gamemaster isn't viewing, and made at both once it's drawn (S2)")
+
+    // S3: Allow targets off your screen on: made, at none Midi's canvas draws, its message naming both.
+    await game.settings.set('sending-stone', 'offCanvasTargets', true)
+    area('none')
+    cast = await shatterAt()
+    let named = null
+    const naming = Hooks.once('dnd5e.preRollDamage', (config, dialog, message) => {
+      named = (message?.data?.flags?.dnd5e?.targets ?? []).map(target => target.uuid)
+    })
+    viewScene('away')
+    try {
+      done(await rolled(cast), 'targets off the screen allowed (S3)')
+      await ended(cast.id)
+      assert.deepEqual([savesAt(13), hurt(), named], [[], [], ['Actor.goblin', 'Actor.ogre']], 'no saves, no one hurt, both named (S3)')
+    } finally {
+      Hooks.off('dnd5e.preRollDamage', naming)
+      viewScene('scene')
+      await game.settings.set('sending-stone', 'offCanvasTargets', false)
+    }
+    ok('with Allow targets off your screen on, the damage is made as before, its roll naming both picks for the Gamemaster to apply (S3)')
+
+    // S4: a pick deleted since: gone, not off the screen.
+    area('none')
+    cast = await shatterAt()
+    sceneTokens.delete('tok-goblin')
+    offLevel('tok-goblin')
+    try {
+      done(await rolled(cast), 'a pick deleted since (S4)')
+      await ended(cast.id)
+      assert.deepEqual([savesAt(13), hurt()], [['tok-ogre'], ['tok-ogre']], 'its saves and damage at the other (S4)')
+    } finally {
+      putBack()
+    }
+    ok('a pick deleted since is gone, not off the screen: the damage is made at the other (S4)')
+
+    // S5: a use from before 0.57.0, which kept no scene: rolled as before.
+    area('none')
+    cast = await shatterAt()
+    delete useCard(cast.id).flags['sending-stone'].usage.sceneId
+    viewScene('away')
+    try {
+      done(await rolled(cast), 'a use from before 0.57.0 (S5)')
+      await ended(cast.id)
+      assert.deepEqual([savesAt(13), hurt()], [[], []], 'as before, no saves (S5)')
+    } finally {
+      viewScene('scene')
+    }
+    ok('a use from before 0.57.0, which kept no scene, has its damage rolled as before (S5)')
+
+    // S6: Auto Target on, which keeps the targets Midi took as it was used.
+    area('wallsBlock')
+    cast = await shatterAt()
+    viewScene('away')
+    try {
+      done(await rolled(cast), 'Auto Target on (S6)')
+      await ended(cast.id)
+      assert.deepEqual([savesAt(13), hurt()], [BOTH, BOTH], 'the targets the workflow kept (S6)')
+    } finally {
+      viewScene('scene')
+    }
+    ok('under Auto Target on the damage is made as before, at the targets Midi kept from the cast (S6)')
+
+    // S7: an area attack, whose targets Midi keeps from the cast.
+    area('none')
+    const sprayed = await attack('spray', 'spray-attack', { targets: pair, slot: 'spell1' })
+    assert.equal(sprayed.status, 'done', `Acid Spray: ${JSON.stringify(sprayed)}`)
+    viewScene('away')
+    try {
+      done(await rolled(sprayed), 'an area attack (S7)')
+      await ended(sprayed.id)
+      assert.deepEqual(hurt(), BOTH, 'both hurt (S7)')
+    } finally {
+      viewScene('scene')
+    }
+    ok('an area attack is made as before, at the targets Midi kept from the attack (S7)')
+
+    // S8: one target, Vex's.
+    area('none')
+    const lashed = await use('lash', 'lash-crack', { actorId: 'vex', targets: [target('cb-gob')] })
+    assert.equal(lashed.status, 'done', `Thunder Lash: ${JSON.stringify(lashed)}`)
+    viewScene('away')
+    try {
+      done(await rolled(lashed, { actorId: 'vex' }), 'one target (S8)')
+    } finally {
+      viewScene('scene')
+    }
+    ok('damage at one target is made as before (S8)')
+
+    // S9: another scene viewed while the documents keep a drawing.
+    area('none')
+    cast = await shatterAt()
+    staleAway()
+    try {
+      offScreen(await rolled(cast), 'another scene viewed, a stale drawing kept (S9)')
+      nothingRolled(cast.id, 'S9')
+    } finally {
+      viewScene('scene')
+    }
+    ok('refused alike while another scene is viewed though the picks keep a drawing (S9)')
+
+    // S10: cast under Auto Target on, then Midi's turned off: read as the damage comes in, as Midi reads it.
+    area('wallsBlock')
+    cast = await shatterAt()
+    midi.settings.autoTarget = 'none'
+    viewScene('away')
+    try {
+      offScreen(await rolled(cast), 'Auto Target turned off after the cast (S10)')
+      nothingRolled(cast.id, 'S10')
+    } finally {
+      viewScene('scene')
+    }
+    ok('Auto Target read as the damage comes in, as Midi reads it: turned off after the cast, the damage is refused off the screen (S10)')
   } finally {
+    putBack()
+    await game.settings.set('sending-stone', 'offCanvasTargets', false)
+    delete game.scenes
     midi.placeTemplateButton = false
     Object.assign(midi.settings, { autoTarget: kept.autoTarget })
     midi.inArea = kept.inArea
     lyra.system.spells.spell2.value = kept.slots
+    lyra.system.spells.spell1.value = kept.firstSlots
     delete shatter._data.midiProperties
   }
 }

@@ -50,7 +50,9 @@ import { midiRequiresTargets, midiScalesCount, moreTargetReader } from "./target
  * than its count, as Foundry takes any number, but where Midi-QOL would refuse them.
  *
  * Since 0.57.0, under Midi-QOL, an area whose Auto Target would make whoever is in a template placed
- * from its card its targets has no Place Template on its card.
+ * from its card its targets has no Place Template on its card; and an area's damage, where Midi takes
+ * its targets from the Gamemaster's as it's rolled, waits while a target it was used at is off their
+ * canvas.
  */
 
 /**
@@ -799,8 +801,8 @@ export function cardActivity(card) {
  * its damage is its own, whatever the card's speaker names: two tokens of one actor share its id.
  * @param {ChatMessage} card
  * @param {object} use   How it was made: `{path, type, attackMode, ammunition, critical, targets,
- *                       preview, actor}`, and on Midi-QOL's, the targets' `tokenIds` and whether
- *                       it's an `area`'s.
+ *                       preview, actor}`, and on Midi-QOL's, the targets' `tokenIds`, since 0.57.0
+ *                       the `sceneId` they're on, and whether it's an `area`'s.
  * @returns {Promise<void>}
  */
 async function storeUse(card, use) {
@@ -1029,6 +1031,20 @@ function midiAutoTargetOf(activity, settings) {
 }
 
 /**
+ * Since 0.57.0, does Midi-QOL take an area's targets from the Gamemaster's as its damage is
+ * rolled, as its DamageRollStarted does (Workflow.ts:2326): under Auto Target "none", for an area
+ * that isn't an attack? Elsewhere it keeps those it took as the activity was used. Read as the
+ * damage comes in, as Midi reads it then.
+ * @param {Activity} activity   The workflow's.
+ * @param {object} settings     Midi's settings.
+ * @returns {boolean}
+ */
+function midiTakesTargetsAtDamage(activity, settings) {
+  return (midiAutoTargetOf(activity, settings) === "none") && Boolean(activity?.target?.template?.type)
+    && !activity?.attack;
+}
+
+/**
  * Does Midi-QOL pick an area's targets itself, as it uses the activity, in place of the player's:
  * an area around its user, which Midi places and targets those in, unless it's told not to target
  * them, or one with no template, whose user's surroundings it targets.
@@ -1216,8 +1232,8 @@ async function midiUseNow(command, campaign, actor, use) {
       : null;
     await storeUse(card, {
       path: "midi", type: activity.type, attackMode: mode, ammunition: ammo?.id ?? null, critical, targets,
-      tokenIds: tokens.map(token => token.id), area: Boolean(activity.target?.template?.type), preview,
-      actor: actor.uuid
+      tokenIds: tokens.map(token => token.id), sceneId: canvas?.scene?.id ?? null,
+      area: Boolean(activity.target?.template?.type), preview, actor: actor.uuid
     });
     if ( !attack ) return useResult(command, card, use.character ?? actor, campaign, activity, preview);
 
@@ -1536,7 +1552,9 @@ async function dnd5eDamage(command, card, stored, actor, made, character=actor) 
  * workflow goes on to apply it. The targets go in the roll's message rather than as the
  * Gamemaster's; but an area's are the Gamemaster's again while Midi may take them from theirs.
  * Since 0.44.0 the workflow is the damage's run from then on (later-dice.mjs), so that Midi's other
- * damage, rolled with it or once saves are checked, is asked of a typing player.
+ * damage, rolled with it or once saves are checked, is asked of a typing player. Since 0.57.0
+ * `"scene"` where Midi would take an area's targets from the Gamemaster's and one it was used at
+ * isn't drawn.
  * @param {object} command
  * @param {ChatMessage} card
  * @param {object} stored   What the use kept on the card.
@@ -1574,6 +1592,13 @@ async function midiDamage(command, card, stored, made) {
 
   return midiQueued(async () => {
     if ( !waitingForDamage(workflow) ) return "not-waiting";
+    // Since 0.57.0, not while a target it was used at is off the Gamemaster's canvas, where Midi
+    // takes the area's targets from theirs as its damage is rolled, unless they let uses be made at
+    // such targets: Midi would leave it out of the saves and the damage. Nothing is rolled.
+    const settings = globalThis.MidiQOL?.configSettings?.() ?? {};
+    const undrawn = midiTakesTargetsAtDamage(workflow.activity, settings) && !offCanvasTargets()
+      && (undrawnPicksOf(stored).length > 0);
+    if ( undrawn ) return "scene";
     const saved = currentTargets();
     setTargets(stored.tokenIds ?? []);
     try {
@@ -1584,6 +1609,21 @@ async function midiDamage(command, card, stored, made) {
       setTargets(saved);
     }
   });
+}
+
+/**
+ * Since 0.57.0, the targets an area was used at that the Gamemaster's canvas no longer draws: on
+ * the scene it was used on, which they've left, or on a level of it they aren't viewing. None for
+ * a card from before 0.57.0, which kept no scene, or for a scene since deleted; a target since
+ * deleted is gone, not undrawn.
+ * @param {{sceneId?: string|null, tokenIds?: string[]}} stored   What the use kept on its card.
+ * @returns {TokenDocument[]}
+ */
+function undrawnPicksOf({ sceneId, tokenIds }) {
+  const scene = sceneId ? game.scenes?.get(sceneId) : null;
+  if ( !scene || !Array.isArray(tokenIds) ) return [];
+  const away = canvas?.scene?.id !== sceneId;
+  return tokenIds.map(id => scene.tokens.get(id)).filter(token => token && (away || !token.object));
 }
 
 /**
