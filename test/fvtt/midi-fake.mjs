@@ -332,11 +332,35 @@ const scaledCount = activity => {
 }
 
 /**
+ * Since module 0.57.0, utils.ts:7172-7187 (isInCombat; midi-dnd6 imports it,
+ * MidiActivityMixin.ts:57, its body taken to be this): is this actor in any encounter Foundry has
+ * for the scene viewed (`game.combats.combats`), a token's own creature by its token, any other by
+ * the actor id its combatants stored? The stand-in's own copy, sharing no code with the module's.
+ * @param {Actor} actor
+ * @returns {boolean}
+ */
+function isInCombat(actor) {
+  const actorUuid = actor.uuid ?? ''
+  let combats
+  if (actorUuid.startsWith('Scene')) { // actor is a token synthetic actor
+    const tokenId = actorUuid.split('.')[3]
+    combats = game.combats?.combats.filter(combat =>
+      combat.combatants.filter(combatant => combatant?.tokenId === tokenId).length !== 0
+    )
+  } else { // actor is not a synthetic actor so can use actor Uuid
+    const actorId = actor.id
+    combats = game.combats?.combats.filter(combat =>
+      combat.combatants.filter(combatant => combatant?.actorId === actorId).length !== 0
+    )
+  }
+  return (combats?.length ?? 0) > 0
+}
+
+/**
  * Since module 0.56.0, MidiActivityMixin.ts:1762-1764 (midi-dnd6 :1785-1787): does Midi's Requires
  * Targets apply to a use by this actor now? "always"; "tokens" with tokens on the scene; "combat"
- * with the actor in the encounter the Gamemaster has up (Foundry's `inCombat`), as the module reads
- * it, not as Midi's `isInCombat` does (utils.ts:7172-7187: any encounter Foundry has for the scene
- * viewed), so no harness here has an actor in a second encounter.
+ * with the actor in any encounter Foundry has for the scene viewed, those linked to none among
+ * them, as Midi's `isInCombat` reads it (since module 0.57.0).
  * @param {Actor} actor
  * @returns {boolean}
  */
@@ -344,7 +368,7 @@ const requiresTargets = actor => {
   const rule = midi.settings.requiresTargets
   return (rule === 'always')
     || ((rule === 'tokens') && ((globalThis.canvas?.scene?.tokens?.size ?? 0) > 0))
-    || ((rule === 'combat') && Boolean(actor?.inCombat))
+    || ((rule === 'combat') && Boolean(actor) && isInCombat(actor))
 }
 
 /**
@@ -1140,8 +1164,9 @@ export const MidiActivity = Base => class extends Base {
     // where Requires Targets applies, more targets than a count written as a plain number are refused
     // and the workflow removed. Midi refuses after its card is made, refunding what it spent and
     // deleting the card; the stand-in refuses here, before the card, and a use that returns false
-    // reads as aborted either way. No product path reaches it here, where "combat" is read as the
-    // module reads it (`requiresTargets`): the module refuses first.
+    // reads as aborted either way. No product path reaches it: since module 0.57.0 the module reads
+    // Requires Targets as Midi does and refuses first; a harness that makes the module read it
+    // otherwise sees this refuse it (`"midi"`).
     const count = this.target?.affects?.count
     if (needed && count && !scaledCount(this) && (workflow.targets.size > Number(count))) {
       screen.notifications.push('midi-qol.wrongNumberTargets')
@@ -1503,7 +1528,9 @@ export function installMidi() {
     },
   }
   globalThis.canvas = {
-    scene: { tokens: { size: placeables.size } },
+    // Since module 0.57.0 its id, 'scene': the scene its placeables' uuids name
+    // (`Scene.scene.Token…`) and stub.mjs's combats are linked to, which its `combats` getter reads.
+    scene: { id: 'scene', tokens: { size: placeables.size } },
     tokens: { setTargets },
   }
   // Hooks.ts:408-412 (utils.ts:2593-2605, 1212-1220), on every client after a combat's write: a

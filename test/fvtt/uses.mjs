@@ -728,22 +728,22 @@ try {
     const allowed = await use('potion', 'quaff', { self: true }).finally(() => game.settings.set('sending-stone', 'offCanvasTargets', false))
     assert.equal(allowed.status, 'done', JSON.stringify(allowed))
     assert.deepEqual([named(allowed.id), flowTargets(allowed.id)], [['Thorin'], []])
-    // Where Midi requires targets, it's refused, as at no one it was; in combat alone, it isn't.
+    // Where Midi requires targets, it's refused, as at no one it was; in combat alone, out of every
+    // encounter Midi sees (the fight linked to another scene), it isn't.
     const required = midi.settings.requiresTargets
-    const inCombat = Object.getOwnPropertyDescriptor(thorin, 'inCombat')
+    const linked = fight._source.scene
     try {
       midi.settings.requiresTargets = 'always'
       const needed = await use('potion', 'quaff', { self: true })
       assert.deepEqual([needed.status, needed.reason], ['failed', 'scene'])
       midi.settings.requiresTargets = 'combat'
-      Object.defineProperty(thorin, 'inCombat', { configurable: true, value: false })
+      fight._source.scene = 'elsewhere'
       const peaceful = await use('wild', 'shift', { self: true, targets: [] })
       assert.equal(peaceful.status, 'done', JSON.stringify(peaceful))
       assert.deepEqual([named(peaceful.id), flowTargets(peaceful.id)], [['Thorin'], []])
     } finally {
       midi.settings.requiresTargets = required
-      if (inCombat) Object.defineProperty(thorin, 'inCombat', inCombat)
-      else delete thorin.inCombat
+      fight._source.scene = linked
     }
   }
   // Their token on a level the Gamemaster isn't viewing, which their canvas doesn't draw.

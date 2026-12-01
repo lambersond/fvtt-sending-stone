@@ -70,6 +70,19 @@ const menus = new Map()
 export const users = new Collection()
 export const actors = new Collection()
 export const combats = new Collection()
+// Since module 0.57.0, Foundry v14's `CombatEncounters#combats`, "Combat instances which apply to
+// the current canvas scene": those linked to the scene the Gamemaster's canvas shows
+// (`canvas.scene.id`, else the active scene's) and those linked to none, by `_source.scene` as
+// combat-data.mjs reads a combat's scene [core: API v14 and the Combat Tracker guide, 14.370; the
+// filter itself unverified]. `combat()` links each to 'scene', the scene midi-fake.mjs's canvas
+// shows, whatever scenes a harness's world has: token-core.mjs's own ('arena', 'den') aren't
+// followed, so a harness that wants another viewed scene sets `canvas.scene.id` itself.
+Object.defineProperty(combats, 'combats', {
+  get() {
+    const viewed = globalThis.canvas?.scene?.id ?? game.scenes?.active?.id ?? null
+    return [...combats.values()].filter(combat => [null, viewed].includes(combat._source?.scene ?? null))
+  },
+})
 
 // Core's Localization methods read their translations through `this`, so one called apart from
 // game.i18n throws, as `const { localize } = game.i18n; localize(key)` does in Foundry. Whatever a
