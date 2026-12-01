@@ -17,7 +17,8 @@ The scripts stand in seven layers, bottom to top:
 
 1. **Ground.** What the rest reads: constants and settings, the campaigns, the dice a roll is given,
    which abilities checks are sent on, which dnd5e runs and which other modules (the author's own,
-   Midi-QOL's Bonus Actions and reactions), which client sends, the issue forms' links, and what the
+   Midi-QOL's Bonus Actions and reactions, and how many targets it holds a use to), which apps send
+   a use more targets than its count, which client sends, the issue forms' links, and what the
    commands' checks ask in common.
 2. **The post.** The queue that posts events, and what became of each post.
 3. **The game.** Which characters and parties are a campaign's, who may type a character's dice, its
