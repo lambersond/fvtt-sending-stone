@@ -370,9 +370,9 @@ an attack hit only where the game shows players.
   number takes that many at every level. Since 0.56.0, an app that says so may send more targets
   than a use's count, as Foundry takes any number; under Midi-QOL a spell's count written as a
   formula (a feature's or an item's only where its activity overrides its item's target, as Midi
-  reads it), or any count while Midi's Requires Targets is on, takes no more, as Midi refuses them,
-  and the sheet tells that app which counts Midi holds beforehand. A spell cast from an item is
-  cast at a level, not with a slot, as below.
+  reads it), or any count while Midi's Requires Targets applies, takes no more, as Midi refuses
+  them, and the sheet tells that app which counts Midi holds beforehand. A spell cast from an item
+  is cast at a level, not with a slot, as below.
 - **Items with several activities.** Each of an item's activities can be used, as Foundry's
   activity dialog offers them: Hex's curse and its Bonus Hex Damage, Channel Divinity's choices, an
   unarmed strike's grapple. The app shows an item as its first activity, which for a spell is how
