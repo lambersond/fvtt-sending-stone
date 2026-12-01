@@ -678,13 +678,13 @@ if (MIDI) {
     }
     const done = (result, why) => assert.equal(result.status, 'done', `${why}: ${JSON.stringify(result)}`)
     const offScreen = (result, why) => assert.deepEqual([result.status, result.reason], ['failed', 'scene'], `${why}: ${JSON.stringify(result)}`)
-    // Nothing of a damage refused was rolled: no save, no one hurt, the card not marked damaged, and
-    // the workflow still waiting for its damage.
-    const nothingRolled = (id, why) => {
+    // Nothing of a damage refused was rolled: no save, no one hurt, the card not marked damaged, the
+    // workflow still waiting for its damage, and the Gamemaster's targets as they were before it.
+    const nothingRolled = (id, why, targets = ['tok-vex']) => {
       const workflow = workflowOf(id)
       assert.deepEqual(
-        [midi.rolledSaves.length, midi.applied.length, useCard(id).flags['sending-stone'].damage ?? null, workflow.suspended, workflow.currentAction === workflow.WorkflowState_WaitForDamageRoll],
-        [0, 0, null, true, true], `${why}: nothing rolled`)
+        [midi.rolledSaves.length, midi.applied.length, useCard(id).flags['sending-stone'].damage ?? null, workflow.suspended, workflow.currentAction === workflow.WorkflowState_WaitForDamageRoll, gmTargets()],
+        [0, 0, null, true, true, targets], `${why}: nothing rolled`)
     }
 
     // S1: another scene viewed, then back.
@@ -897,7 +897,8 @@ if (MIDI) {
       assert.equal(canvas.scene.id, 'away', 'the Gamemaster moved as it was cast (S14)')
       assert.equal(useCard(cast.id).flags['sending-stone'].usage.sceneId, 'scene', 'the scene the picks were taken on, kept on the card (S14)')
       offScreen(await rolled(cast), 'another scene viewed since the picks were taken (S14)')
-      nothingRolled(cast.id, 'S14')
+      // Vex, put back as the cast ended, on a canvas that no longer draws it: none targeted.
+      nothingRolled(cast.id, 'S14', [])
     } finally {
       Hooks.off('midi-qol.preWaitForDamageRoll', moving)
       viewScene('scene')
