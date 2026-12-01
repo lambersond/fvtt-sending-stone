@@ -42,6 +42,11 @@
 // plain count and at no one; one linked to another scene, made. Called directly: a token's own
 // creature found by its token alone, a world actor by the actor id its combatant stored, a Wild
 // Shape form not by its druid's.
+//
+// Item 116 (module 0.57.0), MIDI=1: an area cast from the app whose Auto Target, the activity's own
+// or Midi's, would have Midi target whoever is in a template placed from its card has no Place
+// Template on its card, its save's button kept; with it off the button stays and a press changes no
+// target; another card made meanwhile keeps its own; a saves-only area alike.
 import assert from 'node:assert/strict'
 import { settings, user, actors, combat, combatant } from './stub.mjs'
 import { DND5E5, DND5E6 as DND5E6_ROOT } from './paths.mjs'
@@ -107,7 +112,7 @@ globalThis._loc ??= (key, data) => (data ? game.i18n.format(key, data) : game.i1
 
 const { Actor5e } = await import('./actor5e.mjs')
 const { AttackActivity, SaveActivity, DamageActivity, HealActivity, equip, screen } = await import('./activity5e.mjs')
-const { midi, placeables, installMidi } = await import('./midi-fake.mjs')
+const { midi, placeables, installMidi, pressPlaceTemplate } = await import('./midi-fake.mjs')
 globalThis.dnd5e = {
   settings: { rulesVersion: 'modern' },
   dice: { DamageRoll },
@@ -223,12 +228,24 @@ equip(lyra, {
   ],
 })
 const vex = add(new Actor5e({ id: 'vex', name: 'Vex', owners: ['bob'], mods: { dex: 3 }, hp: { value: 20, max: 20, temp: 0 } }))
-equip(vex, {})
+// Items 116 and 117: Vex's cantrips, so that Lyra's sheet, which item 121's rows read, is as it was:
+// a ranged cube that asks saves and deals no damage.
+equip(vex, {
+  items: [
+    spell('mire', 'Sinking Mire', 0, { id: 'mire-pull', type: 'save', range: 'ft', template: 'cube', affects: 'creature', save: ['str'], dc: 17, effects: ['Restrained'] }),
+  ],
+})
 bob.character = vex
 // The Gamemaster's own shaman, with a curse at one creature.
 const shaman = add(new Actor5e({ id: 'shaman', name: 'Shaman', mods: { wis: 3 }, hp: { value: 30, max: 30, temp: 0 } }))
 shaman.type = 'npc'
-equip(shaman, { items: [spell('curse', 'Curse', 1, { id: 'curse-hex', type: 'save', affects: 'creature', count: 1, save: ['wis'], dc: 12, effects: ['Cursed'] })] })
+equip(shaman, {
+  items: [
+    spell('curse', 'Curse', 1, { id: 'curse-hex', type: 'save', affects: 'creature', count: 1, save: ['wis'], dc: 12, effects: ['Cursed'] }),
+    // Item 116: a ranged cube, whose card the Gamemaster's own use makes while a player's area is cast.
+    spell('quake', 'Grasping Earth', 1, { id: 'quake-grasp', type: 'save', range: 'ft', template: 'cube', affects: 'creature', save: ['str'], dc: 11, effects: ['Restrained'] }),
+  ],
+})
 
 // The tokens on the Gamemaster's canvas, each with its disposition, as Midi targets by it.
 const place = (actor, disposition) => {
@@ -512,6 +529,106 @@ for (const [item, activity, why] of unchanged) {
   else assert.equal(screen.templates, 0, `${why}: nothing placed`)
 }
 ok(MIDI ? 'a ranged sphere and a Self cone keep the picks, as before' : 'through dnd5e alone, a Self radius and a sphere are used at the picks, the card naming them, nothing placed')
+
+// ---- Items 116 and 117: an area's Place Template, and its damage, under Midi-QOL ----
+// Each row: Midi's Auto Target as given, the template the Gamemaster would draw over the goblin
+// alone, Lyra's Shatter at the goblin and the ogre at a 2nd-level slot, their saves left to fail.
+if (MIDI) {
+  assert.equal(canvas.scene.id, 'scene', "the Gamemaster's canvas shows the scene its tokens are on")
+  const kept = { autoTarget: midi.settings.autoTarget, inArea: midi.inArea, slots: lyra.system.spells.spell2.value }
+  const shatter = lyra.items.get('shatter').system.activities.get('shatter-burst')
+  const quake = shaman.items.get('quake').system.activities.get('quake-grasp')
+  const pair = [target('cb-gob'), target('cb-ogre')]
+  const BOTH = ['tok-goblin', 'tok-ogre']
+  const area = autoTarget => {
+    fresh(autoTarget)
+    midi.inArea = ['tok-goblin']
+  }
+  // The buttons a card shows, by action: drawn into its content under dnd5e 5, listed in
+  // `system.buttons` under dnd5e 6.
+  const actionsOf = card => (DND5E6
+    ? (card?.system?.buttons ?? []).map(button => button.action ?? button.dataset?.action)
+    : [...String(card?.content ?? '').matchAll(/data-action="(\w+)"/g)].map(match => match[1]))
+  // A cast, its card's buttons, a press of Place Template, then its damage: what the press did, who
+  // saved and who was hurt.
+  const castAndPress = async (item, activity, fields, dc, damaged = true) => {
+    const cast = await use(item, activity, { targets: pair, ...fields })
+    assert.equal(cast.status, 'done', `${item}: ${JSON.stringify(cast)}`)
+    const card = useCard(cast.id)
+    const buttons = actionsOf(card)
+    const placed = midi.templates.length
+    const pressed = await pressPlaceTemplate(card)
+    const drawn = midi.templates.length - placed
+    const workflow = workflowOf(cast.id)
+    const targets = idsOf(workflow.targets)
+    if (damaged) {
+      const dealt = await damage(cast.id, diceFor(cast.damage, 4))
+      assert.equal(dealt.status, 'done', `${item}'s damage: ${JSON.stringify(dealt)}`)
+    }
+    await until(() => workflow.currentAction === workflow.WorkflowState_Completed, `${item}'s workflow to end`)
+    return { buttons, pressed, drawn, targets, saved: savesAt(dc), hurt: hurt() }
+  }
+  const NO_TEMPLATE = { buttons: ['rollSave'], pressed: false, drawn: 0, targets: BOTH, saved: BOTH, hurt: BOTH }
+  const TEMPLATE = { buttons: ['rollSave', 'placeTemplate'], pressed: true, drawn: 1, targets: BOTH, saved: BOTH, hurt: BOTH }
+  try {
+    midi.placeTemplateButton = true
+
+    // P1, P7: Midi's Auto Target on; meanwhile, as Lyra's area waits for its template, the
+    // Gamemaster's own card for another area is made.
+    area('wallsBlock')
+    let theirs = null
+    const meanwhile = Hooks.once('midi-qol.preAwaitTemplate', () => {
+      theirs = quake._createUsageMessage({ create: false, data: { flags: {} } })
+    })
+    const onP1 = await castAndPress('shatter', 'shatter-burst', { slot: 'spell2' }, 13)
+    Hooks.off('midi-qol.preAwaitTemplate', meanwhile)
+    assert.deepEqual(onP1, NO_TEMPLATE, 'Auto Target on (P1)')
+    ok("under Midi's Auto Target, an area cast from the app has no Place Template on its card, its save's button kept: nothing to press, its saves and damage at the picks (P1)")
+    assert.deepEqual(actionsOf(await theirs), ['rollSave', 'placeTemplate'], "the Gamemaster's own card made meanwhile (P7)")
+    ok("a card of the Gamemaster's own made while it's cast keeps its Place Template (P7)")
+
+    // P2: Midi's off, the spell's own on.
+    area('none')
+    shatter._data.midiProperties = { autoTargetAction: 'wallsBlock' }
+    try {
+      assert.deepEqual(await castAndPress('shatter', 'shatter-burst', { slot: 'spell2' }, 13), NO_TEMPLATE, "the spell's own Auto Target on (P2)")
+    } finally {
+      delete shatter._data.midiProperties
+    }
+    ok("the same where the spell's own Auto Target is on and Midi's off (P2)")
+
+    // P3: Midi's off: the button stays, and a press draws the area and changes no target.
+    area('none')
+    assert.deepEqual(await castAndPress('shatter', 'shatter-burst', { slot: 'spell2' }, 13), TEMPLATE, 'Auto Target off (P3)')
+    ok("with Midi's Auto Target off, the card keeps Place Template, and a press draws the area and changes no target: the saves and damage at the picks (P3)")
+
+    // P4: Midi's on, the spell's own off.
+    area('wallsBlock')
+    shatter._data.midiProperties = { autoTargetAction: 'none' }
+    try {
+      assert.deepEqual(await castAndPress('shatter', 'shatter-burst', { slot: 'spell2' }, 13), TEMPLATE, "the spell's own Auto Target off (P4)")
+    } finally {
+      delete shatter._data.midiProperties
+    }
+    ok("the same where the spell's own Auto Target is off and Midi's on (P4)")
+
+    // P5: a Self cone, which Midi neither places nor targets itself.
+    area('wallsBlock')
+    assert.deepEqual(await castAndPress('hands', 'hands-cone', { slot: 'spell1' }, 13), NO_TEMPLATE, 'a Self cone (P5)')
+    ok('a Self cone under Auto Target alike: no Place Template, its save kept, its saves and damage at the picks (P5)')
+
+    // P6: a ranged cube that asks saves and deals no damage, Vex's.
+    area('wallsBlock')
+    assert.deepEqual(await castAndPress('mire', 'mire-pull', { actorId: 'vex' }, 17, false), { ...NO_TEMPLATE, hurt: [] }, 'an area with saves and no damage (P6)')
+    ok('an area that asks saves and deals no damage alike: no Place Template, its saves asked of the picks alone (P6)')
+  } finally {
+    midi.placeTemplateButton = false
+    Object.assign(midi.settings, { autoTarget: kept.autoTarget })
+    midi.inArea = kept.inArea
+    lyra.system.spells.spell2.value = kept.slots
+    delete shatter._data.midiProperties
+  }
+}
 
 // ---- Item 121: more targets than a use's count, from an app that says it sends them ----
 const { heartbeat } = await import(`${MODULE}/scripts/heartbeat.mjs`)

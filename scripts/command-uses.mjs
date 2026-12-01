@@ -48,6 +48,9 @@ import { midiRequiresTargets, midiScalesCount, moreTargetReader } from "./target
  *
  * Since 0.56.0, for an app that says it sends them, a use or an area attack is made at more targets
  * than its count, as Foundry takes any number, but where Midi-QOL would refuse them.
+ *
+ * Since 0.57.0, under Midi-QOL, an area whose Auto Target would make whoever is in a template placed
+ * from its card its targets has no Place Template on its card.
  */
 
 /**
@@ -93,6 +96,13 @@ const TAKING_TARGETS = [
   "WorkflowState_WaitForDamageRoll", "WorkflowState_ConfirmRoll", "WorkflowState_RollConfirmed",
   "WorkflowState_DamageRollStarted"
 ];
+
+/**
+ * Since 0.57.0, dnd5e's Place Template button in a usage card's content, one tag whose action is
+ * placeTemplate, its attributes on one line or several, never reaching into another tag.
+ * @type {RegExp}
+ */
+const PLACE_TEMPLATE_BUTTON = /<button\b[^>]*\bdata-action="placeTemplate"[^>]*>[\s\S]*?<\/button>/;
 
 /**
  * The latest Midi-QOL use, which the next waits for: each sets the Gamemaster's targets.
@@ -993,6 +1003,32 @@ function midiAreaAroundUser(activity) {
 }
 
 /**
+ * Since 0.57.0, a usage card's data without dnd5e's Place Template, changed in place: out of its
+ * content, where dnd5e 5 draws it, and out of `system.buttons`, where dnd5e 6 lists it, by its
+ * action as midi-dnd6 reads one (`action`, else `dataset.action`, MidiActivityMixin.ts:1883).
+ * @param {object} data   The card's data, as dnd5e.preCreateUsageMessage is given it.
+ */
+function withoutPlaceTemplate(data) {
+  if ( typeof data.content === "string" ) data.content = data.content.replace(PLACE_TEMPLATE_BUTTON, "");
+  const buttons = data.system?.buttons;
+  if ( Array.isArray(buttons) ) {
+    data.system.buttons = buttons.filter(button => (button?.action ?? button?.dataset?.action) !== "placeTemplate");
+  }
+}
+
+/**
+ * Since 0.57.0, an activity's Auto Target as Midi-QOL reads it (getActivityAutoTargetAction,
+ * utils.ts:9240-9246): its own, unless unset or "default", else Midi's setting, "none" where none.
+ * @param {Activity} activity
+ * @param {object} settings   Midi's settings.
+ * @returns {string}
+ */
+function midiAutoTargetOf(activity, settings) {
+  const own = activity?.midiProperties?.autoTargetAction;
+  return (!own || (own === "default")) ? (settings.autoTarget ?? "none") : own;
+}
+
+/**
  * Does Midi-QOL pick an area's targets itself, as it uses the activity, in place of the player's:
  * an area around its user, which Midi places and targets those in, unless it's told not to target
  * them, or one with no template, whose user's surroundings it targets.
@@ -1003,9 +1039,7 @@ function midiAreaAroundUser(activity) {
 function midiPicksTargets(activity, settings) {
   const around = midiAreaAroundUser(activity);
   if ( around === "range" ) return true;
-  const action = activity.midiProperties?.autoTargetAction;
-  return (around === "template")
-    && (((!action || (action === "default")) ? (settings.autoTarget ?? "none") : action) !== "none");
+  return (around === "template") && (midiAutoTargetOf(activity, settings) !== "none");
 }
 
 /**
@@ -1047,9 +1081,10 @@ function rollsDamage(activity) {
  */
 async function midiUseNow(command, campaign, actor, use) {
   const { activity, usage, prepared, attackMode, ammunition, attack } = use;
+  const settings = globalThis.MidiQOL?.configSettings?.() ?? {};
   // Since 0.53.0 its reaction or Bonus Action, read as Midi reads it, inside the queue: marked once
   // the use has its card, where Midi doesn't find the creature in its fight.
-  const economy = midiEconomyOf(use, actor, globalThis.MidiQOL?.configSettings?.() ?? {});
+  const economy = midiEconomyOf(use, actor, settings);
   // Where Midi averages this creature's damage, it rolls it itself, as a utility's roll: nothing of
   // its damage waits for the player's dice, so its target never takes it twice.
   const averaged = midiAverages(actor);
@@ -1103,6 +1138,14 @@ async function midiUseNow(command, campaign, actor, use) {
     // Since 0.55.0 an area around its user that Midi targets itself, as it places it or by its
     // user's surroundings, at its own level or higher, is used at those picked.
     const around = midiAreaAroundUser(activity);
+    // Since 0.57.0, an area Midi neither places nor targets itself as it's used, whose Auto Target
+    // would make whoever is in a template placed from its card the workflow's targets, none of them
+    // hit: its card has no Place Template. This use's card alone, as Auto Target is now.
+    const templateRetargets = Boolean(activity.target?.template?.type) && !around
+      && (midiAutoTargetOf(activity, settings) !== "none");
+    const noPlaceTemplate = (used, message) => {
+      if ( message?.data?.flags?.[MODULE_ID]?.use === command.id ) withoutPlaceTemplate(message.data);
+    };
     // Midi names the workflow's targets on the card, which can't hold one the canvas lacks; the card
     // names every target, for the Gamemaster to apply what Midi can't. Since 0.55.0 so does the card
     // of an area Midi targets by its user's surroundings as the card is made; and where dnd5e 6
@@ -1126,6 +1169,7 @@ async function midiUseNow(command, campaign, actor, use) {
       midiWorkflow.setTargets(new Set(tokens));
     };
     if ( offCanvas || (around === "range") ) Hooks.on("dnd5e.preCreateUsageMessage", ownCard);
+    if ( templateRetargets ) Hooks.on("dnd5e.preCreateUsageMessage", noPlaceTemplate);
     if ( around ) Hooks.on("midi-qol.preAoETargetConfirmation", putBack);
     const state = await withPlan(command, async () => {
       const using = activity.use(midiCall, { configure: false }, {
@@ -1133,6 +1177,7 @@ async function midiUseNow(command, campaign, actor, use) {
         data: { flags: { [MODULE_ID]: { ...appFlags(command, "use"), ...summonFlag(use) } } }
       }).finally(() => {
         Hooks.off("dnd5e.preCreateUsageMessage", ownCard);
+        Hooks.off("dnd5e.preCreateUsageMessage", noPlaceTemplate);
         Hooks.off("midi-qol.preAoETargetConfirmation", putBack);
       });
       // Since 0.44.0 its rolls are its run's: the dice they throw later are asked of a typing player.
@@ -1179,7 +1224,6 @@ async function midiUseNow(command, campaign, actor, use) {
     // As Midi shows players whether an attack hit each target: only those the Gamemaster's canvas
     // draws, which Midi checks. Since 0.31.0, with players told always, whatever Midi whispers; and
     // where it checks none, each target by the armor class it writes on its card, as chat has it.
-    const settings = globalThis.MidiQOL.configSettings?.() ?? {};
     const always = resultsAlways();
     const shown = (tokens.length > 0) && (always || ((settings.autoCheckHit === "all") && !workflow.whisperAttackCard));
     const acs = (always && (settings.autoCheckHit === "none")) ? cardTargetAcs(card) : null;
