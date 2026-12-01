@@ -357,12 +357,16 @@ an attack hit only where the game shows players.
   scene you're viewing, so a use at any other is refused, and its player is told you aren't
   viewing their target. With **Allow targets off your screen** on, it's made anyway: the card
   names every target, Midi does what it does for those your screen shows, and you apply the rest
-  from the card.
+  from the card. Since 0.57.0 the same for an area's damage under Midi's Auto Target off, where Midi
+  takes the area's targets from yours as it's rolled: refused while a target it was used at is on a
+  level or scene you aren't viewing, and its player can send it again once you're back.
 - **Areas are picked, not placed.** The module places no template, and an area's targets are the
   combatants the player ticked. Since 0.55.0, under Midi-QOL, a spell whose area spreads from the
   caster is used only at those ticked too, though Midi still draws its circle around the caster
   where it places one. An area attack is one roll, and the app shows whether it hit each target,
-  where the game shows players.
+  where the game shows players. Since 0.57.0, under Midi-QOL with Auto Target on as it's cast, the
+  card of an area Midi doesn't place or target itself has no Place Template button: a template
+  placed from it would have Midi target whoever is in it and count none of them hit.
 - **Spell slots.** A spell is cast with the slot the player chose, from those dnd5e's usage dialog
   offers, or else with its own level's, or the first one left at a higher level, as the dialog
   picks it. Upcast spells scale their damage as in Foundry, and their number of targets where

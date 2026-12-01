@@ -2856,6 +2856,14 @@ An ask:
   reads it, which can differ from Foundry's `inCombat` that 0.56.0 read. No field, refusal or
   feature is added: a listener reads `"target"` and `"scene"` as it does now. A module before 0.57.0
   reads `"combat"` by the encounter the Gamemaster has up.
+- Module 0.57.0 refuses an area's damage under Midi-QOL (`"scene"`, a reason damage already had)
+  where Midi takes the area's targets from the Gamemaster's as the damage is rolled, its Auto
+  Target off for an area that isn't an attack, and a target the use was made at is no longer drawn
+  on their canvas, unless **Allow targets off your screen** is on. It keeps the use's scene on its
+  card for that; a use from before is rolled as before. Where Midi's Auto Target would retarget an
+  area to a template placed from its card, the card has no Place Template button. Nothing is sent or
+  taken that wasn't: a listener reads the refusal as it reads `"scene"` for an attack, and offers
+  the damage again.
 
 ## Changes from protocol 1
 
@@ -3308,8 +3316,10 @@ effects to apply; and a target Midi can't target, or no target where Midi needs 
 Targets*, since module 0.57.0 its `"combat"` read as Midi reads it: [Spells and
 features](#spells-and-features)). Midi targets only tokens the Gamemaster's canvas draws, on the
 level and scene they're viewing: any other is refused (`"scene"`), unless the Gamemaster turns on
-**Allow targets off your screen**. Then the use is made; Midi works only on the targets it can
-see, and the card names every target, for the Gamemaster to apply the rest. Its user, picked with
+**Allow targets off your screen**. Since module 0.57.0, so is an area's damage where Midi takes its
+targets as it's rolled ([Spells and features](#spells-and-features)). Then the use is made; Midi
+works only on the targets it can see, and the card names every target, for the Gamemaster to apply
+the rest. Its user, picked with
 [`self`](#spells-and-features), is always treated so, whatever the setting, named, since module
 0.53.0, by its combatant's token in an encounter begun elsewhere where the Gamemaster's canvas draws
 no token of it, as such a use was made at no one before module 0.22.0. What's left may ask
@@ -3402,7 +3412,16 @@ or `squareRadius`. An area attack Midi would target itself is still refused (`"a
 - **Midi-QOL's workflow.** The use goes through Midi's workflow at the targets the player picked,
   which roll their saving throws as Midi has them roll, and which it applies the damage, healing
   and effects to. While it's used, and while an area's damage is rolled, the Gamemaster's targets
-  are the player's targets; then they're put back. A utility's own roll, such as a formula, is
+  are the player's targets; then they're put back. Since module 0.57.0, where Midi takes an area's
+  targets from the Gamemaster's as its damage is rolled (its Auto Target off, the activity's own or
+  else Midi's, for an area that isn't an attack), that damage is refused (`"scene"`) while a target
+  the use was made at is on a level or scene their canvas no longer draws, unless **Allow targets
+  off your screen** is on: Midi would leave that target out of the saves and the damage. Nothing is
+  rolled, and the same damage can be sent again once they view it. An area attack, and an area
+  under Auto Target on, keep the targets Midi took as the use was made, and their damage is made as
+  before. And where Midi's Auto Target, as the use is made, would take whoever is in a template
+  placed from its card as its targets, none of them hit, for an area Midi neither places nor
+  targets itself, the card has no Place Template button. A utility's own roll, such as a formula, is
   Midi's. Since module 0.27.0, a use with no attack, damage or healing, such as Hold Person, is
   made, and its `command.result` sent, once its workflow waits on the app for a target's
   [save asked there](#midi-qols-own-saves), rather than once its saves are in: the targets are
