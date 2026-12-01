@@ -43,6 +43,10 @@
 // isn't modelled as it fires; `midi.retargetsTemplate` stands for its retargeting, or a TemplatePlaced
 // macro's, between Start and the targets' confirmation, a supposed path. It can't stand for Midi
 // itself.
+// Since module 0.57.0, under `midi.placeTemplateButton`, dnd5e's save and Place Template buttons on
+// the card of an area Midi neither places nor targets as it's used, in each release's shape, and the
+// Gamemaster's press of Place Template (`pressPlaceTemplate`, `processPlacedTemplates`,
+// Workflow.ts:1747-1785, MidiActivityMixin.ts:613-641).
 // Install it before the module is imported.
 
 import {
@@ -219,6 +223,12 @@ export const midi = {
    * done while the use is still under way. None by default; cleared as it's called.
    */
   beforeSaves: null,
+  /**
+   * Since module 0.57.0: dnd5e's buttons on the card of an area Midi neither places nor targets as
+   * it's used, its save's and Place Template (`areaCardButtons`). Off unless a harness turns it on,
+   * so that other harnesses' and the e2e's cards are as they were.
+   */
+  placeTemplateButton: false,
 }
 
 /**
@@ -305,6 +315,47 @@ const autoPlaced = activity => ['self', undefined].includes(activity?.range?.uni
 
 /** Since module 0.55.0, utils.ts:9272-9274: Midi's emanation without a template. */
 const rangedArea = activity => activity?.target?.template?.type === 'emanationNoTemplate'
+
+/**
+ * Since module 0.57.0, where a harness turns on `midi.placeTemplateButton`: dnd5e's buttons on the
+ * card of an area Midi neither places itself nor targets by its user's surroundings, whose Place
+ * Template Midi leaves on the card (MidiActivityMixin.ts:1854-1860, midi-dnd6 :1876-1884), in dnd5e's
+ * order and the release's shape: a save button for each of its abilities, then Place Template. Under
+ * dnd5e 5, 5.3.3's (save.mjs:45-60, mixin.mjs:735-741), each label's two spans on one line where
+ * dnd5e writes them over several, so that a card drawn on one line is the hard case for an
+ * expression that takes one button; under DND5E6=1, 6.0.5's (save.mjs:55-70, mixin.mjs:724-728).
+ * Its Damage button, which Midi's card leaves out (MidiActivityMixin.ts:2240), and the buttons to
+ * spend or refund what it used aren't drawn. None for any other activity, or with the switch off.
+ * @param {Activity} activity
+ * @returns {object[]}
+ */
+function areaCardButtons(activity) {
+  if (!midi.placeTemplateButton || !hasArea(activity) || autoPlaced(activity) || rangedArea(activity)) return []
+  const dc = activity.save?.dc?.value
+  const abilities = activity.save ? [...activity.save.ability] : []
+  const named = ability => CONFIG.DND5E?.abilities?.[ability]?.label ?? ''
+  if (sixth()) {
+    return [
+      ...abilities.map(ability => {
+        const prompt = game.i18n.format('DND5E.SavePromptTitle', { ability: named(ability) })
+        return {
+          action: 'rollSave', canGroup: true, dataset: { dc, ability }, icon: 'fa-solid fa-shield-heart',
+          label: { hidden: prompt, value: dc ? game.i18n.format('DND5E.SavingThrowDC', { ability: named(ability), dc }) : prompt },
+        }
+      }),
+      { action: 'placeTemplate', icon: 'fa-solid fa-bullseye', label: { value: 'DND5E.TARGET.Action.PlaceTemplate' } },
+    ]
+  }
+  return [
+    ...abilities.map(ability => ({
+      label: `<span class="visible-dc">${game.i18n.format('DND5E.SavingThrowDC', { dc, ability: named(ability) })}</span> `
+        + `<span class="hidden-dc">${game.i18n.format('DND5E.SavePromptTitle', { ability: named(ability) })}</span>`,
+      icon: '<i class="fa-solid fa-shield-heart" inert></i>',
+      dataset: { dc, ability, action: 'rollSave', visibility: 'all' },
+    })),
+    { label: game.i18n.localize('DND5E.TARGET.Action.PlaceTemplate'), icon: '<i class="fas fa-bullseye" inert></i>', dataset: { action: 'placeTemplate' } },
+  ]
+}
 
 /** Since module 0.55.0: the token on the canvas of an activity's user, as Midi's getToken finds it. */
 const userToken = activity => [...placeables.values()].find(token => token.actor?.id === activity?.actor?.id) ?? null
@@ -538,6 +589,24 @@ class Workflow {
     if (most > 0) tokens = tokens.slice(0, most)
     setTargets(tokens.map(token => token.id))
     this.setTargets(new Set(game.user.targets))
+  }
+
+  /**
+   * Since module 0.57.0, Workflow.ts:1747-1785, the regions' behaviors and their clean-up aside:
+   * templates placed from the card, taken only where as many as the activity's are placed, then
+   * those in them targeted, unless its Auto Target is "none" (`selectAllTemplateTargets`, which
+   * makes them the workflow's targets, none of them hit); and a workflow waiting for them goes on.
+   * @param {string[]} uuids        The templates placed.
+   * @param {Activity} [activity]   The activity their button is on.
+   * @returns {Promise<boolean>}
+   */
+  async processPlacedTemplates(uuids, activity = this.activity) {
+    if (!uuids?.length || (uuids.length < (Number(activity?.target?.template?.count) || 1))) return false
+    for (const uuid of uuids) if (!this.templateUuids.includes(uuid)) this.templateUuids.push(uuid)
+    this.placedTemplateCount = uuids.length
+    this.selectAllTemplateTargets(activity)
+    if (this.suspended && (this.currentAction === this.WorkflowState_AwaitTemplate)) this.unSuspend()
+    return true
   }
 
   /** The workflow's item, as Midi keeps it. */
@@ -1238,6 +1307,17 @@ export const MidiActivity = Base => class extends Base {
   }
 
   /**
+   * Since module 0.57.0, mixin.mjs:732-758 as dnd5e 5 draws them into the card: where a harness turns
+   * on `midi.placeTemplateButton`, an area's save and Place Template buttons (`areaCardButtons`).
+   * Under DND5E6=1 they're listed in `system.buttons` instead (`_createUsageMessage`).
+   * @param {object} message
+   * @returns {object[]}
+   */
+  _usageChatButtons(message) {
+    return sixth() ? super._usageChatButtons(message) : [...super._usageChatButtons(message), ...areaCardButtons(this)]
+  }
+
+  /**
    * Since module 0.55.0, the 5 build's `_usageChatContext` (MidiActivityMixin.ts:2157-2176) and
    * midi-dnd6's `_midiUsageContext` (:2226-2243), as the card is made, before dnd5e's: an area Midi
    * places around its user is placed and targeted, as `_placeEmanationTemplate` does (:1943-2007);
@@ -1246,6 +1326,11 @@ export const MidiActivity = Base => class extends Base {
    * @param {object} message
    */
   async _createUsageMessage(message) {
+    // Since module 0.57.0, under DND5E6=1, where a harness turns them on, an area's save and Place
+    // Template buttons listed in `system.buttons`, as 6.0.5 lists them at the hook (mixin.mjs:779-781);
+    // its card's content holds none, as 6.0.5's doesn't once it isn't a legacy card.
+    const listed = sixth() ? areaCardButtons(this) : []
+    if (listed.length) foundry.utils.setProperty(message, 'data.system.buttons', [...(message.data?.system?.buttons ?? []), ...listed])
     const workflow = filed.get(this)
     const token = userToken(this)
     if (token && autoPlaced(this)) {
@@ -1455,6 +1540,30 @@ export class MidiForwardActivity extends ForwardActivity {
   }
 
   async setupTargets() { return true }
+}
+
+/**
+ * Since module 0.57.0, MidiActivityMixin.ts:613-641 (#placeTemplate; midi-dnd6 :607-627): the
+ * Gamemaster's press of Place Template on a card, on the client that runs its workflow, the bridge's.
+ * Where the card shows none, in its content (dnd5e 5) or among `system.buttons` by `action`, else
+ * `dataset.action` (dnd5e 6), there's nothing to press: false. Else a template is placed
+ * (`midi.templates`), its preview and a cancel not modelled, and handed to the card's workflow, found
+ * by the card's uuid (midi-dnd6's `findWorkflow` taken to find the same), with the workflow's
+ * activity where Midi hands the activity the button is on; with none found, as on a player's client,
+ * the template is drawn and nothing more, as Midi warns and stops there.
+ * @param {ChatMessage} card
+ * @returns {Promise<boolean>}   Whether there was a Place Template to press.
+ */
+export async function pressPlaceTemplate(card) {
+  const action = button => button?.action ?? button?.dataset?.action
+  const buttons = Array.isArray(card?.system?.buttons) ? card.system.buttons : []
+  const shown = String(card?.content ?? '').includes('data-action="placeTemplate"') || buttons.some(button => action(button) === 'placeTemplate')
+  if (!shown) return false
+  const uuid = `Scene.scene.Region.midi-template-${++templatesPlaced}`
+  const workflow = Workflow.getWorkflow(card.uuid)
+  midi.templates.push({ uuid, activity: card.flags?.dnd5e?.activity?.id ?? workflow?.activity?.id ?? null })
+  if (workflow) await workflow.processPlacedTemplates([uuid], workflow.activity)
+  return true
 }
 
 /**
