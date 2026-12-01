@@ -46,11 +46,13 @@
 // Items 116 and 117 (module 0.57.0), MIDI=1: an area cast from the app whose Auto Target, the
 // activity's own or Midi's, would have Midi target whoever is in a template placed from its card has
 // no Place Template on its card, its save's button kept; with it off the button stays and a press
-// changes no target; another card made meanwhile keeps its own; a saves-only area alike. And an
-// area's damage under Auto Target off refused (`"scene"`) while a target it was used at is off the
-// Gamemaster's canvas, another scene's or another level's, unless they allow targets off their
-// screen, and made once they're back; made as before for a target deleted since, a use from before
-// 0.57.0, an area under Auto Target on, an area attack and one target.
+// changes no target; another card made meanwhile keeps its own; a saves-only area alike; the card's
+// hook gone with the use. And an area's damage under Auto Target off refused (`"scene"`) while a
+// target it was used at is off the Gamemaster's canvas, another scene's or another level's, unless
+// they allow targets off their screen, and made once they're back; made as before for a target
+// deleted since, a use from before 0.57.0, an area under Auto Target on, an area attack and one
+// target; Auto Target read as the damage comes in, the activity's own before Midi's, "default" as
+// Midi's.
 import assert from 'node:assert/strict'
 import { settings, user, actors, combat, combatant } from './stub.mjs'
 import { DND5E5, DND5E6 as DND5E6_ROOT } from './paths.mjs'
@@ -551,9 +553,11 @@ if (MIDI) {
   const quake = shaman.items.get('quake').system.activities.get('quake-grasp')
   const pair = [target('cb-gob'), target('cb-ogre')]
   const BOTH = ['tok-goblin', 'tok-ogre']
+  // Lyra's 2nd-level slots filled again, for every row to cast with.
   const area = autoTarget => {
     fresh(autoTarget)
     midi.inArea = ['tok-goblin']
+    lyra.system.spells.spell2.value = lyra.system.spells.spell2.max
   }
   // The buttons a card shows, by action: drawn into its content under dnd5e 5, listed in
   // `system.buttons` under dnd5e 6.
@@ -615,9 +619,12 @@ if (MIDI) {
     const meanwhile = Hooks.once('midi-qol.preAwaitTemplate', () => {
       theirs = quake._createUsageMessage({ create: false, data: { flags: {} } })
     })
+    const cardHooks = () => (registry.get('dnd5e.preCreateUsageMessage') ?? []).length
+    const hooked = cardHooks()
     const onP1 = await castAndPress('shatter', 'shatter-burst', { slot: 'spell2' }, 13)
     Hooks.off('midi-qol.preAwaitTemplate', meanwhile)
     assert.deepEqual(onP1, NO_TEMPLATE, 'Auto Target on (P1)')
+    assert.equal(cardHooks(), hooked, "the hook that takes Place Template off its card, gone with the use (P1)")
     ok("under Midi's Auto Target, an area cast from the app has no Place Template on its card, its save's button kept: nothing to press, its saves and damage at the picks (P1)")
     assert.deepEqual(actionsOf(await theirs), ['rollSave', 'placeTemplate'], "the Gamemaster's own card made meanwhile (P7)")
     ok("a card of the Gamemaster's own made while it's cast keeps its Place Template (P7)")
@@ -822,6 +829,64 @@ if (MIDI) {
       viewScene('scene')
     }
     ok('Auto Target read as the damage comes in, as Midi reads it: turned off after the cast, the damage is refused off the screen (S10)')
+
+    // S11: the spell's own Auto Target off, which Midi reads before its own setting, on.
+    area('wallsBlock')
+    shatter._data.midiProperties = { autoTargetAction: 'none' }
+    try {
+      cast = await shatterAt()
+      viewScene('away')
+      try {
+        offScreen(await rolled(cast), "the spell's own Auto Target off, Midi's on (S11)")
+        nothingRolled(cast.id, 'S11')
+      } finally {
+        viewScene('scene')
+      }
+      done(await rolled(cast), 'sent again, back on the scene (S11)')
+      await ended(cast.id)
+      assert.deepEqual([savesAt(13), hurt()], [BOTH, BOTH], 'its saves and damage, back on the scene (S11)')
+    } finally {
+      delete shatter._data.midiProperties
+    }
+    ok("the spell's own Auto Target read before Midi's as the damage comes in: off while Midi's is on, the damage is refused off the screen, and made once back (S11)")
+
+    // S12: the spell's own on, Midi's off: Midi keeps the targets it took as it was used.
+    area('none')
+    shatter._data.midiProperties = { autoTargetAction: 'wallsBlock' }
+    try {
+      cast = await shatterAt()
+      viewScene('away')
+      try {
+        done(await rolled(cast), "the spell's own Auto Target on, Midi's off (S12)")
+        await ended(cast.id)
+        assert.deepEqual([savesAt(13), hurt()], [BOTH, BOTH], 'the targets the workflow kept (S12)')
+      } finally {
+        viewScene('scene')
+      }
+    } finally {
+      delete shatter._data.midiProperties
+    }
+    ok("the spell's own Auto Target on while Midi's is off: the damage is made as before, at the targets Midi kept from the cast (S12)")
+
+    // S13: the spell's own "default", which has Midi read its own setting, off.
+    area('none')
+    shatter._data.midiProperties = { autoTargetAction: 'default' }
+    try {
+      cast = await shatterAt()
+      assert.deepEqual(actionsOf(useCard(cast.id)), ['rollSave', 'placeTemplate'], `the spell's own Auto Target "default", Midi's off: its card (S13)`)
+      viewScene('away')
+      try {
+        offScreen(await rolled(cast), `the spell's own Auto Target "default", Midi's off (S13)`)
+        nothingRolled(cast.id, 'S13')
+      } finally {
+        viewScene('scene')
+      }
+      done(await rolled(cast), 'sent again, back on the scene (S13)')
+      await ended(cast.id)
+    } finally {
+      delete shatter._data.midiProperties
+    }
+    ok(`the spell's own Auto Target "default" read as Midi's, off: the card keeps Place Template, and the damage is refused off the screen (S13)`)
   } finally {
     putBack()
     await game.settings.set('sending-stone', 'offCanvasTargets', false)
