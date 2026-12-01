@@ -31,8 +31,10 @@
 // tokens on the scene, "combat" with the caster in a fight). And the sheet's mark, `capped`, for
 // that app alone: under MIDI=1, each use Midi holds to its count whatever the fight or the scene (a
 // count it reads as a formula, or any while its Requires Targets is "always"), a forward's and a
-// wand's Cast's too; never without Midi-QOL; the sheet sent again where the app's answer or Midi's
-// settings change a mark, and once after a hello.
+// wand's Cast's too; never on one used on its user alone, even with a count, nor on a use with no
+// count; never without Midi-QOL; the sheet sent again where the app's answer or Midi's settings
+// change a mark, and once after a hello. (A companion's sheet and a Wild Shape form's carry the
+// mark as a character's does: companions.mjs and wildshape.mjs pin those.)
 import assert from 'node:assert/strict'
 import { settings, user, actors, combat, combatant } from './stub.mjs'
 import { DND5E5, DND5E6 as DND5E6_ROOT } from './paths.mjs'
@@ -188,6 +190,10 @@ equip(lyra, {
     spell('spray', 'Acid Spray', 1, {
       id: 'spray-attack', type: 'attack', ability: 'cha', range: 'ft', template: 'sphere', affects: 'creature', count: '2', damage: d6(1, 'fire'),
     }),
+    // Item 121's marks, never on these whatever Midi holds: one used on its user alone whose
+    // affects carries a count, and one at allies with no count at all.
+    spell('mirror', 'Mirror Guard', 1, { id: 'mirror-self', type: 'utility', affects: 'self', count: '1', effects: ['Mirrored'] }),
+    spell('help', 'Helping Hands', 1, { id: 'help-ally', type: 'utility', affects: 'ally', effects: ['Helped'] }),
     // Item 121's marks: a feature whose sum of targets is written on its activity, its item having
     // no target, which Midi doesn't read as a formula; and its twin overriding its item's target,
     // whose own count Midi does read as one.
@@ -590,14 +596,19 @@ if (MIDI) {
     plain: capped(targetsOf('blessThree000000')), spray: capped(spellOf('spray').attackArea), ring: capped(targetsOf('ring')),
     ward: capped(targetsOf('ward')), wisps: capped(featureOf('wisps').activity.targets), wispsOwn: capped(featureOf('wispsOwn').activity.targets),
     free: capped(freeCast()), wand: capped(inventoryOf('sparks-wand').activity.targets), copy: capped(targetsOf('sparks')),
+    mirror: capped(targetsOf('mirror')), help: capped(targetsOf('help')),
   })
-  const formulas = { plain: false, spray: false, ring: false, ward: false, wisps: false, wispsOwn: true, free: true, wand: true, copy: true }
+  // The two never marked are what they're meant to be: used on its user alone, with a count of 1;
+  // at allies, with none.
+  const shapeOf = ({ self, count }) => ({ self, count })
+  assert.deepEqual([shapeOf(targetsOf('mirror')), shapeOf(targetsOf('help'))], [{ self: true, count: 1 }, { self: false, count: null }], 'Mirror Guard and Helping Hands as built')
+  const formulas = { plain: false, spray: false, ring: false, ward: false, wisps: false, wispsOwn: true, free: true, wand: true, copy: true, mirror: false, help: false }
   assert.deepEqual(marks(), formulas, 'marked where Midi reads a formula')
   ok("under Midi-QOL, the uses Midi holds to a count it reads as a formula are marked: dnd5e's Blesses, a feature's own count, a free casting of a Bless, a wand's Cast and its copy; not a plain count, a sum Midi doesn't read, nor one used on its user alone")
 
   // M4: Requires Targets, saved in Midi's settings window: "always" marks every count but its
-  // user's alone, and posts the sheet once; "combat" marks as before, once; "tokens" and "none"
-  // change no mark, and post nothing.
+  // user's alone, with a count or without, and posts the sheet once, never one with no count;
+  // "combat" marks as before, once; "tokens" and "none" change no mark, and post nothing.
   try {
     assert.equal(await midiConfig('always', 1), 1, 'the sheet again for "always"')
     assert.deepEqual(marks(), { ...formulas, plain: true, spray: true, ring: true, wisps: true }, 'marked while Requires Targets is "always"')
@@ -608,7 +619,7 @@ if (MIDI) {
   } finally {
     await midiConfig('none')
   }
-  ok('under Midi-QOL, Requires Targets "always" marks every count but one used on its user alone, the sheet posted once; back to "combat", as before, once; "tokens" and "none", nothing posted')
+  ok('under Midi-QOL, Requires Targets "always" marks every count but one used on its user alone, even one whose affects carries a count, and never a use with no count, the sheet posted once; back to "combat", as before, once; "tokens" and "none", nothing posted')
 }
 
 // L2: to an app that answers moreTargets 1, a plain "3" at four, at 1st and 2nd, and at three with

@@ -1504,6 +1504,55 @@ await resetFight()
   ok(`an app answering anyAbility 1 is sent every companion's sheet again, ${DND5E6 ? '' : "Brakka's check activity on Sanity with its check and rolled, of: thorin, and "}the Spirit's descriptions hashed for it, its claws' save made by that hash and gone by the other; dropped, sent again as before`)
 }
 
+// Since module 0.56.0 (item 121): a companion's sheet marks, `capped`, each use Midi-QOL holds to
+// its count, for an app that answers moreTargets 1, as a character's does (targets.mjs): Brakka's
+// Bless, its count written as a formula on the spell as dnd5e writes its own, and not his Roar's
+// plain count of 1. Without Midi-QOL nothing is marked. Dropped, his sheet is sent again unmarked,
+// as an older app is sent it.
+{
+  brakka.items.set('brakka-bless', new Item5e(brakka, {
+    id: 'brakka-bless', name: 'Bless', type: 'spell',
+    system: {
+      level: 1, method: 'spell', properties: [], description: { value: '<p>A blessing.</p>' },
+      target: { affects: { type: 'creature', count: '@item.level + 2', choice: false, special: '' }, template: { units: '', contiguous: false, type: '' } },
+    },
+    activities: [{ id: 'bb-bless', type: 'utility', duration: { override: false }, effects: ['Blessed'] }],
+  }))
+  // A use's targets on Brakka's sheet, wherever it lists the activity.
+  const targetsOn = (sheet, activityId) => {
+    let found
+    const walk = value => {
+      if (found || !value || (typeof value !== 'object')) return
+      if (value.activity?.id === activityId) found = value.activity.targets
+      else Object.values(value).forEach(walk)
+    }
+    walk(sheet)
+    return found
+  }
+  const answer = features => {
+    app.features = features
+    clock += 31_000
+    heartbeat()
+  }
+  let from = app.events.length
+  answer({ commands: true, companions: 1, moreTargets: 1 })
+  // Sent again, as the Bless new on him changes it, and under Midi-QOL its mark.
+  await until(() => sheetsSent(from).some(e => (e.data.companion.key === 'brakka') && targetsOn(e.data.sheet, 'bb-bless')), "Brakka's sheet again, with his Bless")
+  await settle()
+  const [bless, roar] = [targetsOn(sheetOf('brakka'), 'bb-bless'), targetsOn(sheetOf('brakka'), 'roar-save')]
+  assert.deepEqual([bless?.count, bless?.perLevel, bless?.capped], [3, 1, MIDI ? true : undefined], `his Bless: ${JSON.stringify(bless)}`)
+  assert.deepEqual([roar?.count, 'capped' in (roar ?? {})], [1, false], `his Roar, a plain count: ${JSON.stringify(roar)}`)
+  from = app.events.length
+  answer({ commands: true, companions: 1 })
+  if (MIDI) await until(() => sheetsSent(from).some(e => e.data.companion.key === 'brakka'), "Brakka's sheet again, unmarked")
+  await settle()
+  assert.equal(JSON.stringify(sheetOf('brakka')).includes('"capped"'), false, 'no mark to an app before 0.56.0')
+  assert.equal(sheetsSent(from).filter(e => e.data.companion.key === 'brakka').length, MIDI ? 1 : 0, MIDI ? 'sent again once, as its mark goes' : 'nothing to send again without Midi-QOL')
+  brakka.items.delete('brakka-bless')
+  ok(MIDI ? "an app answering moreTargets 1 is sent a companion's sheet with its Bless marked capped, a count Midi-QOL reads as a formula, and not its Roar's plain count; dropped, sent again unmarked"
+    : "an app answering moreTargets 1 is sent a companion's sheet with nothing marked capped without Midi-QOL, its Bless's count 3 and one more a level; dropped, nothing sent again")
+}
+
 // Round 0.41.0 §2.5.3.2 and §2.6.6: under Midi-QOL's Enforce settings, in a fight, a companion's damage
 // on its own that spends is checked and marked on the companion, as Midi keeps a Bonus Action and a
 // reaction on each actor: its own used refuses it, its character's never does, and the mark is its own.
