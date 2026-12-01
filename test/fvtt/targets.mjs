@@ -725,30 +725,35 @@ if (MIDI) {
 }
 
 // L10: who is in a fight as Midi reads one, called directly: an encounter of its own, linked to the
-// scene viewed and not up, its tokens and ids its own. A Wolf's combatant stored its token and its
-// base actor's id; a druid's stored her id, its actor now her form, as core's follows the token.
+// scene viewed and not up, its tokens and ids its own, where a Wolf's combatant stored its token
+// and its base actor's id. A druid's combatant, in the encounter up, stored her id, its actor now
+// her form, as core's follows the token: Foundry's `inCombat` finds the form by it, as
+// activity5e.mjs's and transform5e.mjs's read it (the encounter up, by its combatant's actor now)
+// [core, unverified], and Midi's reading doesn't, so the module reading `inCombat` beside Midi's
+// would show here.
 if (MIDI) {
   const { midiRequiresTargets } = await import(`${MODULE}/scripts/target-counts.mjs`)
   const third = combat('third')
   third.active = false
-  const form = { id: 'form', uuid: 'Actor.form' }
+  const form = { id: 'form', uuid: 'Actor.form', inCombat: true }
   combatant(third, 'cb3-wolf', null, { actorId: 'wolfBase', tokenId: 'tok-wolfA' })
-  combatant(third, 'cb3-druid', form, { actorId: 'druid' })
+  combatant(fight, 'cb-druid', form, { actorId: 'druid' })
   try {
     const rule = { requiresTargets: 'combat' }
     const rows = [
       ['a token\'s own creature, by its token', { id: 'wolfBase', uuid: 'Scene.scene.Token.tok-wolfA.Actor.wolfBase' }, true],
       ['another token of the same actor, though a combatant stored its id', { id: 'wolfBase', uuid: 'Scene.scene.Token.tok-wolfB.Actor.wolfBase' }, false],
       ['the world actor, by the actor id stored', { id: 'wolfBase', uuid: 'Actor.wolfBase' }, true],
-      ['a Wild Shape form, though the combatant\'s actor is the form', form, false],
+      ['a Wild Shape form, though Foundry\'s inCombat finds it by its druid\'s combatant in the encounter up', form, false],
       ['the druid, by the actor id stored', { id: 'druid', uuid: 'Actor.druid' }, true],
       ['no actor', null, false],
     ]
     for (const [what, actor, fights] of rows) assert.equal(midiRequiresTargets(actor, rule), fights, what)
   } finally {
+    fight.combatants.delete('cb-druid')
     game.combats.delete('third')
   }
-  ok("who is in a fight as Midi reads one: a token's own creature by its token alone, a world actor by the actor id its combatant stored, a Wild Shape form not by the combatant that stored its druid's")
+  ok("who is in a fight as Midi reads one: a token's own creature by its token alone, a world actor by the actor id its combatant stored, a Wild Shape form not by the combatant that stored its druid's, though Foundry's inCombat finds it there")
 }
 
 // L6: an area around its user, past its plain count of 2: made at all four picked, Midi's template
