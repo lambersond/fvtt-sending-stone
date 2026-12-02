@@ -1471,6 +1471,19 @@ async function effectsCarriedBack(formId) {
         assert.deepEqual([ended9.result.status, count(HER_OWN), Boolean(wolf.effects.get(HER_OWN)), Boolean(rowan.effects.get(BLESS)), endsOfHers, errors],
           ['done', 0, false, false, 1, []], 'ended from the app while shaped: both copies ended, hers once, by the command; nothing logged')
         await back()
+        // Returned in Foundry, a deleted actor's effects each told of: the Wolf's copy goes with the
+        // Wolf, and hers stays, with its Bless.
+        wolf = await concentrating()
+        port.faults.cascadeEffects = true
+        try {
+          await wolf.revertOriginalForm()
+          await until(() => !game.actors.get(wolf.id), 'the Wolf gone')
+          await settle(160)
+        } finally {
+          port.faults.cascadeEffects = false
+        }
+        assert.deepEqual([count(HER_OWN), Boolean(rowan.effects.get(BLESS))], [1, true], "returned in Foundry, a deleted actor's effects each told of: hers stays, with its Bless")
+        await elowen.endConcentration(HER_OWN)
         // A second Gamemaster's client, not the bridge: nothing is ended there; the bridge, at its
         // next look.
         wolf = await concentrating()
@@ -1489,7 +1502,7 @@ async function effectsCarriedBack(formId) {
         assert.deepEqual(errors, [], 'nothing logged')
         for (const effect of [elowen.effects.get(HER_OWN), rowan.effects.get(BLESS)]) if (effect) await effect.delete()
       }
-      ok("0.58.0, item 76: while she is shaped the two copies of a concentration of hers from before end together, on the bridge's next look: ended on the Wolf, hers ends with its Bless on Rowan before any return; ended on her own actor, the Wolf's copy ends; ended from the app, the command ends each once, the bridge's look waiting on her queue, nothing logged; a second Gamemaster's client ends nothing, the bridge at its next look")
+      ok("0.58.0, item 76: while she is shaped the two copies of a concentration of hers from before end together, on the bridge's next look: ended on the Wolf, hers ends with its Bless on Rowan before any return; ended on her own actor, the Wolf's copy ends; ended from the app, the command ends each once, the bridge's look waiting on her queue, nothing logged; returned in Foundry with a deleted actor's effects each told of, hers stays; a second Gamemaster's client ends nothing, the bridge at its next look")
 
       // Row 10, 76i: never moved: under a Polymorph; on the Wolf's own item; one the form was made
       // with; and a form recorded before 0.49.0, with no formEffects.
