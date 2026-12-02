@@ -357,12 +357,16 @@ an attack hit only where the game shows players.
   scene you're viewing, so a use at any other is refused, and its player is told you aren't
   viewing their target. With **Allow targets off your screen** on, it's made anyway: the card
   names every target, Midi does what it does for those your screen shows, and you apply the rest
-  from the card.
+  from the card. Since 0.57.0 the same for an area's damage under Midi's Auto Target off, where Midi
+  takes the area's targets from yours as it's rolled: refused while a target it was used at is on a
+  level or scene you aren't viewing, and its player can send it again once you're back.
 - **Areas are picked, not placed.** The module places no template, and an area's targets are the
   combatants the player ticked. Since 0.55.0, under Midi-QOL, a spell whose area spreads from the
   caster is used only at those ticked too, though Midi still draws its circle around the caster
   where it places one. An area attack is one roll, and the app shows whether it hit each target,
-  where the game shows players.
+  where the game shows players. Since 0.57.0, under Midi-QOL with Auto Target on as it's cast, the
+  card of an area Midi doesn't place or target itself has no Place Template button: a template
+  placed from it would have Midi target whoever is in it and count none of them hit.
 - **Spell slots.** A spell is cast with the slot the player chose, from those dnd5e's usage dialog
   offers, or else with its own level's, or the first one left at a higher level, as the dialog
   picks it. Upcast spells scale their damage as in Foundry, and their number of targets where
@@ -1239,11 +1243,12 @@ Gamemaster-only information switched on.
   concentration ends, for one placed in the cast's own workflow; one placed later from the card's
   Summon button, as every one cast from the app, stays.
 - **Midi-QOL shows less on cards of a creature no player owns,** as it does for any NPC.
-- **Midi-QOL reads only the encounter you have up.** Its own checks of a reaction or Bonus Action,
-  its opportunity attacks and its marks read the encounter you view, and its *Requires targets* "in
-  combat" your scene's. A use from the app is checked in the creature's own encounter, since 0.53.0
-  one you don't have up that has begun too; a use you make yourself in Foundry for a creature in
-  another encounter isn't: view its encounter first.
+- **Midi-QOL reads only the encounter you have up** for its own checks of a reaction or Bonus
+  Action, its opportunity attacks and its marks. A use from the app is checked for those in the
+  creature's own encounter, since 0.53.0 one you don't have up that has begun too; a use you make
+  yourself in Foundry for a creature in another encounter isn't: view its encounter first. (Its
+  *Requires targets* "in combat" reads every encounter on your scene and every one linked to no
+  scene, and since 0.57.0 a use from the app is read the same way.)
 - **Under *Right after its character* a companion rolls no initiative of its own,** so dnd5e's
   recoveries on rolling initiative don't happen for it.
 - **Only the active Gamemaster's Foundry moves companions in initiative;** with no Gamemaster
@@ -1382,7 +1387,7 @@ between releases; check the published manifest, not this file, to see what actua
 | `scripts/sheet-texts.mjs` | Sheets' descriptions: enriched, their links marked, hashed, and sent only when a campaign lacks them; a group's without secrets and without links to act on, under hashes of their own |
 | `scripts/sheet-links.mjs` | The links in a description the app can act on, marked as its own spans, and one read back from a description by its number |
 | `scripts/check-abilities.mjs` | Which abilities a check sent to a campaign's app may be made with, from 0.52.0: dnd5e's six to an app before 0.52.0, and any the game has, by a key the app takes, to one that reads them. It imports nothing: every script that sends a check, from the sheets up, asks it |
-| `scripts/target-counts.mjs` | How many targets a use is made at past its count, from 0.56.0: which campaigns' apps send more and read which counts the game holds, and where Midi-QOL holds a use to its count, a formula as Midi reads one or any count while its Requires Targets is "always". It imports only midi-economy.mjs: the sheets mark those uses, and the uses refuse past them |
+| `scripts/target-counts.mjs` | How many targets a use is made at past its count, from 0.56.0: which campaigns' apps send more and read which counts the game holds, and where Midi-QOL holds a use to its count, a formula as Midi reads one or any count while its Requires Targets is "always"; and, from 0.57.0, whether Midi-QOL reads a creature as in a fight for its Requires Targets, as its own `isInCombat` does. It imports only midi-economy.mjs: the sheets mark those uses, and the uses refuse past them |
 | `scripts/sheet-values.mjs` | Helpers for describing a sheet as plain JSON; which counter a count is, and whether its player may spend it; whether a spell is the copy an item casts, and whether an item is a leveled spell; the kinds of item the inventory lists, and its sections |
 | `scripts/groups.mjs` | A campaign's groups (party sheets): the world's Group actors to pick from, the primary party first, and which of the campaign's characters see each, by their players' ownership |
 | `scripts/sheet-group.mjs` | A group's sheet: its members' names and portraits, its description, and its inventory without what items roll or are used through |

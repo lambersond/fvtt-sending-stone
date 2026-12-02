@@ -35,6 +35,24 @@
 // count; never without Midi-QOL; the sheet sent again where the app's answer or Midi's settings
 // change a mark, and once after a hello. (A companion's sheet and a Wild Shape form's carry the
 // mark as a character's does: companions.mjs and wildshape.mjs pin those.)
+//
+// Items 101 and 124 (module 0.57.0), MIDI=1: Requires Targets "combat" read as Midi reads it, by
+// any encounter Foundry has for the scene viewed (stub.mjs's `combats`): a caster only in a second
+// encounter, up or not, begun or not, linked to that scene or to none, refused beforehand past a
+// plain count and at no one; one linked to another scene, made. Called directly: a token's own
+// creature found by its token alone, a world actor by the actor id its combatant stored, a Wild
+// Shape form not by its druid's.
+//
+// Items 116 and 117 (module 0.57.0), MIDI=1: an area cast from the app whose Auto Target, the
+// activity's own or Midi's, would have Midi target whoever is in a template placed from its card has
+// no Place Template on its card, its save's button kept; with it off the button stays and a press
+// changes no target; another card made meanwhile keeps its own; a saves-only area alike; the card's
+// hook gone with the use. And an area's damage under Auto Target off refused (`"scene"`) while a
+// target it was used at is off the Gamemaster's canvas, another scene's or another level's, unless
+// they allow targets off their screen, and made once they're back; made as before for a target
+// deleted since, a use from before 0.57.0, an area under Auto Target on, an area attack and one
+// target; Auto Target read as the damage comes in, the activity's own before Midi's, "default" as
+// Midi's; the scene the picks are on read with them, though the Gamemaster moves as it's cast.
 import assert from 'node:assert/strict'
 import { settings, user, actors, combat, combatant } from './stub.mjs'
 import { DND5E5, DND5E6 as DND5E6_ROOT } from './paths.mjs'
@@ -99,8 +117,8 @@ game.i18n.format = function (key, data = {}) {
 globalThis._loc ??= (key, data) => (data ? game.i18n.format(key, data) : game.i18n.localize(key))
 
 const { Actor5e } = await import('./actor5e.mjs')
-const { AttackActivity, SaveActivity, DamageActivity, HealActivity, equip, screen } = await import('./activity5e.mjs')
-const { midi, placeables, installMidi } = await import('./midi-fake.mjs')
+const { AttackActivity, SaveActivity, DamageActivity, HealActivity, Collection, equip, screen } = await import('./activity5e.mjs')
+const { midi, placeables, installMidi, pressPlaceTemplate } = await import('./midi-fake.mjs')
 globalThis.dnd5e = {
   settings: { rulesVersion: 'modern' },
   dice: { DamageRoll },
@@ -216,14 +234,29 @@ equip(lyra, {
   ],
 })
 const vex = add(new Actor5e({ id: 'vex', name: 'Vex', owners: ['bob'], mods: { dex: 3 }, hp: { value: 20, max: 20, temp: 0 } }))
-equip(vex, {})
+// Items 116 and 117: Vex's cantrips, so that Lyra's sheet, which item 121's rows read, is as it was:
+// a ranged cube that asks saves and deals no damage, and damage at one target.
+equip(vex, {
+  items: [
+    spell('mire', 'Sinking Mire', 0, { id: 'mire-pull', type: 'save', range: 'ft', template: 'cube', affects: 'creature', save: ['str'], dc: 17, effects: ['Restrained'] }),
+    spell('lash', 'Thunder Lash', 0, { id: 'lash-crack', type: 'save', range: 'ft', affects: 'creature', count: 1, save: ['con'], dc: 18, damage: d6(1, 'thunder') }),
+  ],
+})
 bob.character = vex
 // The Gamemaster's own shaman, with a curse at one creature.
 const shaman = add(new Actor5e({ id: 'shaman', name: 'Shaman', mods: { wis: 3 }, hp: { value: 30, max: 30, temp: 0 } }))
 shaman.type = 'npc'
-equip(shaman, { items: [spell('curse', 'Curse', 1, { id: 'curse-hex', type: 'save', affects: 'creature', count: 1, save: ['wis'], dc: 12, effects: ['Cursed'] })] })
+equip(shaman, {
+  items: [
+    spell('curse', 'Curse', 1, { id: 'curse-hex', type: 'save', affects: 'creature', count: 1, save: ['wis'], dc: 12, effects: ['Cursed'] }),
+    // Item 116: a ranged cube, whose card the Gamemaster's own use makes while a player's area is cast.
+    spell('quake', 'Grasping Earth', 1, { id: 'quake-grasp', type: 'save', range: 'ft', template: 'cube', affects: 'creature', save: ['str'], dc: 11, effects: ['Restrained'] }),
+  ],
+})
 
-// The tokens on the Gamemaster's canvas, each with its disposition, as Midi targets by it.
+// The tokens on the Gamemaster's canvas, each with its disposition, as Midi targets by it; since
+// module 0.57.0 its scene's tokens too, by id, as the scene the canvas shows holds them.
+const sceneTokens = new Collection()
 const place = (actor, disposition) => {
   const token = {
     id: `tok-${actor.id}`, name: actor.name, uuid: `Scene.scene.Token.tok-${actor.id}`, actor, hidden: false, disposition,
@@ -232,6 +265,7 @@ const place = (actor, disposition) => {
   const placeable = { id: token.id, name: actor.name, document: token, actor }
   token.object = placeable
   placeables.set(token.id, placeable)
+  sceneTokens.set(token.id, token)
   return token
 }
 const foe = (id, name, ac) => {
@@ -307,7 +341,7 @@ const use = (item, activity, fields = {}) => send({ id: `use-${++ids}`, actorId:
 const attack = (item, activity, fields = {}) => send({
   id: `atk-${++ids}`, actorId: 'lyra', kind: 'attack', item, activity, mode: 0, explicit: false, extras: [], dice: [{ faces: 20, results: [19] }], ...fields,
 })
-const damage = (useId, dice) => send({ id: `dmg-${++ids}`, actorId: 'lyra', kind: 'damage', use: useId, dice })
+const damage = (useId, dice, fields = {}) => send({ id: `dmg-${++ids}`, actorId: 'lyra', kind: 'damage', use: useId, dice, ...fields })
 // The dice a preview says, each showing the value given.
 const diceFor = (preview, value) => preview.rolls.flatMap(roll => roll.dice)
   .map(({ faces, number }) => ({ faces, results: Array.from({ length: number }, () => Math.min(value, faces)) }))
@@ -506,6 +540,386 @@ for (const [item, activity, why] of unchanged) {
 }
 ok(MIDI ? 'a ranged sphere and a Self cone keep the picks, as before' : 'through dnd5e alone, a Self radius and a sphere are used at the picks, the card naming them, nothing placed')
 
+// ---- Items 116 and 117: an area's Place Template, and its damage, under Midi-QOL ----
+// Each row: Midi's Auto Target as given, the template the Gamemaster would draw over the goblin
+// alone, Lyra's Shatter at the goblin and the ogre at a 2nd-level slot, their saves left to fail.
+if (MIDI) {
+  assert.equal(canvas.scene.id, 'scene', "the Gamemaster's canvas shows the scene its tokens are on")
+  const kept = {
+    autoTarget: midi.settings.autoTarget, inArea: midi.inArea, slots: lyra.system.spells.spell2.value,
+    firstSlots: lyra.system.spells.spell1.value,
+  }
+  const shatter = lyra.items.get('shatter').system.activities.get('shatter-burst')
+  const quake = shaman.items.get('quake').system.activities.get('quake-grasp')
+  const pair = [target('cb-gob'), target('cb-ogre')]
+  const BOTH = ['tok-goblin', 'tok-ogre']
+  // Lyra's 2nd-level slots filled again, for every row to cast with.
+  const area = autoTarget => {
+    fresh(autoTarget)
+    midi.inArea = ['tok-goblin']
+    lyra.system.spells.spell2.value = lyra.system.spells.spell2.max
+  }
+  // The buttons a card shows, by action: drawn into its content under dnd5e 5, listed in
+  // `system.buttons` under dnd5e 6.
+  const actionsOf = card => (DND5E6
+    ? (card?.system?.buttons ?? []).map(button => button.action ?? button.dataset?.action)
+    : [...String(card?.content ?? '').matchAll(/data-action="(\w+)"/g)].map(match => match[1]))
+  // A cast, its card's buttons, a press of Place Template, then its damage: what the press did, who
+  // saved and who was hurt.
+  const castAndPress = async (item, activity, fields, dc, damaged = true) => {
+    const cast = await use(item, activity, { targets: pair, ...fields })
+    assert.equal(cast.status, 'done', `${item}: ${JSON.stringify(cast)}`)
+    const card = useCard(cast.id)
+    const buttons = actionsOf(card)
+    const placed = midi.templates.length
+    const pressed = await pressPlaceTemplate(card)
+    const drawn = midi.templates.length - placed
+    const workflow = workflowOf(cast.id)
+    const targets = idsOf(workflow.targets)
+    if (damaged) {
+      const dealt = await damage(cast.id, diceFor(cast.damage, 4))
+      assert.equal(dealt.status, 'done', `${item}'s damage: ${JSON.stringify(dealt)}`)
+    }
+    await until(() => workflow.currentAction === workflow.WorkflowState_Completed, `${item}'s workflow to end`)
+    return { buttons, pressed, drawn, targets, saved: savesAt(dc), hurt: hurt() }
+  }
+  // Item 117: what the Gamemaster's canvas draws. The scene its tokens are on, every one drawn; or
+  // another, where none is, each token's drawing torn down; or one token off the level viewed; or
+  // another scene viewed while the documents keep a drawing, as a stale one would.
+  const home = canvas.scene
+  const drawn = new Map(placeables)
+  const documents = new Map(sceneTokens.entries())
+  const ALL = [...drawn.keys()]
+  const drawOnly = ids => {
+    placeables.clear()
+    for (const [id, placeable] of drawn) if (ids.includes(id)) placeables.set(id, placeable)
+    for (const token of sceneTokens) token.object = placeables.get(token.id) ?? null
+  }
+  const viewScene = id => {
+    drawOnly((id === 'scene') ? ALL : [])
+    canvas.scene = (id === 'scene') ? home : { id, tokens: { size: 0 } }
+  }
+  const offLevel = id => drawOnly(ALL.filter(other => other !== id))
+  const onLevel = () => drawOnly(ALL)
+  const staleAway = () => { canvas.scene = { id: 'away', tokens: { size: 0 } } }
+  const putBack = () => {
+    sceneTokens.clear()
+    for (const [id, token] of documents) sceneTokens.set(id, token)
+    viewScene('scene')
+  }
+  const NO_TEMPLATE = { buttons: ['rollSave'], pressed: false, drawn: 0, targets: BOTH, saved: BOTH, hurt: BOTH }
+  const TEMPLATE = { buttons: ['rollSave', 'placeTemplate'], pressed: true, drawn: 1, targets: BOTH, saved: BOTH, hurt: BOTH }
+  try {
+    midi.placeTemplateButton = true
+
+    // P1, P7: Midi's Auto Target on; meanwhile, as Lyra's area waits for its template, the
+    // Gamemaster's own card for another area is made.
+    area('wallsBlock')
+    let theirs = null
+    const meanwhile = Hooks.once('midi-qol.preAwaitTemplate', () => {
+      theirs = quake._createUsageMessage({ create: false, data: { flags: {} } })
+    })
+    const cardHooks = () => (registry.get('dnd5e.preCreateUsageMessage') ?? []).length
+    const hooked = cardHooks()
+    const onP1 = await castAndPress('shatter', 'shatter-burst', { slot: 'spell2' }, 13)
+    Hooks.off('midi-qol.preAwaitTemplate', meanwhile)
+    assert.deepEqual(onP1, NO_TEMPLATE, 'Auto Target on (P1)')
+    assert.equal(cardHooks(), hooked, "the hook that takes Place Template off its card, gone with the use (P1)")
+    ok("under Midi's Auto Target, an area cast from the app has no Place Template on its card, its save's button kept: nothing to press, its saves and damage at the picks (P1)")
+    assert.deepEqual(actionsOf(await theirs), ['rollSave', 'placeTemplate'], "the Gamemaster's own card made meanwhile (P7)")
+    ok("a card of the Gamemaster's own made while it's cast keeps its Place Template (P7)")
+
+    // P2: Midi's off, the spell's own on.
+    area('none')
+    shatter._data.midiProperties = { autoTargetAction: 'wallsBlock' }
+    try {
+      assert.deepEqual(await castAndPress('shatter', 'shatter-burst', { slot: 'spell2' }, 13), NO_TEMPLATE, "the spell's own Auto Target on (P2)")
+    } finally {
+      delete shatter._data.midiProperties
+    }
+    ok("the same where the spell's own Auto Target is on and Midi's off (P2)")
+
+    // P3: Midi's off: the button stays, and a press draws the area and changes no target.
+    area('none')
+    assert.deepEqual(await castAndPress('shatter', 'shatter-burst', { slot: 'spell2' }, 13), TEMPLATE, 'Auto Target off (P3)')
+    ok("with Midi's Auto Target off, the card keeps Place Template, and a press draws the area and changes no target: the saves and damage at the picks (P3)")
+
+    // P4: Midi's on, the spell's own off.
+    area('wallsBlock')
+    shatter._data.midiProperties = { autoTargetAction: 'none' }
+    try {
+      assert.deepEqual(await castAndPress('shatter', 'shatter-burst', { slot: 'spell2' }, 13), TEMPLATE, "the spell's own Auto Target off (P4)")
+    } finally {
+      delete shatter._data.midiProperties
+    }
+    ok("the same where the spell's own Auto Target is off and Midi's on (P4)")
+
+    // P5: a Self cone, which Midi neither places nor targets itself.
+    area('wallsBlock')
+    assert.deepEqual(await castAndPress('hands', 'hands-cone', { slot: 'spell1' }, 13), NO_TEMPLATE, 'a Self cone (P5)')
+    ok('a Self cone under Auto Target alike: no Place Template, its save kept, its saves and damage at the picks (P5)')
+
+    // P6: a ranged cube that asks saves and deals no damage, Vex's.
+    area('wallsBlock')
+    assert.deepEqual(await castAndPress('mire', 'mire-pull', { actorId: 'vex' }, 17, false), { ...NO_TEMPLATE, hurt: [] }, 'an area with saves and no damage (P6)')
+    ok('an area that asks saves and deals no damage alike: no Place Template, its saves asked of the picks alone (P6)')
+
+    // ---- Item 117: an area's damage while a target it was used at is off the Gamemaster's canvas ----
+    game.scenes = new Collection([['scene', { id: 'scene', tokens: sceneTokens }]])
+    const shatterAt = async () => {
+      const cast = await use('shatter', 'shatter-burst', { targets: pair, slot: 'spell2' })
+      assert.equal(cast.status, 'done', `Shatter: ${JSON.stringify(cast)}`)
+      return cast
+    }
+    const rolled = (cast, fields) => damage(cast.id, diceFor(cast.damage, 4), fields)
+    const ended = async id => {
+      const workflow = workflowOf(id)
+      await until(() => workflow.currentAction === workflow.WorkflowState_Completed, `${id}'s workflow to end`)
+    }
+    const done = (result, why) => assert.equal(result.status, 'done', `${why}: ${JSON.stringify(result)}`)
+    const offScreen = (result, why) => assert.deepEqual([result.status, result.reason], ['failed', 'scene'], `${why}: ${JSON.stringify(result)}`)
+    // Nothing of a damage refused was rolled: no save, no one hurt, the card not marked damaged, the
+    // workflow still waiting for its damage, and the Gamemaster's targets as they were before it.
+    const nothingRolled = (id, why, targets = ['tok-vex']) => {
+      const workflow = workflowOf(id)
+      assert.deepEqual(
+        [midi.rolledSaves.length, midi.applied.length, useCard(id).flags['sending-stone'].damage ?? null, workflow.suspended, workflow.currentAction === workflow.WorkflowState_WaitForDamageRoll, gmTargets()],
+        [0, 0, null, true, true, targets], `${why}: nothing rolled`)
+    }
+
+    // S1: another scene viewed, then back.
+    area('none')
+    let cast = await shatterAt()
+    assert.equal(useCard(cast.id).flags['sending-stone'].usage.sceneId, 'scene', 'the scene the picks are on, kept on the card')
+    viewScene('away')
+    try {
+      offScreen(await rolled(cast), 'another scene viewed (S1)')
+      nothingRolled(cast.id, 'S1')
+    } finally {
+      viewScene('scene')
+    }
+    done(await rolled(cast), 'sent again, back on the scene (S1)')
+    await ended(cast.id)
+    assert.deepEqual([savesAt(13), hurt()], [BOTH, BOTH], 'its saves and damage, back on the scene (S1)')
+    ok("under Auto Target off, an area's damage is refused while the Gamemaster views another scene, nothing rolled, and made at the picks once they're back (S1)")
+
+    // S2: one pick on another level of the same scene, then drawn again.
+    area('none')
+    cast = await shatterAt()
+    offLevel('tok-ogre')
+    try {
+      offScreen(await rolled(cast), 'a pick on another level (S2)')
+      nothingRolled(cast.id, 'S2')
+    } finally {
+      onLevel('tok-ogre')
+    }
+    done(await rolled(cast), 'sent again, the level viewed (S2)')
+    await ended(cast.id)
+    assert.deepEqual([savesAt(13), hurt()], [BOTH, BOTH], 'its saves and damage, the level viewed (S2)')
+    ok("the same while one pick is on a level the Gamemaster isn't viewing, and made at both once it's drawn (S2)")
+
+    // S3: Allow targets off your screen on: made, at none Midi's canvas draws, its message naming both.
+    await game.settings.set('sending-stone', 'offCanvasTargets', true)
+    area('none')
+    cast = await shatterAt()
+    let named = null
+    const naming = Hooks.once('dnd5e.preRollDamage', (config, dialog, message) => {
+      named = (message?.data?.flags?.dnd5e?.targets ?? []).map(target => target.uuid)
+    })
+    viewScene('away')
+    try {
+      done(await rolled(cast), 'targets off the screen allowed (S3)')
+      await ended(cast.id)
+      assert.deepEqual([savesAt(13), hurt(), named], [[], [], ['Actor.goblin', 'Actor.ogre']], 'no saves, no one hurt, both named (S3)')
+    } finally {
+      Hooks.off('dnd5e.preRollDamage', naming)
+      viewScene('scene')
+      await game.settings.set('sending-stone', 'offCanvasTargets', false)
+    }
+    ok('with Allow targets off your screen on, the damage is made as before, its roll naming both picks for the Gamemaster to apply (S3)')
+
+    // S4: a pick deleted since: gone, not off the screen.
+    area('none')
+    cast = await shatterAt()
+    sceneTokens.delete('tok-goblin')
+    offLevel('tok-goblin')
+    try {
+      done(await rolled(cast), 'a pick deleted since (S4)')
+      await ended(cast.id)
+      assert.deepEqual([savesAt(13), hurt()], [['tok-ogre'], ['tok-ogre']], 'its saves and damage at the other (S4)')
+    } finally {
+      putBack()
+    }
+    ok('a pick deleted since is gone, not off the screen: the damage is made at the other (S4)')
+
+    // S5: a use from before 0.57.0, which kept no scene: rolled as before.
+    area('none')
+    cast = await shatterAt()
+    delete useCard(cast.id).flags['sending-stone'].usage.sceneId
+    viewScene('away')
+    try {
+      done(await rolled(cast), 'a use from before 0.57.0 (S5)')
+      await ended(cast.id)
+      assert.deepEqual([savesAt(13), hurt()], [[], []], 'as before, no saves (S5)')
+    } finally {
+      viewScene('scene')
+    }
+    ok('a use from before 0.57.0, which kept no scene, has its damage rolled as before (S5)')
+
+    // S6: Auto Target on, which keeps the targets Midi took as it was used.
+    area('wallsBlock')
+    cast = await shatterAt()
+    viewScene('away')
+    try {
+      done(await rolled(cast), 'Auto Target on (S6)')
+      await ended(cast.id)
+      assert.deepEqual([savesAt(13), hurt()], [BOTH, BOTH], 'the targets the workflow kept (S6)')
+    } finally {
+      viewScene('scene')
+    }
+    ok('under Auto Target on the damage is made as before, at the targets Midi kept from the cast (S6)')
+
+    // S7: an area attack, whose targets Midi keeps from the cast.
+    area('none')
+    const sprayed = await attack('spray', 'spray-attack', { targets: pair, slot: 'spell1' })
+    assert.equal(sprayed.status, 'done', `Acid Spray: ${JSON.stringify(sprayed)}`)
+    viewScene('away')
+    try {
+      done(await rolled(sprayed), 'an area attack (S7)')
+      await ended(sprayed.id)
+      assert.deepEqual(hurt(), BOTH, 'both hurt (S7)')
+    } finally {
+      viewScene('scene')
+    }
+    ok('an area attack is made as before, at the targets Midi kept from the attack (S7)')
+
+    // S8: one target, Vex's.
+    area('none')
+    const lashed = await use('lash', 'lash-crack', { actorId: 'vex', targets: [target('cb-gob')] })
+    assert.equal(lashed.status, 'done', `Thunder Lash: ${JSON.stringify(lashed)}`)
+    viewScene('away')
+    try {
+      done(await rolled(lashed, { actorId: 'vex' }), 'one target (S8)')
+    } finally {
+      viewScene('scene')
+    }
+    ok('damage at one target is made as before (S8)')
+
+    // S9: another scene viewed while the documents keep a drawing.
+    area('none')
+    cast = await shatterAt()
+    staleAway()
+    try {
+      offScreen(await rolled(cast), 'another scene viewed, a stale drawing kept (S9)')
+      nothingRolled(cast.id, 'S9')
+    } finally {
+      viewScene('scene')
+    }
+    ok('refused alike while another scene is viewed though the picks keep a drawing (S9)')
+
+    // S10: cast under Auto Target on, then Midi's turned off: read as the damage comes in, as Midi reads it.
+    area('wallsBlock')
+    cast = await shatterAt()
+    midi.settings.autoTarget = 'none'
+    viewScene('away')
+    try {
+      offScreen(await rolled(cast), 'Auto Target turned off after the cast (S10)')
+      nothingRolled(cast.id, 'S10')
+    } finally {
+      viewScene('scene')
+    }
+    ok('Auto Target read as the damage comes in, as Midi reads it: turned off after the cast, the damage is refused off the screen (S10)')
+
+    // S11: the spell's own Auto Target off, which Midi reads before its own setting, on.
+    area('wallsBlock')
+    shatter._data.midiProperties = { autoTargetAction: 'none' }
+    try {
+      cast = await shatterAt()
+      viewScene('away')
+      try {
+        offScreen(await rolled(cast), "the spell's own Auto Target off, Midi's on (S11)")
+        nothingRolled(cast.id, 'S11')
+      } finally {
+        viewScene('scene')
+      }
+      done(await rolled(cast), 'sent again, back on the scene (S11)')
+      await ended(cast.id)
+      assert.deepEqual([savesAt(13), hurt()], [BOTH, BOTH], 'its saves and damage, back on the scene (S11)')
+    } finally {
+      delete shatter._data.midiProperties
+    }
+    ok("the spell's own Auto Target read before Midi's as the damage comes in: off while Midi's is on, the damage is refused off the screen, and made once back (S11)")
+
+    // S12: the spell's own on, Midi's off: Midi keeps the targets it took as it was used.
+    area('none')
+    shatter._data.midiProperties = { autoTargetAction: 'wallsBlock' }
+    try {
+      cast = await shatterAt()
+      viewScene('away')
+      try {
+        done(await rolled(cast), "the spell's own Auto Target on, Midi's off (S12)")
+        await ended(cast.id)
+        assert.deepEqual([savesAt(13), hurt()], [BOTH, BOTH], 'the targets the workflow kept (S12)')
+      } finally {
+        viewScene('scene')
+      }
+    } finally {
+      delete shatter._data.midiProperties
+    }
+    ok("the spell's own Auto Target on while Midi's is off: the damage is made as before, at the targets Midi kept from the cast (S12)")
+
+    // S13: the spell's own "default", which has Midi read its own setting, off.
+    area('none')
+    shatter._data.midiProperties = { autoTargetAction: 'default' }
+    try {
+      cast = await shatterAt()
+      assert.deepEqual(actionsOf(useCard(cast.id)), ['rollSave', 'placeTemplate'], `the spell's own Auto Target "default", Midi's off: its card (S13)`)
+      viewScene('away')
+      try {
+        offScreen(await rolled(cast), `the spell's own Auto Target "default", Midi's off (S13)`)
+        nothingRolled(cast.id, 'S13')
+      } finally {
+        viewScene('scene')
+      }
+      done(await rolled(cast), 'sent again, back on the scene (S13)')
+      await ended(cast.id)
+    } finally {
+      delete shatter._data.midiProperties
+    }
+    ok(`the spell's own Auto Target "default" read as Midi's, off: the card keeps Place Template, and the damage is refused off the screen (S13)`)
+
+    // S14: the Gamemaster moves to another scene while the area is cast, after its picks are taken
+    // from their canvas: the card keeps the scene the picks are on.
+    area('none')
+    const moving = Hooks.once('midi-qol.preWaitForDamageRoll', () => { viewScene('away') })
+    try {
+      cast = await shatterAt()
+      assert.equal(canvas.scene.id, 'away', 'the Gamemaster moved as it was cast (S14)')
+      assert.equal(useCard(cast.id).flags['sending-stone'].usage.sceneId, 'scene', 'the scene the picks were taken on, kept on the card (S14)')
+      offScreen(await rolled(cast), 'another scene viewed since the picks were taken (S14)')
+      // Vex, put back as the cast ended, on a canvas that no longer draws it: none targeted.
+      nothingRolled(cast.id, 'S14', [])
+    } finally {
+      Hooks.off('midi-qol.preWaitForDamageRoll', moving)
+      viewScene('scene')
+    }
+    done(await rolled(cast), 'sent again, back on the scene (S14)')
+    await ended(cast.id)
+    assert.deepEqual([savesAt(13), hurt()], [BOTH, BOTH], 'its saves and damage, back on the scene (S14)')
+    ok("the scene an area's picks are on is read with them: the Gamemaster moving as it's cast, the card keeps theirs, the damage is refused while they're away, and made once back (S14)")
+  } finally {
+    putBack()
+    await game.settings.set('sending-stone', 'offCanvasTargets', false)
+    delete game.scenes
+    midi.placeTemplateButton = false
+    Object.assign(midi.settings, { autoTarget: kept.autoTarget })
+    midi.inArea = kept.inArea
+    lyra.system.spells.spell2.value = kept.slots
+    lyra.system.spells.spell1.value = kept.firstSlots
+    delete shatter._data.midiProperties
+  }
+}
+
 // ---- Item 121: more targets than a use's count, from an app that says it sends them ----
 const { heartbeat } = await import(`${MODULE}/scripts/heartbeat.mjs`)
 const settle = () => new Promise(resolve => realSetTimeout(resolve, 320))
@@ -670,6 +1084,83 @@ if (MIDI) {
     await midiConfig('none')
   }
   ok('under Midi-QOL, past a plain count refused while Requires Targets applies, "always", "tokens" with tokens on the scene, "combat" with the caster in a fight; made with it "none"')
+}
+
+// L9: items 101 and 124 (module 0.57.0), Requires Targets "combat" read as Midi reads it: Lyra only
+// in a second encounter, never begun and not up, as linked to the scene viewed, to another and to
+// none; then back in the encounter up.
+if (MIDI) {
+  const order = [...fight.combatants.entries()]
+  const cbLyra = fight.combatants.get('cb-lyra')
+  fight.combatants.delete('cb-lyra')
+  const second = combat('second')
+  second.active = false
+  combatant(second, 'cb2-lyra', lyra, { token: tokens.lyra })
+  try {
+    await midiConfig('combat')
+    assert.equal(lyra.inCombat, false, 'Lyra not in the encounter the Gamemaster has up, by Foundry\'s reading')
+    for (const [link, refusedHere] of [['scene', true], ['ridge', false], [null, true]]) {
+      second._source.scene = link
+      const warned = screen.notifications.length
+      const slots = lyra.system.spells.spell1.value
+      const past = await use('blessThree000000', 'dnd5eactivity000', { targets: four, slot: 'spell1' })
+      const none = await use('blessThree000000', 'dnd5eactivity000', { targets: [], slot: 'spell1' })
+      if (refusedHere) {
+        refused(past, `past a plain "3", the second encounter linked to ${link}`)
+        refused(none, `at no one, the second encounter linked to ${link}`)
+        assert.deepEqual(screen.notifications.slice(warned).filter(n => String(n).startsWith('midi-qol.')), [], `no warning of Midi's, linked to ${link}`)
+        assert.equal(lyra.system.spells.spell1.value, slots, `no slot spent, linked to ${link}`)
+      } else {
+        made(past, `past a plain "3", the second encounter linked to ${link}`)
+        made(none, `at no one, the second encounter linked to ${link}`)
+        assert.deepEqual([madeAt(past.id), madeAt(none.id)], [4, 0], `made at four and at no one, linked to ${link}`)
+      }
+    }
+    // Back in the encounter up, the second gone: refused at no one (L5 has past a count).
+    fight.combatants.clear()
+    for (const [id, cb] of order) fight.combatants.set(id, cb)
+    game.combats.delete('second')
+    refused(await use('blessThree000000', 'dnd5eactivity000', { targets: [], slot: 'spell1' }), 'at no one, in the encounter up')
+  } finally {
+    fight.combatants.clear()
+    for (const [id, cb] of order) fight.combatants.set(id, cb)
+    assert.equal(fight.combatants.get('cb-lyra'), cbLyra, 'Lyra back in the fight')
+    game.combats.delete('second')
+    await midiConfig('none')
+  }
+  ok('under Midi-QOL, Requires Targets "in combat" read as Midi reads it: a caster only in an encounter other than the one up, never begun, linked to the scene viewed or to none, refused beforehand past a plain count and at no one, nothing spent and no warning of Midi\'s; linked to another scene, made; in the encounter up, refused at no one')
+}
+
+// L10: who is in a fight as Midi reads one, called directly: an encounter of its own, linked to the
+// scene viewed and not up, its tokens and ids its own, where a Wolf's combatant stored its token
+// and its base actor's id. A druid's combatant, in the encounter up, stored her id, its actor now
+// her form, as core's follows the token: Foundry's `inCombat` finds the form by it, as
+// activity5e.mjs's and transform5e.mjs's read it (the encounter up, by its combatant's actor now)
+// [core, unverified], and Midi's reading doesn't, so the module reading `inCombat` beside Midi's
+// would show here.
+if (MIDI) {
+  const { midiRequiresTargets } = await import(`${MODULE}/scripts/target-counts.mjs`)
+  const third = combat('third')
+  third.active = false
+  const form = { id: 'form', uuid: 'Actor.form', inCombat: true }
+  combatant(third, 'cb3-wolf', null, { actorId: 'wolfBase', tokenId: 'tok-wolfA' })
+  combatant(fight, 'cb-druid', form, { actorId: 'druid' })
+  try {
+    const rule = { requiresTargets: 'combat' }
+    const rows = [
+      ['a token\'s own creature, by its token', { id: 'wolfBase', uuid: 'Scene.scene.Token.tok-wolfA.Actor.wolfBase' }, true],
+      ['another token of the same actor, though a combatant stored its id', { id: 'wolfBase', uuid: 'Scene.scene.Token.tok-wolfB.Actor.wolfBase' }, false],
+      ['the world actor, by the actor id stored', { id: 'wolfBase', uuid: 'Actor.wolfBase' }, true],
+      ['a Wild Shape form, though Foundry\'s inCombat finds it by its druid\'s combatant in the encounter up', form, false],
+      ['the druid, by the actor id stored', { id: 'druid', uuid: 'Actor.druid' }, true],
+      ['no actor', null, false],
+    ]
+    for (const [what, actor, fights] of rows) assert.equal(midiRequiresTargets(actor, rule), fights, what)
+  } finally {
+    fight.combatants.delete('cb-druid')
+    game.combats.delete('third')
+  }
+  ok("who is in a fight as Midi reads one: a token's own creature by its token alone, a world actor by the actor id its combatant stored, a Wild Shape form not by the combatant that stored its druid's, though Foundry's inCombat finds it there")
 }
 
 // L6: an area around its user, past its plain count of 2: made at all four picked, Midi's template

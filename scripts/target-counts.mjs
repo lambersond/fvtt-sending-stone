@@ -4,9 +4,11 @@ import { isMidiActivity } from "./midi-economy.mjs";
  * How many targets a use is made at past its count, since 0.56.0: which campaigns' apps send a use,
  * or an area attack, more targets than its count, and read which counts the game holds
  * (`moreTargets`); and where Midi-QOL holds a use to its count, as its own checks read it, which the
- * sheets mark for those apps (`capped`) and the uses refuse past. A script of its own, as
- * check-abilities.mjs is: the Sheets and the Commands both ask it, and it keeps which apps send
- * more, which character-sync.mjs, creature-sync.mjs and command-uses.mjs read.
+ * sheets mark for those apps (`capped`) and the uses refuse past; and, since 0.57.0, whether Midi
+ * reads a creature as in a fight for its Requires Targets "combat" (`isInMidiFight`), as its own
+ * `isInCombat` does. A script of its own, as check-abilities.mjs is: the Sheets and the Commands
+ * both ask it, and it keeps which apps send more, which character-sync.mjs, creature-sync.mjs and
+ * command-uses.mjs read.
  */
 
 /**
@@ -62,20 +64,40 @@ export function midiScalesCount(activity) {
 }
 
 /**
+ * Is this actor in a fight as Midi-QOL reads one for its Requires Targets "combat", since 0.57.0:
+ * as its isInCombat does (v14 utils.ts:7172-7187; midi-dnd6 imports it, MidiActivityMixin.ts:57,
+ * its body taken to be the v14 build's), on this, the Gamemaster's, client. A combatant for it in
+ * any encounter Foundry has for the scene they view (`game.combats.combats`: those linked to it
+ * and those linked to none), up or not, begun or not: a token's own creature, its uuid a token's,
+ * by that token's id alone; any other, a Wild Shape form among them, by the actor id its
+ * combatant stored. Not Foundry's `Actor#inCombat`, the encounter up alone, which Midi reads for
+ * reactions and Bonus Actions (midi-economy.mjs). Midi's API doesn't offer its own.
+ * @param {Actor|null|undefined} actor
+ * @returns {boolean}
+ */
+function isInMidiFight(actor) {
+  if ( !actor ) return false;
+  const actorUuid = actor.uuid ?? "";
+  const tokenId = actorUuid.startsWith("Scene") ? actorUuid.split(".")[3] : null;
+  const holds = actorUuid.startsWith("Scene")
+    ? combatant => combatant?.tokenId === tokenId
+    : combatant => combatant?.actorId === actor.id;
+  return (game.combats?.combats ?? []).some(combat => combat.combatants?.some(holds) ?? false);
+}
+
+/**
  * Does Midi-QOL's *Requires Targets* apply to a use by this actor now, as its postChatCardChecks
- * reads it (v14 MidiActivityMixin.ts:1762-1764, midi-dnd6 :1785-1787): "always"; "tokens" with
- * tokens on the Gamemaster's scene; "combat" with the actor in the encounter the Gamemaster has up
- * (Foundry's `Actor#inCombat`). Midi reads "combat" by any encounter Foundry has for the scene they
- * view (its `isInCombat`, utils.ts:7172-7187), so for an actor only in another this is false
- * while Midi refuses past a plain count, after the card. Where it applies, Midi refuses a use at no
- * one that needs a target, and more targets than a plain count.
+ * reads it (v14 MidiActivityMixin.ts:1761-1764, midi-dnd6 :1784-1787): "always"; "tokens" with
+ * tokens on the Gamemaster's scene; "combat" with the actor in a fight as Midi reads one
+ * (`isInMidiFight`, since 0.57.0; before it, Foundry's `Actor#inCombat`). Where it applies, Midi
+ * refuses a use at no one that needs a target, and more targets than a plain count.
  * @param {Actor} actor
  * @param {object} settings   Midi's settings.
  * @returns {boolean}
  */
 export function midiRequiresTargets(actor, settings) {
   const rule = settings?.requiresTargets;
-  return (rule === "always") || ((rule === "combat") && Boolean(actor?.inCombat))
+  return (rule === "always") || ((rule === "combat") && isInMidiFight(actor))
     || ((rule === "tokens") && ((canvas?.scene?.tokens?.size ?? 0) > 0));
 }
 
