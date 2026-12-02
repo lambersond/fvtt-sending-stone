@@ -11,8 +11,9 @@
 // her level, P/classes24/druid/druid.yml:337-387), updated, created and deleted as Foundry does, each
 // firing its hooks, its pre-hooks first where Foundry has them; their items (activity5e.mjs's,
 // updated through the actor, `preUpdateItem` first); their effects (effects-core.mjs's), created in
-// a batch with a new id each unless `keepId`, dnd5e's rider conditions after one created active, and
-// updated in a batch; a condition toggled by its status's static id as core's toggleStatusEffect
+// a batch with a new id each unless `keepId`, dnd5e's rider conditions after one created active (since
+// module 0.58.0 a status's own too, and under dnd5e 5 sent before its creator goes on), and updated in
+// a batch; a condition toggled by its status's static id as core's toggleStatusEffect
 // does, its implied statuses with it;
 // scenes' tokens updated in a batch (token-core.mjs's scenes); a canvas showing one scene; and
 // compendiums with their indexes, folders and documents, holding dnd5e 5.3.3's own 2024 Beasts, each
@@ -52,6 +53,8 @@ const sixth = () => String(game.system?.version ?? '').startsWith('6')
  * unverified: whether core starts an effect's time afresh], and since module 0.58.0 a new actor's
  * effects too, as a form's are created with it; `slowEffects` is how many turns more a creation
  * waits, as a slow round trip.
+ * Since module 0.58.0 too, a batch created with `keepId` that names an id the actor holds by the time
+ * it lands is refused whole, as Foundry refuses a document of an id its parent holds.
  * Since module 0.58.0 dnd5e's registry of dependents (effects-core.mjs's DependentsRegistry, as
  * `dnd5e.registry.dependents`), and an effect deleted from an actor deletes what depends on it, as
  * dnd5e's does on the active Gamemaster's client alone (D5 documents/active-effect.mjs:667-673
@@ -208,6 +211,33 @@ const STATUS_EFFECTS = { dead: {}, sleeping: { statuses: ['incapacitated', 'unco
 function statusEffects() {
   const list = Array.isArray(CONFIG.statusEffects) ? CONFIG.statusEffects : Object.values(CONFIG.statusEffects ?? {})
   return list
+}
+
+/**
+ * A status effect's data as core's `fromStatusEffect` makes it (v12-14): its static id, name and
+ * image, its status and those it implies; under dnd5e 6 of type "condition".
+ * @param {object} status   One of `statusEffects()`.
+ * @returns {object}
+ */
+function statusData(status) {
+  return {
+    _id: status._id, name: status.name, img: status.img, statuses: [status.id, ...(status.statuses ?? [])],
+    ...(sixth() ? { type: 'condition', system: { type: status.id } } : {}),
+  }
+}
+
+/**
+ * The rider conditions dnd5e makes beside an effect created on an actor turned on: those its own
+ * data names (`flags.dnd5e.riders.statuses` under dnd5e 5, `system.rider.statuses` under 6), and
+ * since module 0.58.0 each of its statuses' own (D5 documents/active-effect.mjs:461-470, D6
+ * data/abstract/active-effect-data-model.mjs:149-157).
+ * @param {PlainEffect} effect
+ * @returns {string[]}
+ */
+function ridersOf(effect) {
+  const named = (sixth() ? effect._source.system?.rider?.statuses : effect._source.flags?.dnd5e?.riders?.statuses) ?? []
+  const own = Array.from(effect.statuses ?? []).flatMap(id => statusEffects().find(each => each.id === id)?.riders ?? [])
+  return Array.from(new Set([...named, ...own]))
 }
 
 /**
@@ -855,11 +885,18 @@ export class TActor extends Character {
   }
 
   /**
-   * As Foundry's: each effect with a new id, or with `keepId` the id it's given, then
-   * createActiveEffect; and as dnd5e's, for each created active, its rider conditions a turn later,
-   * unawaited, each unless it is there (D5 documents/active-effect.mjs:608-613, :461-483; D6 :768-783,
-   * data/abstract/active-effect-data-model.mjs:149-170): `flags.dnd5e.riders.statuses` under dnd5e 5,
-   * `system.rider.statuses` under 6. A status's own riders, as Unconscious's Prone, aren't modelled.
+   * As Foundry's: each effect with a new id, or with `keepId` the id it's given, and since module
+   * 0.58.0 a batch naming an id the actor holds by the time it lands refused whole, as Foundry
+   * refuses to create a document of an id its parent holds [core, unverified: the error's words];
+   * then createActiveEffect; and as dnd5e's, for each created active, its rider conditions, each
+   * unless it is there: `flags.dnd5e.riders.statuses` under dnd5e 5, `system.rider.statuses` under
+   * 6, and since module 0.58.0 a status's own riders, of each of its statuses (Unconscious's Prone,
+   * and so Sleeping's; D5 documents/active-effect.mjs:461-484, D6
+   * data/abstract/active-effect-data-model.mjs:149-170). Under dnd5e 5 they are sent as the effect is
+   * made, before the createActiveEffect hook and before its creator goes on, as `_onCreate` sends
+   * them, unawaited (D5 :608-613); under 6 a turn later, unawaited, as before (D6 :768-783) [core,
+   * unverified: whether core awaits `_onCreateOperation` before a creation resolves]. A rider that
+   * can't be made is logged, as dnd5e's uncaught failure is in the console.
    * Faults: `refuseEffect`, `slowEffects` and `resetEffectStart`, as `port` says.
    */
   async createEmbeddedDocuments(type, list = [], options = {}) {
@@ -869,6 +906,8 @@ export class TActor extends Character {
     if (refused && list.some(data => data?.name === refused)) throw new Error(`${refused} could not be created`)
     await turn()
     for (let waited = 0; waited < port.faults.slowEffects; waited++) await turn()
+    const held = options.keepId ? list.map(data => data?._id).find(id => id && this.effects.some(effect => effect.id === id)) : null
+    if (held) throw new Error(`ActiveEffect ${held} already exists in ${this.name}`)
     const made = list.map(data => {
       const source = deepClone(data)
       if (!options.keepId) delete source._id
@@ -876,15 +915,26 @@ export class TActor extends Character {
       return new PlainEffect(this, source)
     })
     this.effects.push(...made)
+    const riding = made.filter(effect => effect.active).map(effect => ridersOf(effect))
+    if (!sixth()) for (const riders of riding) this.makeRiders(riders)
     for (const effect of made) await Hooks.callAll('createActiveEffect', effect, options, userId())
-    for (const effect of made) {
-      if (!effect.active) continue
-      const riders = (sixth() ? effect._source.system?.rider?.statuses : effect._source.flags?.dnd5e?.riders?.statuses) ?? []
-      for (const status of riders) {
-        void turn().then(() => (this.effects.get(dnd5e.utils.staticID(`dnd5e${status}`)) ? null : this.toggleStatusEffect(status, { active: true })))
-      }
-    }
+    if (sixth()) for (const riders of riding) void turn().then(() => this.makeRiders(riders))
     return made
+  }
+
+  /**
+   * dnd5e's rider conditions made, since module 0.58.0 in one batch as dnd5e makes them: each status
+   * the actor doesn't hold by its static id as it is read, sent at once and not awaited; a failure
+   * logged as dnd5e's uncaught one shows in the console.
+   * @param {string[]} riders
+   * @returns {void}
+   */
+  makeRiders(riders) {
+    const data = riders.filter(status => !this.effects.get(dnd5e.utils.staticID(`dnd5e${status}`)))
+      .map(status => statusEffects().find(each => each.id === status)).filter(Boolean).map(statusData)
+    if (!data.length) return
+    void this.createEmbeddedDocuments('ActiveEffect', data, { keepId: true })
+      .catch(err => console.error(`Uncaught (in promise) dnd5e's rider conditions on ${this.name}:`, err))
   }
 
   /**
@@ -923,10 +973,7 @@ export class TActor extends Character {
       return false
     }
     if (active === false) return false
-    const [effect] = await this.createEmbeddedDocuments('ActiveEffect', [{
-      _id: status._id, name: status.name, img: status.img, statuses: [status.id, ...(status.statuses ?? [])],
-      ...(sixth() ? { type: 'condition', system: { type: status.id } } : {}),
-    }], { keepId: true })
+    const [effect] = await this.createEmbeddedDocuments('ActiveEffect', [statusData(status)], { keepId: true })
     return effect
   }
 

@@ -2900,9 +2900,10 @@ An ask:
   keeps up; ends every concentration at 0 hit points or Incapacitated; ends the other copy of a
   concentration of the character's that ends on one side while shaped; brings back an effect of the
   character's changed on the form as changed (the record's new `changed`); and brings back Dodging,
-  Ethereal, Hiding, Marked, Sleeping, Stable and the covers as conditions. Nothing new is sent or
-  accepted: a listener reads the character's sheet as before. A module before 0.58.0 ends with the
-  form a concentration begun in it.
+  Ethereal, Hiding, Marked, Sleeping, Stable and the covers as conditions, and a condition dnd5e
+  brings as another's rider, as Prone, once, made by dnd5e. Nothing new is sent or accepted: a
+  listener reads the character's sheet as before. A module before 0.58.0 ends with the form a
+  concentration begun in it.
 
 ## Changes from protocol 1
 
@@ -5893,9 +5894,12 @@ ending or made in Foundry, the module adds what dnd5e's return would lose, on to
 the character's own actor meanwhile, as sums from the record's `baseline`: the character's items'
 uses and their activities' spent in form, hit dice, exhaustion and death saves, each within its
 range; Heroic Inspiration as the form left it where it changed in form; each condition gained in form
-put on the character, one effect each, never the statuses it implies; each condition and
-concentration that ended in form taken off the character, the character's concentration ended with
-what it kept up; the character's tokens put back on every scene, each where it stands then, its
+put on the character, one effect each, never the statuses it implies, and since module 0.58.0 never
+one that another of them brings as dnd5e's rider, as Unconscious, and so Sleeping, brings Prone,
+which dnd5e makes as that one is put on; each condition and concentration that ended in form taken
+off the character, the character's concentration ended with what it kept up; since module 0.58.0
+each of these put on or taken off alone, one that can't be logged and the rest of the return made;
+the character's tokens put back on every scene, each where it stands then, its
 rotation, elevation, visibility and level as they are, not as they were at the change; and the
 character's hit points, where the character's own changed meanwhile (a party's Long Rest, a dish),
 what the form took added to what the character has, within the maximum, and the character's own

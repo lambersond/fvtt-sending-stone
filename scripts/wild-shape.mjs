@@ -8,7 +8,7 @@ import { damageOf, toHitOf } from "./sheet-rolls.mjs";
 import { finite, localize } from "./sheet-values.mjs";
 import {
   begunInForm, chainedBaseline, changedInForm, dependentChanges, expiredOf, formEffectsOf, gainedOf, heldOf, isConcentration,
-  isStatusEffect, keptStatusOf, tieOf, timingChanges
+  isStatusEffect, keptStatusOf, ridersOf, tieOf, timingChanges
 } from "./wild-shape-effects.mjs";
 
 /**
@@ -1045,7 +1045,7 @@ export function snapshot(form, original) {
       exhaustion: finite(attributes.exhaustion) ?? 0,
       death: { success: finite(attributes.death?.success) ?? 0, failure: finite(attributes.death?.failure) ?? 0 },
       effects: effects.map(effect => effect.id),
-      conditions: effects.map(effect => ({ id: effect.id, status: keptStatusOf(effect) })).filter(each => each.status),
+      conditions: effects.map(effect => ({ id: effect.id, status: keptStatusOf(effect), name: effect.name })).filter(each => each.status),
       gained,
       unread: [...begun.unread, ...unread, ...changed.unread],
       moved: begun.moved,
@@ -1166,7 +1166,10 @@ const clamp = (value, min, max=Infinity) => Math.min(Math.max(value, min), Numbe
  * Since module 0.58.0 too, each of her effects changed on the form (snapshot's `changed`) is written
  * back as the form left it, before the conditions, where she holds it still and it is neither gone
  * from the form nor run out on it, which take it off her instead; one that can't be written is logged
- * by its name, and never stops the rest.
+ * by its name, and never stops the rest. And a condition dnd5e brings as another's rider is left to
+ * dnd5e (`putConditions`), and each condition put on or taken off, and each concentration ended, is
+ * written alone, as the deletions are: one that can't be is logged by its name, and never stops the
+ * rest of the return.
  * @param {object} kept       snapshot's.
  * @param {Actor} original
  * @param {object} [options]
@@ -1230,28 +1233,55 @@ export async function carryBack(kept, original, { gained=true }={}) {
   await eachOrAll(original, changedBack,
     batch => original.updateEmbeddedDocuments("ActiveEffect", batch.map(each => ({ _id: each._id, ...each.changes })), options), "keep");
 
-  // Conditions gained in form, each by its own condition, never the statuses it implies.
-  const hers = () => new Set(ownEffects(original).map(effect => effect.id));
-  for ( const { id, status } of f.conditions ?? [] ) {
-    if ( !hers().has(id) ) await original.toggleStatusEffect(status, { active: true });
-  }
+  await putConditions(original, f.conditions);
   // Her effects taken off in form: those the form had from her and has no longer, or that ran out
-  // on it, which one that had already run out as the form was made did not.
+  // on it, which one that had already run out as the form was made did not. Each alone, since module
+  // 0.58.0 a condition and a concentration as well: one that can't be taken off is logged by its
+  // name, and never stops the next, nor the rest of the return.
   for ( const id of b.effects ?? [] ) {
     const effect = ownEffect(original, id);
     if ( !effect ) continue;
     const gone = !still.has(id);
     const status = keptStatusOf(effect);
-    if ( status ) {
-      if ( gone ) await original.toggleStatusEffect(status, { active: false });
-    } else if ( effect.statuses?.has?.("concentrating") ) {
-      if ( gone ) await original.endConcentration(effect);
-    } else if ( !isStatusEffect(effect) && (gone || ranOut.has(id)) ) {
-      try {
+    try {
+      if ( status ) {
+        if ( gone ) await original.toggleStatusEffect(status, { active: false });
+      } else if ( effect.statuses?.has?.("concentrating") ) {
+        if ( gone ) await original.endConcentration(effect);
+      } else if ( !isStatusEffect(effect) && (gone || ranOut.has(id)) ) {
         await effect.delete(options);
-      } catch (err) {
-        console.error(`${MODULE_ID} | Could not take ${effect.name} off ${original.name}`, err);
       }
+    } catch (err) {
+      console.error(`${MODULE_ID} | Could not take ${effect.name} off ${original.name}`, err);
+    }
+  }
+}
+
+/**
+ * Put on her the conditions gained in form, each by its own condition, never the statuses it
+ * implies, through core's toggle as the token's menu puts one on. Since module 0.58.0 never one that
+ * another of them brings as dnd5e's rider (`ridersOf`: Unconscious's Prone, and so Sleeping's):
+ * dnd5e makes that one itself as the other is created, on this client and without anyone waiting on
+ * it, and the module's own would race it, one of the two creations of its id failing. So those no
+ * other brings go first, then one that is a rider, only where nothing put on before it brings it.
+ * Each alone: one that can't be put on is logged by its name, unless she holds it by then, as when
+ * dnd5e's rider was made first, and never stops the next, nor the rest of the return.
+ * @param {Actor} original
+ * @param {{id: string, status: string, name?: string}[]} [conditions]   snapshot's.
+ * @returns {Promise<void>}
+ */
+async function putConditions(original, conditions) {
+  const hers = () => new Set(ownEffects(original).map(effect => effect.id));
+  const wanted = Array.from(conditions ?? []).filter(each => !hers().has(each.id));
+  const ridden = new Set(wanted.flatMap(each => ridersOf(each.status)));
+  const brought = new Set();
+  for ( const each of [...wanted.filter(one => !ridden.has(one.status)), ...wanted.filter(one => ridden.has(one.status))] ) {
+    if ( brought.has(each.status) || hers().has(each.id) ) continue;
+    try {
+      await original.toggleStatusEffect(each.status, { active: true });
+      for ( const rider of ridersOf(each.status) ) brought.add(rider);
+    } catch (err) {
+      if ( !hers().has(each.id) ) console.error(`${MODULE_ID} | Could not keep ${each.name ?? each.status} on ${original.name}`, err);
     }
   }
 }

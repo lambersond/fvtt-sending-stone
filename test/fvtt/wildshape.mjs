@@ -803,9 +803,16 @@ async function effectsCarriedBack(formId) {
       await until(() => !game.actors.get(wolf.id), 'the Wolf ended by Sleeping')
       await until(() => endedOf()?.why === 'incapacitated', 'the ending noted, as Incapacitated')
       await until(() => count(SLEEPING) === 1, 'her Sleeping')
-      assert.deepEqual([formOf(), count(SLEEPING), ['sleeping', 'incapacitated', 'unconscious'].map(status => elowen.statuses.has(status))], [undefined, 1, [true, true, true]],
-        'Sleeping put on the form ends Wild Shape, and she comes back Sleeping, Incapacitated and Unconscious among her statuses')
+      // Since round 2 of the build the stand-in makes a status's own riders, as dnd5e does: her
+      // Sleeping, Unconscious among its statuses, brings Prone with it.
+      const PRONE5B = staticID('prone')
+      await until(() => count(PRONE5B) === 1, 'her Prone, dnd5e\'s rider')
+      await settle(40)
+      assert.deepEqual([formOf(), count(SLEEPING), count(PRONE5B), ['sleeping', 'incapacitated', 'unconscious', 'prone'].map(status => elowen.statuses.has(status)), errors],
+        [undefined, 1, 1, [true, true, true, true], []],
+        'Sleeping put on the form ends Wild Shape, and she comes back Sleeping and Prone, each once, Incapacitated and Unconscious among her statuses; nothing logged')
       await elowen.toggleStatusEffect('sleeping', { active: false })
+      await elowen.toggleStatusEffect('prone', { active: false })
     } finally {
       for (const status of putByHand) {
         if (statusList) CONFIG.statusEffects.splice(CONFIG.statusEffects.indexOf(status), 1)
@@ -1367,6 +1374,102 @@ async function effectsCarriedBack(formId) {
         for (const effect of [elowen.effects.get(HER_OWN), rowan.effects.get(BLESS)]) if (effect) await effect.delete()
       }
       ok("0.58.0, item 76, by the rules: at 0 hit points or Incapacitated (Stunned), every concentration on the form ends with the form, through dnd5e's own: the one begun as a beast, with the effect it put on the Wolf and Rowan's Glow, none of it on her; and hers from before the change, with its Bless on Rowan; she comes back concentrating on nothing, nothing logged")
+
+      // Row 2b (items 76 and 78): a status that brings dnd5e's rider, Unconscious its Prone and so
+      // Sleeping too, put on the Wolf from the token's menu while it concentrates on Moonbeam begun
+      // as a beast: the form's concentration ends first (Q2 b), so its Prone, made as the rider, is
+      // among the conditions it ends with, after the status that brought it. She comes back with that
+      // status and Prone, each once, Prone made by dnd5e's rider as the status is put on her, never by
+      // the module beside it; her tokens are hers again and the chat line is posted, nothing logged.
+      const PRONE11F = staticID('prone')
+      for (const status of ['sleeping', 'unconscious']) {
+        assert.equal(count(PRONE11F), 0, `${status}: she isn't Prone going in`)
+        const wolf = await shapeAs()
+        const b = await begunOn(wolf, `r${++tag11f}`)
+        const mark = messages.size
+        const writesFrom = port.effectWrites.length
+        errors.length = 0
+        await wolf.toggleStatusEffect(status, { active: true })
+        await until(() => !game.actors.get(wolf.id), `${status} ends the Wolf`)
+        await until(() => count(PRONE11F) === 1, `${status}: her Prone`)
+        await settle(160)
+        assert.ok(wolf.effects.some(effect => effect.id === PRONE11F), `${status}: the Wolf held Prone, dnd5e's rider, as it ended`)
+        assert.deepEqual([endedOf().why, count(staticID(status)), count(PRONE11F), ['incapacitated', 'unconscious', 'prone'].map(each => elowen.statuses.has(each))],
+          ['incapacitated', 1, 1, [true, true, true]], `${status}: she comes back ${status} and Prone, each once, Incapacitated and Unconscious among her statuses`)
+        const madeProne = elowenWrites(writesFrom).filter(write => (write.op === 'create') && write.data.some(data => data._id === PRONE11F))
+        assert.equal(madeProne.length, 1, `${status}: her Prone made once, by dnd5e's rider, the module making none beside it`)
+        assert.deepEqual([elowenHall.actorId, elowenForest.actorId, linesSince(mark), errors],
+          ['elowen', 'elowen', ["<p>Elowen's Wild Shape ends: Elowen is Incapacitated.</p>"], []], `${status}: her tokens hers, the chat line posted, nothing logged`)
+        for (const id of [staticID(status), PRONE11F, staticID('incapacitated'), staticID('unconscious')]) while (hers(id)) await hers(id).delete()
+        await b.gone()
+      }
+      ok("0.58.0, items 76 and 78: the Wolf put to Sleep, or knocked Unconscious, from the token's menu while it concentrates on Moonbeam begun as a beast, the form's concentration ended first: she comes back Sleeping, or Unconscious, and Prone, each once, Prone made by dnd5e's rider as the status is put on her and never by the module beside it; her tokens hers again, the chat line posted, nothing logged")
+
+      // Row 2c: what can't be put on or taken off at the return never stops the rest of it. Blinded
+      // refused as it is put on her: logged by its name, Poisoned after it put on all the same. A
+      // condition made meanwhile by another write that lands first, as dnd5e's rider could: nothing
+      // logged. Her Poisoned and her concentration from before, gone from the Wolf at a Stunned
+      // ending, that can't be taken off her: each logged by its name, the rest of the return made.
+      {
+        const wolf = await shapeAs()
+        await wolf.toggleStatusEffect('blinded', { active: true })
+        await wolf.toggleStatusEffect('poisoned', { active: true })
+        port.faults.refuseEffect = 'Blinded'
+        errors.length = 0
+        await back()
+        port.faults.refuseEffect = null
+        assert.deepEqual([count(BLINDED), count(POISONED), errors.map(args => String(args[0]))], [0, 1, ['sending-stone | Could not keep Blinded on Elowen']],
+          'Blinded refused as it is put on her: logged by its name, and Poisoned, after it, on her all the same')
+        assert.deepEqual([elowenHall.actorId, elowenForest.actorId, endedOf()?.why, formOf()], ['elowen', 'elowen', 'app', undefined], 'and the rest of the return made')
+        await elowen.toggleStatusEffect('poisoned', { active: false })
+      }
+      {
+        const wolf = await shapeAs()
+        await wolf.toggleStatusEffect('blinded', { active: true })
+        await wolf.toggleStatusEffect('poisoned', { active: true })
+        const elsewhere = Hooks.on('createActiveEffect', effect => {
+          if ((effect.parent === elowen) && (effect.id === BLINDED)) void elowen.toggleStatusEffect('poisoned', { active: true })
+        })
+        errors.length = 0
+        await back()
+        Hooks.off('createActiveEffect', elsewhere)
+        await settle(40)
+        assert.deepEqual([count(BLINDED), count(POISONED), errors], [1, 1, []],
+          'Poisoned made by another write that lands first: hers once, the module\'s own refused, and nothing logged')
+        await elowen.toggleStatusEffect('blinded', { active: false })
+        await elowen.toggleStatusEffect('poisoned', { active: false })
+      }
+      {
+        const HER_OWN_2C = 'herBarkskinConc2'
+        await elowen.toggleStatusEffect('poisoned', { active: true })
+        await elowen.createEmbeddedDocuments('ActiveEffect', [{
+          _id: HER_OWN_2C, name: 'Concentrating: Barkskin', statuses: ['concentrating'], duration: minutes(60), ...(DND5E6 && { system: { type: 'concentrating' } }),
+        }], { keepId: true })
+        const wolf = await shapeAs()
+        await wolf.effects.get(POISONED).delete()
+        await settle(40)
+        const mark = messages.size
+        fxFaults.throwOn.set(POISONED, 'before')
+        elowen.endConcentration = async () => { throw new Error('Concentrating: Barkskin could not be ended') }
+        errors.length = 0
+        try {
+          await wolf.toggleStatusEffect('stunned', { active: true })
+          await until(() => !game.actors.get(wolf.id), 'the Stunned ending')
+          await until(() => count(staticID('stunned')) === 1, 'her Stunned')
+          await settle(160)
+        } finally {
+          fxFaults.throwOn.delete(POISONED)
+          delete elowen.endConcentration
+        }
+        assert.deepEqual(errors.map(args => String(args[0])).sort(),
+          ['sending-stone | Could not take Concentrating: Barkskin off Elowen', 'sending-stone | Could not take Poisoned off Elowen'],
+          'her Poisoned and her concentration, gone from the Wolf, that can\'t be taken off her: each logged by its name')
+        assert.deepEqual([count(POISONED), count(HER_OWN_2C), count(staticID('stunned')), elowenHall.actorId, elowenForest.actorId, endedOf()?.why, linesSince(mark)],
+          [1, 1, 1, 'elowen', 'elowen', 'incapacitated', ["<p>Elowen's Wild Shape ends: Elowen is Incapacitated.</p>"]],
+          'and the rest of the return made: her Stunned, her tokens hers, the ending noted, the chat line posted')
+        for (const id of [POISONED, HER_OWN_2C, staticID('stunned'), staticID('incapacitated')]) while (hers(id)) await hers(id).delete()
+      }
+      ok("0.58.0: what can't be put on or taken off at the return never stops the rest of it: Blinded refused as it is put on her is logged by its name and Poisoned after it put on; Poisoned made meanwhile by another write that lands first is hers once, nothing logged; her Poisoned and her concentration from before, gone from the Wolf at a Stunned ending, that can't be taken off her are each logged by name, and her Stunned, her tokens, the ending and its chat line are all made")
 
       // Row 3, 76c: core's other reading of a deleted actor's effects: what was tied to her copy
       // survives the form's deletion; deleted by hand, it goes with the form.

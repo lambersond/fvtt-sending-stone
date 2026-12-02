@@ -102,6 +102,21 @@ export function keptStatusOf(effect) {
 }
 
 /**
+ * The statuses dnd5e puts on an actor beside a status effect created on it turned on, since module
+ * 0.58.0: the riders of that status and of the statuses it implies, as Unconscious's Prone, and so
+ * Sleeping's, read from the status effects as dnd5e 5's `createRiderConditions` and 6's
+ * `collectRiders` read them (D5 documents/active-effect.mjs:461-484, D6
+ * data/abstract/active-effect-data-model.mjs:149-170).
+ * @param {string} status
+ * @returns {string[]}
+ */
+export function ridersOf(status) {
+  const of = id => statusEffectsOf().find(each => each?.id === id);
+  const statuses = [status, ...(of(status)?.statuses ?? [])];
+  return Array.from(new Set(statuses.flatMap(id => of(id)?.riders ?? [])));
+}
+
+/**
  * Foundry's status effects: a list under dnd5e 5, an object by id under 6.
  * @returns {object[]}
  */
