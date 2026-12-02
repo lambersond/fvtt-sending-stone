@@ -1152,14 +1152,21 @@ const clamp = (value, min, max=Infinity) => Math.min(Math.max(value, min), Numbe
  * concentration never finds itself keeping nothing up. And each of her effects the form carried
  * that is gone from it, or has run out on it, is deleted from her, where before only a condition or
  * a concentration was, which are still taken off only where gone: but a status effect's own that
- * is no condition, as Exhaustion's, which is counted, Bloodied's and Encumbered's, which dnd5e
- * keeps from her own numbers, or one put on by hand, as Sleeping's or Marked's, which stays on her
- * as it was. Run out on it means in form: one that had already run out as the form
+ * comes back as no condition, Exhaustion's, which is counted, Bloodied's and Encumbered's, which
+ * dnd5e keeps from her own numbers, or one put on by hand, as Burrowing's, Flying's, Hovering's or
+ * another module's, which stays on her as it was. Since module 0.58.0 Dodging, Ethereal, Hiding,
+ * Marked, Sleeping, Stable and the covers come back, and are taken off her where gone, as conditions
+ * are (`keptStatusOf`). Run out on it means in form: one that had already run out as the form
  * was made, which the baseline's `expired` names, is left as it was, nothing having happened to it;
  * and where a baseline has no such list, as one recorded before 0.49.0, none is deleted for having
  * run out, as which ran out in form can't be told. Each is read again as its turn comes, as ending
  * a concentration deletes what it kept up on her, and deleted on its own, so one that can't be
  * never stops the next.
+ *
+ * Since module 0.58.0 too, each of her effects changed on the form (snapshot's `changed`) is written
+ * back as the form left it, before the conditions, where she holds it still and it is neither gone
+ * from the form nor run out on it, which take it off her instead; one that can't be written is logged
+ * by its name, and never stops the rest.
  * @param {object} kept       snapshot's.
  * @param {Actor} original
  * @param {object} [options]
