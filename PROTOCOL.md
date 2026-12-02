@@ -3699,7 +3699,8 @@ the Gamemaster to finish, is sent on the [sheet](#what-an-item-rolls) with `acti
   them either: `type` `"summon"`, with no `summon`, whether or not the listener reads summons;
 - and a Transform activity into one set creature, never Midi-QOL's own, which takes dnd5e's place
   while Midi's Replace dnd5e activities is on, as by default: `type` `"transform"`, its mode not by
-  Challenge Rating, one profile, and its preset not Wild Shape's.
+  Challenge Rating, one profile offered at its own level (another may be offered at a higher one),
+  and its preset not Wild Shape's.
 
 A Cast activity whose spell leads with one is marked so too; a forward to one never is. An item
 whose only activity is marked so is listed and rolled as any other. A character's, a form's and a
