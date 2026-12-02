@@ -565,8 +565,8 @@ function useOf(item, activity) {
  * client with nothing chosen, its card left for the Gamemaster to finish: a summoning whose
  * creature isn't found, as `summonInPlay` has it, which dnd5e's Summon button can't find either,
  * while dnd5e offers a profile at its level; or a transformation into a set creature, one offered,
- * not by Challenge Rating, not of Wild Shape's preset, and not Midi-QOL's, which transforms the
- * targets it's used at as it's used. It reads none of the sheet being built: the Commands ask it
+ * not by Challenge Rating, not of Wild Shape's preset, and not Midi-QOL's own, which transforms the
+ * targets it's used at as it's used (dnd5e's own where Midi's Replace dnd5e activities is off). It reads none of the sheet being built: the Commands ask it
  * the same of a use.
  * @param {Item} item
  * @param {Activity} activity

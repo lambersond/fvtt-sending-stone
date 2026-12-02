@@ -2880,10 +2880,11 @@ An ask:
   it, nor takes one (`"kind"`).
 - Module 0.58.0 marks, `inFoundry`, an activity the app may use only as it is, its card finished in
   Foundry ([Uses finished in Foundry](#uses-finished-in-foundry)): a summon activity whose creatures
-  can't be found, with no `summon`, and, never under Midi-QOL, a Transform activity into one set
-  creature, `type` `"transform"`; a Cast whose spell leads with one too. It's sent only in the sheets
-  built for a listener that answers `"inFoundry": 1`, a character's, a form's and a companion's, and
-  they're sent again when a heartbeat's answer turns it on or off. A listener before 0.58.0 never
+  can't be found, with no `summon`, and a Transform activity into one set creature, never
+  Midi-QOL's own (Midi's while its Replace dnd5e activities is on), `type` `"transform"`; a Cast
+  whose spell leads with one too. It's sent only in the sheets built for a listener that answers
+  `"inFoundry": 1`, a character's, a form's and a companion's, and they're sent again when a
+  heartbeat's answer turns it on or off. A listener before 0.58.0 never
   answers it and is sent none: those activities have no `activity`, as before. A module before
   0.58.0 sends no mark.
 - Module 0.58.0 takes a `use` of one marked `inFoundry` ([Uses finished in
@@ -3696,8 +3697,9 @@ the Gamemaster to finish, is sent on the [sheet](#what-an-item-rolls) with `acti
 
 - a summon activity whose creatures can't be found, so that dnd5e's Summon button couldn't place
   them either: `type` `"summon"`, with no `summon`, whether or not the listener reads summons;
-- and, never under Midi-QOL, a Transform activity into one set creature: `type` `"transform"`, its
-  mode not by Challenge Rating, one profile, and its preset not Wild Shape's.
+- and a Transform activity into one set creature, never Midi-QOL's own, which takes dnd5e's place
+  while Midi's Replace dnd5e activities is on, as by default: `type` `"transform"`, its mode not by
+  Challenge Rating, one profile, and its preset not Wild Shape's.
 
 A Cast activity whose spell leads with one is marked so too; a forward to one never is. An item
 whose only activity is marked so is listed and rolled as any other. A character's, a form's and a
