@@ -7,7 +7,8 @@ import { traitsOf } from "./sheet-details.mjs";
 import { damageOf, toHitOf } from "./sheet-rolls.mjs";
 import { finite, localize } from "./sheet-values.mjs";
 import {
-  begunInForm, chainedBaseline, dependentChanges, expiredOf, formEffectsOf, gainedOf, heldOf, isStatusEffect, tieOf, timingChanges
+  begunInForm, chainedBaseline, dependentChanges, expiredOf, formEffectsOf, gainedOf, heldOf, isConcentration, isStatusEffect, tieOf,
+  timingChanges
 } from "./wild-shape-effects.mjs";
 
 /**
@@ -1504,6 +1505,31 @@ export async function correctSlots(kept, original, { copied=true }={}) {
 /* -------------------------------------------- */
 
 /**
+ * The endings at which every concentration on the form ends with it, since module 0.58.0, by the 2024
+ * rules: knocked out of the form at 0 hit points or Incapacitated, she can't keep one up.
+ * @type {readonly string[]}
+ */
+const CONCENTRATION_ENDINGS = Object.freeze(["hp", "incapacitated"]);
+
+/**
+ * End every concentration on a form, since module 0.58.0, each through dnd5e's own, with what it
+ * keeps up (on the bridge, its active Gamemaster's client, dnd5e deletes that too): one begun in
+ * form, and one of hers the form carried, which then ends on her as gone from the form. Each alone;
+ * one that can't be ended is logged by its name, and never stops the next.
+ * @param {Actor} form
+ * @returns {Promise<void>}
+ */
+async function endConcentrations(form) {
+  for ( const effect of Array.from(form.effects ?? []).filter(isConcentration) ) {
+    try {
+      await form.endConcentration(effect);
+    } catch (err) {
+      console.error(`${MODULE_ID} | Could not end ${effect.name} on ${form.name}`, err);
+    }
+  }
+}
+
+/**
  * End a Wild Shape as the rules end it, on the bridge: dnd5e's own return, told why, then what
  * dnd5e's return doesn't do: what she spent or gained in form carried back, her tokens put back on
  * every scene, and her hit points and spell slots where her own changed meanwhile. One at a time
@@ -1513,8 +1539,10 @@ export async function correctSlots(kept, original, { copied=true }={}) {
  * the form's goes with the form (Midi-QOL ends one left keeping nothing up); and taken off her
  * again where the return throws, is refused, or is stopped. Since module 0.58.0 a concentration begun
  * in form with them, and what it keeps up elsewhere tied to her copy first, tied back to the form's
- * on such a return. Whatever is thrown here, the reading of the form before anything is written too,
- * she is never left marked as ending.
+ * on such a return; and at 0 hit points or Incapacitated (`CONCENTRATION_ENDINGS`) every
+ * concentration on the form ended first, so that she comes back concentrating on nothing. Whatever is
+ * thrown here, the reading of the form before anything is written too, she is never left marked as
+ * ending.
  * @param {Actor} form
  * @param {"app"|"change"|"time"|"hp"|"incapacitated"} why
  * @returns {Promise<boolean>}   Is the form gone?
@@ -1526,6 +1554,7 @@ export async function endWildShape(form, why) {
   if ( !original || !madeForm(form, original) || ending.has(original.id) ) return false;
   ending.add(original.id);
   try {
+    if ( CONCENTRATION_ENDINGS.includes(why) ) await endConcentrations(form);
     const kept = snapshot(form, original);
     for ( const id of kept.ids ) returning.add(id);
     const put = await putGained(kept, original);

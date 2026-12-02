@@ -1165,6 +1165,8 @@ Gamemaster-only information switched on.
     stays on the druid though it was taken off the form. Sleeping put on the form ends Wild Shape,
     as it makes the form Incapacitated, and the druid comes back without it: you put it on the
     druid.
+  - **At 0 hit points or Incapacitated** Wild Shape ends, and so does every concentration of the
+    druid's, with what it keeps up.
   - **A spell cast as a beast** goes on after the return, but the buttons on its chat card from
     before don't find it: roll its later saves and damage by hand.
 - **Worn gear isn't modelled:** dnd5e gives a form none of the druid's gear, so a ring that should

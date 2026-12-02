@@ -80,7 +80,7 @@ export function isStatusEffect(effect) {
  * @param {ActiveEffect} effect
  * @returns {boolean}
  */
-function isConcentration(effect) {
+export function isConcentration(effect) {
   return effect?.statuses?.has?.(CONFIG.specialStatusEffects?.CONCENTRATING ?? "concentrating") === true;
 }
 

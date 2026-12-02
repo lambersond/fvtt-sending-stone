@@ -1261,6 +1261,44 @@ async function effectsCarriedBack(formId) {
       await elowen.items.get(LUCKY_ID).update({ 'system.uses.spent': luckyWas })
       ok("0.58.0, item 76: a concentration of hers begun on the Wolf, on her Moonbeam, comes back on her with its id, its time left, and its origin, dnd5e's item and activity and description naming her own Moonbeam, on her sheet as a concentration on Moonbeam; the effect it put on the Wolf comes back tied to her copy, and Rowan's Glow is tied to her copy; ending hers ends both; on the app's return, time, the Gamemaster's sidebar return, that return with the canvas not ready and a use spent in form, her player's own return and the bridge's deletion of the leftover, a deletion by hand, and a change (on the Black Bear too, as hers going in)")
 
+      // Row 2, 76b (Q2 b): at 0 hit points, or Incapacitated (Stunned), every concentration on the
+      // form ends first, through dnd5e's own, with what it keeps up: the one begun in form, the effect
+      // it put on the Wolf and Rowan's Glow, none of it on her; and hers from before the change, its
+      // Bless on Rowan with it. She comes back concentrating on nothing.
+      const HER_OWN = 'herBarkskinConc0'
+      const BLESS = 'blessOnRowan0000'
+      const endings2 = {
+        '0 hit points': wolf => wolf.update({ 'system.attributes.hp.value': 0 }),
+        Stunned: wolf => wolf.toggleStatusEffect('stunned', { active: true }),
+      }
+      for (const [how, end] of Object.entries(endings2)) {
+        const hp = elowen.system.attributes.hp.value
+        await elowen.createEmbeddedDocuments('ActiveEffect', [{
+          _id: HER_OWN, name: 'Concentrating: Barkskin', statuses: ['concentrating'], duration: minutes(60), ...(DND5E6 && { system: { type: 'concentrating' } }),
+        }], { keepId: true })
+        await rowan.createEmbeddedDocuments('ActiveEffect', [{
+          _id: BLESS, name: 'Bless', disabled: false, duration: minutes(1),
+          ...(DND5E6 ? { system: { origin: { effect: herUuid(HER_OWN) } } } : { origin: herUuid(HER_OWN) }), flags: { dnd5e: { dependentOn: herUuid(HER_OWN) } },
+        }], { keepId: true })
+        const wolf = await shapeAs()
+        assert.ok(wolf.effects.get(HER_OWN), `${how}: her own concentration carried onto the Wolf`)
+        const b = await begunOn(wolf, `b${++tag11f}`)
+        errors.length = 0
+        await end(wolf)
+        await until(() => !game.actors.get(wolf.id), `the ${how} ending`)
+        await settle(160)
+        assert.deepEqual([endedOf().why, count(b.concId), count(b.selfId), b.glow(), anywhere(b.concId)], [how === 'Stunned' ? 'incapacitated' : 'hp', 0, 0, null, []],
+          `${how}: the concentration begun in form ended with the form, what it kept up on the Wolf and on Rowan with it, none of it on her`)
+        assert.deepEqual([count(HER_OWN), Boolean(rowan.effects.get(BLESS)), characterSheet(elowen).concentration.effects], [0, false, []],
+          `${how}: her own from before ended too, its Bless with it: she comes back concentrating on nothing`)
+        assert.deepEqual(errors, [], `${how}: nothing logged`)
+        if (how === 'Stunned') await elowen.toggleStatusEffect('stunned', { active: false })
+        await elowen.update({ 'system.attributes.hp.value': hp })
+        await b.gone()
+        for (const effect of [elowen.effects.get(HER_OWN), rowan.effects.get(BLESS)]) if (effect) await effect.delete()
+      }
+      ok("0.58.0, item 76, by the rules: at 0 hit points or Incapacitated (Stunned), every concentration on the form ends with the form, through dnd5e's own: the one begun as a beast, with the effect it put on the Wolf and Rowan's Glow, none of it on her; and hers from before the change, with its Bless on Rowan; she comes back concentrating on nothing, nothing logged")
+
       // Row 3, 76c: core's other reading of a deleted actor's effects: what was tied to her copy
       // survives the form's deletion; deleted by hand, it goes with the form.
       port.faults.cascadeEffects = true
@@ -1482,6 +1520,12 @@ async function effectsCarriedBack(formId) {
           await until(() => !game.actors.get(wolf.id), `the Wolf gone by ${how}`)
           await settle(120)
           if (formOf()) await back()
+          if (how === '0 hit points') {
+            // By the rules (Q2 b), every concentration on the form ends with it at 0 hit points.
+            assert.deepEqual([regions.has(zoned.zone.uuid), count(zoned.concId)], [false, 0], `${how}: the concentration ended with the form, the Region with it`)
+            await zoned.gone()
+            continue
+          }
           assert.deepEqual([regions.has(zoned.zone.uuid), zoned.zone.flags.dnd5e?.dependentOn, count(zoned.concId)], [true, herUuid(zoned.concId), 1],
             `${how}: the Region alive and tied to her copy, her concentration not ended by Midi-QOL's hook`)
           movedToHer(zoned, `${how}, a Region kept up`)
