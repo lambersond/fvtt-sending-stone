@@ -183,8 +183,9 @@ const MONSTER = name => Object.keys(CREATURES).find(uuid => CREATURES[uuid].name
 
 // ---- Since module 0.58.0, the world's Actor compendiums, which a summoning by Challenge Rating lists
 // creatures from: transform5e.mjs's stand-in, its index read as Foundry's is. `pool.beasts`, which
-// the campaigns tick, holds Beasts of every Challenge Rating a case reads, a Fey, a summon's spirit in
-// a Summons folder and a character; `pool.other`, never ticked, a Beast. Each saved as dnd5e saves it,
+// the campaigns tick, holds Beasts of every Challenge Rating a case reads (the Giant Ape's 7 one Conjure
+// Fey summons cast at the 7th and not at its own 6th), a Fey, a summon's spirit in a Summons folder
+// and a character; `pool.other`, never ticked, a Beast. Each saved as dnd5e saves it,
 // its speeds under `movement.speeds` under dnd5e 6 (movement-field.mjs:22), its armor class natural
 // or by Dexterity.
 const { PackStandIn, packs } = await import('./transform5e.mjs')
@@ -207,6 +208,7 @@ const POOL = new PackStandIn({
     poolCreature('poolBrownBear000', 'Brown Bear', 1, 'beast', 'lg', { ac: { calc: 'natural', flat: 11 }, speeds: { walk: '40', climb: '30' } }),
     poolCreature('poolDireWolf0000', 'Dire Wolf', 1, 'beast', 'lg', { ac: { calc: 'natural', flat: 14 }, dex: 15, speeds: { walk: '50' } }),
     poolCreature('poolGiantElk0000', 'Giant Elk', 2, 'beast', 'huge', { ac: { calc: 'natural', flat: 14 }, speeds: { walk: '60' } }),
+    poolCreature('poolGiantApe0000', 'Giant Ape', 7, 'beast', 'huge', { ac: { calc: 'natural', flat: 12 }, speeds: { walk: '40', climb: '40' } }),
     poolCreature('poolBlinkDog0000', 'Blink Dog', 0.25, 'fey', 'med', { ac: { calc: 'natural', flat: 13 }, dex: 17, speeds: { walk: '40' } }),
     poolCreature('poolOwl000000000', 'Owl', 0, 'beast', 'tiny', { dex: 13, speeds: { walk: '5', fly: '60' } }),
     poolCreature('poolSpirit000000', 'Bestial Spirit', 0.25, 'beast', 'sm', { folder: 'spiritsFolder000' }),
@@ -1350,14 +1352,18 @@ const lineWords = async (made, { asGm = true } = {}) => linesOf(await renderCard
     ['Wolf', 'Medium', 0.25, 13, ['Walk 40 ft']], ['Panther', 'Medium', 0.25, 12, ['Walk 50 ft', 'Climb 40 ft']], ['Owl', 'Tiny', 0, 11, ['Walk 5 ft', 'Fly 60 ft']],
   ], 'natural armor or by Dexterity, every speed')
   assert.deepEqual([cardsMade(), slots(thorin)], [cards, before], 'nothing posted, nothing spent')
-  // Conjure Fey at the 7th: Beasts and Fey of 7 or lower, the Giant Elk and the Blink Dog among them.
+  // Conjure Fey at the 7th: Beasts and Fey of 7 or lower, the Giant Ape, the Giant Elk and the Blink
+  // Dog among them; at its own 6th, of 6 or lower, as it's cast there: not the Giant Ape.
   made = await listCreatures({ item: 'conjureFey', activity: 'cfSummon', profile: 'cfProfile0000000', level: 7 })
   assert.deepEqual([named(made), made.summonCreatures.cr, made.summonCreatures.creatures.find(each => each.name === 'Blink Dog')?.type],
-    [['Giant Elk', 'Brown Bear', 'Dire Wolf', 'Blink Dog', 'Boar', 'Panther', 'Wolf', 'Owl'], 7, 'Fey'], 'Conjure Fey at the 7th')
+    [['Giant Ape', 'Giant Elk', 'Brown Bear', 'Dire Wolf', 'Blink Dog', 'Boar', 'Panther', 'Wolf', 'Owl'], 7, 'Fey'], 'Conjure Fey at the 7th')
+  made = await listCreatures({ item: 'conjureFey', activity: 'cfSummon', profile: 'cfProfile0000000', level: 6 })
+  assert.deepEqual([named(made), made.summonCreatures.cr],
+    [['Giant Elk', 'Brown Bear', 'Dire Wolf', 'Blink Dog', 'Boar', 'Panther', 'Wolf', 'Owl'], 6], 'Conjure Fey at its own 6th')
   // Wild Companion, a feature, at no level: Beasts of 0, the Owl alone.
   made = await listCreatures({ item: 'wildCompanion', activity: 'wcShape', profile: 'wcProfile0000000', level: null })
   assert.deepEqual([named(made), made.summonCreatures.cr], [['Owl'], 0], 'Wild Companion: the Owl')
-  ok('U22 (module 0.58.0): Conjure Animals at the 3rd lists the Beasts of Challenge Rating 1 or lower from the ticked compendium, strongest first then by name, each with its size, type, Challenge Rating, armor class, speeds and compendium, nothing posted or spent; not a Fey, a CR 2, a summon\'s spirit, a character, nor one of a compendium not ticked; Conjure Fey at the 7th its Fey too; Wild Companion the Owl')
+  ok('U22 (module 0.58.0): Conjure Animals at the 3rd lists the Beasts of Challenge Rating 1 or lower from the ticked compendium, strongest first then by name, each with its size, type, Challenge Rating, armor class, speeds and compendium, nothing posted or spent; not a Fey, a CR 2, a summon\'s spirit, a character, nor one of a compendium not ticked; Conjure Fey at the 7th its Fey too, and the Giant Ape of 7, which at its own 6th it lists not; Wild Companion the Owl')
 }
 
 {
@@ -1464,6 +1470,13 @@ const lineWords = async (made, { asGm = true } = {}) => linesOf(await renderCard
   made = await castWith('conjureFey', 'cfSummon', { profile: 'cfProfile0000000', creature: POOL_UUID('Blink Dog') }, { slot: 'spell6' })
   assert.deepEqual([made.status, useCard(made.id).flags['sending-stone'].summon?.creature, await lineOn(made)],
     ['done', { uuid: POOL_UUID('Blink Dog'), name: 'Blink Dog' }, ['Chosen on Sending Stone: Blink Dog for Challenge Rating of 6 or lower']], 'Conjure Fey noted')
+  // Conjure Fey cast at the 7th, a level above its own, as the Giant Ape, of 7: checked at the level
+  // it's cast at, its 7th-level slot spent, its card naming the Giant Ape and the band there.
+  before = slots(thorin)
+  made = await castWith('conjureFey', 'cfSummon', { profile: 'cfProfile0000000', creature: POOL_UUID('Giant Ape') }, { slot: 'spell7' })
+  assert.deepEqual([refusalOf(made), slots(thorin).spell7], [['done', null, null], before.spell7 - 1], 'Conjure Fey at the 7th as the Giant Ape: cast, a 7th-level slot spent')
+  assert.deepEqual([useCard(made.id).flags['sending-stone'].summon?.creature, await lineOn(made)],
+    [{ uuid: POOL_UUID('Giant Ape'), name: 'Giant Ape' }, ['Chosen on Sending Stone: Giant Ape for Challenge Rating of 7 or lower']], 'its card naming the Giant Ape')
   // Wild Companion's Wild Shape way, a feature at no level: the Owl, one of Wild Shape's uses spent.
   const shapeSpent = usesOf(thorin, 'shapeUses')
   made = await castWith('wildCompanion', 'wcShape', { profile: 'wcProfile0000000', creature: POOL_UUID('Owl') })
@@ -1478,6 +1491,7 @@ const lineWords = async (made, { asGm = true } = {}) => linesOf(await renderCard
   const refusedCasts = [
     [() => castWith('conjureAnimals', 'caSummon', { profile: CR1, creature: POOL_UUID('Giant Elk') }, { slot: 'spell3' }), 'the Giant Elk, of 2'],
     [() => castWith('conjureAnimals', 'caSummon', { profile: CR1, creature: POOL_UUID('Blink Dog') }, { slot: 'spell3' }), 'the Blink Dog, a Fey'],
+    [() => castWith('conjureFey', 'cfSummon', { profile: 'cfProfile0000000', creature: POOL_UUID('Giant Ape') }, { slot: 'spell6' }), 'the Giant Ape, of 7, at its own 6th'],
     [() => castWith('conjureAnimals', 'caSummon', { profile: CR1, creature: 'Compendium.pool.other.Actor.poolHiddenHound0' }, { slot: 'spell3' }), 'the Hidden Hound, not ticked'],
     [() => castWith('conjureAnimals', 'caSummon', { profile: CR1, creature: 'Compendium.pool.beasts.Actor.missingCreature0' }, { slot: 'spell3' }), 'one gone'],
     [() => castWith('findFamiliar', 'ffSummon', { profile: P.owl, creature: POOL_UUID('Owl') }, { slot: 'spell4' }), 'on Find Familiar'],
@@ -1487,7 +1501,7 @@ const lineWords = async (made, { asGm = true } = {}) => linesOf(await renderCard
   ]
   for (const [cast, why] of refusedCasts) assert.deepEqual(refusalOf(await cast()), ['failed', 'creature', null], why)
   assert.deepEqual([cardsMade(), slots(thorin), usesOf(thorin, 'staffAnimals')], [cards, before, staffSpent], 'nothing posted or spent')
-  ok("U25 (module 0.58.0): a use's creature, a compendium Actor's uuid; Conjure Animals as the Brown Bear, Conjure Fey as the Blink Dog, though its card asks nothing, and Wild Companion as the Owl, each spending what it spends, its card naming the creature, the line \"Chosen on Sending Stone: Brown Bear for 2 × Challenge Rating of 1 or lower\"; refused, nothing spent, past the band, another type, a compendium not ticked, gone, on Find Familiar, through a Cast, a companion's")
+  ok("U25 (module 0.58.0): a use's creature, a compendium Actor's uuid; Conjure Animals as the Brown Bear, Conjure Fey as the Blink Dog, though its card asks nothing, Conjure Fey at the 7th as the Giant Ape, of 7, and Wild Companion as the Owl, each spending what it spends, its card naming the creature, the line \"Chosen on Sending Stone: Brown Bear for 2 × Challenge Rating of 1 or lower\"; refused, nothing spent, past the band (the Giant Ape at Conjure Fey's own 6th too), another type, a compendium not ticked, gone, on Find Familiar, through a Cast, a companion's")
 }
 
 {
