@@ -340,6 +340,8 @@ ok('fetched for with every other switch off where the answer says "hitPoints": 1
     ['rerolls', setting({ value: 21 }, { value: 22 }, { rerolls: 'kept' }), 'hitPoints'],
     // Module 0.49.0: nor coins added or taken away beside it.
     ['coins beside it', setting({ value: 21 }, { value: 22 }, { coins: { op: 'add', currency: { gp: 5 } } }), 'hitPoints'],
+    // Module 0.58.0: nor the count charges restored were made from, a restore's own field.
+    ["a restore's from beside it", setting({ value: 21 }, { value: 22 }, { from: 22 }), 'hitPoints'],
     ['a plain roll beside it', setting({ value: 21 }, { value: 22 }, { plainRoll: { terms: [{ faces: 6, count: 1 }] } }), 'plainRoll'],
     ['effect dice', setting({ value: 21 }, { value: 22 }, { effectDice: [{ faces: 4, sign: 1, results: [2] }] }), 'effectDice'],
     ['dice', setting({ value: 21 }, { value: 22 }, { dice: [{ faces: 20, results: [3] }] }), 'dice'],
