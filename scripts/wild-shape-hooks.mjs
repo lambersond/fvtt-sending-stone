@@ -4,8 +4,8 @@ import { activeForm, noteFormDeleted, originalOf, transformed } from "./characte
 import { queueBusy, registerQueueSettled } from "./commands.mjs";
 import { postEnding } from "./command-wildshape.mjs";
 import {
-  dueWhy, ending, endWildShape, formDeleted, formSettingChanged, formSourceChanged, leftover, record, rested, returned,
-  switchedOnCharacters
+  dueWhy, ending, endLoneCopies, endWildShape, formDeleted, formSettingChanged, formSourceChanged, leftover, record, rested,
+  returned, switchedOnCharacters
 } from "./wild-shape.mjs";
 
 /**
@@ -17,7 +17,8 @@ import {
  * the settings that decide whether one from anywhere is used from the app. The watch is here whole:
  * on the bridge, it ends each form that's due and posts the ending's line in chat, looking as world
  * time moves, as a form or its effects change, when a character's queue of commands settles, and
- * when a client becomes the bridge (bridge.mjs).
+ * when a client becomes the bridge (bridge.mjs); and since 0.58.0, as one of her own effects is
+ * deleted while she is shaped, it ends the copy left of a concentration ended on one side.
  *
  * They're in a file of their own, above wild-shape.mjs, because the watch waits on the command
  * queue (commands.mjs) and posts each ending's line (command-wildshape.mjs), and both of those
@@ -31,7 +32,9 @@ import {
  * deletion safety net, and a player's leftover forms; and since 0.54.0, on the bridge, a known form's
  * source (a world actor made, changed or deleted) and the settings that decide whether one from
  * anywhere is used from the app (dnd5e's Allow Transformation, the world's compendium
- * configuration), stored the first time one changes from its default and updated after.
+ * configuration), stored the first time one changes from its default and updated after; and since
+ * 0.58.0, on the bridge, a concentration of hers ended on her own actor or on her form ended on the
+ * other.
  * @returns {void}
  */
 export function registerWildShapeHooks() {
@@ -47,10 +50,13 @@ export function registerWildShapeHooks() {
     else leftover(actor);
   });
   Hooks.on("createActor", actor => formSourceChanged(actor));
-  for ( const hook of ["createActiveEffect", "updateActiveEffect"] ) {
+  for ( const hook of ["createActiveEffect", "updateActiveEffect", "deleteActiveEffect"] ) {
     Hooks.on(hook, effect => {
       const actor = effect?.parent;
-      if ( (actor?.documentName === "Actor") && transformed(actor) ) checkSoon(originalOf(actor));
+      if ( actor?.documentName !== "Actor" ) return;
+      if ( transformed(actor) ) checkSoon(originalOf(actor));
+      // Since 0.58.0, one of her own ended while she is shaped: its copy on the form may be left.
+      else if ( (hook === "deleteActiveEffect") && activeForm(actor) ) checkSoon(actor);
     });
   }
   Hooks.on("deleteActor", actor => {
@@ -80,7 +86,8 @@ export function endDueForms(character) {
 }
 
 /**
- * End a character's active form where it's due, and say so in chat.
+ * End a character's active form where it's due, and say so in chat; since module 0.58.0, where it
+ * isn't, end the copy left of a concentration of hers ended on one side (`endLoneCopies`).
  * @param {Actor} character
  * @returns {Promise<void>}
  */
@@ -90,8 +97,11 @@ async function endIfDue(character) {
   const record = form?.getFlag(MODULE_ID, "form");
   if ( !form || !Number.isFinite(record?.hours) ) return;
   const why = dueWhy(form, record);
-  if ( !why ) return;
-  if ( await endWildShape(form, why) ) await postEnding(character, record, why);
+  if ( why ) {
+    if ( await endWildShape(form, why) ) await postEnding(character, record, why);
+    return;
+  }
+  await endLoneCopies(form, character);
 }
 
 /**

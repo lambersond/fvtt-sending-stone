@@ -1530,6 +1530,30 @@ async function endConcentrations(form) {
 }
 
 /**
+ * End the copy left of a concentration of hers the form carried, since module 0.58.0, on the bridge
+ * while she is shaped: where one has ended on one side, on the form or on her own actor, the other is
+ * ended too, through dnd5e's own, with what it keeps up, so that she never keeps up a spell on one
+ * actor that she dropped on the other. Never while she is being returned or ended, which carries back
+ * what was ended in form itself. Each alone; one that can't be ended is logged by its name.
+ * @param {Actor} form
+ * @param {Actor} original
+ * @returns {Promise<void>}
+ */
+export async function endLoneCopies(form, original) {
+  if ( !form || !original || returning.has(form.id) || ending.has(original.id) ) return;
+  for ( const id of form.getFlag(MODULE_ID, "form")?.baseline?.effects ?? [] ) {
+    const [hers, its] = [ownEffect(original, id), ownEffect(form, id)];
+    const [actor, lone] = (hers && !its) ? [original, hers] : ((its && !hers) ? [form, its] : [null, null]);
+    if ( !lone || !isConcentration(lone) ) continue;
+    try {
+      await actor.endConcentration(lone);
+    } catch (err) {
+      console.error(`${MODULE_ID} | Could not end ${lone.name} on ${actor.name}`, err);
+    }
+  }
+}
+
+/**
  * End a Wild Shape as the rules end it, on the bridge: dnd5e's own return, told why, then what
  * dnd5e's return doesn't do: what she spent or gained in form carried back, her tokens put back on
  * every scene, and her hit points and spell slots where her own changed meanwhile. One at a time

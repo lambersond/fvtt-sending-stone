@@ -1407,6 +1407,90 @@ async function effectsCarriedBack(formId) {
       }
       ok("0.58.0, item 76: on a return made in Foundry with the canvas not ready, her copies' creation and the Glow's tie are both sent from inside dnd5e's own hook; a return refused, or one that throws, takes her copies off again and ties the Glow to the Wolf's copy again first, and the next return moves them; her copy that can't be made is logged once by its name, the Glow deleted and the effect on herself taken off her, nothing left tied to it; one run out on the form is not moved, the Glow untouched; along a chain, a Black Bear made in Foundry from the Wolf, the Glow tied to the Wolf's copy is tied to hers and alive, with a deleted actor's effects told of or not")
 
+      // Row 9, 76h: the two copies of a concentration of hers from before end together while she is
+      // shaped, on the bridge's next look: ended on the Wolf, hers ends, its Bless on Rowan with it,
+      // before any return; ended on her own actor, the Wolf's copy ends; ended from the app, each copy
+      // is ended once, by the command, the bridge's look waiting on her queue, nothing logged; on a
+      // second Gamemaster's client, nothing is ended.
+      {
+        const HER_OWN = 'herBarkskinConc9'
+        const BLESS = 'blessOnRowan0009'
+        const concentrating = async () => {
+          await elowen.createEmbeddedDocuments('ActiveEffect', [{
+            _id: HER_OWN, name: 'Concentrating: Barkskin', statuses: ['concentrating'], duration: minutes(60), ...(DND5E6 && { system: { type: 'concentrating' } }),
+          }], { keepId: true })
+          await rowan.createEmbeddedDocuments('ActiveEffect', [{
+            _id: BLESS, name: 'Bless', disabled: false, duration: minutes(1),
+            ...(DND5E6 ? { system: { origin: { effect: herUuid(HER_OWN) } } } : { origin: herUuid(HER_OWN) }), flags: { dnd5e: { dependentOn: herUuid(HER_OWN) } },
+          }], { keepId: true })
+          const wolf = await shapeAs()
+          assert.ok(wolf.effects.get(HER_OWN), 'her concentration carried onto the Wolf')
+          return wolf
+        }
+        errors.length = 0
+        let wolf = await concentrating()
+        await wolf.endConcentration(HER_OWN)
+        await until(() => !elowen.effects.get(HER_OWN), "hers ended at the bridge's next look")
+        assert.deepEqual([formOf()?.id, Boolean(rowan.effects.get(BLESS))], [wolf.id, false], 'ended on the Wolf: hers ended too, its Bless with it, while she is still the Wolf')
+        await back()
+        await settle(80)
+        assert.deepEqual([count(HER_OWN), characterSheet(elowen).concentration.effects], [0, []], 'ended on the Wolf: not back on her after the return')
+        wolf = await concentrating()
+        await elowen.endConcentration(HER_OWN)
+        await until(() => !wolf.effects.get(HER_OWN), "the Wolf's copy ended at the bridge's next look")
+        assert.deepEqual([formOf()?.id, Boolean(rowan.effects.get(BLESS)), count(HER_OWN)], [wolf.id, false, 0], 'ended on her own actor: the Wolf\'s copy ended too, while she is still the Wolf')
+        await back()
+        await settle(80)
+        assert.equal(count(HER_OWN), 0, 'ended on her own actor: not back on her after the return')
+        // From the app, the write to her own copy slow: the bridge's look waits on her queue, so the
+        // command alone ends each.
+        wolf = await concentrating()
+        const campaignsWere = getCampaigns().map(each => ({ ...each, characters: [...each.characters], groups: [...each.groups] }))
+        const rollsOff = campaignsWere.some(each => !each.rolls)
+        if (rollsOff) await campaignAs({ rolls: true })
+        const realEnd = elowen.endConcentration
+        let endsOfHers = 0
+        elowen.endConcentration = async function (...args) {
+          endsOfHers++
+          await settle(60)
+          return realEnd.apply(this, args)
+        }
+        let ended9
+        try {
+          ended9 = await made({ id: `begun9-${++tag11f}`, actorId: 'elowen', kind: 'endConcentration', concentration: { effect: HER_OWN }, mode: 0, explicit: false, extras: [], dice: [] })
+          await settle(160)
+        } finally {
+          elowen.endConcentration = realEnd
+        }
+        if (rollsOff) {
+          const hellos = sent('bridge.hello').length
+          await game.settings.set('sending-stone', 'campaigns', campaignsWere)
+          await until(() => sent('bridge.hello').length > hellos, 'the hello after the campaigns are put back')
+          await settle()
+        }
+        assert.deepEqual([ended9.result.status, count(HER_OWN), Boolean(wolf.effects.get(HER_OWN)), Boolean(rowan.effects.get(BLESS)), endsOfHers, errors],
+          ['done', 0, false, false, 1, []], 'ended from the app while shaped: both copies ended, hers once, by the command; nothing logged')
+        await back()
+        // A second Gamemaster's client, not the bridge: nothing is ended there; the bridge, at its
+        // next look.
+        wolf = await concentrating()
+        const other = users.get('gm9') ?? user('gm9', 'Other Gamemaster', true)
+        other.isActiveGM = false
+        as('gm9')
+        await wolf.endConcentration(HER_OWN)
+        await settle(80)
+        as('gm')
+        assert.deepEqual([count(HER_OWN), Boolean(rowan.effects.get(BLESS))], [1, true], "a second Gamemaster's client ends nothing")
+        await Hooks.callAll('updateActor', wolf, {}, {}, 'gm9')
+        await until(() => !elowen.effects.get(HER_OWN), "the bridge's look ending hers")
+        // Its fetching stopped while this client wasn't the bridge: the next hello starts it again.
+        await hello()
+        await back()
+        assert.deepEqual(errors, [], 'nothing logged')
+        for (const effect of [elowen.effects.get(HER_OWN), rowan.effects.get(BLESS)]) if (effect) await effect.delete()
+      }
+      ok("0.58.0, item 76: while she is shaped the two copies of a concentration of hers from before end together, on the bridge's next look: ended on the Wolf, hers ends with its Bless on Rowan before any return; ended on her own actor, the Wolf's copy ends; ended from the app, the command ends each once, the bridge's look waiting on her queue, nothing logged; a second Gamemaster's client ends nothing, the bridge at its next look")
+
       // Row 10, 76i: never moved: under a Polymorph; on the Wolf's own item; one the form was made
       // with; and a form recorded before 0.49.0, with no formEffects.
       {
@@ -2559,8 +2643,9 @@ await wolf.update({ 'system.attributes.inspiration': false, 'system.attributes.h
 await wolf.toggleStatusEffect('prone', { active: false })
 await wolf.toggleStatusEffect('blinded', { active: true })
 await wolf.effects.get(MOONBEAM).delete()
-await settle(80)
-assert.ok(elowen.effects.get(MOONBEAM) && thorin.effects.includes(glow), 'her own concentration still there while she is shaped')
+// Since 0.58.0 hers ends too at the bridge's next look, with its glow on Thorin, while she is shaped.
+await until(() => !elowen.effects.get(MOONBEAM), "her own concentration ended at the bridge's next look")
+assert.equal(thorin.effects.includes(glow), false, 'its glow on Thorin with it, while she is shaped')
 // While she is the Wolf, the Gamemaster hides and turns her token on the Hall, the scene not viewed, and
 // turns the Forest's: kept so on the return, never what they were at the change.
 assert.ok(['rotation', 'elevation', 'hidden', 'level'].every(key => !(key in elowenHall.flags.dnd5e.previousTokenData)), 'where it stands not kept at the change')
@@ -2604,7 +2689,7 @@ assert.deepEqual(back.wildShape.ended, { form: 'Wolf', why: 'app', at: ended.at,
 assert.deepEqual(it.result.wildShape, { op: 'revert', form: { name: 'Wolf' } })
 it = await made(revert())
 assert.deepEqual([it.result.status, it.result.wildShape, sheetsIn(it)], ['done', { op: 'revert', form: null }, []], 'again: done, form null')
-ok('revert: the form deleted by dnd5e with no options, then her tokens back on both scenes, each hidden and turned as the Gamemaster left it while she was shaped; her hit points as the form had them, 5 temporary kept; the uses, the hit die and the activity\'s use she spent in form and her Heroic Inspiration used carried back; Prone, removed in form, gone from her; Blinded, gained in form, one effect on her; Moonbeam broken in form ends her concentration and its glow on Thorin; ended {form: Wolf, why: app, formId}, still after FORM_GONE_SETTLE; the chat line; her own sheet before the result; again, done with form null')
+ok('revert: the form deleted by dnd5e with no options, then her tokens back on both scenes, each hidden and turned as the Gamemaster left it while she was shaped; her hit points as the form had them, 5 temporary kept; the uses, the hit die and the activity\'s use she spent in form and her Heroic Inspiration used carried back; Prone, removed in form, gone from her; Blinded, gained in form, one effect on her; Moonbeam broken in form ends her concentration and its glow on Thorin (since 0.58.0 while she is still shaped); ended {form: Wolf, why: app, formId}, still after FORM_GONE_SETTLE; the chat line; her own sheet before the result; again, done with form null')
 
 /* -------------------------------------------- */
 /*  8. The higher temporary hit points          */

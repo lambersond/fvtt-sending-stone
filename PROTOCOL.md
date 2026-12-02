@@ -2897,7 +2897,8 @@ An ask:
   transformation offering anything but one creature at the level it's cast at. A module before
   0.58.0 refuses such a `use` `"activity"`, spending nothing.
 - Module 0.58.0 keeps on a character a concentration begun in [Wild Shape](#wild-shape), and what it
-  keeps up; and ends every concentration at 0 hit points or Incapacitated. Nothing new is sent or
+  keeps up; ends every concentration at 0 hit points or Incapacitated; and ends the other copy of a
+  concentration of the character's that ends on one side while shaped. Nothing new is sent or
   accepted: a listener reads the character's sheet as before. A module before 0.58.0 ends with the
   form a concentration begun in it.
 
@@ -5877,7 +5878,9 @@ bridge, as one whose time ran out while no Gamemaster was connected, and once a 
 character's on its way is done; never while one is. Each says so in chat. Since module 0.58.0, at 0
 hit points or Incapacitated, every concentration on the form is ended first, through dnd5e's own,
 with what it keeps up: one begun in form, and the character's own, which then ends on the character
-as gone from the form.
+as gone from the form. And while the character is shaped, where a concentration of the character's
+the form carried has ended on one side, on the form or on the character, the other is ended too,
+through dnd5e's own, with what it keeps up, as the endings are checked.
 
 **What comes back.** dnd5e's return copies back only the character's hit points, temporary hit
 points and spell slots, and puts back the viewed scene's tokens. On every return, from the app, an
