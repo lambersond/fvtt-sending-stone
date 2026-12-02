@@ -253,8 +253,8 @@ async function prepareUse(command, actor, { pastCount=false, inFoundry=false }={
     : castBy ? (usage.spell?.slot ?? defaultSlot(activity)) : slotFor(command, activity);
   if ( slot === false ) return { refusal: "slot" };
   // A transformation used as it is turns into the one creature dnd5e offers at the level it's cast
-  // at, named for it, as dnd5e would otherwise take the first it offers at the spell's own level; one
-  // that offers more there is refused, as dnd5e would ask which in its window (since 0.58.0).
+  // at, named for it, as dnd5e would otherwise take the first it offers at the spell's own level;
+  // one that offers more there is refused, as dnd5e would ask which in its window (since 0.58.0).
   const forms = (asIs && (activity.type === "transform")) ? availableProfiles(scaledActivity(activity, slot)) : null;
   if ( forms && (forms.length !== 1) ) return { refusal: "activity" };
   const weapon = attack ? weaponChoices(command, item, activity) : {};

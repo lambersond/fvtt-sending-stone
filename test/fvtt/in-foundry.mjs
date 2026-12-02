@@ -171,8 +171,9 @@ equip(thorin, {
     }),
     // Into one set creature, and into one of two (transform5e.mjs's fixtures).
     oneFormItem(), twoFormsItem(),
-    // A 2nd-level spell into one set creature at a time, its profiles split by the level it's cast at:
-    // the Wolf to the 3rd, the Riding Horse from the 3rd, so one at the 2nd and the 4th, two at the 3rd.
+    // A 2nd-level spell into one set creature at a time, its profiles split by the level it's cast
+    // at: the Wolf to the 3rd, the Riding Horse from the 3rd, so one at the 2nd and the 4th, two at
+    // the 3rd.
     { id: 'packShapes00000', name: 'Shapes of the Pack', type: 'spell', system: { level: 2, method: 'spell', properties: [] },
       activities: [{ id: 'packShapesForm00', type: 'transform', affects: 'creature', count: 1, transform: { mode: '', preset: '' },
         profiles: [profile('wolfProfile00000', { name: 'Wolf', uuid: WOLF, level: { min: null, max: 3 } }),
@@ -501,10 +502,10 @@ async function usesThrough(Class, act) {
   }
 }
 {
-  // F8b: a spell's transformation read again at the level it's cast at: at the 3rd, where dnd5e offers
-  // two creatures and would ask which in its window, refused "activity", nothing spent or posted; at
-  // its own 2nd, the Wolf; at the 4th, the Riding Horse alone, its card flagged with it, though dnd5e
-  // takes the first offered at the spell's own level unless it's told which.
+  // F8b: a spell's transformation read again at the level it's cast at: at the 3rd, where dnd5e
+  // offers two creatures and would ask which in its window, refused "activity", nothing spent or
+  // posted; at its own 2nd, the Wolf; at the 4th, the Riding Horse alone, its card flagged with it,
+  // though dnd5e takes the first offered at the spell's own level unless it's told which.
   const shapes = thorin.items.get('packShapes00000')
   assert.deepEqual(markOf(listedOf(sheetOf('thorin'), 'packShapes00000', 'packShapesForm00') ?? activityOf(sheetOf('thorin'), 'packShapes00000')),
     MIDI ? null : TRANSFORMED, 'its sheet marks it, by the one creature at its own level')
@@ -594,9 +595,10 @@ async function usesThrough(Class, act) {
 }
 if (MIDI) {
   // F13: Midi-QOL with its Replace dnd5e activities off: Midi registers its own beside dnd5e's, as
-  // `midiTransform`, and the items' transformations are dnd5e's own, as the world is built after the
-  // setting is read. Shape of the Wolf, built again so, is marked and used from the app through
-  // dnd5e's own use, as without Midi: its card flagged with the Wolf, a use spent, nothing transformed.
+  // `midiTransform`, and the items' transformations are dnd5e's own, as the world is built after
+  // the setting is read. Shape of the Wolf, built again so, is marked and used from the app through
+  // dnd5e's own use, as without Midi: its card flagged with the Wolf, a use spent, nothing
+  // transformed.
   settings.set('ReplaceDefaultActivities', false)
   installTransformActivity()
   try {

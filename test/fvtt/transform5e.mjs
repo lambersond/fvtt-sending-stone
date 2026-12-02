@@ -298,30 +298,32 @@ function viewedScene() {
 /* -------------------------------------------- */
 
 /**
- * The Transform activity, as transform-data.mjs keeps it: its profiles (movement, sizes and types as
- * Sets, each profile's levels `{min, max}`, null where it has none), its mode, "cr" by default, and
- * preset, and the settings prepareFinalData makes of the preset; the class whose levels decide what a
- * feature offers, `visibility.identifier`, where 5.3.3's migrateData (transform-data.mjs:71-78) moves
- * an old `transform.identifier` to. Since module 0.58.0 its use, ported from 5.3.3's transform.mjs
- * where the module meets it, with 6.0.5's differences under `DND5E6=1`: `availableProfiles`
- * (transform-data.mjs:61-64 [6.0.5 55-59, the effects of mode "form"]) by `relevantLevel`
- * (base-activity.mjs:209-213 [6.0.5 238-242]), and 6.0.5's `currentProfile` (transform-data.mjs:67-72);
- * `canTransform` (50-52 [51-54]); `_prepareUsageConfig` (59-64 [61-66, the current profile first]),
- * which dnd5e calls on the activity before it's scaled to the level cast, so that the profile it
- * takes is the first offered at the spell's own level; `_requiresConfigurationDialog` (69-71
- * [71-75]), a choice of profiles, over mixin.mjs's own, which isn't ported; `_finalizeMessageConfig`
- * (76-81 [80-85]), the profile flagged, async and awaiting the base's, though `use` doesn't await it
- * (mixin.mjs:257 [6.0.5 292]), with `_createUsageMessage` awaiting before it puts the message
- * together, as dnd5e's awaits the card's context (mixin.mjs:788 [6.0.5 776]), so that the flag is on
- * the card; `_usageChatButtons` (86-95 [90-100]), its Transform button in each release's shape;
+ * The Transform activity, as transform-data.mjs keeps it: its profiles (movement, sizes and types
+ * as Sets, each profile's levels `{min, max}`, null where it has none), its mode, "cr" by default,
+ * and preset, and the settings prepareFinalData makes of the preset; the class whose levels decide
+ * what a feature offers, `visibility.identifier`, where 5.3.3's migrateData
+ * (transform-data.mjs:71-78) moves an old `transform.identifier` to. Since module 0.58.0 its use,
+ * ported from 5.3.3's transform.mjs where the module meets it, with 6.0.5's differences under
+ * `DND5E6=1`: `availableProfiles` (transform-data.mjs:61-64 [6.0.5 55-59, the effects of mode
+ * "form"]) by `relevantLevel` (base-activity.mjs:209-213 [6.0.5 238-242]), and 6.0.5's
+ * `currentProfile` (transform-data.mjs:67-72); `canTransform` (50-52 [51-54]);
+ * `_prepareUsageConfig` (59-64 [61-66, the current profile first]), which dnd5e calls on the
+ * activity before it's scaled to the level cast, so that the profile it takes is the first offered
+ * at the spell's own level; `_requiresConfigurationDialog` (69-71 [71-75]), a choice of profiles,
+ * over mixin.mjs's own, which isn't ported; `_finalizeMessageConfig` (76-81 [80-85]), the profile
+ * flagged, async and awaiting the base's, though `use` doesn't await it (mixin.mjs:257 [6.0.5
+ * 292]), with `_createUsageMessage` awaiting before it puts the message together, as dnd5e's awaits
+ * the card's context (mixin.mjs:788 [6.0.5 776]), so that the flag is on the card;
+ * `_usageChatButtons` (86-95 [90-100]), its Transform button in each release's shape;
  * `shouldHideChatButton` (100-103 [105-108]); and `_finalizeUsage` (108-118 [113-125]), the
  * creature's uuid flagged on the card, awaited as 6.0.5 awaits it (5.3.3 doesn't wait for the flag
- * to be written): for mode "" the profile's own, by Challenge Rating the compendium browser's choice,
- * which `queryActor` (127-140) notes in `port.browsers` and answers with none, as a browser closed.
- * 6.0.5's mode "form", which transforms the actor itself in `_triggerSubsequentActions` (152-163), is
- * the base class's no-op, as the module turns subsequent actions off. The card's Transform button's
- * own action, and Midi-QOL's transformation as it's used (TransformActivity.ts:42-56), aren't ported:
- * the module presses the one and never makes the other.
+ * to be written): for mode "" the profile's own, by Challenge Rating the compendium browser's
+ * choice, which `queryActor` (127-140) notes in `port.browsers` and answers with none, as a browser
+ * closed. 6.0.5's mode "form", which transforms the actor itself in `_triggerSubsequentActions`
+ * (152-163), is the base class's no-op, as the module turns subsequent actions off. The card's
+ * Transform button's own action, and Midi-QOL's transformation as it's used
+ * (TransformActivity.ts:42-56), aren't ported: the module presses the one and never makes the
+ * other.
  */
 export class TransformActivity extends Activity {
   static type = 'transform'
@@ -339,7 +341,10 @@ export class TransformActivity extends Activity {
     port.settings.pop()
   }
 
-  /** base-activity.mjs:209-213 [6.0.5 238-242]: a leveled spell's level as cast, else its class's or character's. */
+  /**
+   * base-activity.mjs:209-213 [6.0.5 238-242]: a leveled spell's level as cast, else its class's or
+   * character's.
+   */
   get relevantLevel() {
     const keyPath = ((this.item.type === 'spell') && (this.item.system.level > 0)) ? 'item.level'
       : this.visibility.identifier ? `classes.${this.visibility.identifier}.levels` : 'details.level'
@@ -353,7 +358,9 @@ export class TransformActivity extends Activity {
     return this.profiles.filter(e => ((e.level.min ?? -Infinity) <= level) && (level <= (e.level.max ?? Infinity)))
   }
 
-  /** 6.0.5 transform-data.mjs:67-72: mode "form"'s form now; null for any other, and under 5.3.3. */
+  /**
+   * 6.0.5 transform-data.mjs:67-72: mode "form"'s form now; null for any other, and under 5.3.3.
+   */
   get currentProfile() {
     if (!sixth() || (this.transform.mode !== 'form')) return null
     const active = this.actor?.effects?.find?.(e => e.system?.origin?.activity === this.relativeUUID)?.system.origin.profile
@@ -380,7 +387,9 @@ export class TransformActivity extends Activity {
     return (this.availableProfiles.length + (formless ? 1 : 0)) > 1
   }
 
-  /** transform.mjs:76-81 [6.0.5 80-85]: async, as dnd5e's, which `use` calls without awaiting it. */
+  /**
+   * transform.mjs:76-81 [6.0.5 80-85]: async, as dnd5e's, which `use` calls without awaiting it.
+   */
   async _finalizeMessageConfig(usageConfig, messageConfig, results) {
     await super._finalizeMessageConfig(usageConfig, messageConfig, results)
     if (usageConfig.transform?.profile) setProperty(messageConfig.data, 'flags.dnd5e.transform.profile', usageConfig.transform.profile)
@@ -443,20 +452,22 @@ export class TransformActivity extends Activity {
 }
 
 /**
- * Since module 0.58.0, Midi-QOL's Transform activity (TransformActivity.ts:10-20, 27-56): midi-fake.mjs's
- * mixin over this port, with Midi's mark (`setupTargets`) and titles. Midi transforms the targets it's
- * used at as it's used (42-56), which isn't ported: the module never uses one from the app.
+ * Since module 0.58.0, Midi-QOL's Transform activity (TransformActivity.ts:10-20, 27-56):
+ * midi-fake.mjs's mixin over this port, with Midi's mark (`setupTargets`) and titles. Midi
+ * transforms the targets it's used at as it's used (42-56), which isn't ported: the module never
+ * uses one from the app.
  */
 export class MidiTransformActivity extends MidiActivity(TransformActivity) {}
 
 /**
- * Since module 0.58.0, the Transform activity registered as dnd5e registers its kinds, and Midi-QOL its
- * own (TransformActivity.ts:10-21): where midi-fake.mjs is installed (`midi-qol` active), Midi's in
- * dnd5e's place while its Replace dnd5e activities is on, as by default, else beside dnd5e's, as
- * `midiTransform`, the items' transformations staying dnd5e's own; without Midi, dnd5e's.
- * midi-fake.mjs's other kinds take dnd5e's place whatever that setting says. installTransformCore
- * calls it; a world with none of the rest of this stand-in, as the app's uses e2e, may call it alone,
- * after Midi is installed where it is, and again, with the setting changed, before building items.
+ * Since module 0.58.0, the Transform activity registered as dnd5e registers its kinds, and Midi-QOL
+ * its own (TransformActivity.ts:10-21): where midi-fake.mjs is installed (`midi-qol` active),
+ * Midi's in dnd5e's place while its Replace dnd5e activities is on, as by default, else beside
+ * dnd5e's, as `midiTransform`, the items' transformations staying dnd5e's own; without Midi,
+ * dnd5e's. midi-fake.mjs's other kinds take dnd5e's place whatever that setting says.
+ * installTransformCore calls it; a world with none of the rest of this stand-in, as the app's uses
+ * e2e, may call it alone, after Midi is installed where it is, and again, with the setting changed,
+ * before building items.
  */
 export function installTransformActivity() {
   const midi = game.modules?.get?.('midi-qol')?.active === true
