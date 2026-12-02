@@ -515,7 +515,7 @@ async function sentInHook(returning, { updates = false } = {}) {
  */
 async function effectsCarriedBack(formId) {
   const { PlainEffect, concentrateOn, writes: fxWrites, faults: fxFaults } = await import('./effects-core.mjs')
-  const { snapshot, carryBack, endWildShape } = await import(`${MODULE}/scripts/wild-shape.mjs`)
+  const { snapshot, carryBack, endWildShape, leftover } = await import(`${MODULE}/scripts/wild-shape.mjs`)
   const staticID = id => dnd5e.utils.staticID(`dnd5e${id}`)
   const [BLINDED, POISONED, EXHAUSTION, ENCUMBERED, BLOODIED] = ['blinded', 'poisoned', 'exhaustion', 'encumbered', 'bloodied'].map(staticID)
   const OWN = { sendingStone: 'wildShape' }
@@ -1237,6 +1237,7 @@ async function effectsCarriedBack(formId) {
     // 11f. What she began in form (module 0.58.0, items 76, 77 and 78), in all three runs.
     {
       // Row 1, 76a: every ending moves it to her.
+      let writtenByHer = null
       const endings11f = {
         "the app's return": async () => { await back() },
         time: async wolf => {
@@ -1252,8 +1253,12 @@ async function effectsCarriedBack(formId) {
         },
         "her player's own return": async wolf => {
           as('alice')
+          const fromHers = fxWrites.length
           await wolf.revertOriginalForm()
           await settle(40)
+          // What her player's client wrote of an effect: never one on another creature, which only a
+          // Gamemaster may write, and which the bridge ties to her copy in its place.
+          writtenByHer = fxWrites.slice(fromHers).filter(write => write.op === 'update').map(write => write.id)
           as('gm')
           await Hooks.callAll('updateActor', wolf, LEFTOVER_UPDATE, {}, 'alice')
           await until(() => !game.actors.get(wolf.id), 'the leftover deleted by the bridge')
@@ -1270,6 +1275,7 @@ async function effectsCarriedBack(formId) {
         const b = await begunOn(wolf, `a${++tag11f}`)
         await end(wolf)
         await settle(160)
+        if (how === "her player's own return") assert.equal(writtenByHer.includes(b.glowId), false, "her player's own return: nothing written of Rowan's Glow from her player's client")
         const bear = formOf()
         if (how === 'a change') {
           assert.ok(bear?.effects.get(b.concId) && recordOf(bear).baseline.effects.includes(b.concId), 'a change: on the Black Bear too, as hers going in')
@@ -1280,7 +1286,7 @@ async function effectsCarriedBack(formId) {
         await b.gone()
       }
       await elowen.items.get(LUCKY_ID).update({ 'system.uses.spent': luckyWas })
-      ok("0.58.0, item 76: a concentration of hers begun on the Wolf, on her Moonbeam, comes back on her with its id, its time left, and its origin, dnd5e's item and activity and description naming her own Moonbeam, on her sheet as a concentration on Moonbeam; the effect it put on the Wolf comes back tied to her copy, and Rowan's Glow is tied to her copy; ending hers ends both; on the app's return, time, the Gamemaster's sidebar return, that return with the canvas not ready and a use spent in form, her player's own return and the bridge's deletion of the leftover, a deletion by hand, and a change (on the Black Bear too, as hers going in)")
+      ok("0.58.0, item 76: a concentration of hers begun on the Wolf, on her Moonbeam, comes back on her with its id, its time left, and its origin, dnd5e's item and activity and description naming her own Moonbeam, on her sheet as a concentration on Moonbeam; the effect it put on the Wolf comes back tied to her copy, and Rowan's Glow is tied to her copy; ending hers ends both; on the app's return, time, the Gamemaster's sidebar return, that return with the canvas not ready and a use spent in form, her player's own return and the bridge's deletion of the leftover (nothing written of the Glow from her player's client), a deletion by hand, and a change (on the Black Bear too, as hers going in)")
 
       // Row 2, 76b (Q2 b): at 0 hit points, or Incapacitated (Stunned), every concentration on the
       // form ends first, through dnd5e's own, with what it keeps up: the one begun in form, the effect
@@ -1573,6 +1579,75 @@ async function effectsCarriedBack(formId) {
         await b.gone()
       }
       ok("0.58.0, item 76: never moved: a concentration begun under a Polymorph (its leftover deleted, the Glow neither ended nor tied to her), one on the Wolf's own Bite, one the Wolf was saved with, and one on a form recorded with no formEffects")
+
+      // Row 6b, 76e2 on her player's own return: her copy can't be made on her player's client, which
+      // logs it once and takes what it kept up on herself off her; the bridge, before it deletes the
+      // leftover, ends the Wolf's copy through dnd5e's own, so the Glow goes with it and nothing is
+      // left tied to a copy that is gone. Two updates of the leftover heard one after the other, the
+      // second while the first is seen to, make one request to delete it and end the Wolf's copy once.
+      {
+        const wolf = await shapeAs()
+        const b = await begunOn(wolf, `l${++tag11f}`)
+        errors.length = 0
+        as('alice')
+        port.faults.refuseEffect = 'Concentrating: Moonbeam'
+        try {
+          await wolf.revertOriginalForm()
+          await settle(40)
+        } finally {
+          port.faults.refuseEffect = null
+          as('gm')
+        }
+        let deletions = 0
+        wolf.delete = function (...args) {
+          deletions++
+          return Object.getPrototypeOf(this).delete.apply(this, args)
+        }
+        const mark = fxWrites.length
+        leftover(wolf)
+        leftover(wolf)
+        await until(() => !game.actors.get(wolf.id), 'the leftover deleted by the bridge')
+        await settle(160)
+        delete wolf.delete
+        // Its fetching stopped while this client was her player's: the next hello starts it again.
+        await hello()
+        assert.deepEqual(errors.map(args => String(args[0])), ['sending-stone | Could not keep Concentrating: Moonbeam on Elowen'], "her player's own return: logged by its name, once")
+        assert.deepEqual([count(b.concId), count(b.selfId), b.glow()], [0, 0, null], "her player's own return: not on her; the Wolf's copy ended by the bridge, the Glow with it")
+        const tiedToNothing = Array.from(game.actors.values()).flatMap(actor => Array.from(actor.effects ?? [])).filter(effect => [herUuid(b.concId), b.concUuid].includes(effect.flags?.dnd5e?.dependentOn))
+        assert.deepEqual(tiedToNothing, [], "her player's own return: nothing tied to a concentration that is not there")
+        assert.deepEqual([deletions, fxWrites.slice(mark).filter(write => (write.op === 'delete') && (write.id === b.concId)).length], [1, 1],
+          'two updates of the leftover: one request to delete it, the Wolf\'s copy ended once')
+        errors.length = 0
+        await b.gone()
+      }
+
+      // Row 8b: a Glow tied since to another concentration, Rowan's own, that dnd5e's registry still
+      // lists under the Wolf's copy, as it forgets a dependent only as it is deleted: neither tied to
+      // her copy nor written by the return, and it ends with Rowan's, not hers.
+      {
+        const ROWAN_OWN = `rowanOwn${++tag11f}`.padEnd(16, '0')
+        await rowan.createEmbeddedDocuments('ActiveEffect', [{
+          _id: ROWAN_OWN, name: 'Concentrating: Bless', statuses: ['concentrating'], duration: minutes(1), ...(DND5E6 && { system: { type: 'concentrating' } }),
+        }], { keepId: true })
+        const rowansOwn = rowan.effects.get(ROWAN_OWN).uuid
+        const wolf = await shapeAs()
+        const b = await begunOn(wolf, `n${tag11f}`)
+        await b.glow().update({ 'flags.dnd5e.dependentOn': rowansOwn, ...(DND5E6 ? { 'system.origin.effect': rowansOwn } : { origin: rowansOwn }) })
+        assert.ok(wolf.effects.get(b.concId).getDependents().includes(b.glow()), "the Glow still listed under the Wolf's copy")
+        const mark = fxWrites.length
+        await back()
+        await settle(120)
+        const glow = b.glow()?.toObject()
+        assert.deepEqual([count(b.concId), glow?.flags.dnd5e.dependentOn, DND5E6 ? glow?.system.origin.effect : glow?.origin, fxWrites.slice(mark).filter(write => write.id === b.glowId)],
+          [1, rowansOwn, rowansOwn, []], "tied since to Rowan's own: left tied to it, nothing written of it")
+        await elowen.endConcentration(b.concId)
+        assert.ok(b.glow(), "her copy ended: Rowan's Glow stays")
+        await rowan.endConcentration(ROWAN_OWN)
+        assert.equal(b.glow(), null, 'gone with Rowan\'s own')
+        await b.gone()
+      }
+
+      ok("0.58.0, item 76: her copy that can't be made on her player's own return is logged once by its name, the bridge ending the Wolf's copy before it deletes the leftover, the Glow with it, nothing left tied to it; two updates of the leftover heard one after the other make one request to delete it and end the Wolf's copy once; a Glow tied since to Rowan's own concentration, though still listed under the Wolf's copy, is neither tied to her copy nor written, and ends with Rowan's")
 
       // Row 12, item 77: one of her own effects the Wolf carried, changed on the Wolf, comes back as
       // the Wolf left it; one changed on her own actor meanwhile is left as it is.
