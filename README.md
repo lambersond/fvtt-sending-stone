@@ -464,7 +464,8 @@ an attack hit only where the game shows players.
   be found in Foundry, which dnd5e's Summon button couldn't find either, such as the 2024 Conjure
   Animals where its Spectral Animals aren't in your compendiums, and a transformation into one set
   creature, not by Challenge Rating nor Wild Shape's, are used from the app as they are: at no one,
-  nothing chosen, their slot or use spent and their card posted, with no template. You place the
+  nothing chosen, their slot or use spent and their card posted, with no template, a spell's
+  transformation naming the one creature it offers at the level it's cast at. You place the
   creature by hand, or press Transform on the card. Under Midi-QOL a transformation stays yours to
   use in Foundry, as Midi transforms its targets as it's used; so does one into one of several
   creatures, or by Challenge Rating, as dnd5e would ask which.

@@ -4,7 +4,8 @@
 // find either, and a transformation into one set creature, not by Challenge Rating, not Wild Shape's,
 // not Midi-QOL's own. What a reader's sheet marks (`inFoundry`), and what an app that doesn't read
 // them is sent, byte for byte as before; and the use from the app, with no target, creature or
-// enchantment, its card posted, its slot or uses spent, nothing placed or transformed. The real
+// enchantment, its card posted, its slot or uses spent, nothing placed or transformed, a spell's
+// transformation into the one creature it offers at the level it's cast at. The real
 // module; dnd5e 5.3.3's real dice classes, or 6.0.5's with DND5E6=1; dnd5e's actors, items and
 // activities ported (actor5e.mjs, activity5e.mjs; the Transform activity from transform5e.mjs);
 // scenes and tokens as v14 has them (token-core.mjs); with MIDI=1, midi-fake.mjs's workflow and
@@ -170,6 +171,12 @@ equip(thorin, {
     }),
     // Into one set creature, and into one of two (transform5e.mjs's fixtures).
     oneFormItem(), twoFormsItem(),
+    // A 2nd-level spell into one set creature at a time, its profiles split by the level it's cast at:
+    // the Wolf to the 3rd, the Riding Horse from the 3rd, so one at the 2nd and the 4th, two at the 3rd.
+    { id: 'packShapes00000', name: 'Shapes of the Pack', type: 'spell', system: { level: 2, method: 'spell', properties: [] },
+      activities: [{ id: 'packShapesForm00', type: 'transform', affects: 'creature', count: 1, transform: { mode: '', preset: '' },
+        profiles: [profile('wolfProfile00000', { name: 'Wolf', uuid: WOLF, level: { min: null, max: 3 } }),
+          profile('horseProfile0000', { name: 'Riding Horse', uuid: HORSE, level: { min: 3, max: null } })] }] },
     // Polymorph, by Challenge Rating; and a hand-made Wild Shape's, a creature named but its preset Wild Shape's.
     transformItem('polymorphSpell0', 'Beast Within', { transform: { mode: 'cr', preset: 'polymorph' }, profiles: [profile('crProfile0000000', { cr: '4' })] }),
     transformItem('wildFormFeat000', 'Wild Form', { transform: { mode: '', preset: 'wildshape' }, profiles: [wolf] }),
@@ -286,7 +293,8 @@ const SUMMON_LOST = { type: 'summon', inFoundry: true }
 // found, the staff's Cast of one, and, but under Midi-QOL, the transformation into one creature.
 const EXPECTED_ROWS = [
   ...(MIDI ? [] : ['actions:shapeOfTheWolf0']), 'actions:staffLost', ...(MIDI ? [] : ['features:shapeOfTheWolf0']),
-  'inventory:staffLost', 'spells:conjureLost', 'spells:freeLost', 'spells:lostCall', 'spells:staffLostCopy',
+  'inventory:staffLost', 'spells:conjureLost', 'spells:freeLost', 'spells:lostCall', ...(MIDI ? [] : ['spells:packShapes00000']),
+  'spells:staffLostCopy',
 ]
 const TRANSFORMED = { type: 'transform', inFoundry: true }
 
@@ -490,6 +498,37 @@ async function usesThrough(Class, act) {
     assert.equal(usesOf(thorin, 'shapeOfTheWolf0'), spent + 1, 'one use spent')
     assert.equal(made.use?.type, 'transform')
     ok("F8: Shape of the Wolf used from the app: dnd5e's own use once, configure false, no template; one card flagged with the Wolf's profile and uuid, nothing transformed, a use spent; done, its use a transform")
+  }
+}
+{
+  // F8b: a spell's transformation read again at the level it's cast at: at the 3rd, where dnd5e offers
+  // two creatures and would ask which in its window, refused "activity", nothing spent or posted; at
+  // its own 2nd, the Wolf; at the 4th, the Riding Horse alone, its card flagged with it, though dnd5e
+  // takes the first offered at the spell's own level unless it's told which.
+  const shapes = thorin.items.get('packShapes00000')
+  assert.deepEqual(markOf(listedOf(sheetOf('thorin'), 'packShapes00000', 'packShapesForm00') ?? activityOf(sheetOf('thorin'), 'packShapes00000')),
+    MIDI ? null : TRANSFORMED, 'its sheet marks it, by the one creature at its own level')
+  const before = slots(thorin)
+  const cards = messages.size
+  if (MIDI) {
+    assert.deepEqual(refusalOf(await use('packShapes00000', 'packShapesForm00', { slot: 'spell2' })), ['failed', 'activity', null])
+    assert.deepEqual([slots(thorin), messages.size], [before, cards], 'nothing spent or posted')
+    ok('F8b: under Midi-QOL, Shapes of the Pack is refused "activity" at its own level too, nothing spent or posted')
+  } else {
+    assert.deepEqual(refusalOf(await use('packShapes00000', 'packShapesForm00', { slot: 'spell3' })), ['failed', 'activity', null], 'at the 3rd, two creatures')
+    assert.deepEqual([slots(thorin), messages.size], [before, cards], 'nothing spent or posted at the 3rd')
+    const flagged = async slot => {
+      const made = await use('packShapes00000', 'packShapesForm00', { slot })
+      assert.equal(made.status, 'done', JSON.stringify(made))
+      const transform = useCard(made.id)?.flags.dnd5e?.transform ?? {}
+      return [transform.profile, transform.uuid, made.use?.type]
+    }
+    assert.deepEqual(await flagged('spell2'), ['wolfProfile00000', WOLF, 'transform'], 'at its own 2nd, the Wolf')
+    assert.deepEqual(await flagged('spell4'), ['horseProfile0000', HORSE, 'transform'], 'at the 4th, the Riding Horse')
+    assert.deepEqual([slots(thorin).spell2, slots(thorin).spell3, slots(thorin).spell4, messages.size],
+      [before.spell2 - 1, before.spell3, before.spell4 - 1, cards + 2], 'a 2nd- and a 4th-level slot spent, two cards')
+    assert.equal(shapes.name, 'Shapes of the Pack')
+    ok('F8b: Shapes of the Pack read again at the level it\'s cast at: at the 3rd, two creatures, refused "activity" with nothing spent or posted; at its own 2nd its card names the Wolf, at the 4th the Riding Horse, each spending its slot')
   }
 }
 {

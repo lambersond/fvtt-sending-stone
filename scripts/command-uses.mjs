@@ -185,7 +185,7 @@ export async function runUseCommand(command, campaign, { signal }={}) {
  * them. Since 0.56.0, for an app that says it sends them, at more targets than it takes. Since
  * 0.58.0, for an app that reads them, one the app may use only as it is, as `usedAsIs` has it, never
  * through a forward: at no one, with no creature or enchantment chosen, its summon placing nothing,
- * a transformation one offered at the level it's cast at.
+ * a transformation into the one creature offered at the level it's cast at.
  * @param {object} command
  * @param {Actor} actor
  * @param {object} [options]
@@ -252,11 +252,11 @@ async function prepareUse(command, actor, { pastCount=false, inFoundry=false }={
     : unslotted ? followUpSlot(command, activity)
     : castBy ? (usage.spell?.slot ?? defaultSlot(activity)) : slotFor(command, activity);
   if ( slot === false ) return { refusal: "slot" };
-  // A transformation used as it is turns into one creature at the level it's cast at, as dnd5e
-  // offers it then, or it would ask which in its window (since 0.58.0).
-  if ( asIs && (activity.type === "transform") && (availableProfiles(scaledActivity(activity, slot)).length !== 1) ) {
-    return { refusal: "activity" };
-  }
+  // A transformation used as it is turns into the one creature dnd5e offers at the level it's cast
+  // at, named for it, as dnd5e would otherwise take the first it offers at the spell's own level; one
+  // that offers more there is refused, as dnd5e would ask which in its window (since 0.58.0).
+  const forms = (asIs && (activity.type === "transform")) ? availableProfiles(scaledActivity(activity, slot)) : null;
+  if ( forms && (forms.length !== 1) ) return { refusal: "activity" };
   const weapon = attack ? weaponChoices(command, item, activity) : {};
   if ( weapon.refusal ) return weapon;
   // An enchantment is used at no one, with the profile and item the player chose, as dnd5e's usage
@@ -295,6 +295,7 @@ async function prepareUse(command, actor, { pastCount=false, inFoundry=false }={
 
   Object.assign(usage, {
     create: { ...usage.create, measuredTemplate: false, ...((activity.type === "summon") && { summons: false }) },
+    ...(forms && { transform: { ...usage.transform, profile: forms[0]._id } }),
     subsequentActions: false,
     ...((slot && !forward) ? { spell: { ...usage.spell, slot } } : {}),
     ...(unslotted ? { consume: { ...usage.consume, spellSlot: false } } : {}),
