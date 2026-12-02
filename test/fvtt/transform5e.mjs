@@ -54,7 +54,11 @@ const sixth = () => String(game.system?.version ?? '').startsWith('6')
  * effects too, as a form's are created with it; `slowEffects` is how many turns more a creation
  * waits, as a slow round trip.
  * Since module 0.58.0 too, a batch created with `keepId` that names an id the actor holds by the time
- * it lands is refused whole, as Foundry refuses a document of an id its parent holds.
+ * it lands is refused whole, as Foundry refuses a document of an id its parent holds; and, under
+ * dnd5e 6, its prompt to end a concentration noted in `prompts` (`{actor, name}`), once a batch, where
+ * an effect created turned on Incapacitates or kills an actor holding a concentration turned on, as
+ * dnd5e 6 whispers it to the actor's owners (D6 documents/active-effect.mjs:768-777 and :964-969,
+ * documents/actor/actor.mjs:1205-1215); dnd5e 5 asks nothing.
  * Since module 0.58.0 dnd5e's registry of dependents (effects-core.mjs's DependentsRegistry, as
  * `dnd5e.registry.dependents`), and an effect deleted from an actor deletes what depends on it, as
  * dnd5e's does on the active Gamemaster's client alone (D5 documents/active-effect.mjs:667-673
@@ -67,7 +71,7 @@ const sixth = () => String(game.system?.version ?? '').startsWith('6')
  * sent first is made first [core, unverified: what each waits on before its request goes].
  */
 export const port = {
-  transforms: [], reverts: [], settings: [], fromUuid: [], indexes: [], tokenWrites: [], created: [], deleted: [], effectWrites: [], browsers: [],
+  transforms: [], reverts: [], settings: [], fromUuid: [], indexes: [], tokenWrites: [], created: [], deleted: [], effectWrites: [], browsers: [], prompts: [],
   faults: {
     throwOnTransform: false, throwOnTokens: false, refuseRevert: false, throwOnRevert: false, moonSpellList: true, storedActorId: false,
     cascadeEffects: false, refuseEffect: null, resetEffectStart: false, slowEffects: 0, noCanvas: false,
@@ -915,6 +919,8 @@ export class TActor extends Character {
       return new PlainEffect(this, source)
     })
     this.effects.push(...made)
+    const asks = made.some(effect => effect.active && ['incapacitated', 'dead'].some(status => effect.statuses.has(status)))
+    if (sixth() && asks && this.effects.some(effect => effect.active && effect.statuses?.has?.('concentrating'))) port.prompts.push({ actor: this.id, name: this.name })
     const riding = made.filter(effect => effect.active).map(effect => ridersOf(effect))
     if (!sixth()) for (const riders of riding) this.makeRiders(riders)
     for (const effect of made) await Hooks.callAll('createActiveEffect', effect, options, userId())

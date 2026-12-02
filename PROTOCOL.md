@@ -5897,8 +5897,9 @@ range; Heroic Inspiration as the form left it where it changed in form; each con
 put on the character, one effect each, never the statuses it implies, and since module 0.58.0 never
 one that another of them brings as dnd5e's rider, as Unconscious, and so Sleeping, brings Prone,
 which dnd5e makes as that one is put on; each condition and concentration that ended in form taken
-off the character, the character's concentration ended with what it kept up; since module 0.58.0
-each of these put on or taken off alone, one that can't be logged and the rest of the return made;
+off the character, the character's concentration ended with what it kept up, since module 0.58.0
+before any condition is put on, so that dnd5e 6 never asks to end it; since module 0.58.0 each of
+these put on or taken off alone, one that can't be logged and the rest of the return made;
 the character's tokens put back on every scene, each where it stands then, its
 rotation, elevation, visibility and level as they are, not as they were at the change; and the
 character's hit points, where the character's own changed meanwhile (a party's Long Rest, a dish),

@@ -1169,7 +1169,8 @@ const clamp = (value, min, max=Infinity) => Math.min(Math.max(value, min), Numbe
  * by its name, and never stops the rest. And a condition dnd5e brings as another's rider is left to
  * dnd5e (`putConditions`), and each condition put on or taken off, and each concentration ended, is
  * written alone, as the deletions are: one that can't be is logged by its name, and never stops the
- * rest of the return.
+ * rest of the return. Her concentrations gone from the form are ended before any condition is put
+ * on her, so that dnd5e 6 never asks her to end one that is ending.
  * @param {object} kept       snapshot's.
  * @param {Actor} original
  * @param {object} [options]
@@ -1233,26 +1234,35 @@ export async function carryBack(kept, original, { gained=true }={}) {
   await eachOrAll(original, changedBack,
     batch => original.updateEmbeddedDocuments("ActiveEffect", batch.map(each => ({ _id: each._id, ...each.changes })), options), "keep");
 
-  await putConditions(original, f.conditions);
-  // Her effects taken off in form: those the form had from her and has no longer, or that ran out
-  // on it, which one that had already run out as the form was made did not. Each alone, since module
-  // 0.58.0 a condition and a concentration as well: one that can't be taken off is logged by its
-  // name, and never stops the next, nor the rest of the return.
-  for ( const id of b.effects ?? [] ) {
-    const effect = ownEffect(original, id);
-    if ( !effect ) continue;
-    const gone = !still.has(id);
-    const status = keptStatusOf(effect);
+  // Each taken off her alone, since module 0.58.0 a condition and a concentration as well as the
+  // rest: one that can't be is logged by its name, and never stops the next, nor the rest of the
+  // return.
+  const takeOff = async (effect, write) => {
     try {
-      if ( status ) {
-        if ( gone ) await original.toggleStatusEffect(status, { active: false });
-      } else if ( effect.statuses?.has?.("concentrating") ) {
-        if ( gone ) await original.endConcentration(effect);
-      } else if ( !isStatusEffect(effect) && (gone || ranOut.has(id)) ) {
-        await effect.delete(options);
-      }
+      await write();
     } catch (err) {
       console.error(`${MODULE_ID} | Could not take ${effect.name} off ${original.name}`, err);
+    }
+  };
+  // Her concentrations gone from the form ended first, through dnd5e's own, with what they keep up:
+  // since module 0.58.0 before any condition is put on her, so that dnd5e 6 never asks her to end
+  // one that is ending as an Incapacitating condition comes back (Q2 b's endings among them).
+  for ( const id of b.effects ?? [] ) {
+    const effect = ownEffect(original, id);
+    if ( effect?.statuses?.has?.("concentrating") && !still.has(id) ) await takeOff(effect, () => original.endConcentration(effect));
+  }
+  await putConditions(original, f.conditions);
+  // Her other effects taken off in form: those the form had from her and has no longer, or that ran
+  // out on it, which one that had already run out as the form was made did not.
+  for ( const id of b.effects ?? [] ) {
+    const effect = ownEffect(original, id);
+    if ( !effect || effect.statuses?.has?.("concentrating") ) continue;
+    const gone = !still.has(id);
+    const status = keptStatusOf(effect);
+    if ( status ) {
+      if ( gone ) await takeOff(effect, () => original.toggleStatusEffect(status, { active: false }));
+    } else if ( !isStatusEffect(effect) && (gone || ranOut.has(id)) ) {
+      await takeOff(effect, () => effect.delete(options));
     }
   }
 }

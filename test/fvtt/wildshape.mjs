@@ -1360,6 +1360,7 @@ async function effectsCarriedBack(formId) {
         assert.ok(wolf.effects.get(HER_OWN), `${how}: her own concentration carried onto the Wolf`)
         const b = await begunOn(wolf, `b${++tag11f}`)
         errors.length = 0
+        const promptsFrom = port.prompts.length
         await end(wolf)
         await until(() => !game.actors.get(wolf.id), `the ${how} ending`)
         await settle(160)
@@ -1368,12 +1369,16 @@ async function effectsCarriedBack(formId) {
         assert.deepEqual([count(HER_OWN), Boolean(rowan.effects.get(BLESS)), characterSheet(elowen).concentration.effects], [0, false, []],
           `${how}: her own from before ended too, its Bless with it: she comes back concentrating on nothing`)
         assert.deepEqual(errors, [], `${how}: nothing logged`)
+        // dnd5e 6 asks an actor's owners to end its concentration as it is Incapacitated: her own from
+        // before is ended before her Stunned is put on, so it never asks her (the Wolf it may ask).
+        assert.deepEqual(port.prompts.slice(promptsFrom).filter(prompt => prompt.actor === 'elowen'), [],
+          `${how}: dnd5e 6 asks her nothing, her concentration ended before her conditions are put on`)
         if (how === 'Stunned') await elowen.toggleStatusEffect('stunned', { active: false })
         await elowen.update({ 'system.attributes.hp.value': hp })
         await b.gone()
         for (const effect of [elowen.effects.get(HER_OWN), rowan.effects.get(BLESS)]) if (effect) await effect.delete()
       }
-      ok("0.58.0, item 76, by the rules: at 0 hit points or Incapacitated (Stunned), every concentration on the form ends with the form, through dnd5e's own: the one begun as a beast, with the effect it put on the Wolf and Rowan's Glow, none of it on her; and hers from before the change, with its Bless on Rowan; she comes back concentrating on nothing, nothing logged")
+      ok("0.58.0, item 76, by the rules: at 0 hit points or Incapacitated (Stunned), every concentration on the form ends with the form, through dnd5e's own: the one begun as a beast, with the effect it put on the Wolf and Rowan's Glow, none of it on her; and hers from before the change, with its Bless on Rowan, ended before her conditions are put on, so that dnd5e 6 asks her nothing; she comes back concentrating on nothing, nothing logged")
 
       // Row 2b (items 76 and 78): a status that brings dnd5e's rider, Unconscious its Prone and so
       // Sleeping too, put on the Wolf from the token's menu while it concentrates on Moonbeam begun
