@@ -562,8 +562,10 @@ assert.equal(fieldset().querySelector('.hint').textContent.trim(), words['SENDIN
 const order = [...win.element.querySelectorAll('fieldset')].map(each => each.className)
 // Changed on purpose (round 0.40.0 §10.2): Wild Shape between it and Companions.
 // Changed on purpose (module 0.44.0, the v0.44 plan's item 4): and Hit points after Wild Shape.
-assert.deepEqual(order.slice(order.indexOf('sending-stone-dishes'), order.indexOf('sending-stone-dishes') + 5),
-  ['sending-stone-dishes', 'sending-stone-effects', 'sending-stone-wild-shape', 'sending-stone-hit-points', 'sending-stone-companions'], 'after Magical Recipe Book, ahead of Wild Shape, Hit points and Companions')
+// Changed on purpose (module 0.58.0, item 130): and Summoning between Wild Shape and Hit points.
+assert.deepEqual(order.slice(order.indexOf('sending-stone-dishes'), order.indexOf('sending-stone-dishes') + 6),
+  ['sending-stone-dishes', 'sending-stone-effects', 'sending-stone-wild-shape', 'sending-stone-summoning', 'sending-stone-hit-points', 'sending-stone-companions'],
+  'after Magical Recipe Book, ahead of Wild Shape, Summoning, Hit points and Companions')
 assert.equal(find(win, '[name="campaign.effects"]').checked, true, 'ticked, as saved')
 assert.equal(fieldset().querySelectorAll('.sending-stone-warning').length, 0, 'no warning: the app takes effects')
 tick(win, 'campaign.effects', false)
