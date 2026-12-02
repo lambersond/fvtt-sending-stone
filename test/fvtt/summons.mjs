@@ -1550,6 +1550,16 @@ const lineWords = async (made, { asGm = true } = {}) => linesOf(await renderCard
     { uuid: POOL_UUID('Brown Bear'), count: 2, item: 'conjureAnimals', activity: 'caSummon' }], 'Conjure Animals: two Brown Bears, no browser')
   const spell = thorin.items.get('conjureAnimals')
   assert.equal(Object.hasOwn(spell.system.activities.get('caSummon'), 'queryActor'), false, 'the activity left as dnd5e made it')
+  // Conjure Animals cast at the 5th, two levels above its own, with the Wolf: dnd5e's Summon runs on
+  // a copy of the spell made at that level (mixin.mjs's onChatAction, by the card's scaling), which
+  // the module gives the Wolf: four Wolves, no browser; the spell's own activity is given nothing.
+  const [, higher] = await cardOf('conjureAnimals', 'caSummon', { profile: CR1, creature: POOL_UUID('Wolf') }, { slot: 'spell5' })
+  assert.equal(higher.system?.scaling, 2, 'its card cast two levels above the spell\'s own')
+  before = seen()
+  await summonThrough(higher, { profile: CR1, type: null }, 'Conjure Animals at the 5th with the Wolf')
+  assert.deepEqual([seen(), screen.fetched.at(-1), screen.placed.at(-1).scaling, Object.hasOwn(spell.system.activities.get('caSummon'), 'queryActor')], [
+    { ...before, fetched: before.fetched + 1, dialogs: before.dialogs + 1 }, { uuid: POOL_UUID('Wolf'), count: 4, item: 'conjureAnimals', activity: 'caSummon' }, 2, false,
+  ], 'at the 5th: four Wolves placed from its copy at that level, no browser, the spell\'s own activity left as dnd5e made it')
   // Another band picked in the dialog, Challenge Rating 2: the browser.
   let opened = await dialogOf(async () => clickSummon(animals, await renderCard(animals)))
   before = seen()
@@ -1613,7 +1623,7 @@ const lineWords = async (made, { asGm = true } = {}) => linesOf(await renderCard
   placedSeen = screen.placed.length
   console.warn = warn
   assert.deepEqual(warned, [], 'no warning')
-  ok("U26 (module 0.58.0): the card's Summon places the creature the player chose without dnd5e's compendium browser: Conjure Fey's Blink Dog, no dialog; Conjure Animals' two Brown Bears through its dialog; the Gamemaster's line says \"Shift-click Summon to pick another.\", a player's not; the browser where Shift-clicked (its pick placed), another band picked, a card naming none, the creature gone from its compendium, a copy of the spell on another item or another activity of it after a click whose dialog was closed, that activity used in Foundry after one, and after another module stopped a summoning the module had answered; the activity left as dnd5e made it")
+  ok("U26 (module 0.58.0): the card's Summon places the creature the player chose without dnd5e's compendium browser: Conjure Fey's Blink Dog, no dialog; Conjure Animals' two Brown Bears through its dialog, and cast at the 5th its four Wolves, from the copy of the spell dnd5e places from, the spell's own activity given nothing; the Gamemaster's line says \"Shift-click Summon to pick another.\", a player's not; the browser where Shift-clicked (its pick placed), another band picked, a card naming none, the creature gone from its compendium, a copy of the spell on another item or another activity of it after a click whose dialog was closed, that activity used in Foundry after one, and after another module stopped a summoning the module had answered; the activity left as dnd5e made it")
 }
 
 console.log(`summons${MIDI ? ' (Midi)' : ''}${DND5E6 ? ' (dnd5e 6)' : ''}: done, ${oks} ok`)
