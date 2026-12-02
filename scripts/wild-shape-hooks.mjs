@@ -4,8 +4,8 @@ import { activeForm, noteFormDeleted, originalOf, transformed } from "./characte
 import { queueBusy, registerQueueSettled } from "./commands.mjs";
 import { postEnding } from "./command-wildshape.mjs";
 import {
-  dueWhy, ending, endLoneCopies, endWildShape, formDeleted, formSettingChanged, formSourceChanged, leftover, record, rested,
-  returned, switchedOnCharacters
+  dueWhy, ending, endLoneCopies, endWildShape, formDeleted, formSettingChanged, formSourceChanged, leftover, noteChangedInForm,
+  record, rested, returned, switchedOnCharacters
 } from "./wild-shape.mjs";
 
 /**
@@ -13,12 +13,13 @@ import {
  *
  * wild-shape.mjs says how a Wild Shape is kept and ended, and holds what the hooks here hand each
  * event to: the record of a transformation, what comes back on a return, the replacement after a
- * Long Rest, a form deleted, and a player's leftover form; and since 0.54.0 a known form's source and
- * the settings that decide whether one from anywhere is used from the app. The watch is here whole:
- * on the bridge, it ends each form that's due and posts the ending's line in chat, looking as world
- * time moves, as a form or its effects change, when a character's queue of commands settles, and
- * when a client becomes the bridge (bridge.mjs); and since 0.58.0, as one of her own effects is
- * deleted while she is shaped, it ends the copy left of a concentration ended on one side.
+ * Long Rest, a form deleted, and a player's leftover form; since 0.54.0 a known form's source and
+ * the settings that decide whether one from anywhere is used from the app; and since 0.58.0 a
+ * change to one of her effects on her form. The watch is here whole: on the bridge, it ends each
+ * form that's due and posts the ending's line in chat, looking as world time moves, as a form or
+ * its effects change, when a character's queue of commands settles, and when a client becomes the
+ * bridge (bridge.mjs); and since 0.58.0, as one of her own effects is deleted while she is shaped,
+ * it ends the copy left of a concentration ended on one side.
  *
  * They're in a file of their own, above wild-shape.mjs, because the watch waits on the command
  * queue (commands.mjs) and posts each ending's line (command-wildshape.mjs), and both of those
@@ -34,7 +35,7 @@ import {
  * anywhere is used from the app (dnd5e's Allow Transformation, the world's compendium
  * configuration), stored the first time one changes from its default and updated after; and since
  * 0.58.0, on the bridge, a concentration of hers ended on her own actor or on her form ended on the
- * other.
+ * other, and on the client that made it, a change to one of her effects on her form noted.
  * @returns {void}
  */
 export function registerWildShapeHooks() {
@@ -59,6 +60,7 @@ export function registerWildShapeHooks() {
       else if ( (hook === "deleteActiveEffect") && activeForm(actor) ) checkSoon(actor);
     });
   }
+  Hooks.on("updateActiveEffect", (effect, changed, options, userId) => noteChangedInForm(effect, changed, options, userId));
   Hooks.on("deleteActor", actor => {
     noteFormDeleted(actor);
     formDeleted(actor);

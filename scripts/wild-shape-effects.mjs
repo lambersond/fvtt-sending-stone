@@ -3,7 +3,8 @@
  * those gained in form, told from the effects the form was made with (hers, the creature's own and
  * dnd5e's own for the change) and from the form's own doing; and which of hers have run out on it.
  * dnd5e's return keeps no effect and offers no setting for it, in 5.3.3 or 6.0.5. Since module 0.58.0
- * a concentration begun in form too, and what it keeps up, pointed at her own copy.
+ * a concentration begun in form too, and what it keeps up, pointed at her own copy; and an effect of
+ * hers changed on the form, as the form left it.
  *
  * A script of its own so that the rule is read apart from the writes, which wild-shape.mjs makes:
  * nothing here writes, and it reads nothing of the module's.
@@ -276,6 +277,70 @@ export function gainedOf(form, baseline, chain, original, moved=[]) {
     }
   }
   return { gained, unread };
+}
+
+/**
+ * A value in a form that reads the same whatever order its keys were written in, for `sameData`.
+ * @param {unknown} value
+ * @returns {unknown}
+ */
+function canonical(value) {
+  if ( Array.isArray(value) ) return value.map(canonical);
+  if ( value && (typeof value === "object") ) {
+    return Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])]));
+  }
+  return value;
+}
+
+/**
+ * Do two fields of an effect's data hold the same, key order aside?
+ * @param {unknown} a
+ * @param {unknown} b
+ * @returns {boolean}
+ */
+function sameData(a, b) {
+  return JSON.stringify(canonical(a ?? null)) === JSON.stringify(canonical(b ?? null));
+}
+
+/**
+ * Her own effects the form carried that were changed on it, since module 0.58.0, as the writes that
+ * bring them back as the form left them: for each effect the record's `changed` names that both the
+ * form and she still hold, each top-level field it notes true (never `_id` or `_stats`), as the form's
+ * copy has it, any reference to the form or an earlier form of its chain written as her own
+ * (`asHers`, `hersIn`), and only those that differ from hers. None for a record without `changed`.
+ * Each is read on its own: one that can't be read is named in `unread` with what it threw, as
+ * `gainedOf` does.
+ * @param {Actor} form
+ * @param {object|null} record     The form's record.
+ * @param {string[]} chain         The form's id, and each earlier form's of its chain.
+ * @param {Actor} original         The druid.
+ * @returns {{changed: {_id: string, name: string, changes: object}[], unread: {name: string, err: unknown}[]}}
+ */
+export function changedInForm(form, record, chain, original) {
+  const changed = [];
+  const unread = [];
+  const noted = record?.changed;
+  if ( !noted || (typeof noted !== "object") ) return { changed, unread };
+  const held = heldOf(original);
+  for ( const [id, fields] of Object.entries(noted) ) {
+    const its = form?.effects?.get?.(id);
+    const hers = original?.effects?.get?.(id);
+    if ( !its || !hers || !fields || (typeof fields !== "object") ) continue;
+    try {
+      const data = asHers(its.toObject(), chain, original.uuid);
+      const mine = hers.toObject();
+      const changes = {};
+      for ( const key of Object.keys(fields).filter(each => fields[each] === true) ) {
+        if ( ["_id", "_stats"].includes(key) || !(key in data) ) continue;
+        const value = hersIn(data[key], chain, original.uuid, held);
+        if ( !sameData(value, mine[key]) ) changes[key] = value;
+      }
+      if ( Object.keys(changes).length ) changed.push({ _id: id, name: hers.name, changes });
+    } catch (err) {
+      unread.push({ name: its?.name, err });
+    }
+  }
+  return { changed, unread };
 }
 
 /**

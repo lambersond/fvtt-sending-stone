@@ -2897,10 +2897,11 @@ An ask:
   transformation offering anything but one creature at the level it's cast at. A module before
   0.58.0 refuses such a `use` `"activity"`, spending nothing.
 - Module 0.58.0 keeps on a character a concentration begun in [Wild Shape](#wild-shape), and what it
-  keeps up; ends every concentration at 0 hit points or Incapacitated; and ends the other copy of a
-  concentration of the character's that ends on one side while shaped. Nothing new is sent or
-  accepted: a listener reads the character's sheet as before. A module before 0.58.0 ends with the
-  form a concentration begun in it.
+  keeps up; ends every concentration at 0 hit points or Incapacitated; ends the other copy of a
+  concentration of the character's that ends on one side while shaped; and brings back an effect of
+  the character's changed on the form as changed (the record's new `changed`). Nothing new is sent
+  or accepted: a listener reads the character's sheet as before. A module before 0.58.0 ends with
+  the form a concentration begun in it.
 
 ## Changes from protocol 1
 
@@ -5849,26 +5850,29 @@ it, before the line goes to chat; and a return so checked marks it used on the c
 **The record.** Every transformation, from the app or made in Foundry by anyone, Wild Shape or not,
 is recorded on the form as dnd5e creates it (`dnd5e.transformActorV2`), on the client that makes it:
 `flags.sending-stone.form`, `{ kind, uuid, name, img, cr, type, size, startedAt, hours, endsAt,
-profile, request, baseline }`. `kind` is `"wildShape"` for dnd5e's Wild Shape preset on a druid, else
-`"other"`; `startedAt` and `endsAt` world time, `hours` and `endsAt` only for a 2024 druid's Wild
-Shape, which the module alone times, ends and returns from the app; `profile` the known form it was
-taken as; `request` the command's id, for one from the app; `baseline` what the character had going
-in: hit points and temporary ones, each of the character's items the form keeps with its uses spent
-and each activity's, each class's hit dice spent, Heroic Inspiration, exhaustion and death saves,
-which of the character's own effects the form carries, since module 0.49.0 `formEffects`, the ids of
-the effects the form was made with that aren't the character's, the creature's own and dnd5e's
-proficiency override where it adds one, and `expired`, the ids of those of the character's own
-effects it carries whose duration had already expired, and each spell slot pool's value. A form made
-from a form, as dnd5e chains them, keeps the first's baseline; since module 0.49.0 with the later
-creature's own effects added to `formEffects`, where the first has that list, and without those of
-`effects` that the later change left behind. The
-character's active form is the
-newest of the world actors dnd5e flags as the character's that no later form lists among its
-`previousActorIds`, and only one that looks like a form dnd5e made of the character: never one of a
-campaign's characters, nor a copy of an actor (Foundry's Duplicate), owned by no player who doesn't
-own the character (dnd5e copies the character's ownership onto it), each earlier form it lists the
-character or another form of the character. A player owns their own actor and may write dnd5e's
-flags on it, so nothing else is followed, ended, returned, deleted or carried back by the bridge.
+profile, request, baseline, changed }`. `kind` is `"wildShape"` for dnd5e's Wild Shape preset on a
+druid, else `"other"`; `startedAt` and `endsAt` world time, `hours` and `endsAt` only for a 2024
+druid's Wild Shape, which the module alone times, ends and returns from the app; `profile` the known
+form it was taken as; `request` the command's id, for one from the app; `baseline` what the
+character had going in: hit points and temporary ones, each of the character's items the form keeps
+with its uses spent and each activity's, each class's hit dice spent, Heroic Inspiration, exhaustion
+and death saves, which of the character's own effects the form carries, since module 0.49.0
+`formEffects`, the ids of the effects the form was made with that aren't the character's, the
+creature's own and dnd5e's proficiency override where it adds one, and `expired`, the ids of those
+of the character's own effects it carries whose duration had already expired, and each spell slot
+pool's value. Since module 0.58.0 a Wild Shape's record also holds `changed`, once one is noted: by
+effect id, the top-level fields of each of the character's own effects the form carries that were
+changed on the form after it was made, each a key set `true`, noted by the client that changed it
+(never at the form's making). A form made from a form, as dnd5e chains them, keeps the first's
+baseline; since module 0.49.0 with the later creature's own effects added to `formEffects`, where
+the first has that list, and without those of `effects` that the later change left behind; and since
+module 0.58.0 the first's `changed`. The character's active form is the newest of the world actors
+dnd5e flags as the character's that no later form lists among its `previousActorIds`, and only one
+that looks like a form dnd5e made of the character: never one of a campaign's characters, nor a copy
+of an actor (Foundry's Duplicate), owned by no player who doesn't own the character (dnd5e copies
+the character's ownership onto it), each earlier form it lists the character or another form of the
+character. A player owns their own actor and may write dnd5e's flags on it, so nothing else is
+followed, ended, returned, deleted or carried back by the bridge.
 
 **The endings.** Where the campaign's switch is on, on the bridge alone, for the character's active
 form and only one the module times: its hours of world time run out (`"time"`), the form at 0 hit
@@ -5945,6 +5949,13 @@ dnd5e deletes the form; dnd5e's registry of dependents is told it no longer depe
 copy. Where the return throws or is refused they are pointed back before the character's copy is
 taken off; where the character's copy can't be made, what it kept up is deleted, as its end would. A
 player's own return leaves that to the bridge, before it deletes the form.
+
+Since module 0.58.0 too, each of the character's own effects the form carried whose fields the
+record's `changed` names, still on the form and not run out on it, comes back with those fields as
+the form left them, any reference to the form or an earlier form of its chain naming the character's
+own copy, and only where they differ from the character's: one applied again on the form for longer,
+turned off, or edited there. One that can't be written is logged by its name; the rest of the return
+goes on.
 
 **Made in Foundry.** A return made in Foundry, by the character's player or the Gamemaster, is
 carried back by the client that made it and noted `"foundry"`. A form deleted by hand from the

@@ -7,8 +7,8 @@ import { traitsOf } from "./sheet-details.mjs";
 import { damageOf, toHitOf } from "./sheet-rolls.mjs";
 import { finite, localize } from "./sheet-values.mjs";
 import {
-  begunInForm, chainedBaseline, dependentChanges, expiredOf, formEffectsOf, gainedOf, heldOf, isConcentration, isStatusEffect, tieOf,
-  timingChanges
+  begunInForm, chainedBaseline, changedInForm, dependentChanges, expiredOf, formEffectsOf, gainedOf, heldOf, isConcentration,
+  isStatusEffect, tieOf, timingChanges
 } from "./wild-shape-effects.mjs";
 
 /**
@@ -31,7 +31,8 @@ import {
  * Since module 0.49.0 effects too: those others put on the form are kept on her, and those of hers
  * taken off it are taken off her; wild-shape-effects.mjs says which, and the writes are here. Since
  * module 0.58.0 what she began in form comes back too: a concentration of hers, with its time left,
- * and what it keeps up, on her or on others, tied to her own copy.
+ * and what it keeps up, on her or on others, tied to her own copy; an effect of hers changed on the
+ * form comes back as changed; and the two copies of her concentration end together.
  *
  * A transformation made in Foundry, Wild Shape or not, is recorded the same way on the client that
  * makes it, so the app follows it; a 2024 Wild Shape made there is timed and ended as one from the
@@ -766,7 +767,8 @@ function profileOf(original, uuid) {
  * since module 0.49.0 with `formEffects`, the effects the form is made with that aren't hers, each
  * later creature's own added along a chain (`chainedBaseline`), and `expired`, those of her effects
  * it carries that had already run out. A form made from a form that has no record gets her baseline
- * as it stands, with neither.
+ * as it stands, with neither. Since module 0.58.0 a form made from a form keeps the earlier's
+ * `changed`, the fields of her effects changed on it (`noteChangedInForm`).
  * @param {Actor} host       The actor transformed: she, or a form of hers.
  * @param {Actor} source     What it's transformed into.
  * @param {object} data      The creation data, mutated.
@@ -797,7 +799,8 @@ export function record(host, source, data, settings, options) {
     hours: rules ? rules.hours : null, endsAt: rules ? now + (rules.hours * 3600) : null,
     profile: options?.sendingStone?.profile ?? profileOf(original, source.uuid),
     request: options?.sendingStone?.request ?? null,
-    baseline
+    baseline,
+    ...(earlier?.changed ? { changed: earlier.changed } : {})
   } };
   if ( options?.sendingStone?.request ) tokenData.set(options.sendingStone.request, foundry.utils.deepClone(data.prototypeToken));
 }
@@ -1009,7 +1012,8 @@ export async function restoreTokens(ids, original) {
  * those of them that couldn't be read (`unread`, each by its name, with what it threw) and those run
  * out on it (`expired`), as plain data: the form is gone when a deletion by hand reads it. Since
  * module 0.58.0, of a Wild Shape, the concentrations begun in form (`moved`, each as the data to put
- * on her) and what they keep up elsewhere (`dependents`, `dependentsOf`'s).
+ * on her), what they keep up elsewhere (`dependents`, `dependentsOf`'s), and her effects changed on
+ * it (`changed`, `changedInForm`'s).
  * @param {Actor} form
  * @param {Actor} original
  * @returns {object}
@@ -1024,6 +1028,7 @@ export function snapshot(form, original) {
   const ids = [form.id, ...(form.getFlag("dnd5e", "previousActorIds") ?? []).filter(id => id && chain(id))];
   const begun = (record.kind === "wildShape") ? begunInForm(form, record.baseline ?? null, ids, original) : { moved: [], unread: [] };
   const { gained, unread } = gainedOf(form, record.baseline ?? null, ids, original, begun.moved);
+  const changed = (record.kind === "wildShape") ? changedInForm(form, record, ids, original) : { changed: [], unread: [] };
   return {
     formId: form.id,
     name: record.name ?? form.name,
@@ -1042,8 +1047,9 @@ export function snapshot(form, original) {
       effects: effects.map(effect => effect.id),
       conditions: effects.map(effect => ({ id: effect.id, status: conditionOf(effect) })).filter(each => each.status),
       gained,
-      unread: [...begun.unread, ...unread],
+      unread: [...begun.unread, ...unread, ...changed.unread],
       moved: begun.moved,
+      changed: changed.changed,
       dependents: dependentsOf(form, begun.moved, ids, original),
       expired: expiredOf(form),
       spells: slotsOf(form)
@@ -1222,6 +1228,15 @@ export async function carryBack(kept, original, { gained=true }={}) {
   if ( inspiration !== (attributes.inspiration === true) ) changes["system.attributes.inspiration"] = inspiration;
   if ( Object.keys(changes).length ) await original.update(changes, options);
 
+  // Since module 0.58.0, her effects changed in form, each as the form left it, where she holds it
+  // still and it is neither gone from the form nor run out on it (taken off below).
+  const still = new Set(f.effects ?? []);
+  const before = Array.isArray(b.expired) ? new Set(b.expired) : null;
+  const ranOut = new Set(before ? Array.from(f.expired ?? []).filter(id => !before.has(id)) : []);
+  const changedBack = Array.from(f.changed ?? []).filter(each => ownEffect(original, each?._id) && still.has(each._id) && !ranOut.has(each._id));
+  await eachOrAll(original, changedBack,
+    batch => original.updateEmbeddedDocuments("ActiveEffect", batch.map(each => ({ _id: each._id, ...each.changes })), options), "keep");
+
   // Conditions gained in form, each by its own condition, never the statuses it implies.
   const hers = () => new Set(ownEffects(original).map(effect => effect.id));
   for ( const { id, status } of f.conditions ?? [] ) {
@@ -1229,9 +1244,6 @@ export async function carryBack(kept, original, { gained=true }={}) {
   }
   // Her effects taken off in form: those the form had from her and has no longer, or that ran out
   // on it, which one that had already run out as the form was made did not.
-  const still = new Set(f.effects ?? []);
-  const before = Array.isArray(b.expired) ? new Set(b.expired) : null;
-  const ranOut = new Set(before ? Array.from(f.expired ?? []).filter(id => !before.has(id)) : []);
   for ( const id of b.effects ?? [] ) {
     const effect = ownEffect(original, id);
     if ( !effect ) continue;
@@ -1498,6 +1510,37 @@ export async function correctSlots(kept, original, { copied=true }={}) {
     if ( value !== finite(pool.value) ) changes[`system.spells.${key}.value`] = value;
   }
   if ( Object.keys(changes).length ) await original.update(changes, { sendingStone: OWN });
+}
+
+/**
+ * Note a change to one of her own effects on her form, since module 0.58.0, on the client that made
+ * it, so that her copy comes back as the form left it: re-applied for longer, turned off, edited.
+ * Only a Wild Shape's, only one of her own effects the form carries (`baseline.effects`) and no
+ * status effect's own, whose conditions come back by their own path; never the module's own write
+ * (`sendingStone`). The form's making creates its copies and changes none, so nothing is noted then.
+ * The top-level fields the change names (never `_id` or `_stats`) are noted in the record's
+ * `changed`, by the effect's id, each as a key set true, where that adds one; one that can't be
+ * noted is logged by its name.
+ * @param {ActiveEffect} effect
+ * @param {object} changed   The change, as the hook gives it.
+ * @param {object} options
+ * @param {string} userId    Who made it.
+ * @returns {void}
+ */
+export function noteChangedInForm(effect, changed, options, userId) {
+  if ( (userId !== game.user?.id) || options?.sendingStone ) return;
+  const form = effect?.parent;
+  if ( (form?.documentName !== "Actor") || !transformed(form) ) return;
+  const record = form.getFlag(MODULE_ID, "form");
+  if ( (record?.kind !== "wildShape") || !(record.baseline?.effects ?? []).includes(effect.id) || isStatusEffect(effect) ) return;
+  const had = record.changed?.[effect.id] ?? {};
+  const added = Object.keys(changed ?? {}).filter(key => !["_id", "_stats"].includes(key) && (had[key] !== true));
+  if ( !added.length ) return;
+  // Each field its own flag, so that two notes on their way at once never write over each other.
+  const update = Object.fromEntries(added.map(key => [`flags.${MODULE_ID}.form.changed.${effect.id}.${key}`, true]));
+  void Promise.resolve()
+    .then(() => form.update(update, { sendingStone: OWN }))
+    .catch(err => console.error(`${MODULE_ID} | Could not note ${effect.name} changed on ${form.name}`, err));
 }
 
 /* -------------------------------------------- */

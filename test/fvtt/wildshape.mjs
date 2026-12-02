@@ -1553,6 +1553,111 @@ async function effectsCarriedBack(formId) {
       }
       ok("0.58.0, item 76: never moved: a concentration begun under a Polymorph (its leftover deleted, the Glow neither ended nor tied to her), one on the Wolf's own Bite, one the Wolf was saved with, and one on a form recorded with no formEffects")
 
+      // Row 12, item 77: one of her own effects the Wolf carried, changed on the Wolf, comes back as
+      // the Wolf left it; one changed on her own actor meanwhile is left as it is.
+      {
+        const { faults: effectFaults } = await import('./effects-core.mjs')
+        const [LS, GUARD, CONC, SELF] = ['herLongstrider77', 'herGuardian77000', 'herConc77e000000', 'herSelf77e000000']
+        const startOf = time => ({ time, combat: null, combatant: null, initiative: null, round: null, turn: null })
+        const sameJSON = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+        const own = data => elowen.createEmbeddedDocuments('ActiveEffect', [{ disabled: false, duration: minutes(60, 1800), start: startOf(game.time.worldTime - 100), ...data }], { keepId: true })
+        const updatesOf = (mark, id) => port.effectWrites.slice(mark).filter(write => (write.actor === 'elowen') && (write.op === 'update') && write.data.some(each => each._id === id))
+        await own({ _id: LS, name: 'Longstrider', changes: [{ key: 'system.attributes.movement.walk', mode: 2, value: '10' }] })
+        // 77a: applied again on the Wolf, as dnd5e 5 refreshes an effect it finds there.
+        let wolf = await shapeAs()
+        await wolf.effects.get(LS).update({ duration: minutes(60), start: startOf(game.time.worldTime), disabled: false, flags: { dnd5e: { refreshed: 1 } } })
+        await until(() => recordOf(wolf).changed?.[LS], "77a: the change noted on the Wolf's record")
+        assert.deepEqual(recordOf(wolf).changed, { [LS]: { duration: true, start: true, disabled: true, flags: true } }, "77a: the fields noted on the Wolf's record")
+        let left = wolf.effects.get(LS).toObject()
+        await back()
+        await settle(80)
+        let mine = hers(LS).toObject()
+        assert.deepEqual([mine.duration, mine.start, mine.disabled, mine.flags?.dnd5e?.refreshed], [left.duration, left.start, false, 1], '77a: applied again on the Wolf, hers comes back with its new time and flags')
+        // 77b: turned off, and a change edited, on the Wolf.
+        wolf = await shapeAs()
+        await wolf.effects.get(LS).update({ disabled: true })
+        await wolf.effects.get(LS).update({ changes: [{ key: 'system.attributes.movement.walk', mode: 2, value: '20' }] })
+        await until(() => recordOf(wolf).changed?.[LS]?.disabled && recordOf(wolf).changed[LS].changes, '77b: both changes noted')
+        await back()
+        await settle(80)
+        assert.deepEqual([hers(LS).disabled, hers(LS).toObject().changes[0].value], [true, '20'], '77b: turned off and edited on the Wolf, hers comes back so')
+        await hers(LS).update({ disabled: false })
+        // 77c: changed on her own actor meanwhile, untouched on the Wolf: nothing written over it.
+        wolf = await shapeAs()
+        await hers(LS).update({ name: 'Longstrider (hers)' })
+        assert.equal(recordOf(wolf).changed, undefined, '77c: a change to her own actor noted nowhere')
+        let mark = port.effectWrites.length
+        await back()
+        await settle(80)
+        assert.deepEqual([hers(LS).name, updatesOf(mark, LS)], ['Longstrider (hers)', []], '77c: changed on her own actor, untouched on the Wolf: left as it is, nothing written')
+        // 77d: the Wolf's copies started afresh as the Wolf is made: nothing noted, nothing written.
+        await hers(LS).update({ start: startOf(game.time.worldTime - 50) })
+        const startWas = hers(LS).toObject().start
+        port.faults.resetEffectStart = true
+        try {
+          wolf = await shapeAs()
+        } finally {
+          port.faults.resetEffectStart = false
+        }
+        assert.deepEqual([recordOf(wolf).changed, sameJSON(wolf.effects.get(LS).toObject().start, startWas)], [undefined, false], "77d: the Wolf's copy started afresh as it was made, noted nowhere")
+        mark = port.effectWrites.length
+        await back()
+        await settle(80)
+        assert.deepEqual([hers(LS).toObject().start, updatesOf(mark, LS)], [startWas, []], '77d: her start as it was, nothing written')
+        // 77e: as Midi-QOL re-points a copied dependent to the form's copy of its concentration (its
+        // Hooks.ts:360-366), her effect tied to her concentration is changed on the Wolf: it comes back
+        // tied to her own, and ends with it.
+        await own({ _id: CONC, name: 'Concentrating: Barkskin', statuses: ['concentrating'], ...(DND5E6 && { system: { type: 'concentrating' } }) })
+        await own({ _id: SELF, name: 'Barkskin', flags: { dnd5e: { dependentOn: herUuid(CONC) } } })
+        wolf = await shapeAs()
+        await wolf.effects.get(SELF).update({ 'flags.dnd5e.dependentOn': wolf.effects.get(CONC).uuid })
+        await until(() => recordOf(wolf).changed?.[SELF]?.flags, '77e: the re-pointing noted')
+        await back()
+        await settle(80)
+        assert.equal(hers(SELF)?.flags.dnd5e.dependentOn, herUuid(CONC), "77e: re-pointed on the Wolf to the Wolf's copy, hers comes back tied to her own concentration")
+        await elowen.endConcentration(CONC)
+        assert.deepEqual([count(CONC), count(SELF)], [0, 0], '77e: ending hers ends it')
+        // 77f: changed on the Wolf, then the Black Bear made in Foundry from it, returned from the Bear.
+        wolf = await shapeAs()
+        await wolf.effects.get(LS).update({ disabled: true })
+        await until(() => recordOf(wolf).changed?.[LS]?.disabled, "77f: noted on the Wolf's record")
+        await wolf.transformInto(await fromUuid(uuidOf('Black Bear')), wildshapeSetting())
+        const bear = formOf()
+        assert.deepEqual([bear?.id !== wolf.id, recordOf(bear)?.changed], [true, { [LS]: { disabled: true } }], "77f: the Black Bear's record keeps what the Wolf's noted")
+        await back()
+        await settle(80)
+        assert.equal(hers(LS).disabled, true, '77f: returned from the Black Bear, hers comes back turned off')
+        await hers(LS).update({ disabled: false })
+        // 77g: one whose write throws: logged by its name, the rest written. And one changed on the
+        // Wolf, then taken off it: taken off her, never written first.
+        await own({ _id: GUARD, name: 'Guardian', changes: [] })
+        wolf = await shapeAs()
+        await wolf.effects.get(LS).update({ disabled: true })
+        await wolf.effects.get(GUARD).update({ disabled: true })
+        await until(() => recordOf(wolf).changed?.[LS]?.disabled && recordOf(wolf).changed[GUARD]?.disabled, '77g: both noted')
+        effectFaults.throwOn.set(GUARD, true)
+        errors.length = 0
+        try {
+          await back()
+          await settle(80)
+        } finally {
+          effectFaults.throwOn.delete(GUARD)
+        }
+        assert.deepEqual([errors.map(args => String(args[0])), hers(LS).disabled, hers(GUARD).disabled], [['sending-stone | Could not keep Guardian on Elowen'], true, false],
+          '77g: the one whose write throws logged by its name, the rest written')
+        errors.length = 0
+        await hers(LS).update({ disabled: false })
+        wolf = await shapeAs()
+        await wolf.effects.get(GUARD).update({ disabled: true })
+        await wolf.effects.get(GUARD).delete()
+        mark = port.effectWrites.length
+        await back()
+        await settle(80)
+        assert.deepEqual([count(GUARD), updatesOf(mark, GUARD)], [0, []], '77g: changed on the Wolf, then taken off it: taken off her, never written first')
+        for (const id of [LS, GUARD, CONC, SELF]) if (hers(id)) await hers(id).delete()
+      }
+      ok("0.58.0, item 77: one of her own effects the Wolf carried comes back as the Wolf left it: applied again with a new time and flags, turned off, a change edited; one changed on her own actor meanwhile is left as it is, and one the Wolf's making started afresh noted nowhere, nothing written; one re-pointed on the Wolf to the Wolf's copy of her concentration comes back tied to her own and ends with it; along a chain, the Black Bear's record keeps what the Wolf's noted; one whose write throws is logged by its name and the rest written; one changed and then taken off the Wolf is taken off her, never written first")
+
       if (bearId === BEAR_ADDED) await shapeItem().update({ [`system.activities.${ACTIVITY}.profiles`]: profilesOf().filter(profile => profile._id !== BEAR_ADDED) })
     }
 
