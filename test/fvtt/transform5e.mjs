@@ -23,7 +23,7 @@ import { actors } from './stub.mjs'
 import { Character } from './dnd5e-cards.mjs'
 import { Activity, Collection, Item5e, SummonActivity, activityTypes, itemPreparers } from './activity5e.mjs'
 import { MidiActivity } from './midi-fake.mjs'
-import { PlainEffect, fromUuidSync as worldUuidSync, installEffectsCore } from './effects-core.mjs'
+import { DependentsRegistry, PlainEffect, fromUuidSync as worldUuidSync, installEffectsCore, stillThere, untrackDeleted } from './effects-core.mjs'
 import { installDishCore, setWorldTime } from './dish-core.mjs'
 import { faults as tokenFaults, scenes } from './token-core.mjs'
 import { DND5E5 } from './paths.mjs'
@@ -49,7 +49,13 @@ const sixth = () => String(game.system?.version ?? '').startsWith('6')
  * `resetEffectStart` makes creating an effect, and turning one on, write its `start` anew, and under
  * dnd5e 6 gives one created with a duration and no expiry `turnStart`, as its `_preCreate` does in a
  * started fight (D6 documents/active-effect.mjs:754-762) [core, unverified: whether core starts an
- * effect's time afresh]; `slowEffects` is how many turns more a creation waits, as a slow round trip.
+ * effect's time afresh], and since module 0.58.0 a new actor's effects too, as a form's are created
+ * with it; `slowEffects` is how many turns more a creation waits, as a slow round trip.
+ * Since module 0.58.0 dnd5e's registry of dependents (effects-core.mjs's DependentsRegistry, as
+ * `dnd5e.registry.dependents`), and an effect deleted from an actor deletes what depends on it, as
+ * dnd5e's does on the active Gamemaster's client alone (D5 documents/active-effect.mjs:667-673
+ * `_onDelete`, D6 :836-866 `_onDeleteOperation`), however it was deleted; under `cascadeEffects`
+ * each of a deleted actor's effects too, as each is told of.
  * And `noCanvas` makes the canvas not ready, as dnd5e's return reads it: that return then writes no
  * token, and goes from its hook to its deletion of the forms with nothing awaited between
  * (D5 documents/actor/actor.mjs:3155, :3213-3237; D6 :3233, :3291-3316), the least it ever leaves
@@ -249,6 +255,8 @@ export function installTransformCore() {
   dnd5e.dataModels ??= {}
   dnd5e.dataModels.settings = { ...(dnd5e.dataModels.settings ?? {}), TransformationSetting }
   dnd5e.registry ??= {}
+  // Since module 0.58.0, dnd5e's registry of dependents (effects-core.mjs): no other harness installs one.
+  dnd5e.registry.dependents ??= new DependentsRegistry()
   dnd5e.registry.spellLists = {
     forType: id => ((id === 'subclass:moon') && port.faults.moonSpellList ? MOON_SPELLS : null),
   }
@@ -273,6 +281,8 @@ export function installTransformCore() {
   globalThis.fromUuidSync = (uuid, options = {}) => {
     const found = packDocument(uuid)
     if (found !== undefined) return found
+    // Since module 0.58.0, a Region effects-core.mjs made (regionOn).
+    if (/^Scene\.[^.]+\.Region\.[^.]+$/.test(String(uuid ?? ''))) return worldUuidSync(uuid, { strict: false })
     if (String(uuid ?? '').startsWith('Scene.')) return before?.(uuid, options) ?? null
     return worldUuidSync(uuid, { strict: false }) ?? before?.(uuid, options) ?? null
   }
@@ -861,11 +871,7 @@ export class TActor extends Character {
     const made = list.map(data => {
       const source = deepClone(data)
       if (!options.keepId) delete source._id
-      if (port.faults.resetEffectStart) {
-        source.start = freshStart()
-        const { expiry, units, value } = source.duration ?? {}
-        if (sixth() && !expiry && Number.isFinite(value) && (units !== 'turns')) source.duration.expiry = 'turnStart'
-      }
+      if (port.faults.resetEffectStart) restarted(source)
       return new PlainEffect(this, source)
     })
     this.effects.push(...made)
@@ -880,7 +886,11 @@ export class TActor extends Character {
     return made
   }
 
-  /** As Foundry's: one not held throws before anything's deleted; then each gone, then deleteActiveEffect. */
+  /**
+   * As Foundry's: one not held throws before anything's deleted; then each gone, untracked from
+   * dnd5e's registry as dnd5e's mixin untracks it, then deleteActiveEffect; and since module 0.58.0,
+   * on the active Gamemaster's client, what each kept up deleted (`deleteDependents`).
+   */
   async deleteEmbeddedDocuments(type, ids = [], options = {}) {
     if (type !== 'ActiveEffect') throw new Error(`No ${type} here`)
     port.effectWrites.push({ op: 'delete', actor: this.id, data: [...ids], options: deepClone(options) })
@@ -891,7 +901,9 @@ export class TActor extends Character {
       const index = this.effects.findIndex(effect => effect.id === id)
       if (index >= 0) gone.push(...this.effects.splice(index, 1))
     }
+    for (const effect of gone) untrackDeleted(effect)
     for (const effect of gone) await Hooks.callAll('deleteActiveEffect', effect, options, userId())
+    await deleteDependents(gone)
     return gone
   }
 
@@ -938,10 +950,15 @@ export class TActor extends Character {
     return this
   }
 
-  /** As Foundry's Actor.create: a world actor of its own, with a new id, then createActor on every client. */
+  /**
+   * As Foundry's Actor.create: a world actor of its own, with a new id, then createActor on every
+   * client. Faults: since module 0.58.0 `resetEffectStart` starts each of its effects' time afresh, as
+   * creating them does.
+   */
   static async create(data, options = {}) {
     const source = deepClone(data)
     source._id = (options.keepId && source._id) ? source._id : foundry.utils.randomID()
+    if (port.faults.resetEffectStart) for (const effect of source.effects ?? []) restarted(effect)
     // The character type's schema has no Challenge Rating, which a creature's data brings.
     if ((source.type === 'character') && source.system?.details) delete source.system.details.cr
     await turn()
@@ -956,7 +973,10 @@ export class TActor extends Character {
    * As Foundry's: each gone from the world, then deleteActor for each, with the options given. Faults:
    * with `cascadeEffects`, deleteActiveEffect first for each of a deleted actor's own effects, the
    * actor already gone from the world, as Midi-QOL's own hook expects of a form's return
-   * (its src/module/Hooks.ts:254-262) [core, unverified].
+   * (its src/module/Hooks.ts:254-262) [core, unverified]; and since module 0.58.0 each untracked from
+   * dnd5e's registry and, on the active Gamemaster's client, what it kept up deleted, as an effect's
+   * own deletion does. Without it, a deleted actor's effects are never untracked, nor what they kept
+   * up deleted.
    */
   static async deleteDocuments(ids = [], options = {}) {
     await turn()
@@ -964,7 +984,13 @@ export class TActor extends Character {
     for (const actor of gone) actors.delete(actor.id)
     port.deleted.push(...gone.map(actor => actor.id))
     if (port.faults.cascadeEffects) {
-      for (const actor of gone) for (const effect of [...actor.effects]) await Hooks.callAll('deleteActiveEffect', effect, options, userId())
+      for (const actor of gone) {
+        for (const effect of [...actor.effects]) {
+          untrackDeleted(effect)
+          await Hooks.callAll('deleteActiveEffect', effect, options, userId())
+          await deleteDependents([effect])
+        }
+      }
     }
     for (const actor of gone) await Hooks.callAll('deleteActor', actor, options, userId())
     return gone
@@ -1259,6 +1285,41 @@ export class TActor extends Character {
 function freshStart() {
   const combat = game.combat ?? null
   return { time: game.time?.worldTime ?? 0, combat: combat?.id ?? null, combatant: null, initiative: null, round: combat?.round ?? null, turn: combat?.turn ?? null }
+}
+
+/**
+ * An effect's data as `resetEffectStart` creates it: its `start` anew and, under dnd5e 6, `turnStart`
+ * for one with a duration and no expiry (D6 documents/active-effect.mjs:754-762).
+ * @param {object} source   Changed in place.
+ * @returns {object}
+ */
+function restarted(source) {
+  source.start = freshStart()
+  const { expiry, units, value } = source.duration ?? {}
+  if (sixth() && !expiry && Number.isFinite(value) && (units !== 'turns')) source.duration.expiry = 'turnStart'
+  return source
+}
+
+/**
+ * dnd5e's deletion of what deleted effects kept up (D5 documents/active-effect.mjs:667-673, each
+ * deleted effect's `getDependents()` deleted; D6 :836-866, in one batch), on the active Gamemaster's
+ * client alone, since module 0.58.0: each still there deleted on its own, a failure let go, as
+ * dnd5e's own promise is never awaited by what deleted the effect under dnd5e 5.
+ * @param {object[]} deleted   The effects deleted.
+ * @returns {Promise<void>}
+ */
+async function deleteDependents(deleted) {
+  if (game.user?.isActiveGM !== true) return
+  for (const effect of deleted) {
+    for (const dependent of effect.getDependents?.() ?? []) {
+      if (!stillThere(dependent)) continue
+      try {
+        await dependent.delete()
+      } catch {
+        // As dnd5e's own, whose failure no one hears.
+      }
+    }
+  }
 }
 
 /** actor.mjs:2829-2833: the token props a form takes from its source, its texture's, and those it keeps of hers. */

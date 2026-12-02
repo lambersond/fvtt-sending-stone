@@ -4,10 +4,13 @@
 // with nothing, and what a pre-hook adds to the changes is written with them), then the hook every
 // client hears; dnd5e's `isTemporary`, from the duration and still so while turned off; the effects
 // a character's concentrations keep up, those listed for it and, as dnd5e's registry of dependents
-// tracks them, every world actor's own effect whose `flags.dnd5e.dependentOn` names it; an effect's
-// `origin` prepared as dnd5e 6 prepares it, from `system.origin` where the source has one; who an
-// effect came from, by Foundry's fromUuidSync over the world's actors, their items and effects; and
-// the fixtures of the contract's §1.2. Written from
+// tracks them, every world actor's own effect whose `flags.dnd5e.dependentOn` names it; since module
+// 0.58.0, where a harness installs it (transform5e.mjs), that registry itself (`DependentsRegistry`),
+// which forgets a dependent only as it is deleted, and a scene's Region (`regionOn`), as a
+// template's area is one under Foundry V14, tracked in it only as Midi-QOL has it tracked; an
+// effect's `origin` prepared as dnd5e 6 prepares it, from `system.origin` where the source has one;
+// who an effect came from, by Foundry's fromUuidSync over the world's actors, their items and
+// effects, and the Regions made here; and the fixtures of the contract's §1.2. Written from
 // Foundry's behaviour and dnd5e's, not ported; built on dish-core.mjs's withDishes, which creates
 // and deletes a character's own effects through createEmbeddedDocuments and deleteEmbeddedDocuments.
 // Import after stub.mjs, dice-core.mjs and dish-core.mjs's installDishCore.
@@ -50,6 +53,78 @@ export class Embedded extends Map {
 let effectIds = 0
 
 /**
+ * dnd5e's registry of dependents (D5 module/registry.mjs:12-84, D6 :18-90, the same but for 6.0.5's
+ * `getOrInsert`), since module 0.58.0, as `dnd5e.registry.dependents` where a harness installs one
+ * (transform5e.mjs's installTransformCore alone does): by the uuid of the effect depended on, the
+ * uuids of what depends on it. A dependent is tracked as it is prepared, as it is made and on every
+ * update, under the `flags.dnd5e.dependentOn` it has then, and untracked only as it is deleted, under
+ * the one it has then (D5 and D6 documents/mixins/dependent.mjs:11-26): one whose `dependentOn`
+ * changes stays listed under the old uuid on every client until something untracks it. `get`
+ * resolves each by its uuid and keeps those still there, never asking whether each still depends on
+ * the effect (registry.mjs:30-42). Where it differs from dnd5e: a bare id is named on the
+ * dependent's own parent, there or not yet, where dnd5e names it only once found on the dependent's
+ * item's effects, or on its parent's parent's, which an actor's own effect in the world lacks; and a
+ * relative uuid is kept as it is, where dnd5e resolves it from the dependent.
+ */
+export class DependentsRegistry {
+  #dependents = new Map()
+
+  /** The uuid an id or uuid names, for a dependent: a bare id on the dependent's own parent. */
+  #resolve(idOrUuid, dependent) {
+    if ((typeof idOrUuid !== 'string') || !idOrUuid) return null
+    if (idOrUuid.length > 16) return idOrUuid
+    return dependent?.parent?.uuid ? `${dependent.parent.uuid}.ActiveEffect.${idOrUuid}` : null
+  }
+
+  /** Track a dependent under the effect it names (registry.mjs:66-71). */
+  track(idOrUuid, dependent) {
+    const uuid = this.#resolve(idOrUuid, dependent)
+    if (!uuid || !dependent?.uuid) return
+    if (!this.#dependents.has(uuid)) this.#dependents.set(uuid, new Set())
+    this.#dependents.get(uuid).add(dependent.uuid)
+  }
+
+  /** Stop tracking a dependent under the effect it names (registry.mjs:80-83). */
+  untrack(idOrUuid, dependent) {
+    const uuid = this.#resolve(idOrUuid, dependent)
+    if (uuid && dependent?.uuid) this.#dependents.get(uuid)?.delete(dependent.uuid)
+  }
+
+  /** What is tracked under an effect, or the uuid of one, each found by its uuid, those not there left out. */
+  get(effect) {
+    const found = (typeof effect === 'string') ? globalThis.fromUuidSync?.(effect, { strict: false }) : effect
+    return Array.from(this.#dependents.get(found?.uuid) ?? [], uuid => globalThis.fromUuidSync?.(uuid, { strict: false }) ?? null).filter(Boolean)
+  }
+}
+
+/** The registry of dependents a harness installed, if one did. */
+const registryOf = () => globalThis.dnd5e?.registry?.dependents ?? null
+
+/**
+ * Untrack a deleted document from the registry, under the `dependentOn` it has as it goes (D5 and D6
+ * documents/mixins/dependent.mjs:21-26): on its deletion, wherever it was deleted from.
+ * @param {object} doc
+ * @returns {void}
+ */
+export function untrackDeleted(doc) {
+  const on = doc?._source?.flags?.dnd5e?.dependentOn
+  if (on) registryOf()?.untrack(on, doc)
+}
+
+/**
+ * Is a document still there, as Foundry's fromUuidSync finds it by its uuid?
+ * @param {object} doc
+ * @returns {boolean}
+ */
+export function stillThere(doc) {
+  try {
+    return Boolean(doc?.uuid) && (globalThis.fromUuidSync?.(doc.uuid, { strict: false }) === doc)
+  } catch {
+    return false
+  }
+}
+
+/**
  * An Active Effect as Foundry v14 keeps one, on an actor or on an item: its source, and what's
  * prepared from it. dnd5e's `isTemporary` (D5 documents/active-effect.mjs:135-137): a duration in
  * rounds, turns or seconds, or dnd5e's own flag, unless concealed, and still so while turned off;
@@ -88,6 +163,9 @@ export class PlainEffect {
       system: structuredClone(source.system ?? {}), flags: structuredClone(source.flags ?? {}),
       dependentOrigin: source.dependentOrigin ?? null,
     })
+    // As dnd5e's mixin prepares a dependent: tracked under the effect it names now (dependent.mjs:11-16).
+    const on = source.flags?.dnd5e?.dependentOn
+    if (on && this.parent) registryOf()?.track(on, this)
   }
 
   getFlag(scope, key) { return getProperty(this.flags?.[scope] ?? {}, key) }
@@ -96,9 +174,14 @@ export class PlainEffect {
    * What depends on this effect: those listed for it (see concentrateOn), and, as dnd5e's registry
    * of dependents has them (D5 registry.mjs:29-72, documents/mixins/dependent.mjs:11-15), every world
    * actor's own effect whose `flags.dnd5e.dependentOn` is this one's uuid, or its bare id on the same
-   * actor; each once. One of an actor deleted from the world is tracked no longer.
+   * actor; each once. One of an actor deleted from the world is tracked no longer. Since module
+   * 0.58.0, where a harness installs the registry, those listed and those it tracks, as dnd5e's
+   * getDependents (D5 documents/active-effect.mjs:905-924, D6 :1105-1118): a dependent whose
+   * `dependentOn` has changed since is among them until it is untracked.
    */
   getDependents() {
+    const registry = registryOf()
+    if (registry) return [...new Set([...this.dependents, ...registry.get(this)])]
     const found = new Set(this.dependents)
     for (const actor of game.actors?.values?.() ?? []) {
       for (const effect of Array.from(actor?.effects ?? [])) {
@@ -162,16 +245,22 @@ function originOf(source) {
   return kept ?? source.origin ?? null
 }
 
-/** Take an effect from its parent as Foundry deletes one, firing deleteActiveEffect. */
+/**
+ * Take an effect from its parent as Foundry deletes one, firing deleteActiveEffect; untracked from
+ * dnd5e's registry as it goes, where a harness installed one (an actor's own through its
+ * deleteEmbeddedDocuments, which may untrack it first).
+ */
 async function removeFrom(effect, options) {
   const parent = effect.parent
   if (parent?.documentName === 'Item') {
     if (!parent.effects.has(effect.id)) throw new Error(`ActiveEffect ${effect.id} does not exist`)
     parent.effects.delete(effect.id)
+    untrackDeleted(effect)
     await Hooks.callAll('deleteActiveEffect', effect, options, game.user?.id)
     return
   }
   await parent.deleteEmbeddedDocuments('ActiveEffect', [effect.id])
+  untrackDeleted(effect)
 }
 
 /**
@@ -267,15 +356,81 @@ export function concentrateOn(actor, effect, dependents = []) {
 }
 
 /**
+ * The Regions made here, by uuid (since module 0.58.0).
+ * @type {Map<string, object>}
+ */
+export const regions = new Map()
+
+let regionIds = 0
+
+/**
+ * A scene's Region, since module 0.58.0, as Foundry V14 keeps a template's area (a MeasuredTemplate
+ * is a stand-in for one there): `Scene.<scene>.Region.<id>`, its flags, `dnd5e.dependentOn` among
+ * them where a spell's concentration keeps it up, as Midi-QOL writes it (its Workflow.ts:1827, :3168;
+ * dnd5e ties none); updated and deleted as Foundry does, each write in `writes`, then `updateRegion`
+ * or `deleteRegion`. With `tracked`, dnd5e's registry tracks it as it is prepared and untracks it as
+ * it goes, as under Midi-QOL, which gives Region dnd5e's dependent mixin (its patching.ts:107-221);
+ * plain dnd5e gives it none, so a harness tracks it only with Midi-QOL.
+ * @param {object} scene
+ * @param {object} [data]
+ * @param {{tracked?: boolean}} [options]
+ * @returns {object}
+ */
+export function regionOn(scene, data = {}, { tracked = false } = {}) {
+  const id = data._id ?? `region${String(++regionIds).padStart(10, '0')}`
+  const region = {
+    id, _id: id, documentName: 'Region', parent: scene, tracked,
+    _source: structuredClone({ flags: {}, ...data, _id: id }),
+    get uuid() { return `Scene.${scene.id}.Region.${id}` },
+    prepare() {
+      this.name = this._source.name ?? null
+      this.flags = structuredClone(this._source.flags ?? {})
+      const on = this.flags.dnd5e?.dependentOn
+      if (this.tracked && on) registryOf()?.track(on, this)
+    },
+    getFlag(scope, key) { return getProperty(this.flags?.[scope] ?? {}, key) },
+    toObject() { return structuredClone(this._source) },
+    /** As Foundry's: the changes written, prepared again, then updateRegion. */
+    async update(changes = {}, options = {}) {
+      writes.push({ op: 'update', id, changes: structuredClone(changes), options: structuredClone(options) })
+      if (!regions.has(this.uuid)) throw new Error(`Region ${id} does not exist`)
+      const expanded = foundry.utils.expandObject(flatten(changes))
+      for (const [path, value] of Object.entries(flatten(expanded))) setProperty(this._source, path, value)
+      this.prepare()
+      await Hooks.callAll('updateRegion', this, expanded, options, game.user?.id)
+      return this
+    },
+    /** As Foundry's: gone from its scene, untracked where it was tracked, then deleteRegion. */
+    async delete(options = {}) {
+      writes.push({ op: 'delete', id, options: structuredClone(options) })
+      if (!regions.has(this.uuid)) throw new Error(`Region ${id} does not exist`)
+      regions.delete(this.uuid)
+      if (this.tracked) untrackDeleted(this)
+      await Hooks.callAll('deleteRegion', this, options, game.user?.id)
+      return this
+    },
+  }
+  region.prepare()
+  regions.set(region.uuid, region)
+  return region
+}
+
+/**
  * Foundry's fromUuidSync, for the world's actors, their items and their effects, an item's among
- * them: `Actor.<id>`, `….Item.<id>`, `….ActiveEffect.<id>`. Anything else, or nothing there, throws
- * where it's strict, as core's does, else is null.
+ * them: `Actor.<id>`, `….Item.<id>`, `….ActiveEffect.<id>`; and since module 0.58.0 a Region made
+ * here, `Scene.<id>.Region.<id>`. Anything else, or nothing there, throws where it's strict, as
+ * core's does, else is null.
  * @param {string} uuid
  * @param {{strict?: boolean}} [options]
  * @returns {object|null}
  */
 export function fromUuidSync(uuid, { strict = true } = {}) {
   const parts = String(uuid ?? '').split('.')
+  if ((parts[0] === 'Scene') && (parts[2] === 'Region') && (parts.length === 4)) {
+    const region = regions.get(String(uuid)) ?? null
+    if (!region && strict) throw new Error(`No document ${uuid}`)
+    return region
+  }
   let found = (parts[0] === 'Actor') ? (game.actors.get(parts[1]) ?? null) : null
   for (let i = 2; found && (i < parts.length); i += 2) {
     const [type, id] = [parts[i], parts[i + 1]]
