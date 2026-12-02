@@ -2898,11 +2898,11 @@ An ask:
   0.58.0 refuses such a `use` `"activity"`, spending nothing.
 - Module 0.58.0 keeps on a character a concentration begun in [Wild Shape](#wild-shape), and what it
   keeps up; ends every concentration at 0 hit points or Incapacitated; ends the other copy of a
-  concentration of the character's that ends on one side while shaped; and brings back an effect of
-  the character's changed on the form as changed (the record's new `changed`); and brings back
-  Dodging, Ethereal, Hiding, Marked, Sleeping, Stable and the covers as conditions. Nothing new is
-  sent or accepted: a listener reads the character's sheet as before. A module before 0.58.0 ends
-  with the form a concentration begun in it.
+  concentration of the character's that ends on one side while shaped; brings back an effect of the
+  character's changed on the form as changed (the record's new `changed`); and brings back Dodging,
+  Ethereal, Hiding, Marked, Sleeping, Stable and the covers as conditions. Nothing new is sent or
+  accepted: a listener reads the character's sheet as before. A module before 0.58.0 ends with the
+  form a concentration begun in it.
 
 ## Changes from protocol 1
 
