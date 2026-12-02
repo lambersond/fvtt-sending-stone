@@ -640,6 +640,9 @@ async function effectsCarriedBack(formId) {
       'since 0.58.0, a concentration begun in form on her Moonbeam on her, and what depends on it tied to hers, the bare tie kept bare, naming hers on her')
     assert.deepEqual(elowenWrites(mark).filter(write => (write.op === 'create') && write.options.sendingStone).flatMap(write => write.data.map(each => each._id)).sort(), Object.keys(BEGUN).sort(),
       "the module's own creation of her effects: only those four")
+    // The bare tie ends with it here because effects-core.mjs's registry names a bare id on the
+    // dependent's own actor; dnd5e's names one only among an item's effects (D5 and D6
+    // module/registry.mjs, #resolveDependentID), which a world actor's own effect never is.
     await elowen.endConcentration('wolfConcInForm00')
     assert.deepEqual(Object.keys(BEGUN).map(id => count(id)), [0, 0, 0, 0], 'ending it ends what depends on it, the bare tie too')
     assert.equal(count(BLINDED), 1, 'Blinded, gained in form, one effect on her, by the condition path')
@@ -1872,7 +1875,9 @@ async function effectsCarriedBack(formId) {
 
     // 14. Midi-QOL at its defaults: it deletes a caster's concentration once the last effect it keeps up
     // is deleted (its src/module/Hooks.ts:236-252, settings.ts:226), and a form's effects are deleted
-    // with the form (its Hooks.ts:256-257), core's other reading here.
+    // with the form (its Hooks.ts:256-257), core's other reading here. Not modelled: its own end of
+    // every concentration of an actor dropped to 0 hit points, on the client that dropped them
+    // (its Hooks.ts:122-135, removeConcentration), beside the bridge's at the same ending.
     if (MIDI) {
       const { midi } = await import('./midi-fake.mjs')
       const midiHook = Hooks.on('deleteActiveEffect', (deleted, options = {}) => {

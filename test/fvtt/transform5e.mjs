@@ -48,9 +48,10 @@ const sixth = () => String(game.system?.version ?? '').startsWith('6')
  * `refuseEffect` names an effect whose creation throws, alone or in a batch, creating nothing;
  * `resetEffectStart` makes creating an effect, and turning one on, write its `start` anew, and under
  * dnd5e 6 gives one created with a duration and no expiry `turnStart`, as its `_preCreate` does in a
- * started fight (D6 documents/active-effect.mjs:754-762) [core, unverified: whether core starts an
- * effect's time afresh], and since module 0.58.0 a new actor's effects too, as a form's are created
- * with it; `slowEffects` is how many turns more a creation waits, as a slow round trip.
+ * started fight (D6 documents/active-effect.mjs:754-762), here in a fight or out of one [core,
+ * unverified: whether core starts an effect's time afresh], and since module 0.58.0 a new actor's
+ * effects too, as a form's are created with it; `slowEffects` is how many turns more a creation
+ * waits, as a slow round trip.
  * Since module 0.58.0 dnd5e's registry of dependents (effects-core.mjs's DependentsRegistry, as
  * `dnd5e.registry.dependents`), and an effect deleted from an actor deletes what depends on it, as
  * dnd5e's does on the active Gamemaster's client alone (D5 documents/active-effect.mjs:667-673
@@ -1289,7 +1290,8 @@ function freshStart() {
 
 /**
  * An effect's data as `resetEffectStart` creates it: its `start` anew and, under dnd5e 6, `turnStart`
- * for one with a duration and no expiry (D6 documents/active-effect.mjs:754-762).
+ * for one with a duration and no expiry (D6 documents/active-effect.mjs:754-762), which dnd5e 6 gives
+ * only in a started fight and this in a fight or out of one.
  * @param {object} source   Changed in place.
  * @returns {object}
  */
