@@ -87,7 +87,7 @@ globalThis._loc ??= (key, data) => (data ? game.i18n.format(key, data) : game.i1
 
 const { Actor5e } = await import('./actor5e.mjs')
 const {
-  Activity, AttackActivity, SaveActivity, DamageActivity, HealActivity, activityTypes, equip, screen,
+  Activity, AttackActivity, SaveActivity, DamageActivity, HealActivity, SummonActivity, activityTypes, equip, screen,
 } = await import('./activity5e.mjs')
 const { midi, installMidi } = await import('./midi-fake.mjs')
 globalThis.dnd5e = {
@@ -441,6 +441,114 @@ const ONE_FORM = 'shapeOfTheWoForm'
   // F12: a companion's transformation into one set creature, marked as a character's is.
   assert.deepEqual(markOf(actionOf(companionSheet('brakka'), 'brakkaWolfShape')), MIDI ? null : TRANSFORMED)
   ok(MIDI ? "F12: under Midi-QOL, Brakka's transformation is marked no more than Thorin's" : "F12: Brakka's transformation into a Wolf is marked as Thorin's is")
+}
+/* -------------------------------------------- */
+/*  F8-F10: the use                              */
+/* -------------------------------------------- */
+
+const slots = actor => Object.fromEntries(Object.entries(actor.system.spells).map(([key, pool]) => [key, pool.value]))
+const usesOf = (actor, item) => actor.items.get(item).system.uses.spent
+const useCard = id => [...messages.values()].find(m => m.flags?.['sending-stone']?.use === id) ?? null
+/** Each use of an activity of this class as it's called, while `act` runs: its usage and dialog. */
+async function usesThrough(Class, act) {
+  const calls = []
+  const real = Class.prototype.use
+  Class.prototype.use = function (usage, dialog, message) {
+    calls.push({ usage: structuredClone(usage), dialog })
+    return real.call(this, usage, dialog, message)
+  }
+  try {
+    return { made: await act(), calls }
+  } finally {
+    Class.prototype.use = real
+  }
+}
+{
+  // F8: a transformation into one set creature, used from the app: dnd5e's own use, once, nothing
+  // asked and no template; its card, flagged with the creature, the Gamemaster's to press Transform
+  // on; nothing transformed; its use spent.
+  const spent = usesOf(thorin, 'shapeOfTheWolf0')
+  const cards = messages.size
+  const actorsBefore = actors.size
+  const { made, calls } = await usesThrough(activityTypes.transform, () => use('shapeOfTheWolf0', ONE_FORM))
+  if (MIDI) {
+    assert.deepEqual(refusalOf(made), ['failed', 'activity', null], JSON.stringify(made))
+    assert.deepEqual([calls.length, messages.size, usesOf(thorin, 'shapeOfTheWolf0')], [0, cards, spent], 'nothing used')
+    ok('F8: under Midi-QOL, a transformation into one set creature is refused "activity", as before: nothing used, posted or spent')
+  } else {
+    assert.equal(made.status, 'done', JSON.stringify(made))
+    assert.equal(calls.length, 1, 'used once')
+    assert.deepEqual([calls[0].dialog?.configure, calls[0].usage.create?.measuredTemplate], [false, false], 'nothing asked, no template')
+    const card = useCard(made.id)
+    assert.ok(card, 'its card')
+    assert.equal(messages.size, cards + 1, 'one card')
+    assert.equal(card.flags.dnd5e?.transform?.uuid, 'Compendium.dnd5e.actors24.Actor.mmWolf0000000000', "flagged with the Wolf's uuid")
+    assert.deepEqual([actors.size, thorin.name], [actorsBefore, 'Thorin'], 'nothing transformed')
+    assert.equal(usesOf(thorin, 'shapeOfTheWolf0'), spent + 1, 'one use spent')
+    assert.equal(made.use?.type, 'transform')
+    ok("F8: Shape of the Wolf used from the app: dnd5e's own use once, configure false, no template; one card flagged with the Wolf's uuid, nothing transformed, a use spent; done, its use a transform")
+  }
+}
+{
+  // F9: Call the Lost at the 4th: dnd5e's own use, placing nothing; a 4th-level slot spent; its card
+  // posted, with no choice on it.
+  const before = slots(thorin)
+  const cards = messages.size
+  const placed = screen.placed.length
+  const { made, calls } = await usesThrough(activityTypes.summon ?? SummonActivity, () => use('lostCall', 'lcSummon', { slot: 'spell4' }))
+  assert.equal(made.status, 'done', JSON.stringify(made))
+  assert.equal(calls.length, 1, 'used once')
+  assert.equal(calls[0].usage.create?.summons, false, 'placing nothing')
+  assert.equal(slots(thorin).spell4, before.spell4 - 1, 'a 4th-level slot spent')
+  assert.deepEqual([screen.placed.length, messages.size], [placed, cards + 1], 'nothing placed, its card posted')
+  assert.equal(useCard(made.id)?.flags['sending-stone']?.summon, undefined, 'no choice on it')
+  assert.equal(made.use?.type, 'summon')
+  ok(`F9: Call the Lost cast from the app at the 4th${MIDI ? ', through Midi-QOL\'s workflow' : ''}: summons false, a 4th-level slot spent, nothing placed, its card posted with no choice; done, a summon's use`)
+}
+{
+  // F10: what a use made as it is refuses.
+  const cards = messages.size
+  const before = slots(thorin)
+  const refusals = [
+    ['at a target', ['lostCall', 'lcSummon', { targets: [{ combatId: 'none', combatantId: 'none' }] }], ['failed', 'target', null]],
+    ['at its user', ['lostCall', 'lcSummon', { self: true }], ['failed', 'target', null]],
+    ['with a creature chosen', ['lostCall', 'lcSummon', { summon: { profile: 'lostProfile00000' } }], ['failed', 'invalid', 'summon']],
+    ['with an enchantment chosen', ['lostCall', 'lcSummon', { enchant: { profile: 'lostProfile00000' } }], ['failed', 'invalid', 'enchant']],
+  ]
+  for (const [why, [item, activity, fields], refused] of refusals) {
+    assert.deepEqual(refusalOf(await use(item, activity, fields)), refused, why)
+  }
+  assert.deepEqual(refusalOf(await use('lostCall', 'lcSummon', {}, 'camp-b')), ['failed', 'activity', null], 'from an app that reads no inFoundry')
+  if (!MIDI) {
+    const item = thorin.items.get('shapeOfTheWolf0')
+    const spent = item.system.uses.spent
+    item.updateSource({ 'system.uses.spent': item.system.uses.max })
+    // Refused as dnd5e's own check of its cost refuses it, its warning the error.
+    assert.deepEqual(refusalOf(await use('shapeOfTheWolf0', ONE_FORM)).slice(0, 2), ['failed', 'consume'], 'with no use left')
+    item.updateSource({ 'system.uses.spent': spent })
+  }
+  assert.deepEqual([messages.size, slots(thorin)], [cards, before], 'nothing posted or spent')
+  ok(`F10: a use made as it is is refused at a target or its user, "target"; with a creature or an enchantment chosen, "invalid"; from an app that reads no inFoundry, "activity"${MIDI ? '' : '; with no use left, "consume"'}; nothing posted or spent`)
+}
+{
+  // F12: Brakka's transformation into a Wolf, used as Thorin's is.
+  const spent = usesOf(brakka, 'brakkaWolfShape')
+  const made = await send({ id: `use-${++ids}`, actorId: 'brakka', of: 'thorin', kind: 'use', item: 'brakkaWolfShape', activity: 'brakkaWolfShForm', targets: [], slot: null })
+  if (MIDI) assert.deepEqual(refusalOf(made), ['failed', 'activity', null], JSON.stringify(made))
+  else {
+    assert.equal(made.status, 'done', JSON.stringify(made))
+    assert.equal(useCard(made.id)?.flags.dnd5e?.transform?.uuid, 'Compendium.dnd5e.actors24.Actor.mmWolf0000000000')
+    assert.equal(usesOf(brakka, 'brakkaWolfShape'), spent + 1)
+  }
+  ok(MIDI ? "F12: under Midi-QOL, Brakka's transformation is refused \"activity\" as Thorin's is" : "F12: Brakka's transformation used from the app as Thorin's is: its card flagged with the Wolf, a use spent")
+}
+{
+  // F4 at the use: a summoning whose creature is found, from an app that reads summons and
+  // inFoundry, goes through the player's choice as before, its card noting it (code-B1's regression).
+  const made = await use('findFamiliar', 'ffSummon', { slot: 'spell1', summon: { profile: 'owlProfile000000' } })
+  assert.equal(made.status, 'done', JSON.stringify(made))
+  assert.deepEqual(useCard(made.id)?.flags['sending-stone']?.summon?.profile, 'owlProfile000000', 'its choice on its card')
+  ok("F4: Find Familiar cast from an app that reads inFoundry goes through the player's Owl, as before, its card noting it")
 }
 console.log(`in-foundry${MIDI ? ' (Midi)' : ''}${DND5E6 ? ' (dnd5e 6)' : ''}: done, ${oks} ok`)
 process.exit(0)

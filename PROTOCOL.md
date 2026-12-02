@@ -2886,6 +2886,13 @@ An ask:
   they're sent again when a heartbeat's answer turns it on or off. A listener before 0.58.0 never
   answers it and is sent none: those activities have no `activity`, as before. A module before
   0.58.0 sends no mark.
+- Module 0.58.0 takes a `use` of one marked `inFoundry` ([Uses finished in
+  Foundry](#uses-finished-in-foundry)), from a listener that answers `"inFoundry": 1`: at no one,
+  with no creature or enchantment chosen, dnd5e's own use with nothing asked, nothing placed or
+  transformed, its card the Gamemaster's to finish; `command.result`'s `use` may be `{ type:
+  "transform" }`. Refused: `"target"` for any target or `self`, `"invalid"` (`"summon"`,
+  `"enchant"`) for a choice, and `"activity"` for a listener that doesn't answer it or through a
+  forward. A module before 0.58.0 refuses such a `use` `"activity"`, spending nothing.
 
 ## Changes from protocol 1
 
@@ -3547,7 +3554,7 @@ another of those is let through, and Midi refuses the use after its card is made
 
 | Field | Meaning |
 | --- | --- |
-| `use` | `{ type }`: the kind of activity used, `"save"`, `"damage"`, `"heal"` or `"utility"`, or since module 0.21.0 `"check"` or `"enchant"`, or since 0.54.0 `"summon"`; for a forward, that of the activity it's used through. |
+| `use` | `{ type }`: the kind of activity used, `"save"`, `"damage"`, `"heal"` or `"utility"`, or since module 0.21.0 `"check"` or `"enchant"`, or since 0.54.0 `"summon"`, or since 0.58.0 `"transform"` for one [used as it is](#uses-finished-in-foundry); for a forward, that of the activity it's used through. |
 | `damage` | The dice its damage or healing will throw, as for an attack, never a critical hit's; or `null` when none follows, as for Bless, or where Midi rolled it itself. |
 | `enchantment` | For an enchant activity's use, as [below](#enchantments). |
 
@@ -3695,6 +3702,19 @@ whose only activity is marked so is listed and rolled as any other. A character'
 companion's are sent alike. To any other listener they're as before, with no `activity`: used in
 Foundry. A heartbeat's answer that starts or stops saying `"inFoundry": 1` has the campaign's
 sheets, and its companions', sent again.
+
+One is used with `kind` `"use"` and `targets` empty, at the level asked where it's a spell. It's
+**used as dnd5e uses it, with nothing chosen**: its dialog never opened, no template placed,
+spending what it spends and beginning concentration where it takes it, its card posted as the
+character's player (with Midi-QOL, a summoning through Midi's workflow, as Midi posts it). Nothing
+is placed or transformed: the Gamemaster places a summoning's creature by hand, as it isn't in
+Foundry for dnd5e's Summon button to find, and presses a transformation's Transform on its card,
+flagged with its creature (`flags.dnd5e.transform`). A transformation is used only where dnd5e
+offers it one creature at the level it's cast at. Refused beforehand, spending nothing:
+`"activity"` (one the sheet doesn't mark, or one asked by a listener whose latest answer doesn't
+say `"inFoundry": 1`, or through a forward); `"target"` (any target, or `self`); and `"invalid"`,
+`error` `"summon"` or `"enchant"` (a creature or an enchantment chosen). `command.result` is a
+use's: `use` `{ type: "summon" }` or `{ type: "transform" }`, and `damage` `null`.
 
 ### Concentration, charges and Heroic Inspiration
 
