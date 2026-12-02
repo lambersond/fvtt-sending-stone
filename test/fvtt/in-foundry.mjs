@@ -2,13 +2,14 @@
 // it is, dnd5e's own use on the Gamemaster's client with nothing chosen, its card left for the
 // Gamemaster to finish: a summoning whose creature isn't found, which dnd5e's Summon button can't
 // find either, and a transformation into one set creature, not by Challenge Rating, not Wild Shape's,
-// not under Midi-QOL. What a reader's sheet marks (`inFoundry`), and what an app that doesn't read
+// not Midi-QOL's own. What a reader's sheet marks (`inFoundry`), and what an app that doesn't read
 // them is sent, byte for byte as before; and the use from the app, with no target, creature or
 // enchantment, its card posted, its slot or uses spent, nothing placed or transformed. The real
 // module; dnd5e 5.3.3's real dice classes, or 6.0.5's with DND5E6=1; dnd5e's actors, items and
 // activities ported (actor5e.mjs, activity5e.mjs; the Transform activity from transform5e.mjs);
 // scenes and tokens as v14 has them (token-core.mjs); with MIDI=1, midi-fake.mjs's workflow and
-// Midi's own Transform activity; a stand-in Foundry core and app. Run with --import
+// Midi's own Transform activity, and at the end dnd5e's own beside it, as with Midi's Replace dnd5e
+// activities off; a stand-in Foundry core and app. Run with --import
 // ./unref-timers.mjs --import ./dnd5e-register.mjs, and SLIM_CHECK=1 (every full sheet posted slims
 // and expands back).
 import assert from 'node:assert/strict'
@@ -87,7 +88,7 @@ globalThis._loc ??= (key, data) => (data ? game.i18n.format(key, data) : game.i1
 
 const { Actor5e } = await import('./actor5e.mjs')
 const {
-  Activity, AttackActivity, SaveActivity, DamageActivity, HealActivity, SummonActivity, activityTypes, equip, screen,
+  Activity, AttackActivity, SaveActivity, DamageActivity, HealActivity, SummonActivity, activityTypes, equip, screen, Item5e,
 } = await import('./activity5e.mjs')
 const { midi, installMidi } = await import('./midi-fake.mjs')
 globalThis.dnd5e = {
@@ -147,7 +148,9 @@ const transformItem = (id, name, activity, fields = {}) => ({
     consumption: [{ type: 'itemUses', value: '1' }], ...activity }],
   ...fields,
 })
-const wolf = profile('wolfProfile00000', { name: 'Wolf', uuid: 'Compendium.dnd5e.actors24.Actor.mmWolf0000000000' })
+const WOLF = 'Compendium.dnd5e.actors24.Actor.mmWolf0000000000'
+const HORSE = 'Compendium.dnd5e.actors24.Actor.mmRidingHorse000'
+const wolf = profile('wolfProfile00000', { name: 'Wolf', uuid: WOLF })
 const thorin = add(new Actor5e({ id: 'thorin', name: 'Thorin', owners: ['alice'], mods: { wis: 3 } }))
 alice.character = thorin
 equip(thorin, {
@@ -482,11 +485,11 @@ async function usesThrough(Class, act) {
     const card = useCard(made.id)
     assert.ok(card, 'its card')
     assert.equal(messages.size, cards + 1, 'one card')
-    assert.equal(card.flags.dnd5e?.transform?.uuid, 'Compendium.dnd5e.actors24.Actor.mmWolf0000000000', "flagged with the Wolf's uuid")
+    assert.deepEqual([card.flags.dnd5e?.transform?.profile, card.flags.dnd5e?.transform?.uuid], ['wolfProfile00000', WOLF], "flagged with the Wolf's profile and uuid")
     assert.deepEqual([actors.size, thorin.name], [actorsBefore, 'Thorin'], 'nothing transformed')
     assert.equal(usesOf(thorin, 'shapeOfTheWolf0'), spent + 1, 'one use spent')
     assert.equal(made.use?.type, 'transform')
-    ok("F8: Shape of the Wolf used from the app: dnd5e's own use once, configure false, no template; one card flagged with the Wolf's uuid, nothing transformed, a use spent; done, its use a transform")
+    ok("F8: Shape of the Wolf used from the app: dnd5e's own use once, configure false, no template; one card flagged with the Wolf's profile and uuid, nothing transformed, a use spent; done, its use a transform")
   }
 }
 {
@@ -549,6 +552,30 @@ async function usesThrough(Class, act) {
   assert.equal(made.status, 'done', JSON.stringify(made))
   assert.deepEqual(useCard(made.id)?.flags['sending-stone']?.summon?.profile, 'owlProfile000000', 'its choice on its card')
   ok("F4: Find Familiar cast from an app that reads inFoundry goes through the player's Owl, as before, its card noting it")
+}
+if (MIDI) {
+  // F13: Midi-QOL with its Replace dnd5e activities off: Midi registers its own beside dnd5e's, as
+  // `midiTransform`, and the items' transformations are dnd5e's own, as the world is built after the
+  // setting is read. Shape of the Wolf, built again so, is marked and used from the app through
+  // dnd5e's own use, as without Midi: its card flagged with the Wolf, a use spent, nothing transformed.
+  settings.set('ReplaceDefaultActivities', false)
+  installTransformActivity()
+  try {
+    assert.deepEqual([activityTypes.transform, activityTypes.midiTransform?.name], [TransformActivity, 'MidiTransformActivity'], "dnd5e's in its place, Midi's beside it")
+    thorin.items.set('shapeOfTheWolf0', new Item5e(thorin, oneFormItem()))
+    const own = thorin.items.get('shapeOfTheWolf0').system.activities.get(ONE_FORM)
+    assert.equal(typeof own.setupTargets, 'undefined', "dnd5e's own activity")
+    assert.deepEqual(markOf(actionOf(characterSheet(thorin, undefined, { summons: true, inFoundry: true }), 'shapeOfTheWolf0')), TRANSFORMED, 'marked')
+    const spent = usesOf(thorin, 'shapeOfTheWolf0')
+    const { made, calls } = await usesThrough(TransformActivity, () => use('shapeOfTheWolf0', ONE_FORM))
+    assert.equal(made.status, 'done', JSON.stringify(made))
+    assert.deepEqual([calls.length, calls[0]?.dialog?.configure], [1, false], "dnd5e's own use, once, nothing asked")
+    assert.deepEqual([useCard(made.id)?.flags.dnd5e?.transform?.uuid, usesOf(thorin, 'shapeOfTheWolf0'), thorin.name], [WOLF, spent + 1, 'Thorin'])
+  } finally {
+    settings.delete('ReplaceDefaultActivities')
+    installTransformActivity()
+  }
+  ok("F13: with Midi-QOL's Replace dnd5e activities off, a transformation into one set creature is dnd5e's own, marked and used from the app through dnd5e's use: its card flagged with the Wolf, a use spent, nothing transformed")
 }
 console.log(`in-foundry${MIDI ? ' (Midi)' : ''}${DND5E6 ? ' (dnd5e 6)' : ''}: done, ${oks} ok`)
 process.exit(0)
