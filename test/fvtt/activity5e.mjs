@@ -1812,12 +1812,15 @@ const listened = new WeakMap()
  * is drawn, before `dnd5e.renderChatMessage`; under dnd5e 6 chat-message-data-model.mjs:87, 162-179
  * and usage-message-data.mjs:318-321, the left button only), attached once, then the button clicked,
  * so that a listener on the button itself runs first. Resolves once dnd5e's action has run, its
- * dialog used or closed.
+ * dialog used or closed. Since module 0.58.0 a Shift-click where asked: the click's `shiftKey`, which
+ * dnd5e's action reads nothing of (summon.mjs's `#placeSummons`).
  * @param {object} message
  * @param {HTMLElement} html
+ * @param {object} [options]
+ * @param {boolean} [options.shiftKey]
  * @returns {Promise<void>}
  */
-export function clickSummon(message, html) {
+export function clickSummon(message, html, { shiftKey = false } = {}) {
   if (!listened.has(html)) {
     const state = { running: null }
     listened.set(html, state)
@@ -1832,7 +1835,8 @@ export function clickSummon(message, html) {
   if (!button) throw new Error('the card has no Summon button')
   const state = listened.get(html)
   state.running = null
-  button.click()
+  const View = html.ownerDocument.defaultView
+  button.dispatchEvent(new View.MouseEvent('click', { bubbles: true, cancelable: true, button: 0, shiftKey }))
   return state.running ?? Promise.resolve()
 }
 

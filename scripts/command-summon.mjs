@@ -15,11 +15,13 @@ import { finite, leveled, localize } from "./sheet-values.mjs";
  * player casts it there, and may change the choice in the dialog.
  *
  * And since 0.58.0, for a summoning by Challenge Rating, the creatures it may summon, listed from the
- * campaign's compendiums (`summonCreatures`), for its player to choose one before it's cast.
+ * campaign's compendiums (`summonCreatures`), for its player to choose one before it's cast; and the
+ * one chosen placed from its card: the card's Summon button has dnd5e place that creature, as many
+ * as the profile summons, without its compendium browser, which a Shift-click opens as before.
  *
  * A script of its own beside command-uses.mjs, which casts the activity, for what a summoning alone
- * asks: its check, the flag its card carries, dnd5e's hooks, and the one note kept between a click
- * on a card's Summon button and the dialog it opens.
+ * asks: its check, the flag its card carries, dnd5e's hooks, and the notes kept between a click on
+ * a card's Summon button and the dialog it opens, or since 0.58.0 the placing it begins.
  */
 
 /**
@@ -247,6 +249,24 @@ export async function runSummonCreaturesCommand(command, passed) {
 let clicked = null;
 
 /**
+ * Since 0.58.0, the choice of the card whose Summon button was last clicked here where it names the
+ * creature the player chose, for dnd5e to place without its compendium browser; null after a
+ * Shift-click, which opens the browser to pick another, or a click on a card that names none.
+ * Cleared as dnd5e begins to place what it summons, and as the same activity is used again,
+ * whatever its dialog, so that a click whose dialog was closed answers nothing later.
+ * @type {object|null}
+ */
+let placing = null;
+
+/**
+ * Since 0.58.0, the activities given the player's creature (an own `queryActor`, which answers once),
+ * until the next summoning begins: one whose summoning another module stopped after this module
+ * answered keeps it no longer than that.
+ * @type {Set<Activity>}
+ */
+const answering = new Set();
+
+/**
  * A card's choice, as `summonChoice` wrote it, where it can be read: its item, activity and profile
  * ids, its label, the type and size keys where chosen, and since 0.58.0 the creature where chosen,
  * a compendium Actor's uuid and its name. Null for anything else.
@@ -305,7 +325,8 @@ function choiceWords(choice) {
  * message's and runs as the click bubbles, opens its dialog; and on a card the app cast with a
  * choice, the line that says it, "Chosen on Sending Stone: Owl (Fey)", once, before the card's
  * buttons, or at the end of the card where a viewer is shown none. Since 0.58.0 a creature chosen
- * leads it: "Chosen on Sending Stone: Wolf for 2 × Challenge Rating of 1 or lower".
+ * leads it: "Chosen on Sending Stone: Wolf for 2 × Challenge Rating of 1 or lower", and on a
+ * Gamemaster's client a second sentence says that a Shift-click on Summon picks another.
  * @param {ChatMessage} message
  * @param {HTMLElement} html
  * @returns {void}
@@ -316,8 +337,9 @@ export function drawSummonChoice(message, html) {
   for ( const button of buttons ) {
     if ( listening.has(button) ) continue;
     listening.add(button);
-    button.addEventListener("click", () => {
+    button.addEventListener("click", event => {
       clicked = choiceOf(message);
+      placing = (event?.shiftKey || !clicked?.creature) ? null : clicked;
     });
   }
   const choice = choiceOf(message);
@@ -327,6 +349,12 @@ export function drawSummonChoice(message, html) {
   line.textContent = choice.creature
     ? game.i18n.format("SENDINGSTONE.Roll.SummonCreatureChoice", { creature: choice.creature.name, choice: choiceWords(choice) })
     : game.i18n.format("SENDINGSTONE.Roll.SummonChoice", { choice: choiceWords(choice) });
+  if ( choice.creature && game.user?.isGM ) {
+    const shift = html.ownerDocument.createElement("span");
+    shift.className = "sending-stone-summon-shift";
+    shift.textContent = game.i18n.localize("SENDINGSTONE.Roll.SummonCreatureShift");
+    line.append(" ", shift);
+  }
   const row = buttons[0]?.closest(".card-buttons, .icon-row");
   if ( row ) {
     row.before(line);
@@ -374,35 +402,67 @@ export function preselectSummon(app, context, options) {
 
 /**
  * dnd5e begins to place what a summoning summons (`dnd5e.preSummon`): any note of a click is spent,
- * whether its dialog took it or none was opened. Stops nothing.
+ * whether its dialog took it or none was opened. Since 0.58.0, first, every activity given the
+ * player's creature for an earlier summoning loses it; then, where the card last clicked here names
+ * the creature the player chose for this very activity, by Challenge Rating, with the profile it
+ * named still chosen, and the creature can still be found, the activity is given it: its own
+ * `queryActor`, which dnd5e asks before its class's compendium browser (summon.mjs's
+ * `placeSummons`), answers that creature once, as the browser would, and is taken off again. Any
+ * other summoning, a Shift-click, another profile picked in dnd5e's dialog, or a creature no longer
+ * found opens the browser as before. Stops nothing.
+ * @param {Activity} activity
+ * @param {object} profile
+ * @param {object} options   dnd5e's summoning options, its profile chosen among them.
  * @returns {void}
  */
-export function forgetSummonClick() {
+export function placeChosenCreature(activity, profile, options) {
+  for ( const answered of answering ) delete answered.queryActor;
+  answering.clear();
+  const chosen = placing;
   clicked = null;
+  placing = null;
+  try {
+    if ( !chosen || (activity?.item?.id !== chosen.item) || (activity?.id !== chosen.activity) ) return;
+    if ( (activity.summon?.mode !== "cr") || (options?.profile !== chosen.profile) ) return;
+    const uuid = chosen.creature.uuid;
+    if ( !globalThis.fromUuidSync?.(uuid, { strict: false }) ) return;
+    activity.queryActor = async () => {
+      delete activity.queryActor;
+      answering.delete(activity);
+      return uuid;
+    };
+    answering.add(activity);
+  } catch (err) {
+    console.warn(`${MODULE_ID} | The player's creature couldn't be placed without dnd5e's compendium browser:`, err);
+  }
 }
 
 /**
  * An activity is used (`dnd5e.preUseActivity`): the note of a click is forgotten where it's the very
  * activity noted, used by hand in Foundry, whose own dialog is the only other summoning dialog the
- * note could fill. The app's uses, made with no dialog, and any other activity's leave it. Stops
- * nothing.
+ * note could fill. The app's uses, made with no dialog, and any other activity's leave it. Since
+ * 0.58.0 the creature to place is forgotten on any use of the very activity noted, whatever its
+ * dialog: a click whose dialog was closed places nothing later. Stops nothing.
  * @param {Activity} activity
  * @param {object} usage
  * @param {object} dialog
  * @returns {void}
  */
 export function forgetSummonUse(activity, usage, dialog) {
+  const same = noted => Boolean(noted) && (activity?.item?.id === noted.item) && (activity?.id === noted.activity);
+  if ( same(placing) ) placing = null;
   if ( !clicked || (dialog?.configure === false) ) return;
-  if ( (activity?.item?.id === clicked.item) && (activity?.id === clicked.activity) ) clicked = null;
+  if ( same(clicked) ) clicked = null;
 }
 
 /**
- * Listen for summon activities' cards and dnd5e's summoning dialog, on every client, since 0.54.0.
+ * Listen for summon activities' cards and dnd5e's summoning dialog, on every client, since 0.54.0;
+ * since 0.58.0 dnd5e's summoning begun, to place the creature the player chose.
  * @returns {void}
  */
 export function registerSummonHooks() {
   Hooks.on("dnd5e.renderChatMessage", drawSummonChoice);
   Hooks.on("preRenderSummonUsageDialog", preselectSummon);
-  Hooks.on("dnd5e.preSummon", forgetSummonClick);
+  Hooks.on("dnd5e.preSummon", placeChosenCreature);
   Hooks.on("dnd5e.preUseActivity", forgetSummonUse);
 }

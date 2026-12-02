@@ -403,7 +403,8 @@
       "GM": "GM",
       "Plain": "Dice roll",
       "SummonChoice": "Chosen on Sending Stone: {choice}",
-      "SummonCreatureChoice": "Chosen on Sending Stone: {creature} for {choice}"
+      "SummonCreatureChoice": "Chosen on Sending Stone: {creature} for {choice}",
+      "SummonCreatureShift": "Shift-click Summon to pick another."
     },
     "DiceAsk": {
       "Title": "Waiting for a player's dice",
