@@ -2092,7 +2092,8 @@ export class ConsumptionError extends Error {}
  * value of the uses per use, more for each level of scaling where it scales by amount. Since module
  * 0.44.0 exported, as a harness may hand it to the module as dnd5e's
  * (`dnd5e.dataModels.activity.ConsumptionTargetData`), whose `resolveCost` it wraps; and its cost
- * rolled as dnd5e rolls it, by `resolveCost` itself unless told not to evaluate it.
+ * rolled as dnd5e rolls it, by `resolveCost` itself unless told not to evaluate it. Since module
+ * 0.58.0 spell slots too (consumeSpellSlots), as a druid's Wild Companion spends one.
  */
 export class ConsumptionTarget {
   constructor(activity, { type = 'itemUses', target = '', value = 1, scaling = {}, combatOnly = false } = {}) {
@@ -2152,6 +2153,7 @@ export class ConsumptionTarget {
   async consume(config, updates) {
     if (this.type === 'activityUses') return this.#consumeActivityUses(config, updates)
     if (this.type === 'attribute') return this.#consumeAttribute(config, updates)
+    if (this.type === 'spellSlots') return this.#consumeSpellSlots(config, updates)
     const item = this.target ? this.activity.actor.items.get(this.target) : this.activity.item
     const spent = Number(item.system.uses?.spent) || 0
     const value = Math.max((Number(item.system.uses?.max) || 0) - spent, 0)
@@ -2208,7 +2210,41 @@ export class ConsumptionTarget {
     if (warning) throw new ConsumptionError(`${warning} ${this.activity.name} ${cost}/${uses.value}`)
     mergeObject(updates.activity, { uses: { spent: uses.spent + cost } })
   }
+
+  /**
+   * Since module 0.58.0, consumption-targets-field.mjs:319-341 (consumeSpellSlots; 6.0.5's :318-340
+   * the same but for `_loc`): its cost spent from the slots of the level `resolveLevel` gives, kept
+   * between the 1st and dnd5e's highest spell level, as a druid's Wild Companion spends a 1st-level
+   * slot. dnd5e's actor always has the nine levels' slots; one here with none of that level is
+   * refused as one with no slots of it is.
+   */
+  async #consumeSpellSlots(config, updates) {
+    const levelNumber = Math.clamp(this.resolveLevel({ config, rolls: updates.rolls }), 1, Object.keys(SPELL_LEVELS).length - 1)
+    const keyPath = `system.spells.spell${levelNumber}.value`
+    const cost = (await this.resolveCost({ config, delta: { keyPath }, rolls: updates.rolls })).total
+    const levelData = this.activity.actor.system.spells?.[`spell${levelNumber}`]
+    const newValue = (levelData?.value ?? 0) - cost
+    let warning
+    if (!levelData?.max) warning = 'DND5E.CONSUMPTION.Warning.MissingSpellSlot'
+    else if ((cost > 0) && !levelData.value) warning = 'DND5E.CONSUMPTION.Warning.None'
+    else if (newValue < 0) warning = 'DND5E.CONSUMPTION.Warning.NotEnough'
+    if (warning) throw new ConsumptionError(`${warning} ${SPELL_LEVELS[levelNumber]} ${cost}/${levelData?.value ?? 0}`)
+    updates.actor[keyPath] = Math.max(0, newValue)
+  }
+
+  /**
+   * Since module 0.58.0, consumption-targets-field.mjs:722-728 (6.0.5's :734-740): the spell level
+   * a slot is spent at, its target's formula, raised by the scaling where it scales by level.
+   */
+  resolveLevel({ config = {}, ...options } = {}) {
+    const roll = this._resolveScaledRoll(this.target, (this.scaling.mode === 'level') ? (config.scaling ?? 0) : 0, { ...options, evaluate: false })
+    roll.evaluateSync()
+    return roll.total
+  }
 }
+
+/** config.mjs's spellLevels (DND5E.spellLevels), as consumeSpellSlots keeps a level within them. */
+const SPELL_LEVELS = ['Cantrip', '1st Level', '2nd Level', '3rd Level', '4th Level', '5th Level', '6th Level', '7th Level', '8th Level', '9th Level']
 
 /**
  * The activity a relative UUID on an actor names, such as ".Item.staff.Activity.cast-barbs", as

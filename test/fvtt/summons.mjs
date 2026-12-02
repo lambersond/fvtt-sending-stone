@@ -1491,6 +1491,20 @@ const lineWords = async (made, { asGm = true } = {}) => linesOf(await renderCard
   assert.deepEqual([made.status, usesOf(thorin, 'shapeUses'), useCard(made.id).flags['sending-stone'].summon?.creature?.name, await lineOn(made)],
     ['done', shapeSpent + 1, 'Owl', ['Chosen on Sending Stone: Owl for Challenge Rating of 0 or lower']], 'Wild Companion noted')
   nothingPlaced()
+  // And its spell-slot way, as the Owl: with no 1st-level slot left, refused as dnd5e refuses it,
+  // nothing spent or posted; with one, that slot spent, Wild Shape's uses as they were.
+  await thorin.update({ 'system.spells.spell1.value': 0 })
+  before = slots(thorin)
+  const unslotted = cardsMade()
+  made = await castWith('wildCompanion', 'wcSlot', { profile: 'wcProfile0000000', creature: POOL_UUID('Owl') })
+  assert.deepEqual([refusalOf(made), slots(thorin), usesOf(thorin, 'shapeUses'), cardsMade()],
+    [['failed', 'consume', 'DND5E.CONSUMPTION.Warning.None 1st Level 1/0'], before, shapeSpent + 1, unslotted], 'no 1st-level slot: refused, nothing spent')
+  await thorin.update({ 'system.spells.spell1.value': 1 })
+  made = await castWith('wildCompanion', 'wcSlot', { profile: 'wcProfile0000000', creature: POOL_UUID('Owl') })
+  assert.deepEqual([refusalOf(made), slots(thorin), usesOf(thorin, 'shapeUses'), useCard(made.id)?.flags['sending-stone'].summon?.creature?.name, await lineOn(made)],
+    [['done', null, null], { ...before, spell1: 0 }, shapeSpent + 1, 'Owl', ['Chosen on Sending Stone: Owl for Challenge Rating of 0 or lower']],
+    'Wild Companion with a spell slot: its 1st-level slot spent, Wild Shape untouched, the Owl noted')
+  nothingPlaced()
   // Refused, nothing spent or posted: a creature past the band, of another type, of a compendium not
   // ticked, gone from its index; on a summoning not by Challenge Rating; for a companion; through a Cast.
   const cards = cardsMade()
@@ -1509,7 +1523,7 @@ const lineWords = async (made, { asGm = true } = {}) => linesOf(await renderCard
   ]
   for (const [cast, why] of refusedCasts) assert.deepEqual(refusalOf(await cast()), ['failed', 'creature', null], why)
   assert.deepEqual([cardsMade(), slots(thorin), usesOf(thorin, 'staffAnimals')], [cards, before, staffSpent], 'nothing posted or spent')
-  ok("U25 (module 0.58.0): a use's creature, a compendium Actor's uuid; Conjure Animals as the Brown Bear, Conjure Fey as the Blink Dog, though its card asks nothing, Conjure Fey at the 7th as the Giant Ape, of 7, and Wild Companion as the Owl, each spending what it spends, its card naming the creature, the line \"Chosen on Sending Stone: Brown Bear for 2 × Challenge Rating of 1 or lower\"; refused, nothing spent, past the band (the Giant Ape at Conjure Fey's own 6th too), another type, a compendium not ticked, gone, on Find Familiar, through a Cast, a companion's")
+  ok("U25 (module 0.58.0): a use's creature, a compendium Actor's uuid; Conjure Animals as the Brown Bear, Conjure Fey as the Blink Dog, though its card asks nothing, Conjure Fey at the 7th as the Giant Ape, of 7, and Wild Companion as the Owl, by Wild Shape and by a 1st-level slot (refused with none left), each spending what it spends, its card naming the creature, the line \"Chosen on Sending Stone: Brown Bear for 2 × Challenge Rating of 1 or lower\"; refused, nothing spent, past the band (the Giant Ape at Conjure Fey's own 6th too), another type, a compendium not ticked, gone, on Find Familiar, through a Cast, a companion's")
 }
 
 {
