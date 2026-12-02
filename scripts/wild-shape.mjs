@@ -8,7 +8,7 @@ import { damageOf, toHitOf } from "./sheet-rolls.mjs";
 import { finite, localize } from "./sheet-values.mjs";
 import {
   begunInForm, chainedBaseline, changedInForm, dependentChanges, expiredOf, formEffectsOf, gainedOf, heldOf, isConcentration,
-  isStatusEffect, tieOf, timingChanges
+  isStatusEffect, keptStatusOf, tieOf, timingChanges
 } from "./wild-shape-effects.mjs";
 
 /**
@@ -1045,7 +1045,7 @@ export function snapshot(form, original) {
       exhaustion: finite(attributes.exhaustion) ?? 0,
       death: { success: finite(attributes.death?.success) ?? 0, failure: finite(attributes.death?.failure) ?? 0 },
       effects: effects.map(effect => effect.id),
-      conditions: effects.map(effect => ({ id: effect.id, status: conditionOf(effect) })).filter(each => each.status),
+      conditions: effects.map(effect => ({ id: effect.id, status: keptStatusOf(effect) })).filter(each => each.status),
       gained,
       unread: [...begun.unread, ...unread, ...changed.unread],
       moved: begun.moved,
@@ -1128,20 +1128,6 @@ function ownChanged(kept) {
   if ( !b ) return false;
   if ( (kept.own.hp !== b.hp) || (kept.own.temp !== b.temp) ) return true;
   return Object.entries(b.spells ?? {}).some(([key, value]) => (key in kept.own.spells) && (kept.own.spells[key] !== value));
-}
-
-/**
- * The condition an effect is, if it's a dnd5e condition's own effect: one whose id is its status
- * effect's static id, of a condition other than exhaustion, which is counted, and death, which a form
- * ends at instead. Never the statuses it implies, as Paralyzed's Incapacitated.
- * @param {ActiveEffect} effect
- * @returns {string|null}
- */
-function conditionOf(effect) {
-  const statuses = Array.isArray(CONFIG.statusEffects) ? CONFIG.statusEffects : Object.values(CONFIG.statusEffects ?? {});
-  const status = statuses.find(each => each?._id && (each._id === effect?.id));
-  if ( !status || ["exhaustion", "dead"].includes(status.id) ) return null;
-  return (status.id in (CONFIG.DND5E?.conditionTypes ?? {})) ? status.id : null;
 }
 
 /**
@@ -1248,7 +1234,7 @@ export async function carryBack(kept, original, { gained=true }={}) {
     const effect = ownEffect(original, id);
     if ( !effect ) continue;
     const gone = !still.has(id);
-    const status = conditionOf(effect);
+    const status = keptStatusOf(effect);
     if ( status ) {
       if ( gone ) await original.toggleStatusEffect(status, { active: false });
     } else if ( effect.statuses?.has?.("concentrating") ) {

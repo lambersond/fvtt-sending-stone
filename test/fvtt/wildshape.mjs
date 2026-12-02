@@ -765,13 +765,14 @@ async function effectsCarriedBack(formId) {
       "her Encumbered, deleted on the form as dnd5e does a wolf's, still hers; exhaustion cured in form 0 by the sum, its effect not deleted by the module; nothing logged")
     await clear(ENCUMBERED, EXHAUSTION)
 
-    // 5b. A status effect that is no condition and that a Gamemaster puts on by hand, as the README's
-    // Limits say of dnd5e's Sleeping, Dodging, Hiding and Marked (D5 config.mjs:3806-3880): one she had
-    // going in that is taken off the form stays hers, and one put on the form is not put on her; and
-    // Sleeping put on the form ends Wild Shape, as it makes the form Incapacitated, and she comes back
-    // without it.
-    const [HIDING, MARKED, SLEEPING] = ['hiding', 'marked', 'sleeping'].map(staticID)
-    const putByHand = [{ id: 'hiding', _id: HIDING, name: 'Hiding' }, { id: 'marked', _id: MARKED, name: 'Marked' }]
+    // 5b. Since module 0.58.0 (item 78, the owner's Q1 B), the status effects that are no condition and
+    // that a Gamemaster puts on from the token's menu (D5 config.mjs:3806-3880): Dodging, Ethereal,
+    // Hiding, Marked, Sleeping, Stable and the covers come back as conditions do, and Burrowing, Flying
+    // and Hovering stay the beast's. Her Hiding taken off the form is taken off her; Marked put on the
+    // form is put on her; Flying put on the form is not; and Sleeping put on the form ends Wild Shape,
+    // as it makes the form Incapacitated, and she comes back Sleeping.
+    const [HIDING, MARKED, FLYING, SLEEPING] = ['hiding', 'marked', 'flying', 'sleeping'].map(staticID)
+    const putByHand = [{ id: 'hiding', _id: HIDING, name: 'Hiding' }, { id: 'marked', _id: MARKED, name: 'Marked' }, { id: 'flying', _id: FLYING, name: 'Flying' }]
     for (const status of putByHand) {
       if (statusList) CONFIG.statusEffects.push(status)
       else CONFIG.statusEffects[status.id] = status
@@ -782,24 +783,44 @@ async function effectsCarriedBack(formId) {
       assert.ok(wolf.effects.get(HIDING) && recordOf(wolf).baseline.effects.includes(HIDING), 'her Hiding on the form, hers going in')
       await wolf.effects.get(HIDING).delete()
       await wolf.toggleStatusEffect('marked', { active: true })
-      assert.ok(wolf.effects.get(MARKED), 'Marked on the form')
+      await wolf.toggleStatusEffect('flying', { active: true })
+      assert.ok(wolf.effects.get(MARKED) && wolf.effects.get(FLYING), 'Marked and Flying on the form')
       mark = port.effectWrites.length
+      fxMark = fxWrites.length
+      errors.length = 0
       await back()
-      assert.deepEqual([count(HIDING), count(MARKED), elowenWrites(mark)], [1, 0, []],
-        'her Hiding, taken off the form, still hers; Marked, put on the form, not on her; nothing written of her effects')
-      await clear(HIDING)
+      assert.deepEqual([count(HIDING), count(MARKED), count(FLYING), errors], [0, 1, 0, []],
+        "her Hiding, taken off the form, taken off her; Marked, put on the form, on her; Flying, the beast's, not; nothing logged")
+      assert.deepEqual([elowenWrites(mark).map(write => [write.op, write.data.map(each => each._id ?? each)]), fxWrites.slice(fxMark).filter(write => write.id === HIDING).map(write => write.op)],
+        [[['create', [MARKED]], ['delete', [HIDING]]], ['delete']], 'Marked made on her by its status, and her Hiding deleted once: nothing else written of her effects')
+      assert.deepEqual([hers(MARKED).statuses.has('marked'), hers(MARKED).name], [true, 'Marked'], 'her Marked, the status effect')
+      await elowen.toggleStatusEffect('marked', { active: false })
       wolf = await shapeAs()
       await wolf.toggleStatusEffect('sleeping', { active: true })
       await until(() => !game.actors.get(wolf.id), 'the Wolf ended by Sleeping')
       await until(() => endedOf()?.why === 'incapacitated', 'the ending noted, as Incapacitated')
-      assert.deepEqual([formOf(), count(SLEEPING), elowen.statuses.has('incapacitated')], [undefined, 0, false],
-        'Sleeping put on the form ends Wild Shape, and she comes back without it')
+      await until(() => count(SLEEPING) === 1, 'her Sleeping')
+      assert.deepEqual([formOf(), count(SLEEPING), ['sleeping', 'incapacitated', 'unconscious'].map(status => elowen.statuses.has(status))], [undefined, 1, [true, true, true]],
+        'Sleeping put on the form ends Wild Shape, and she comes back Sleeping, Incapacitated and Unconscious among her statuses')
+      await elowen.toggleStatusEffect('sleeping', { active: false })
     } finally {
       for (const status of putByHand) {
         if (statusList) CONFIG.statusEffects.splice(CONFIG.statusEffects.indexOf(status), 1)
         else delete CONFIG.statusEffects[status.id]
       }
     }
+
+    // 5c. Beside it, dnd5e's 2024 Sleep spell: its effect, of its own id, Incapacitated and tied to its
+    // caster's concentration, put on the form ends Wild Shape too, and comes back on her, as it has since
+    // module 0.49.0.
+    wolf = await shapeAs()
+    const slept = await gainedOn(wolf, 'sl', { name: 'Sleep', statuses: ['incapacitated'], changes: [] })
+    await until(() => !game.actors.get(wolf.id), 'the Wolf ended by the Sleep spell')
+    await until(() => endedOf()?.why === 'incapacitated', 'the ending noted, as Incapacitated')
+    await until(() => count(slept.id) === 1, 'the Sleep spell\'s effect on her')
+    assert.deepEqual([formOf(), hers(slept.id).origin, hers(slept.id).flags.dnd5e.dependentOn, elowen.statuses.has('incapacitated')], [undefined, slept.conc.uuid, slept.conc.uuid, true],
+      "the Sleep spell's effect, put on the form, on her as it was, tied to its caster's concentration: she is Incapacitated")
+    await slept.gone()
 
     // 6. One gone meanwhile: her concentration and what it keeps up on herself, both taken off in form.
     const [BARK_CONC, BARK] = ['barkskinConc0000', 'barkskinOnSelf00']
@@ -1102,7 +1123,7 @@ async function effectsCarriedBack(formId) {
       await swept.gone()
     }
     assert.deepEqual(errors, [], 'nothing else logged')
-    ok('0.49.0, effects carried back: four put on the Wolf by others (one tied to Rowan\'s concentration, a potion\'s with its item used up, one made on the form\'s own sheet, one with no origin and turned off) are on her after the return with their ids, each as the form had it, the sheet-made one with her as its origin, in two writes before dnd5e deletes the form (created turned off with their ids kept, then the three that were on turned on), Shield of Faith hers to turn off or delete on her sheet before the result and the sheet-made one the Gamemaster\'s; a second return and a second pass of the carry-back write nothing; it leaves her when Rowan ends his concentration; never carried: one run out (marked so, or found so once its duration is brought up to date), the form\'s own item\'s, its copy of her Lucky\'s, a relative origin, a bare id to depend on a concentration not hers, a concentration on the form\'s own item, of any origin, Bloodied, and the creature\'s own, which the record\'s formEffects names, while Blinded gained in form is one effect, and since 0.58.0 a concentration begun in form on her Moonbeam and what depends on it, by its origin, its dependentOn alone or a bare id, are on her, tied to hers, and go when she ends it; one tied to an unlinked creature\'s concentration that is gone is not carried, and one whose tie can\'t be read is, and stays; taken off: one deleted on the form and one run out on it are deleted from her, one still on it not written; one of hers deleted from her own actor meanwhile and still on the form is not put back; one taken off that can\'t be deleted from her is logged by name and the next deleted all the same, the return going on; one of hers that had already run out before she shaped, which the record\'s expired names, is left as it was; a condition and a concentration of hers that have only run out on the form are left, taken off only where gone; her Encumbered and her Exhaustion effect are never deleted, her exhaustion 0 by the sum; a status effect that is no condition and is put on by hand is neither kept nor taken off, her Hiding taken off the form still hers and Marked put on the form not on her, and Sleeping put on the form ends Wild Shape and is not on her after; her concentration and what it kept up on herself, both taken off in form, end once with no second delete; one effect that can\'t be made, which was on, is logged by name and the other three kept, no update naming it, the rest of the return going on; one ended again as it was made, with its caster\'s concentration, is named by neither the turning-on nor the time put right, and nothing is logged of it; one on the form that can\'t be read, its duration throwing as it is brought up to date, is left out and logged by name, once, the other kept, on the app\'s return and for a form deleted by hand, whose spending is carried back and ending noted all the same, and one of hers whose time can\'t be read on the form is taken as not run out and stays hers; a return whose reading of the form itself throws fails, and the next is made, she not left marked as ending; a return refused, and one that throws (logged), each leave nothing of it on her, and the next carries it once; where one put on her for a refused return can\'t be taken off again it is logged by name and the other taken off, and where it is gone again already nothing more is written or logged; where one of three could not be made and the return is then refused, the two made one by one are taken off again in one delete; a rider condition cured in form does not come back with its effect; where creating or enabling starts an effect\'s time afresh, a third write puts its start and duration right; with a deleted actor\'s effects each told of, carried and tied all the same; on a return made in Foundry with the canvas not ready and a use spent in form, her copy\'s creation is sent from inside dnd5e\'s own hook, ahead of the use\'s write and of the form\'s deletion, and carried; once the deletion by a return made in Foundry has settled, her copy whose caster\'s concentration has gone by then is swept off her in one delete, and nothing is written where she has been deleted from the world by then too')
+    ok('0.49.0, effects carried back: four put on the Wolf by others (one tied to Rowan\'s concentration, a potion\'s with its item used up, one made on the form\'s own sheet, one with no origin and turned off) are on her after the return with their ids, each as the form had it, the sheet-made one with her as its origin, in two writes before dnd5e deletes the form (created turned off with their ids kept, then the three that were on turned on), Shield of Faith hers to turn off or delete on her sheet before the result and the sheet-made one the Gamemaster\'s; a second return and a second pass of the carry-back write nothing; it leaves her when Rowan ends his concentration; never carried: one run out (marked so, or found so once its duration is brought up to date), the form\'s own item\'s, its copy of her Lucky\'s, a relative origin, a bare id to depend on a concentration not hers, a concentration on the form\'s own item, of any origin, Bloodied, and the creature\'s own, which the record\'s formEffects names, while Blinded gained in form is one effect, and since 0.58.0 a concentration begun in form on her Moonbeam and what depends on it, by its origin, its dependentOn alone or a bare id, are on her, tied to hers, and go when she ends it; one tied to an unlinked creature\'s concentration that is gone is not carried, and one whose tie can\'t be read is, and stays; taken off: one deleted on the form and one run out on it are deleted from her, one still on it not written; one of hers deleted from her own actor meanwhile and still on the form is not put back; one taken off that can\'t be deleted from her is logged by name and the next deleted all the same, the return going on; one of hers that had already run out before she shaped, which the record\'s expired names, is left as it was; a condition and a concentration of hers that have only run out on the form are left, taken off only where gone; her Encumbered and her Exhaustion effect are never deleted, her exhaustion 0 by the sum; since 0.58.0 the status effects kept as conditions are put on her and taken off her as conditions are, her Hiding taken off the form taken off her and Marked put on the form on her, while Flying put on the form is not, and Sleeping put on the form ends Wild Shape and she comes back Sleeping, Incapacitated and Unconscious; the 2024 Sleep spell\'s effect put on the form ends it too and is on her after, tied to its caster\'s concentration; her concentration and what it kept up on herself, both taken off in form, end once with no second delete; one effect that can\'t be made, which was on, is logged by name and the other three kept, no update naming it, the rest of the return going on; one ended again as it was made, with its caster\'s concentration, is named by neither the turning-on nor the time put right, and nothing is logged of it; one on the form that can\'t be read, its duration throwing as it is brought up to date, is left out and logged by name, once, the other kept, on the app\'s return and for a form deleted by hand, whose spending is carried back and ending noted all the same, and one of hers whose time can\'t be read on the form is taken as not run out and stays hers; a return whose reading of the form itself throws fails, and the next is made, she not left marked as ending; a return refused, and one that throws (logged), each leave nothing of it on her, and the next carries it once; where one put on her for a refused return can\'t be taken off again it is logged by name and the other taken off, and where it is gone again already nothing more is written or logged; where one of three could not be made and the return is then refused, the two made one by one are taken off again in one delete; a rider condition cured in form does not come back with its effect; where creating or enabling starts an effect\'s time afresh, a third write puts its start and duration right; with a deleted actor\'s effects each told of, carried and tied all the same; on a return made in Foundry with the canvas not ready and a use spent in form, her copy\'s creation is sent from inside dnd5e\'s own hook, ahead of the use\'s write and of the form\'s deletion, and carried; once the deletion by a return made in Foundry has settled, her copy whose caster\'s concentration has gone by then is swept off her in one delete, and nothing is written where she has been deleted from the world by then too')
 
     // 13. dnd5e 6.0.5: the origin in `system.origin`.
     if (DND5E6) {

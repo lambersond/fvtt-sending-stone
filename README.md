@@ -1159,11 +1159,12 @@ Gamemaster-only information switched on.
   own features gave it, and anything on the form's items, end with the form.
   - **An effect you make on the form's own sheet is kept on the druid** when Wild Shape ends: delete
     it there first if it was only for the form.
-  - **A status effect that is no condition,** such as Sleeping, Dodging, Hiding or Marked, is
-    neither kept nor taken off: one put on the form ends with it, and one the druid already had
-    stays on the druid though it was taken off the form. Sleeping put on the form ends Wild Shape,
-    as it makes the form Incapacitated, and the druid comes back without it: you put it on the
-    druid.
+  - **Dodging, Ethereal, Hiding, Marked, Sleeping, Stable and cover,** put on from the token's
+    menu, come back as conditions do: one put on the form is put on the druid, and one of hers
+    taken off the form is taken off her. Sleeping put on the form ends Wild Shape, as it makes the
+    form Incapacitated, and the druid comes back asleep. Burrowing, Flying and Hovering stay the
+    beast's: one put on the form ends with it, and one the druid already had stays on her though it
+    was taken off the form.
   - **At 0 hit points or Incapacitated** Wild Shape ends, and so does every concentration of the
     druid's, with what it keeps up.
   - **A spell cast as a beast** goes on after the return, but the buttons on its chat card from
@@ -1452,7 +1453,7 @@ between releases; check the published manifest, not this file, to see what actua
 | `scripts/command-effects.mjs` | A player's own effects turned off, on and deleted from the app, from 0.39.0, by the campaign's switch under dnd5e: fetching them from an app that takes them; each checked against what `sheet-effects.mjs` says its player may do, written with the mark of the app's own Turn off, and read again; the hook that clears the mark on any other change; nothing posted |
 | `scripts/command-hit-points.mjs` | Hit points and temporary hit points set from the app, from 0.44.0, by the campaign's switch, on by default, under dnd5e: fetching them from an app that takes them; the character's, its form's or a companion's, each field only from the number the app showed, within the maximum the sheet shows, one plain update read again; nothing posted |
 | `scripts/command-plain.mjs` | A plain roll of the app's dice tray, from 0.44.0, wherever players' rolls are made: its formula from the dice and the number added, made by dnd5e's basic roll with the player's dice, its card dnd5e 5's generic roll or dnd5e 6's generic message |
-| `scripts/wild-shape-effects.mjs` | Which of a Wild Shape form's effects come back with the druid, from 0.49.0: those gained in form, told from the creature's own and the form's own doing, and those of the druid's taken off it; from 0.58.0 a concentration begun in form and what it keeps up, and an effect of the druid's changed on the form |
+| `scripts/wild-shape-effects.mjs` | Which of a Wild Shape form's effects come back with the druid, from 0.49.0: those gained in form, told from the creature's own and the form's own doing, and those of the druid's taken off it; from 0.58.0 a concentration begun in form and what it keeps up, an effect of the druid's changed on the form, and the status effects that come back as conditions do |
 | `scripts/wild-shape.mjs` | Wild Shape, from 0.40.0, by the 2024 rules: the campaign's switch, under dnd5e, and which apps take it; a druid's Wild Shape and what the rules allow the druid now; the campaign's compendiums, the Beasts the druid may learn and the known forms' summaries; from 0.54.0, whether a known form from anywhere else is used from the app, by the gates Foundry sets each of the druid's players; the record written on every form as dnd5e makes it; the character's tokens switched and put back on every scene; what comes back on every return, as sums, and the character's hit points; ending a form, and why one is due; a form deleted by hand, and a player's leftover form |
 | `scripts/wild-shape-hooks.mjs` | Wild Shape's hooks, from 0.40.0, and the watch that ends each form when it's due, on the bridge: as world time moves, as a form or its effects change, when a character's queue of commands settles, and when a browser becomes the one that sends; from 0.54.0, also on the bridge, a known form's source and the settings that decide whether one from anywhere is used from the app; from 0.58.0, on the bridge, a concentration of the druid's ended on her or her form ended on the other, and on the client that made it, a change to one of her effects on the form noted |
 | `scripts/sheet-wild-shape.mjs` | A 2024 druid's `wildShape` block and a transformed character's `form` on the sheet, from 0.40.0 |

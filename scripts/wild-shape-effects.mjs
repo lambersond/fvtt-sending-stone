@@ -4,7 +4,7 @@
  * dnd5e's own for the change) and from the form's own doing; and which of hers have run out on it.
  * dnd5e's return keeps no effect and offers no setting for it, in 5.3.3 or 6.0.5. Since module 0.58.0
  * a concentration begun in form too, and what it keeps up, pointed at her own copy; and an effect of
- * hers changed on the form, as the form left it.
+ * hers changed on the form, as the form left it; and the status effects kept as conditions are.
  *
  * A script of its own so that the rule is read apart from the writes, which wild-shape.mjs makes:
  * nothing here writes, and it reads nothing of the module's.
@@ -16,6 +16,16 @@
  * @type {string[]}
  */
 const ORIGIN_FIELDS = ["actor", "item", "activity", "effect", "behavior"];
+
+/**
+ * Since module 0.58.0, the status effects that are no condition and still come back with her as
+ * conditions do (dnd5e's `CONFIG.DND5E.statusEffects`): those of the creature, where it stands, how
+ * it hides or rests. Never Burrowing, Flying or Hovering, which are the beast's own movement, nor
+ * Concentrating or Dead, carried another way.
+ * @type {string[]}
+ */
+const KEPT_STATUSES = Object.freeze(["coverHalf", "coverThreeQuarters", "coverTotal", "dodging", "ethereal", "hiding",
+  "marked", "sleeping", "stable"]);
 
 /**
  * An actor's own effects' ids, not its items'.
@@ -62,18 +72,41 @@ export function chainedBaseline(base, host, data) {
  * `CONFIG.statusEffects` (a list under dnd5e 5, an object under 6), as a condition's, Exhaustion's,
  * Encumbered's or Dead's is, or Midi-QOL's markers of a Bonus Action or a reaction used; or one of
  * the fixed ids dnd5e keeps for its own (its effect class's `ID`), as Bloodied's, which is in no
- * list. dnd5e sets these from an actor's own numbers, or the module carries them another way; and
- * one that is neither, put on by hand, as dnd5e's Sleeping, Dodging, Hiding or Marked, is left as
- * it is: never kept from a form, and never taken off her for having been taken off one.
+ * list. dnd5e sets these from an actor's own numbers, or the module carries them another way: a
+ * condition, and since module 0.58.0 Dodging, Ethereal, Hiding, Marked, Sleeping, Stable and the
+ * covers, by `keptStatusOf`. Any other, as Flying or another module's put on by hand, is left as it
+ * is: never kept from a form, and never taken off her for having been taken off one.
  * @param {ActiveEffect|object|null|undefined} effect   An effect, or its data.
  * @returns {boolean}
  */
 export function isStatusEffect(effect) {
   const id = effect?._id ?? effect?.id;
   if ( !id ) return false;
-  const statuses = Array.isArray(CONFIG.statusEffects) ? CONFIG.statusEffects : Object.values(CONFIG.statusEffects ?? {});
-  if ( statuses.some(status => status?._id === id) ) return true;
+  if ( statusEffectsOf().some(status => status?._id === id) ) return true;
   return Object.values(CONFIG.ActiveEffect?.documentClass?.ID ?? {}).includes(id);
+}
+
+/**
+ * The status an effect comes back with her as, where it is a status effect's own (its id that
+ * status's static id): a dnd5e condition but Exhaustion, which is counted, and since module 0.58.0
+ * one of `KEPT_STATUSES`. Never Dead, which a form ends at instead, nor Concentrating; never the
+ * statuses it implies, as Paralyzed's Incapacitated.
+ * @param {ActiveEffect|null|undefined} effect
+ * @returns {string|null}
+ */
+export function keptStatusOf(effect) {
+  const status = statusEffectsOf().find(each => each?._id && (each._id === effect?.id));
+  if ( !status || ["exhaustion", "dead", "concentrating"].includes(status.id) ) return null;
+  if ( KEPT_STATUSES.includes(status.id) ) return status.id;
+  return (status.id in (CONFIG.DND5E?.conditionTypes ?? {})) ? status.id : null;
+}
+
+/**
+ * Foundry's status effects: a list under dnd5e 5, an object by id under 6.
+ * @returns {object[]}
+ */
+function statusEffectsOf() {
+  return Array.isArray(CONFIG.statusEffects) ? CONFIG.statusEffects : Object.values(CONFIG.statusEffects ?? {});
 }
 
 /**
