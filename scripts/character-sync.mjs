@@ -1,7 +1,7 @@
 import { EVENTS, MODULE_ID } from "./constants.mjs";
 import { canSend } from "./bridge-role.mjs";
 import { anyAbilityReader, noteAnyAbilityFormat } from "./check-abilities.mjs";
-import { noteSummonFormat, summonReader } from "./sheet-summon.mjs";
+import { noteSummonFormat, summonFormat } from "./sheet-summon.mjs";
 import { moreTargetReader, noteMoreTargetFormat } from "./target-counts.mjs";
 import { inFoundryReader, noteInFoundryFormat } from "./in-foundry.mjs";
 import { getCampaigns } from "./campaigns.mjs";
@@ -222,8 +222,9 @@ export function noteAnyAbilityReader(campaignId, features, type) {
 
 /**
  * Note whether a campaign's app reads summon activities, since 0.54.0: `features.summons`, 1 or
- * later, kept by sheet-summon.mjs, whose sheets then carry the summon activities it may cast. One
- * that says nothing of it, as an older app, is sent none. An answer to a heartbeat that changes it
+ * later, kept by sheet-summon.mjs, whose sheets then carry the summon activities it may cast; since
+ * 0.58.0 at 2 or more with its own summonings by Challenge Rating marked `choosable`. One that says
+ * nothing of it, as an older app, is sent none. An answer to a heartbeat that changes the format
  * sends the campaign's sheets and its companions' again; a hello's are sent after it anyway.
  * @param {string} campaignId
  * @param {object|null} features
@@ -232,7 +233,7 @@ export function noteAnyAbilityReader(campaignId, features, type) {
  */
 export function noteSummonReader(campaignId, features, type) {
   const was = noteSummonFormat(campaignId, features);
-  if ( (was !== summonReader(campaignId)) && (type !== EVENTS.HELLO) ) sendSheetsAgain(campaignId);
+  if ( (was !== summonFormat(campaignId)) && (type !== EVENTS.HELLO) ) sendSheetsAgain(campaignId);
 }
 
 /**
@@ -563,7 +564,7 @@ function sendSheet(campaign, actor) {
 function seatSheet(campaign, actor, texts) {
   const aloneChoices = aloneReader(campaign.id);
   const anyAbility = anyAbilityReader(campaign.id);
-  const summons = summonReader(campaign.id);
+  const summons = summonFormat(campaign.id);
   const capped = moreTargetReader(campaign.id);
   const inFoundry = inFoundryReader(campaign.id);
   if ( !wildShapeReader(campaign.id) ) return characterSheet(actor, texts, { aloneChoices, anyAbility, summons, capped, inFoundry });

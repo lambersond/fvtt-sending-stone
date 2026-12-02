@@ -1,6 +1,6 @@
 import { MOST_ALONE_CHOICES } from "./constants.mjs";
 import { describeEnchant, enchantInPlay } from "./sheet-enchant.mjs";
-import { availableProfiles, castAt, describeSummon, summonInPlay } from "./sheet-summon.mjs";
+import { availableProfiles, castAt, CHOOSE_FORMAT, describeSummon, summonInPlay } from "./sheet-summon.mjs";
 import { formulaRoll } from "./dice-plan.mjs";
 import {
   aloneSubject, challenge, checkOptions, criticalAdditions, DND5E_ACTIVITIES, eligibleSlots, ownDamageConfig,
@@ -176,10 +176,11 @@ let tablingAbilities = false;
 
 /**
  * Does the sheet being built carry, since 0.54.0, the summon activities the app may cast, for an
- * app that reads them?
- * @type {boolean}
+ * app that reads them? Since 0.58.0 the format it reads them in: 0 for none, 1, or 2 or more, where
+ * its player chooses a summoning's creature.
+ * @type {number}
  */
-let tablingSummons = false;
+let tablingSummons = 0;
 
 /**
  * Does the sheet being built mark, since 0.56.0, each use the game holds to its count (`capped`),
@@ -207,12 +208,14 @@ let tablingInFoundry = false;
  * @param {object} [options]
  * @param {boolean} [options.choices]      With `choices` and `spends`?
  * @param {boolean} [options.anyAbility]   With checks on any ability the game has?
- * @param {boolean} [options.summons]      With the summon activities the app may cast?
+ * @param {number} [options.summons]       The format of the summon activities the app may cast: 0 for
+ *                                         none, 1, or since 0.58.0 2 or more, its player choosing a
+ *                                         summoning's creature.
  * @param {boolean} [options.capped]       With each use the game holds to its count marked?
  * @param {boolean} [options.inFoundry]    With the activities the app may use as they are marked?
  * @returns {T}
  */
-export function tablingSheet(build, { choices=false, anyAbility=false, summons=false, capped=false, inFoundry=false }={}) {
+export function tablingSheet(build, { choices=false, anyAbility=false, summons=0, capped=false, inFoundry=false }={}) {
   const outer = tabled;
   const outerChoices = tablingChoices;
   const outerAbilities = tablingAbilities;
@@ -222,7 +225,7 @@ export function tablingSheet(build, { choices=false, anyAbility=false, summons=f
   tabled = (outer && (outerChoices === choices)) ? outer : new Map();
   tablingChoices = choices;
   tablingAbilities = anyAbility;
-  tablingSummons = summons;
+  tablingSummons = Number(summons) || 0;
   tablingCapped = capped;
   tablingInFoundry = inFoundry;
   try {
@@ -589,7 +592,7 @@ export function usedAsIs(item, activity) {
  * @returns {boolean}
  */
 function usedHere(item, activity) {
-  if ( activity?.type === "summon" ) return tablingSummons && summonInPlay(activity);
+  if ( activity?.type === "summon" ) return (tablingSummons >= 1) && summonInPlay(activity);
   if ( !USES.has(activity?.type) ) return false;
   if ( activity.type === "enchant" ) return enchantInPlay(activity);
   return (activity.type !== "check") || checkUsable(item, activity);
@@ -767,8 +770,9 @@ function castRolls(item, cast, texts) {
     attackId: rolls.attackId && cast.id,
     // Its damage on its own would be the copy's: cast it from the item, as its slot and charges are.
     tableDamage: null,
-    // What it spends is the Cast activity's, of the item, never the spell's copy's.
-    activity: rolls.activity && withSpends({ ...rolls.activity, id: cast.id },
+    // What it spends is the Cast activity's, of the item, never the spell's copy's. Since 0.58.0 a
+    // summoning cast from an item asks how many only: its player chooses no creature.
+    activity: rolls.activity && withSpends({ ...rolls.activity, id: cast.id, ...unchosen(rolls.activity) },
       (lead.consumption?.spellSlot === false) ? [] : spendsOf(item, cast)),
     ...copy,
     cast: {
@@ -782,6 +786,18 @@ function castRolls(item, cast, texts) {
       ...(texts && { text: texts.add({ html: spell.system?.description?.value, relativeTo: spell }) })
     }
   };
+}
+
+/**
+ * A use's summon block without `choosable`, since 0.58.0, for a use made through another activity, as
+ * a Cast is: its player chooses no creature there. Nothing for a use with no summon block.
+ * @param {object} use   As `describeUse` has it.
+ * @returns {{summon?: object}}
+ */
+function unchosen(use) {
+  if ( !use?.summon?.choosable ) return {};
+  const { choosable, ...summon } = use.summon;
+  return { summon };
 }
 
 /**
@@ -1276,7 +1292,8 @@ function forwardCount(item, forward, target) {
  * user among them; for an enchant activity, what it may enchant, and with what, as
  * `describeEnchant` has it; since 0.29.0, what using it spends, `spends`, as `spendsOf` has it,
  * where it spends anything, so that the app can tell a count it shows is the one using it spends;
- * since 0.54.0, for a summon activity, what it may summon, as `describeSummon` has it; and since
+ * since 0.54.0, for a summon activity, what it may summon, as `describeSummon` has it, since 0.58.0
+ * with `choosable` to an app that says `summons` 2 or more; and since
  * 0.56.0, to an app that sends more targets than a count, `capped` where Midi-QOL holds it to its
  * count (`midiHoldsCount`), left out otherwise, never false. Since 0.58.0, one the app may use only
  * as it is, as `usedAsIs` has it, says so, `inFoundry`, with no `enchant` or `summon`: nothing is
@@ -1309,7 +1326,7 @@ export function describeUse(item, activity, { asIs=false }={}) {
     },
     ...(asIs && { inFoundry: true }),
     ...((activity.type === "enchant") && !asIs && { enchant: describeEnchant(item, activity) }),
-    ...((activity.type === "summon") && !asIs && { summon: describeSummon(activity) }),
+    ...((activity.type === "summon") && !asIs && { summon: describeSummon(activity, { choosable: tablingSummons >= CHOOSE_FORMAT }) }),
     ...withSpends({}, spendsOf(item, activity))
   };
 }

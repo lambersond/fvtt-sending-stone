@@ -1,7 +1,11 @@
-import { MODULE_ID } from "./constants.mjs";
+import { MODULE_ID, MOST_FORMS } from "./constants.mjs";
+import { getCampaigns } from "./campaigns.mjs";
 import { isId } from "./command-checks.mjs";
-import { given, isKey } from "./command-rolls.mjs";
-import { asksOnCard, offeredProfiles, summonLabel } from "./sheet-summon.mjs";
+import { commandRefusal, failedResult, given, isKey } from "./command-rolls.mjs";
+import { commandActor } from "./creatures.mjs";
+import { CREATURE_INDEX_FIELDS, indexAc, isMadeCreature, sizeLabel, speedsOf } from "./pack-creatures.mjs";
+import { asksOnCard, bandOf, castAt, offeredProfiles, summonInPlay, summonLabel } from "./sheet-summon.mjs";
+import { finite, leveled, localize } from "./sheet-values.mjs";
 
 /**
  * Summoning from the app, since 0.54.0: the creature, creature type and size a use names, checked
@@ -9,6 +13,9 @@ import { asksOnCard, offeredProfiles, summonLabel } from "./sheet-summon.mjs";
  * which nothing places from the app; and chosen beforehand in dnd5e's own dialog when that card's
  * Summon button is clicked. The Gamemaster places the creature from the card in Foundry, as when a
  * player casts it there, and may change the choice in the dialog.
+ *
+ * And since 0.58.0, for a summoning by Challenge Rating, the creatures it may summon, listed from the
+ * campaign's compendiums (`summonCreatures`), for its player to choose one before it's cast.
  *
  * A script of its own beside command-uses.mjs, which casts the activity, for what a summoning alone
  * asks: its check, the flag its card carries, dnd5e's hooks, and the one note kept between a click
@@ -69,6 +76,123 @@ function offers(keys, key) {
  */
 export function summonFlag(use) {
   return use?.summoning ? { summon: use.summoning } : {};
+}
+
+/* -------------------------------------------- */
+/*  The creatures a summoning may summon        */
+/* -------------------------------------------- */
+
+/**
+ * The campaign's compendiums its players choose summoned creatures from, since 0.58.0, those of Actors
+ * the world has.
+ * @param {Campaign} campaign
+ * @returns {CompendiumCollection[]}
+ */
+export function summonPoolOf(campaign) {
+  return (campaign?.summonPacks ?? []).map(id => game.packs?.get(id)).filter(pack => pack?.documentName === "Actor");
+}
+
+/**
+ * May a compendium's creature be summoned by a profile at its Challenge Rating, since 0.58.0, as
+ * dnd5e's compendium browser offers it for a summoning (summon.mjs's `queryActor`): an NPC of a
+ * Challenge Rating up to the profile's, of one of its creature types where it names any; and not a
+ * spell's, an item's or a summon's own creature, as its compendium's folders say. Read of an index
+ * entry.
+ * @param {object|null} entry
+ * @param {CompendiumCollection} pack
+ * @param {number} band          The most Challenge Rating it may be.
+ * @param {string[]} types       Its creature types, as the profile names them; none for any.
+ * @returns {boolean}
+ */
+export function fitsBand(entry, pack, band, types) {
+  if ( !entry || (entry.type !== "npc") ) return false;
+  const details = entry.system?.details ?? {};
+  if ( !Number.isFinite(details.cr) || (details.cr > band) ) return false;
+  if ( types.length && !types.includes(details.type?.value) ) return false;
+  return !isMadeCreature(entry, pack);
+}
+
+/**
+ * A compendium's creature, as the app lists it, since 0.58.0: its uuid, name and image; its size and
+ * creature type as dnd5e labels them, each null where it can't; its Challenge Rating, armor class and
+ * speeds as its index has them; and its compendium's title.
+ * @param {object} entry
+ * @param {CompendiumCollection} pack
+ * @returns {{uuid: string, name: string, img: string|null, size: string|null, type: string|null,
+ *   cr: number, ac: number|null, speeds: string[], source: string}}
+ */
+function creatureOf(entry, pack) {
+  const type = CONFIG.DND5E?.creatureTypes?.[entry.system?.details?.type?.value];
+  return {
+    uuid: entry.uuid ?? `Compendium.${pack.collection}.Actor.${entry._id}`,
+    name: String(entry.name ?? ""),
+    img: entry.img ?? null,
+    size: sizeLabel(entry),
+    type: type ? (localize(type.label ?? type) || null) : null,
+    cr: entry.system.details.cr,
+    ac: indexAc(entry),
+    speeds: speedsOf(entry.system?.attributes?.movement),
+    source: String(pack.title ?? pack.metadata?.label ?? pack.collection)
+  };
+}
+
+/**
+ * The creatures a profile may summon at a Challenge Rating, since 0.58.0, from the campaign's
+ * compendiums, for the app's list: the strongest first, then by name, at most MOST_FORMS, with
+ * whether there were more, and the Challenge Rating. Nothing is loaded but the indexes.
+ * @param {Campaign} campaign
+ * @param {number} band
+ * @param {string[]} types
+ * @returns {Promise<{creatures: object[], more: boolean, cr: number}>}
+ */
+async function creaturesFor(campaign, band, types) {
+  const found = [];
+  for ( const pack of summonPoolOf(campaign) ) {
+    const index = await pack.getIndex({ fields: CREATURE_INDEX_FIELDS });
+    for ( const entry of index ?? [] ) {
+      if ( fitsBand(entry, pack, band, types) ) found.push(creatureOf(entry, pack));
+    }
+  }
+  found.sort((a, b) => (b.cr - a.cr) || a.name.localeCompare(b.name, game.i18n.lang));
+  return { creatures: found.slice(0, MOST_FORMS), more: found.length > MOST_FORMS, cr: band };
+}
+
+/**
+ * List the creatures a summoning by Challenge Rating of a character's may summon, fetched from the
+ * app, since 0.58.0: the campaign read again, as a queue's wait may leave the one passed stale;
+ * refused as a use is, then where the item's activity isn't such a summoning the app may cast
+ * (`"activity"`), where `level` isn't the level a leveled spell may be cast at, its own to the 9th, or
+ * null for anything else (`"invalid"`), and where the profile isn't one offered there (`"creature"`).
+ * Writes nothing and posts nothing.
+ * @param {object} command      `{summonCreatures: {item, activity, profile, level}}`, as fetched.
+ * @param {Campaign} passed     The campaign as it was when fetched.
+ * @returns {Promise<CommandResult>}
+ */
+export async function runSummonCreaturesCommand(command, passed) {
+  const failed = (reason, error=null) => failedResult(command, reason, error);
+  const campaign = getCampaigns().find(({ id }) => id === passed?.id);
+  if ( !campaign ) return failed("off");
+  const refusal = commandRefusal(command, campaign);
+  if ( refusal ) return failed(refusal.reason, refusal.error ?? null);
+  const found = commandActor(command, campaign);
+  if ( !found ) return failed("unknown");
+  const { item: itemId, activity: activityId, profile: profileId, level } = command.summonCreatures;
+  const summon = found.actor.items?.get?.(itemId)?.system?.activities?.get?.(activityId) ?? null;
+  if ( !summonInPlay(summon) || (summon.summon?.mode !== "cr") ) return failed("activity");
+  const spell = leveled(summon.item);
+  const own = finite(summon.item.system?.level) ?? 0;
+  if ( spell ? !(Number.isInteger(level) && (level >= own) && (level <= 9)) : (level !== null) ) {
+    return failed("invalid", "summonCreatures");
+  }
+  const scaled = spell ? castAt(summon, level) : summon;
+  const profile = offeredProfiles(scaled).find(each => each._id === profileId);
+  const band = profile ? bandOf(scaled, profile) : null;
+  if ( band === null ) return failed("creature");
+  const listed = await creaturesFor(campaign, band, Array.from(profile.types ?? []));
+  return {
+    id: command.id, status: "done", reason: null, error: null, messageId: null, visible: true, rolls: [],
+    summonCreatures: listed
+  };
 }
 
 /* -------------------------------------------- */

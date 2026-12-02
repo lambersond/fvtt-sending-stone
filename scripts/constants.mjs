@@ -281,6 +281,15 @@ export const ATTACK_KINDS = Object.freeze(["attack", "use", "damage"]);
 export const ENCHANT_KINDS = Object.freeze(["endEnchantment"]);
 
 /**
+ * What a player can have listed here from the app for a summoning by Challenge Rating of their own
+ * character's, since 0.58.0: the creatures of the campaign's compendiums it may summon at the level
+ * it would be cast at, to choose one before it's cast. Offered where `ATTACK_KINDS` are, as the
+ * summoning is cast by a use; it throws no dice and writes nothing.
+ * @type {readonly string[]}
+ */
+export const SUMMON_KINDS = Object.freeze(["summonCreatures"]);
+
+/**
  * What a player can have done here from the app to a concentration of their character's: end it,
  * as dnd5e's Break Concentration does, with what depends on it, such as Bless on their allies.
  * Offered wherever their rolls are made, as their concentration checks are: it throws no dice and
@@ -440,7 +449,10 @@ export const PROFILE_ID = /^[A-Za-z0-9]{16}$/;
  */
 export const FORM_UUID = /^Compendium\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.Actor\.[A-Za-z0-9]{16}$/;
 
-/** The most Beasts a list of those to learn holds, since 0.40.0; past it, it says there are more. */
+/**
+ * The most Beasts a list of those to learn holds, since 0.40.0, and since 0.58.0 the most creatures a
+ * summoning's list holds; past it, it says there are more.
+ */
 export const MOST_FORMS = 200;
 
 /** The compendiums a campaign's druids learn Beasts from until its Gamemaster chooses, since 0.40.0: dnd5e's 2024 Actors. */
@@ -523,12 +535,13 @@ export const MOST_COMPANIONS_EACH = 20;
  * turn or taking one back, which the character's command does for the companion's turn too (round
  * 0.36.0 §2.8), or since 0.44.0 a plain roll of the dice tray, which is the character's player's and
  * names no one's sheet, or since 0.49.0 coins added or taken away, which are a character's own, or
- * since 0.58.0 charges restored, as charges spent are. But not hit points, which since 0.44.0 a
- * player sets for their companion as they could on its sheet.
+ * since 0.58.0 charges restored, as charges spent are, and a summoning's creatures listed, which only
+ * a character's player chooses. But not hit points, which since 0.44.0 a player sets for their
+ * companion as they could on its sheet.
  */
 export const COMPANION_UNTAKEN = Object.freeze([
   "inspiration", "hitDie", "hitDice", "spend", "restore", "spellSlot", "transfer", "remove", "favorite", "dish",
-  "effect", "wildShape", "prepare", "note", "endTurn", "undoEndTurn", "plainRoll", "coins"
+  "effect", "wildShape", "prepare", "note", "endTurn", "undoEndTurn", "plainRoll", "coins", "summonCreatures"
 ]);
 
 /**

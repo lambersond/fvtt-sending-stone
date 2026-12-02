@@ -79,12 +79,13 @@ export { FIELDS as HIT_POINT_FIELDS };
 
 /**
  * What else a command may name, none of which setting hit points names: another kind's own fields,
- * since 0.58.0 the count charges restored were made from among them.
+ * since 0.58.0 the count charges restored were made from and a summoning's creatures listed among
+ * them.
  * @type {string[]}
  */
 const OTHERS = [
   "transfer", "remove", "typed", "rerolls", "favorite", "note", "dish", "effect", "wildShape", "spellSlot", "counter",
-  "count", "from", "inspiration", "concentration", "enchantment", "prepare", "turn", "undo", "coins"
+  "count", "from", "inspiration", "concentration", "enchantment", "prepare", "turn", "undo", "coins", "summonCreatures"
 ];
 
 /**

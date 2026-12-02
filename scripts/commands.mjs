@@ -1,6 +1,6 @@
 import {
   ALONE_KINDS, ATTACK_KINDS, CHARGE_KINDS, COMPANION_UNTAKEN, CONCENTRATION_KINDS, DICE_KINDS, ENCHANT_KINDS, EVENTS,
-  MODULE_ID, PREPARE_KINDS, PROTOCOL_VERSION, ROLL_KINDS, TURN_KINDS
+  MODULE_ID, PREPARE_KINDS, PROTOCOL_VERSION, ROLL_KINDS, SUMMON_KINDS, TURN_KINDS
 } from "./constants.mjs";
 import { canSend } from "./bridge-role.mjs";
 import { describeCampaign, getCampaigns, manualDiceOn, prompting } from "./campaigns.mjs";
@@ -17,6 +17,7 @@ import { effectReader, effectsOn, noteEffectReader, runEffectCommand } from "./c
 import { hitPointReader, hitPointsOn, noteHitPointReader, runHitPointsCommand } from "./command-hit-points.mjs";
 import { runPlainRollCommand } from "./command-plain.mjs";
 import { runWildShapeCommand } from "./command-wildshape.mjs";
+import { runSummonCreaturesCommand } from "./command-summon.mjs";
 import { runPrepareCommand } from "./command-prepare.mjs";
 import { runEndTurnCommand, runUndoTurnCommand } from "./command-turn.mjs";
 import {
@@ -252,7 +253,10 @@ const made = new Map();
  * that answers `summons` 1 or later, whose sheets carry them. And since 0.56.0, last,
  * `moreTargets`, wherever `"use"` is among the kinds: a use or an area attack is made at more
  * targets than its count, from an app that answers `moreTargets` 1 or later, but where Midi-QOL
- * would refuse them, and that app's sheets mark the uses Midi holds to their count.
+ * would refuse them, and that app's sheets mark the uses Midi holds to their count. And since 0.58.0,
+ * right after `"endEnchantment"` and wherever it is, `"summonCreatures"`: the creatures a summoning by
+ * Challenge Rating may summon listed, for an app that answers `summons` 2 or later, whose sheets mark
+ * such a summoning `choosable`.
  * @param {Campaign} campaign
  * @returns {{enabled: boolean, kinds: string[], reason: string|null, modifiers: boolean,
  *   areaAttacks: boolean, prompts: boolean, activityChecks: boolean, signedDice: boolean,
@@ -280,7 +284,7 @@ export function rollFeatures(campaign) {
       ...ROLL_KINDS.filter(kind => !HIT_DICE_KINDS.includes(kind) || diceStatus.hitDice),
       ...CONCENTRATION_KINDS,
       ...TURN_KINDS,
-      ...(attacks ? [...ATTACK_KINDS, ...ENCHANT_KINDS] : []),
+      ...(attacks ? [...ATTACK_KINDS, ...ENCHANT_KINDS, ...SUMMON_KINDS] : []),
       ...(campaign.attacks ? [...CHARGE_KINDS, ...PREPARE_KINDS] : []),
       ...texts,
       ...(alone ? ALONE_KINDS : []),
@@ -817,7 +821,8 @@ class Poller {
  * dice ask is made at once, as a Midi prompt's answer is: the roll it answers is waiting on it.
  * Since 0.49.0 coins added or taken away wait for their character's earlier commands, as a removal
  * does, and their next ones for them; and a character's coins handed out wait for every character
- * given them, and since 0.51.0 every party, as a distribution does, and theirs for it.
+ * given them, and since 0.51.0 every party, as a distribution does, and theirs for it. Since 0.58.0 a
+ * summoning's creatures listed, which writes nothing, on a queue of its own, as Beasts are.
  * @param {object} command
  * @param {Campaign} campaign
  * @returns {void}
@@ -853,6 +858,8 @@ function take(command, campaign) {
       ...(Array.isArray(command.transfer?.each) ? command.transfer.each.map(keyOf) : [])].filter(Boolean))];
   } else if ( (command.kind === "wildShape") && (command.wildShape?.op === "forms") ) {
     keys = [`forms:${command.actorId}`];
+  } else if ( command.kind === "summonCreatures" ) {
+    keys = [`summons:${command.actorId}`];
   }
   const made = Promise.all(keys.map(key => queues.get(key) ?? Promise.resolve()))
     .then(() => make(command, campaign))
@@ -1031,6 +1038,7 @@ function runCommand(command, campaign, signal) {
     case "dish": return runDishCommand(command, campaign);
     case "effect": return runEffectCommand(command, campaign);
     case "wildShape": return runWildShapeCommand(command, campaign);
+    case "summonCreatures": return runSummonCreaturesCommand(command, campaign);
     case "prepare": return runPrepareCommand(command, campaign);
     case "hitPoints": return runHitPointsCommand(command, campaign);
     case "coins": return runCoinsCommand(command, campaign);

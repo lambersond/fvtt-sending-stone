@@ -113,6 +113,8 @@ export const HIT_DICE_KINDS = Object.freeze(["hitDie", "hitDice"]);
  *                                      calls for against a DC, or a check a check activity calls for
  *                                      against its own: "success" or "failure", where its player may
  *                                      know.
+ * @property {{creatures: object[], more: boolean, cr: number}} [summonCreatures]   Since 0.58.0, for a
+ *                                      summoning's creatures listed: those it may summon.
  */
 
 /**
@@ -289,7 +291,8 @@ export function commandRefusal(command, campaign) {
  * points set, to what and from what; and a plain roll of the dice tray, its dice and what it adds,
  * which no other kind names. And since 0.49.0 coins added or taken away, which and how many.
  * And since 0.54.0 a use, the creature it summons, which no other kind names. And since 0.58.0
- * charges restored: which counter, how many and the count it was made from.
+ * charges restored: which counter, how many and the count it was made from; and a summoning's
+ * creatures listed, which summoning, profile and level, and nothing else.
  * @param {object} command
  * @returns {string|null}
  */
@@ -315,6 +318,7 @@ export function checkCommand(command) {
   if ( command.kind === "dish" ) return checkDishCommand(command);
   if ( command.kind === "effect" ) return checkEffectCommand(command);
   if ( command.kind === "wildShape" ) return checkWildShapeCommand(command);
+  if ( command.kind === "summonCreatures" ) return checkSummonCreaturesCommand(command);
   if ( command.kind === "prepare" ) return checkPrepareCommand(command);
   if ( command.kind === "hitPoints" ) return checkHitPointsCommand(command);
   if ( command.kind === "coins" ) return checkCoinsCommand(command);
@@ -837,12 +841,12 @@ function isMoved(value) {
 /**
  * What else a command may name, none of which coins added or taken away name: another kind's own
  * fields, as hit points' check has them (command-checks.mjs), and hit points themselves; and since
- * 0.58.0 the count charges restored were made from.
+ * 0.58.0 the count charges restored were made from, and a summoning's creatures listed.
  * @type {string[]}
  */
 const COIN_OTHERS = [
   "transfer", "remove", "typed", "rerolls", "favorite", "note", "dish", "effect", "wildShape", "spellSlot", "counter",
-  "count", "from", "inspiration", "concentration", "enchantment", "prepare", "turn", "undo", "hitPoints"
+  "count", "from", "inspiration", "concentration", "enchantment", "prepare", "turn", "undo", "hitPoints", "summonCreatures"
 ];
 
 /**
@@ -1072,17 +1076,48 @@ export function checkWildShapeCommand(command) {
 }
 
 /**
+ * The fields of other kinds a summoning's creatures listed never names, since 0.58.0, beside those a
+ * roll names: every other kind's own field.
+ * @type {string[]}
+ */
+const LISTING_OTHERS = [
+  "transfer", "remove", "typed", "rerolls", "favorite", "note", "dish", "effect", "wildShape", "spellSlot", "counter",
+  "count", "from", "inspiration", "concentration", "enchantment", "prepare", "turn", "undo", "coins", "hitPoints"
+];
+
+/**
+ * Why a fetched listing of a summoning's creatures isn't one to make, if it isn't, since 0.58.0: it
+ * names exactly `{ item, activity, profile, level }`, the first three by id, and `level` the level it
+ * would be cast at, a whole number from 0 to 9, or null for anything but a leveled spell; and nothing
+ * else, nothing a roll names nor any other kind's field, and throws no dice. Only its player lists
+ * them from the app, as only they choose the creature: the Gamemaster chooses in Foundry. A
+ * companion's is refused before, as one never takes it.
+ * @param {object} command
+ * @returns {string|null}
+ */
+export function checkSummonCreaturesCommand(command) {
+  if ( command.by === "gm" ) return "by";
+  const listing = command.summonCreatures;
+  if ( namesRollFields(command) || LISTING_OTHERS.some(key => given(command[key])) || !isObject(listing) ) return "summonCreatures";
+  if ( Object.keys(listing).sort().join() !== "activity,item,level,profile" ) return "summonCreatures";
+  if ( ![listing.item, listing.activity, listing.profile].every(isId) ) return "summonCreatures";
+  const level = listing.level;
+  if ( (level !== null) && !(Number.isInteger(level) && (level >= 0) && (level <= 9)) ) return "summonCreatures";
+  return throwsNoDice(command) ? null : "dice";
+}
+
+/**
  * The fields of other kinds a spell prepared or unprepared never names, beside those a roll names:
  * a move, a removal, anything typed in, a favorite, a note, a dish, an effect, Wild Shape, a spell
  * slot, charges, Heroic Inspiration, a concentration, a turn and the End Turn a turn taken back names,
  * and since 0.49.0 coins added or taken away; and since 0.53.0 a typed roll's rerolls, an enchantment
  * ended and hit points set, which it let by before; and since 0.58.0 the count charges restored were
- * made from.
+ * made from, and a summoning's creatures listed.
  * @type {string[]}
  */
 const OTHERS = [
   "transfer", "remove", "typed", "rerolls", "favorite", "note", "dish", "effect", "wildShape", "spellSlot", "counter",
-  "count", "from", "inspiration", "concentration", "enchantment", "turn", "undo", "coins", "hitPoints"
+  "count", "from", "inspiration", "concentration", "enchantment", "turn", "undo", "coins", "hitPoints", "summonCreatures"
 ];
 
 /**

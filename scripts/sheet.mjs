@@ -47,12 +47,14 @@ import { combinedMode, finite, localize, rollMode } from "./sheet-values.mjs";
  * @param {boolean} [options.ops]           Does each effect say what its player may do to it?
  * @param {boolean} [options.aloneChoices]  Does each row's `tableDamage` carry `choices` and `spends`?
  * @param {boolean} [options.anyAbility]    Are its check activities' checks on any ability?
- * @param {boolean} [options.summons]       Does it carry the summon activities it may cast?
+ * @param {number} [options.summons]        The format of the summon activities it may cast it carries:
+ *                                          0 for none; since 0.58.0, 2 or more marks those whose
+ *                                          creature its player chooses.
  * @param {boolean} [options.capped]        Does each use the game holds to its count say so?
  * @param {boolean} [options.inFoundry]     Since 0.58.0, are the uses the app may use as they are marked?
  * @returns {object|null}
  */
-export function characterSheet(actor, texts=new SheetTexts(), { secrets=true, ops=true, aloneChoices=false, anyAbility=false, summons=false, capped=false, inFoundry=false }={}) {
+export function characterSheet(actor, texts=new SheetTexts(), { secrets=true, ops=true, aloneChoices=false, anyAbility=false, summons=0, capped=false, inFoundry=false }={}) {
   return enchantingSheet(() => tablingSheet(() => sheetOf(actor, texts, { secrets, ops }), { choices: aloneChoices, anyAbility, summons, capped, inFoundry }));
 }
 
