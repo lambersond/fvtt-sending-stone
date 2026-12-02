@@ -21,7 +21,8 @@
 // the dnd5e dice classes, then call installTransformCore() before the module's scripts start.
 import { actors } from './stub.mjs'
 import { Character } from './dnd5e-cards.mjs'
-import { Activity, Collection, Item5e, activityTypes, itemPreparers } from './activity5e.mjs'
+import { Activity, Collection, Item5e, SummonActivity, activityTypes, itemPreparers } from './activity5e.mjs'
+import { MidiActivity } from './midi-fake.mjs'
 import { PlainEffect, fromUuidSync as worldUuidSync, installEffectsCore } from './effects-core.mjs'
 import { installDishCore, setWorldTime } from './dish-core.mjs'
 import { faults as tokenFaults, scenes } from './token-core.mjs'
@@ -56,7 +57,7 @@ const sixth = () => String(game.system?.version ?? '').startsWith('6')
  * sent first is made first [core, unverified: what each waits on before its request goes].
  */
 export const port = {
-  transforms: [], reverts: [], settings: [], fromUuid: [], indexes: [], tokenWrites: [], created: [], deleted: [], effectWrites: [],
+  transforms: [], reverts: [], settings: [], fromUuid: [], indexes: [], tokenWrites: [], created: [], deleted: [], effectWrites: [], browsers: [],
   faults: {
     throwOnTransform: false, throwOnTokens: false, refuseRevert: false, throwOnRevert: false, moonSpellList: true, storedActorId: false,
     cascadeEffects: false, refuseEffect: null, resetEffectStart: false, slowEffects: 0, noCanvas: false,
@@ -282,7 +283,7 @@ export function installTransformCore() {
     if (found !== undefined) return found
     return beforeAsync ? beforeAsync(uuid, options) : globalThis.fromUuidSync(uuid, options)
   }
-  activityTypes.transform = TransformActivity
+  installTransformActivity()
   if (!itemPreparers.includes(prepareItem)) itemPreparers.push(prepareItem)
 }
 
@@ -298,7 +299,24 @@ function viewedScene() {
 
 /**
  * The Transform activity, as transform-data.mjs keeps it: its profiles (movement, sizes and types as
- * Sets), its mode, "cr" by default, and preset, and the settings prepareFinalData makes of the preset.
+ * Sets, each profile's levels `{min, max}`, null where it has none), its mode, "cr" by default, and
+ * preset, and the settings prepareFinalData makes of the preset; the class whose levels decide what a
+ * feature offers, `visibility.identifier`, where 5.3.3's migrateData (transform-data.mjs:71-78) moves
+ * an old `transform.identifier` to. Since module 0.58.0 its use, ported from 5.3.3's transform.mjs
+ * where the module meets it, with 6.0.5's differences under `DND5E6=1`: `availableProfiles`
+ * (transform-data.mjs:61-64 [6.0.5 55-59, the effects of mode "form"]) by `relevantLevel`
+ * (base-activity.mjs:209-213), and 6.0.5's `currentProfile` (63-72); `canTransform` (50-52 [51-54]);
+ * `_prepareUsageConfig` (59-64 [61-66, the current profile first]); `_requiresConfigurationDialog`
+ * (69-71 [71-75]), a choice of profiles, over mixin.mjs's own, which isn't ported;
+ * `_finalizeMessageConfig` (76-81 [80-85]), the profile flagged; `_usageChatButtons` (86-95 [90-100]),
+ * its Transform button in each release's shape; `shouldHideChatButton` (100-103 [105-108]); and
+ * `_finalizeUsage` (108-118 [113-125]), the creature's uuid flagged on the card: for mode "" the
+ * profile's own, by Challenge Rating the compendium browser's choice, which `queryActor` (127-140)
+ * notes in `port.browsers` and answers with none, as a browser closed. 6.0.5's mode "form", which
+ * transforms the actor itself in `_triggerSubsequentActions` (152-163), is the base class's no-op, as
+ * the module turns subsequent actions off. The card's Transform button's own action, and Midi-QOL's
+ * transformation as it's used (TransformActivity.ts:42-56), aren't ported: the module presses the one
+ * and never makes the other.
  */
 export class TransformActivity extends Activity {
   static type = 'transform'
@@ -308,11 +326,123 @@ export class TransformActivity extends Activity {
     super(item, data)
     this.profiles = (data.profiles ?? []).map(profile => ({
       ...deepClone(profile), movement: new Set(profile.movement ?? []), sizes: new Set(profile.sizes ?? []), types: new Set(profile.types ?? []),
+      cr: profile.cr ?? '', level: { min: profile.level?.min ?? null, max: profile.level?.max ?? null },
     }))
     this.transform = { customize: false, mode: 'cr', preset: '', ...deepClone(data.transform ?? {}) }
+    this.visibility = { identifier: data.visibility?.identifier ?? data.transform?.identifier ?? '' }
     this.settings = new TransformationSetting({ ...(TRANSFORMATION.presets[this.transform.preset]?.settings ?? {}), preset: this.transform.preset })
     port.settings.pop()
   }
+
+  /** base-activity.mjs:209-213: a leveled spell's level as cast, else its class's or character's. */
+  get relevantLevel() {
+    const keyPath = ((this.item.type === 'spell') && (this.item.system.level > 0)) ? 'item.level'
+      : this.visibility.identifier ? `classes.${this.visibility.identifier}.levels` : 'details.level'
+    return getProperty(this.getRollData(), keyPath) ?? 0
+  }
+
+  /** transform-data.mjs:61-64 [6.0.5 55-59: mode "form" offers its effects] */
+  get availableProfiles() {
+    if (sixth() && (this.transform.mode === 'form')) return this.applicableEffects
+    const level = this.relevantLevel
+    return this.profiles.filter(e => ((e.level.min ?? -Infinity) <= level) && (level <= (e.level.max ?? Infinity)))
+  }
+
+  /** 6.0.5 transform-data.mjs:63-72: mode "form"'s form now; null for any other, and under 5.3.3. */
+  get currentProfile() {
+    if (!sixth() || (this.transform.mode !== 'form')) return null
+    const active = this.actor?.effects?.find?.(e => e.system?.origin?.activity === this.relativeUUID)?.system.origin.profile
+    return active ?? (this.transform.formless ? '' : null)
+  }
+
+  /** transform.mjs:50-52 [6.0.5 51-54] */
+  get canTransform() {
+    if (sixth() && (this.transform.mode === 'form')) return this.actor?.isOwner === true
+    return (game.user?.can?.('ACTOR_CREATE') === true) && (game.user.isGM || (game.settings.get('dnd5e', 'allowPolymorphing') === true))
+  }
+
+  /** transform.mjs:59-64 [6.0.5 61-66] */
+  _prepareUsageConfig(config) {
+    config = super._prepareUsageConfig(config)
+    config.transform ??= {}
+    config.transform.profile ??= this.currentProfile ?? this.availableProfiles[0]?._id ?? null
+    return config
+  }
+
+  /** transform.mjs:69-71 [6.0.5 71-75]: mixin.mjs's own reasons aren't ported, only a choice of profiles. */
+  _requiresConfigurationDialog(config) {
+    const formless = sixth() && (this.transform.mode === 'form') && this.transform.formless
+    return (this.availableProfiles.length + (formless ? 1 : 0)) > 1
+  }
+
+  /** transform.mjs:76-81 [6.0.5 80-85] */
+  _finalizeMessageConfig(usageConfig, messageConfig, results) {
+    super._finalizeMessageConfig(usageConfig, messageConfig, results)
+    if (usageConfig.transform?.profile) setProperty(messageConfig.data, 'flags.dnd5e.transform.profile', usageConfig.transform.profile)
+  }
+
+  /** transform.mjs:86-95 [6.0.5 90-100, mode "form"'s form named not ported] */
+  _usageChatButtons(message) {
+    if (!this.availableProfiles.length) return super._usageChatButtons(message)
+    const button = sixth()
+      ? { action: 'transformActor', icon: 'fa-solid fa-frog', label: { value: 'DND5E.TRANSFORM.Action.Transform' } }
+      : { label: game.i18n.localize('DND5E.TRANSFORM.Action.Transform'), icon: '<i class="fa-solid fa-frog" inert></i>', dataset: { action: 'transformActor' } }
+    return [button].concat(super._usageChatButtons(message))
+  }
+
+  /** transform.mjs:100-103 [6.0.5 105-108] */
+  shouldHideChatButton(button) {
+    return ((button.action ?? button.dataset?.action) === 'transformActor') ? !this.canTransform : false
+  }
+
+  /** The card as the summon activity's port draws it, in each release's shape, every button drawn. */
+  _usageCardContent(buttons) {
+    return SummonActivity.prototype._usageCardContent.call(this, buttons)
+  }
+
+  /** transform.mjs:108-118 [6.0.5 113-125: none for mode "form"] */
+  async _finalizeUsage(config, results) {
+    if (!(sixth() && (this.transform.mode === 'form'))) {
+      const profile = this.profiles.find(p => p._id === config.transform?.profile)
+      if (profile) {
+        const uuid = !this.transform.mode ? profile.uuid : await this.queryActor(profile)
+        if (uuid) {
+          if (typeof results.message?.setFlag === 'function') await results.message.setFlag('dnd5e', 'transform.uuid', uuid)
+          else if (results.message) setProperty(results.message, 'flags.dnd5e.transform.uuid', uuid)
+        }
+      }
+    }
+    await super._finalizeUsage(config, results)
+  }
+
+  /**
+   * transform.mjs:127-140: dnd5e's compendium browser, opened on the client that uses it, to pick a
+   * creature by Challenge Rating; noted, with the profile it was asked for, and closed with none.
+   * @param {object} profile
+   * @returns {Promise<string|null>}
+   */
+  async queryActor(profile) {
+    port.browsers.push({ activity: this.id, profile: profile._id, user: userId() })
+    return null
+  }
+}
+
+/**
+ * Since module 0.58.0, Midi-QOL's Transform activity (TransformActivity.ts:10-20, 27-56), which takes
+ * the place of dnd5e's as Midi's activities take each kind's: midi-fake.mjs's mixin over this port,
+ * with Midi's mark (`setupTargets`) and titles. Midi transforms the targets it's used at as it's used
+ * (42-56), which isn't ported: the module never uses one from the app.
+ */
+export class MidiTransformActivity extends MidiActivity(TransformActivity) {}
+
+/**
+ * Since module 0.58.0, the Transform activity registered as dnd5e registers its kinds: Midi-QOL's
+ * where midi-fake.mjs is installed (`midi-qol` active), as Midi puts its own in dnd5e's place, else
+ * dnd5e's. installTransformCore calls it; a world with none of the rest of this stand-in, as the
+ * app's uses e2e, may call it alone, after Midi is installed where it is.
+ */
+export function installTransformActivity() {
+  activityTypes.transform = game.modules?.get?.('midi-qol')?.active ? MidiTransformActivity : TransformActivity
 }
 
 /**
@@ -1419,6 +1549,47 @@ export function wildShapeItem({ spent = 0, legacy = false } = {}) {
       },
     },
   }
+}
+
+/**
+ * Since module 0.58.0, a feature that transforms its user's targets into one set creature, as a
+ * Gamemaster's own item names one: a Transform activity of mode "" (a creature named, not by
+ * Challenge Rating) and no preset, its one profile dnd5e 5.3.3's 2024 Wolf (P/actors24/beast/wolf.yml,
+ * as BEASTS has it); with `forms: 2` the Wolf or the Riding Horse, which dnd5e asks of in its
+ * window. Its own uses, `max` of `max`, which its activity spends, an Action.
+ * @param {object} [options]
+ * @param {string} [options.id]        Its item's id.
+ * @param {number} [options.forms]     1 or 2 profiles.
+ * @param {number} [options.max]       Its uses.
+ * @returns {object}
+ */
+export function oneFormItem({ id = 'shapeOfTheWolf0', forms = 1, max = 1 } = {}) {
+  const profile = (_id, beastId, name) => ({ _id, name, uuid: `Compendium.dnd5e.actors24.Actor.${beastId}`, cr: '', sizes: [], types: [], movement: [], level: { min: null, max: null } })
+  const profiles = [profile('wolfProfile00000', 'mmWolf0000000000', 'Wolf')]
+  if (forms > 1) profiles.push(profile('horseProfile0000', 'mmRidingHorse000', 'Riding Horse'))
+  return {
+    _id: id, name: (forms > 1) ? 'Beast Shapes' : 'Shape of the Wolf', type: 'feat', sort: 340000,
+    system: {
+      identifier: (forms > 1) ? 'beast-shapes' : 'shape-of-the-wolf', type: { value: '' },
+      uses: { max: String(max), spent: 0, recovery: [{ period: 'lr', type: 'recoverAll' }] },
+      activities: {
+        [`${id.slice(0, 12)}Form`]: {
+          _id: `${id.slice(0, 12)}Form`, type: 'transform', activation: { type: 'action', value: 1 },
+          consumption: [{ type: 'itemUses', value: '1', target: '' }], uses: { spent: 0, max: '' },
+          affects: 'creature', count: 1, profiles, transform: { customize: false, mode: '', preset: '' },
+        },
+      },
+    },
+  }
+}
+
+/**
+ * Since module 0.58.0, the two-profile one: `oneFormItem({ forms: 2 })`.
+ * @param {object} [options]
+ * @returns {object}
+ */
+export function twoFormsItem(options = {}) {
+  return oneFormItem({ id: 'beastShapes00000', ...options, forms: 2 })
 }
 
 /** An actor's ownership: Owner for each user given. */
