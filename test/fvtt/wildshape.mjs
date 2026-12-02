@@ -810,6 +810,45 @@ async function effectsCarriedBack(formId) {
       }
     }
 
+    // 5b, every status the owner named (Q1 B), each by its status's static id as dnd5e gives it: the
+    // eight but Sleeping, which ends the form as it is put on (above), put on the Wolf come back on
+    // her, and hers taken off the Wolf are taken off her; Burrowing, Flying and Hovering put on the
+    // Wolf stay the beast's, and hers taken off the Wolf stay hers.
+    const KEPT_BY_Q1 = ['coverHalf', 'coverThreeQuarters', 'coverTotal', 'dodging', 'ethereal', 'hiding', 'marked', 'stable']
+    const THE_BEASTS = ['burrowing', 'flying', 'hovering']
+    const listedNow = () => (statusList ? CONFIG.statusEffects : Object.values(CONFIG.statusEffects))
+    const addedStatuses = [...KEPT_BY_Q1, ...THE_BEASTS].filter(id => !listedNow().some(status => status.id === id))
+      .map(id => ({ id, _id: staticID(id), name: id.charAt(0).toUpperCase() + id.slice(1) }))
+    for (const status of addedStatuses) {
+      if (statusList) CONFIG.statusEffects.push(status)
+      else CONFIG.statusEffects[status.id] = status
+    }
+    try {
+      const all = [...KEPT_BY_Q1, ...THE_BEASTS]
+      const onHer = () => all.map(id => [id, count(staticID(id)), Boolean(hers(staticID(id))?.statuses.has(id))])
+      wolf = await shapeAs()
+      for (const id of all) await wolf.toggleStatusEffect(id, { active: true })
+      errors.length = 0
+      await back()
+      assert.deepEqual([onHer(), errors], [[...KEPT_BY_Q1.map(id => [id, 1, true]), ...THE_BEASTS.map(id => [id, 0, false])], []],
+        'put on the Wolf: each the owner named on her, by its status; Burrowing, Flying and Hovering not; nothing logged')
+      for (const id of KEPT_BY_Q1) await elowen.toggleStatusEffect(id, { active: false })
+      for (const id of all) await elowen.toggleStatusEffect(id, { active: true })
+      wolf = await shapeAs()
+      assert.deepEqual(all.filter(id => !(wolf.effects.get(staticID(id)) && recordOf(wolf).baseline.effects.includes(staticID(id)))), [], 'each of hers on the Wolf, hers going in')
+      for (const id of all) await wolf.toggleStatusEffect(id, { active: false })
+      await back()
+      assert.deepEqual([onHer(), errors], [[...KEPT_BY_Q1.map(id => [id, 0, false]), ...THE_BEASTS.map(id => [id, 1, true])], []],
+        'hers taken off the Wolf: each the owner named taken off her; Burrowing, Flying and Hovering still hers; nothing logged')
+      for (const id of THE_BEASTS) await elowen.toggleStatusEffect(id, { active: false })
+    } finally {
+      for (const status of addedStatuses) {
+        if (statusList) CONFIG.statusEffects.splice(CONFIG.statusEffects.indexOf(status), 1)
+        else delete CONFIG.statusEffects[status.id]
+      }
+    }
+    ok("0.58.0, item 78, the owner's Q1 B whole: Dodging, Ethereal, Hiding, Marked, Stable and the three covers put on the Wolf come back on her, each by its status, and hers taken off the Wolf are taken off her (Sleeping, which ends the form, above); Burrowing, Flying and Hovering put on the Wolf stay the beast's, and hers taken off the Wolf stay hers; nothing logged")
+
     // 5c. Beside it, dnd5e's 2024 Sleep spell: its effect, of its own id, Incapacitated and tied to its
     // caster's concentration, put on the form ends Wild Shape too, and comes back on her, as it has since
     // module 0.49.0.
