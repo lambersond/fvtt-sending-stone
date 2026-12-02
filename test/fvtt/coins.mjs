@@ -853,6 +853,8 @@ const ROLLS_OWN = ['item', 'activity', 'target', 'targets', 'self', 'slot', 'enc
 const OTHER_KINDS = [
   'transfer', 'remove', 'typed', 'rerolls', 'favorite', 'note', 'dish', 'effect', 'wildShape', 'spellSlot', 'counter',
   'count', 'inspiration', 'concentration', 'enchantment', 'prepare', 'turn', 'undo', 'hitPoints',
+  // Module 0.58.0: the count charges restored were made from.
+  'from',
 ]
 const beside = await fetched(...[...ROLLS_OWN, ...OTHER_KINDS].map(key => change('thorin', 'add', { gp: 5 }, { [key]: 1 })))
 assert.deepEqual(beside.map(made => [Object.keys(made.command).find(key => made.command[key] === 1), ...refusal(made)]),

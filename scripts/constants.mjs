@@ -292,12 +292,13 @@ export const CONCENTRATION_KINDS = Object.freeze(["endConcentration"]);
  * What a player, or their Gamemaster as them, can have done here from the app to what their
  * character spends: spend charges of a feature, an item, an activity or a resource directly, as
  * they would on dnd5e's sheet, such as two Sorcery Points; and use or gain Heroic Inspiration;
- * and since 0.42.1 spend or restore one of their spell slots. Each posts a line in chat saying so.
+ * and since 0.42.1 spend or restore one of their spell slots; and since 0.58.0 restore so many of a
+ * counter's uses spent. Each posts a line in chat saying so.
  * Offered wherever the Gamemaster lets the campaign's players attack and cast from the app, whether
  * or not those can be made here now: none throws dice or goes through Midi-QOL.
  * @type {readonly string[]}
  */
-export const CHARGE_KINDS = Object.freeze(["spend", "inspiration", "spellSlot"]);
+export const CHARGE_KINDS = Object.freeze(["spend", "inspiration", "spellSlot", "restore"]);
 
 /**
  * What a player, or their Gamemaster, can have done here from the app with what their character
@@ -513,12 +514,13 @@ export const MOST_COMPANIONS_EACH = 20;
  * prepared, which an NPC's sheet has prepared already, and what's its character's to do, as ending a
  * turn or taking one back, which the character's command does for the companion's turn too (round
  * 0.36.0 §2.8), or since 0.44.0 a plain roll of the dice tray, which is the character's player's and
- * names no one's sheet, or since 0.49.0 coins added or taken away, which are a character's own. But
- * not hit points, which since 0.44.0 a player sets for their companion as they could on its sheet.
+ * names no one's sheet, or since 0.49.0 coins added or taken away, which are a character's own, or
+ * since 0.58.0 charges restored, as charges spent are. But not hit points, which since 0.44.0 a
+ * player sets for their companion as they could on its sheet.
  */
 export const COMPANION_UNTAKEN = Object.freeze([
-  "inspiration", "hitDie", "hitDice", "spend", "spellSlot", "transfer", "remove", "favorite", "dish", "effect",
-  "wildShape", "prepare", "note", "endTurn", "undoEndTurn", "plainRoll", "coins"
+  "inspiration", "hitDie", "hitDice", "spend", "restore", "spellSlot", "transfer", "remove", "favorite", "dish",
+  "effect", "wildShape", "prepare", "note", "endTurn", "undoEndTurn", "plainRoll", "coins"
 ]);
 
 /**

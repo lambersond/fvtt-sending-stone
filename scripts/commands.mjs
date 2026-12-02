@@ -9,7 +9,7 @@ import { noteFetched, noteFetchFailed, noteQuietEnded } from "./delivery-status.
 import { runItemDamageCommand, runRechargeCommand } from "./command-alone.mjs";
 import { runEndEnchantmentCommand } from "./command-enchant.mjs";
 import { runEndConcentrationCommand } from "./command-concentration.mjs";
-import { runInspirationCommand, runSpellSlotCommand, runSpendCommand } from "./command-charges.mjs";
+import { runInspirationCommand, runRestoreCommand, runSpellSlotCommand, runSpendCommand } from "./command-charges.mjs";
 import { coinReader, coinsOn, noteCoinReader, runCoinsCommand } from "./command-coins.mjs";
 import { favoriteReader, favoritesOn, noteFavoriteReader, runFavoriteCommand } from "./command-favorites.mjs";
 import { dishesOn, dishInFlight, runDishCommand } from "./command-dishes.mjs";
@@ -1016,6 +1016,7 @@ function runCommand(command, campaign, signal) {
     case "spend": return runSpendCommand(command, campaign);
     case "inspiration": return runInspirationCommand(command, campaign);
     case "spellSlot": return runSpellSlotCommand(command, campaign);
+    case "restore": return runRestoreCommand(command, campaign);
     case "ask": return runAskCommand(command, campaign);
     case "textDamage": return runTextDamageCommand(command, campaign);
     case "textRoll": return runTextRollCommand(command, campaign);

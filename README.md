@@ -507,7 +507,8 @@ an attack hit only where the game shows players.
   Points, a Luck point or a staff's charge, as they would on dnd5e's sheet, whether or not their
   attacks can be made now. Never a spell's own uses, which casting it spends, an item not identified
   yet, or a potion's, scroll's or other item's that's used up as it runs out, which only using it
-  should spend. Nothing is given back from the app: a mis-tap is yours to put right on the sheet.
+  should spend. Since 0.58.0 a use spent can be restored from the app, from the count the player
+  saw, with a line in chat; nothing else is given back.
 - **Recharges.** A spent Recharge 5–6 can be rolled from the app.
 - **Heroic Inspiration.** With the same switch, a player can use or gain Heroic Inspiration, as
   dnd5e's sheet header toggles it.

@@ -45,6 +45,8 @@ run quiet X=1
 # (module 0.29.0), and since 0.42.1 spell slots spent and restored: dnd5e's alone, and with Midi-QOL's
 # stand-ins.
 for v in X=1 MIDI=1; do run concentration $v SLIM_CHECK=1; run charges $v SLIM_CHECK=1; run outcomes $v; done
+# Module 0.58.0: charges restored from the app, under dnd5e 6 too, which keeps activities' uses as its own.
+run charges X=1 DND5E6=1 SLIM_CHECK=1
 # Module 0.30.0: party sheets (dnd5e 5.3.3 and 6.0.5 stand-ins), the Foundry settings field and its
 # verdict against every gate, and chat results matching what Foundry shows players.
 for v in X=1 "X=1 DND5E6=1"; do run groups $v SLIM_CHECK=1; done

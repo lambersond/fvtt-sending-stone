@@ -78,12 +78,13 @@ const FIELDS = { value: "system.attributes.hp.value", temp: "system.attributes.h
 export { FIELDS as HIT_POINT_FIELDS };
 
 /**
- * What else a command may name, none of which setting hit points names: another kind's own fields.
+ * What else a command may name, none of which setting hit points names: another kind's own fields,
+ * since 0.58.0 the count charges restored were made from among them.
  * @type {string[]}
  */
 const OTHERS = [
   "transfer", "remove", "typed", "rerolls", "favorite", "note", "dish", "effect", "wildShape", "spellSlot", "counter",
-  "count", "inspiration", "concentration", "enchantment", "prepare", "turn", "undo", "coins"
+  "count", "from", "inspiration", "concentration", "enchantment", "prepare", "turn", "undo", "coins"
 ];
 
 /**

@@ -409,6 +409,7 @@
     },
     "Chat": {
       "Spends": "Spends {count} · {name}",
+      "Regains": "Regains {count} · {name}",
       "InspirationUsed": "Uses Heroic Inspiration",
       "InspirationGained": "Gains Heroic Inspiration",
       "SpendsSlot": "Spends a spell slot · {name}",

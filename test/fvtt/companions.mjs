@@ -403,7 +403,8 @@ ok("Vex's list is none: Bob owns none of them")
 // every scene, each saying whether it's away, to an app that answers 3.
 // Changed on purpose (module 0.54.0, item 98): and `constant`, that the Gamemaster's constant
 // companions are listed to an app that answers 4.
-const UNTAKEN = ['inspiration', 'hitDie', 'hitDice', 'spend', 'spellSlot', 'prepare', 'transfer', 'remove', 'note', 'endTurn', 'undoEndTurn', 'plainRoll']
+// Module 0.58.0: and charges restored.
+const UNTAKEN = ['inspiration', 'hitDie', 'hitDice', 'spend', 'restore', 'spellSlot', 'prepare', 'transfer', 'remove', 'note', 'endTurn', 'undoEndTurn', 'plainRoll']
 assert.deepEqual(hello.data.features.companions, { kinds: hello.data.features.rolls.kinds.filter(kind => !UNTAKEN.includes(kind)), initiative: 'own', away: true, constant: true })
 assert.ok(hello.data.features.companions.kinds.includes('itemDamage') && hello.data.features.companions.kinds.includes('recharge'))
 assert.ok(!hello.data.features.companions.kinds.some(kind => UNTAKEN.includes(kind)))

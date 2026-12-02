@@ -2274,6 +2274,27 @@ assert.equal((await made(revert({ actorId: 'rowan' }))).result.status, 'done')
 ok('the Moon: Rowan into the Black Bear (AC 11) with minimumAC "16": AC 16, flooredAc true, 18 temporary, the Moon\'s spells kept; into the Brown Bear, CR 1 within his 2, allowed')
 
 /* -------------------------------------------- */
+/*  11r. Wild Shape restored in form (0.58.0)    */
+/* -------------------------------------------- */
+
+// Since module 0.58.0 a use restored from the app while shaped is restored on the form's copy, as a
+// spend is spent there, and carried back to her on her return.
+await reset()
+await campaignAs({ rolls: true, attacks: true })
+it = await made(transform(wolfId))
+const restoredIn = formOf()
+assert.deepEqual([shapeItem().system.uses.spent, restoredIn.items.get(WILD_SHAPE).system.uses.spent], [1, 1], "one spent, on hers and on the form's copy")
+it = await made({ id: `restore-${++ids}`, actorId: 'elowen', kind: 'restore', counter: { item: WILD_SHAPE }, count: 1, from: 1, mode: 0, explicit: false, extras: [], dice: [] })
+assert.deepEqual([it.result.status, it.result.reason, restoredIn.items.get(WILD_SHAPE).system.uses.spent, shapeItem().system.uses.spent], ['done', null, 0, 1],
+  "restored on the form's copy, hers as it was until her return")
+assert.equal(messages.get(it.result.messageId)?.content, '<p>Regains 1 · Wild Shape</p>')
+assert.equal((await made(revert())).result.status, 'done')
+await settle(40)
+assert.equal(shapeItem().system.uses.spent, 0, 'carried back on her return: 2 of 2 left')
+await campaignAs({ rolls: true })
+ok('0.58.0: Wild Shape restored from the app while shaped: on the form\'s copy, "Regains 1 · Wild Shape", and hers on her return')
+
+/* -------------------------------------------- */
 /*  11b. A party's Long Rest while shaped        */
 /* -------------------------------------------- */
 

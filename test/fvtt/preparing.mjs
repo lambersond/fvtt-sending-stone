@@ -636,7 +636,9 @@ const shaped = field => ({ ...prepare('witch'), prepare: field })
 // Module 0.49.0: and `coins`, added or taken away.
 // Module 0.53.0: and `rerolls`, `enchantment` and `hitPoints`, let by before.
 const OTHER_FIELDS = ['transfer', 'remove', 'typed', 'favorite', 'note', 'dish', 'effect', 'wildShape', 'spellSlot', 'counter', 'count',
-  'inspiration', 'concentration', 'turn', 'undo', 'coins', 'rerolls', 'enchantment', 'hitPoints']
+  'inspiration', 'concentration', 'turn', 'undo', 'coins', 'rerolls', 'enchantment', 'hitPoints',
+  // Module 0.58.0: the count charges restored were made from.
+  'from']
 for (const [command, error, why] of [
   [{ ...prepare('witch'), prepare: undefined }, 'prepare', 'no prepare'],
   [shaped(null), 'prepare', 'prepare null'],
