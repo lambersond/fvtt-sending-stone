@@ -1686,7 +1686,36 @@ async function effectsCarriedBack(formId) {
         await b.gone()
       }
 
-      ok("0.58.0, item 76: her copy that can't be made on her player's own return is logged once by its name, the bridge ending the Wolf's copy before it deletes the leftover, the Glow with it, nothing left tied to it; two updates of the leftover heard one after the other make one request to delete it and end the Wolf's copy once; a Glow tied since to Rowan's own concentration, though still listed under the Wolf's copy, is neither tied to her copy nor written, and ends with Rowan's")
+      // Row 6c: on her player's own return, the bridge's reading of the leftover throws as it sees to
+      // what began in it: logged once, and the leftover deleted all the same, as before 0.58.0.
+      {
+        const wolf = await shapeAs()
+        const b = await begunOn(wolf, `o${++tag11f}`)
+        as('alice')
+        try {
+          await wolf.revertOriginalForm()
+          await settle(40)
+        } finally {
+          as('gm')
+        }
+        errors.length = 0
+        const itemsWere = Object.getOwnPropertyDescriptor(wolf, 'items')
+        Object.defineProperty(wolf, 'items', { configurable: true, get() { throw new Error('This leftover cannot be read') } })
+        try {
+          leftover(wolf)
+        } finally {
+          Object.defineProperty(wolf, 'items', itemsWere)
+        }
+        await until(() => !game.actors.get(wolf.id), 'the leftover deleted all the same')
+        await settle(160)
+        await hello()
+        assert.deepEqual(errors.map(args => [String(args[0]), String(args[1]?.message)]), [[`sending-stone | Could not keep what Elowen began as ${wolf.name}`, 'This leftover cannot be read']],
+          'the throw logged once, by her name and the form\'s')
+        assert.deepEqual([count(b.concId), b.glow()?.flags.dnd5e.dependentOn], [1, b.concUuid], 'her copy, made by her player\'s client, on her; the Glow left as it was')
+        errors.length = 0
+        await b.gone()
+      }
+      ok("0.58.0, item 76: her copy that can't be made on her player's own return is logged once by its name, the bridge ending the Wolf's copy before it deletes the leftover, the Glow with it, nothing left tied to it; two updates of the leftover heard one after the other make one request to delete it and end the Wolf's copy once; a Glow tied since to Rowan's own concentration, though still listed under the Wolf's copy, is neither tied to her copy nor written, and ends with Rowan's; where the bridge's reading of a leftover throws as it sees to what began in it, that is logged once and the leftover deleted all the same")
 
       // Row 12, item 77: one of her own effects the Wolf carried, changed on the Wolf, comes back as
       // the Wolf left it; one changed on her own actor meanwhile is left as it is.

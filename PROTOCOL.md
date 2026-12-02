@@ -5950,7 +5950,8 @@ where they name the form's, pointed at the character's, sent with the character'
 dnd5e deletes the form; dnd5e's registry of dependents is told it no longer depends on the form's
 copy. Where the return throws or is refused they are pointed back before the character's copy is
 taken off; where the character's copy can't be made, what it kept up is deleted, as its end would. A
-player's own return leaves that to the bridge, before it deletes the form.
+player's own return leaves that to the bridge, before it deletes the form, which it deletes all the
+same where that can't be done.
 
 Since module 0.58.0 too, each of the character's own effects the form carried whose fields the
 record's `changed` names, still on the form and not run out on it, comes back with those fields as

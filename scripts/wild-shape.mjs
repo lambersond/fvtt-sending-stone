@@ -1822,7 +1822,7 @@ function copiesSlots(form) {
  * deletes it, its id first among those being returned. Only one dnd5e made of her (`madeForm`): a
  * player may write the same flags on an actor of their own. Since module 0.58.0 what a concentration
  * begun in it keeps up is seen to first (`keepBegun`), and a second update of it before it is gone
- * deletes nothing more.
+ * deletes nothing more; where seeing to that throws, it is logged and the form deleted all the same.
  * @param {Actor} actor
  * @returns {void}
  */
@@ -1833,8 +1833,12 @@ export function leftover(actor) {
   const original = game.actors.get(originalId);
   if ( !madeForm(actor, original) || returning.has(actor.id) ) return;
   returning.add(actor.id);
-  // One deleted meanwhile, as by its owner, is gone all the same.
-  void keepBegun(actor, original).then(() => actor.delete()).catch(() => returning.delete(actor.id));
+  // Deleted whatever seeing to what began in it does, as before 0.58.0; one deleted meanwhile, as by
+  // its owner, is gone all the same.
+  void keepBegun(actor, original)
+    .catch(err => console.error(`${MODULE_ID} | Could not keep what ${original.name} began as ${actor.name}`, err))
+    .then(() => actor.delete())
+    .catch(() => returning.delete(actor.id));
 }
 
 /**
