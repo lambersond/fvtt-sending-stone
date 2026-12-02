@@ -402,7 +402,8 @@
       "BadgeTyped": "Entered by hand on Sending Stone",
       "GM": "GM",
       "Plain": "Dice roll",
-      "SummonChoice": "Chosen on Sending Stone: {choice}"
+      "SummonChoice": "Chosen on Sending Stone: {choice}",
+      "SummonCreatureChoice": "Chosen on Sending Stone: {creature} for {choice}"
     },
     "DiceAsk": {
       "Title": "Waiting for a player's dice",

@@ -14,7 +14,8 @@
 // a character's own summoning by Challenge Rating marked choosable, never a companion's or a Cast
 // row's; the hello's summonCreatures; the creatures such a summoning may summon at a level listed from
 // the campaign's Summoned creatures come from (transform5e.mjs's Actor compendium stand-in), and every
-// listing refused; on a queue of its own.
+// listing refused; on a queue of its own; a use naming its creature, checked again as it's cast, its
+// card naming it.
 import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
 import { settings, user, users, actors } from './stub.mjs'
@@ -98,6 +99,10 @@ game.i18n.format = function (key, data = {}) {
   return this.localize(key).replace(/\{(\w+)\}/g, (match, name) => ((name in data) ? String(data[name]) : match))
 }
 globalThis._loc ??= (key, data) => (data ? game.i18n.format(key, data) : game.i18n.localize(key))
+// Since module 0.58.0, the module's own words for a creature chosen, as its lang/en.json has them.
+const { readFileSync } = await import('node:fs')
+const moduleWords = JSON.parse(readFileSync(`${MODULE}/lang/en.json`, 'utf8')).SENDINGSTONE
+game.i18n.translations['SENDINGSTONE.Roll.SummonCreatureChoice'] = moduleWords.Roll.SummonCreatureChoice
 
 /**
  * Arithmetic as dnd5e's simplifyRollFormula and simplifyBonus work it out of the formulas these
@@ -1425,6 +1430,56 @@ const named = made => made.summonCreatures?.creatures.map(each => each.name) ?? 
   await until(() => results(heldUse.id).length, 'the held use told')
   assert.equal(results(heldUse.id)[0].status, 'done')
   ok('U27 (module 0.58.0): a listing answered on a queue of its own while a use of the same character is held')
+}
+
+{
+  // U25: a use naming its creature. Its check takes a compendium Actor's uuid, and nothing else.
+  const { checkCommand } = await import(`${MODULE}/scripts/command-rolls.mjs`)
+  const checkedUse = summon => checkCommand({ id: 'x', actorId: 'thorin', kind: 'use', item: 'conjureAnimals', activity: 'caSummon', targets: [], slot: 'spell3', summon })
+  assert.deepEqual([
+    checkedUse({ profile: CR1, creature: POOL_UUID('Wolf') }), checkedUse({ profile: CR1, creature: 'Actor.wolfInTheWorld0' }),
+    checkedUse({ profile: CR1, creature: 7 }), checkedUse({ profile: CR1, creature: POOL_UUID('Wolf'), pack: 'pool.beasts' }),
+  ], [null, 'summon', 'summon', 'summon'], 'a compendium Actor, and nothing else')
+  const castWith = (item, activity, summon, fields = {}) => send({ id: `use-${++ids}`, actorId: 'thorin', kind: 'use', item, activity, targets: [], slot: null, summon, ...fields }, 'camp-c')
+  const lineOn = async made => linesOf(await renderCard(useCard(made.id))).map(line => line.textContent)
+  // Conjure Animals at the 3rd, its band of 1, the Brown Bear: the slot spent, the creature on the card.
+  let before = slots(thorin)
+  let made = await castWith('conjureAnimals', 'caSummon', { profile: CR1, creature: POOL_UUID('Brown Bear') }, { slot: 'spell3' })
+  assert.deepEqual([made.status, slots(thorin).spell3], ['done', before.spell3 - 1], 'cast, a 3rd-level slot spent')
+  assert.deepEqual(useCard(made.id).flags['sending-stone'].summon, {
+    item: 'conjureAnimals', activity: 'caSummon', profile: CR1, label: `2 × ${game.i18n.format('DND5E.SUMMON.Profile.ChallengeRatingLabel', { cr: 1 })}`,
+    creature: { uuid: POOL_UUID('Brown Bear'), name: 'Brown Bear' },
+  }, 'its card names the Brown Bear')
+  assert.deepEqual(await lineOn(made), ['Chosen on Sending Stone: Brown Bear for 2 × Challenge Rating of 1 or lower'], 'the line on it')
+  nothingPlaced()
+  // Conjure Fey, whose card asks nothing: noted all the same, with its creature.
+  made = await castWith('conjureFey', 'cfSummon', { profile: 'cfProfile0000000', creature: POOL_UUID('Blink Dog') }, { slot: 'spell6' })
+  assert.deepEqual([made.status, useCard(made.id).flags['sending-stone'].summon?.creature, await lineOn(made)],
+    ['done', { uuid: POOL_UUID('Blink Dog'), name: 'Blink Dog' }, ['Chosen on Sending Stone: Blink Dog for Challenge Rating of 6 or lower']], 'Conjure Fey noted')
+  // Wild Companion's Wild Shape way, a feature at no level: the Owl, one of Wild Shape's uses spent.
+  const shapeSpent = usesOf(thorin, 'shapeUses')
+  made = await castWith('wildCompanion', 'wcShape', { profile: 'wcProfile0000000', creature: POOL_UUID('Owl') })
+  assert.deepEqual([made.status, usesOf(thorin, 'shapeUses'), useCard(made.id).flags['sending-stone'].summon?.creature?.name, await lineOn(made)],
+    ['done', shapeSpent + 1, 'Owl', ['Chosen on Sending Stone: Owl for Challenge Rating of 0 or lower']], 'Wild Companion noted')
+  nothingPlaced()
+  // Refused, nothing spent or posted: a creature past the band, of another type, of a compendium not
+  // ticked, gone from its index; on a summoning not by Challenge Rating; for a companion; through a Cast.
+  const cards = cardsMade()
+  before = slots(thorin)
+  const staffSpent = usesOf(thorin, 'staffAnimals')
+  const refusedCasts = [
+    [() => castWith('conjureAnimals', 'caSummon', { profile: CR1, creature: POOL_UUID('Giant Elk') }, { slot: 'spell3' }), 'the Giant Elk, of 2'],
+    [() => castWith('conjureAnimals', 'caSummon', { profile: CR1, creature: POOL_UUID('Blink Dog') }, { slot: 'spell3' }), 'the Blink Dog, a Fey'],
+    [() => castWith('conjureAnimals', 'caSummon', { profile: CR1, creature: 'Compendium.pool.other.Actor.poolHiddenHound0' }, { slot: 'spell3' }), 'the Hidden Hound, not ticked'],
+    [() => castWith('conjureAnimals', 'caSummon', { profile: CR1, creature: 'Compendium.pool.beasts.Actor.missingCreature0' }, { slot: 'spell3' }), 'one gone'],
+    [() => castWith('findFamiliar', 'ffSummon', { profile: P.owl, creature: POOL_UUID('Owl') }, { slot: 'spell4' }), 'on Find Familiar'],
+    [() => castWith('staffAnimals', 'saCast', { profile: 'sacCr10000000000', creature: POOL_UUID('Wolf') }), "through the staff's Cast"],
+    [() => send({ id: `use-${++ids}`, actorId: 'brakka', of: 'thorin', kind: 'use', item: 'brakkaHowl', activity: 'bhSummon', targets: [], slot: null,
+      summon: { profile: 'brakkaHowl000000', creature: POOL_UUID('Wolf') } }, 'camp-c'), "Brakka's"],
+  ]
+  for (const [cast, why] of refusedCasts) assert.deepEqual(refusalOf(await cast()), ['failed', 'creature', null], why)
+  assert.deepEqual([cardsMade(), slots(thorin), usesOf(thorin, 'staffAnimals')], [cards, before, staffSpent], 'nothing posted or spent')
+  ok("U25 (module 0.58.0): a use's creature, a compendium Actor's uuid; Conjure Animals as the Brown Bear, Conjure Fey as the Blink Dog, though its card asks nothing, and Wild Companion as the Owl, each spending what it spends, its card naming the creature, the line \"Chosen on Sending Stone: Brown Bear for 2 × Challenge Rating of 1 or lower\"; refused, nothing spent, past the band, another type, a compendium not ticked, gone, on Find Familiar, through a Cast, a companion's")
 }
 
 console.log(`summons${MIDI ? ' (Midi)' : ''}${DND5E6 ? ' (dnd5e 6)' : ''}: done, ${oks} ok`)

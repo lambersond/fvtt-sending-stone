@@ -290,7 +290,8 @@ export function commandRefusal(command, campaign) {
  * made from. And since 0.42.1 a spell prepared or unprepared, which and how. And since 0.44.0 hit
  * points set, to what and from what; and a plain roll of the dice tray, its dice and what it adds,
  * which no other kind names. And since 0.49.0 coins added or taken away, which and how many.
- * And since 0.54.0 a use, the creature it summons, which no other kind names. And since 0.58.0
+ * And since 0.54.0 a use, the creature it summons, which no other kind names, and since 0.58.0 the
+ * compendium Actor it summons by Challenge Rating. And since 0.58.0
  * charges restored: which counter, how many and the count it was made from; and a summoning's
  * creatures listed, which summoning, profile and level, and nothing else.
  * @param {object} command
@@ -1245,14 +1246,16 @@ function isEnchant(value) {
 
 /**
  * Is this the creature a summoning is cast for, as the player chose it, since 0.54.0: its profile,
- * and the creature type and size where they chose them, and nothing else?
+ * and the creature type and size where they chose them, and since 0.58.0 the creature, a compendium
+ * Actor's uuid, and nothing else?
  * @param {unknown} value
  * @returns {boolean}
  */
 function isSummon(value) {
   if ( !value || (typeof value !== "object") || Array.isArray(value) ) return false;
-  if ( Object.keys(value).some(key => !["profile", "type", "size"].includes(key)) ) return false;
-  return isId(value.profile) && isOptional(value.type, isKey) && isOptional(value.size, isKey);
+  if ( Object.keys(value).some(key => !["profile", "type", "size", "creature"].includes(key)) ) return false;
+  return isId(value.profile) && isOptional(value.type, isKey) && isOptional(value.size, isKey)
+    && isOptional(value.creature, creature => (typeof creature === "string") && FORM_UUID.test(creature));
 }
 
 /**

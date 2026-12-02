@@ -1,9 +1,9 @@
-import { MODULE_ID, MOST_FORMS } from "./constants.mjs";
+import { FORM_UUID, MODULE_ID, MOST_FORMS } from "./constants.mjs";
 import { getCampaigns } from "./campaigns.mjs";
-import { isId } from "./command-checks.mjs";
+import { isId, isObject } from "./command-checks.mjs";
 import { commandRefusal, failedResult, given, isKey } from "./command-rolls.mjs";
 import { commandActor } from "./creatures.mjs";
-import { CREATURE_INDEX_FIELDS, indexAc, isMadeCreature, sizeLabel, speedsOf } from "./pack-creatures.mjs";
+import { CREATURE_INDEX_FIELDS, indexAc, isMadeCreature, packEntryOf, sizeLabel, speedsOf } from "./pack-creatures.mjs";
 import { asksOnCard, bandOf, castAt, offeredProfiles, summonInPlay, summonLabel } from "./sheet-summon.mjs";
 import { finite, leveled, localize } from "./sheet-values.mjs";
 
@@ -30,14 +30,21 @@ import { finite, leveled, localize } from "./sheet-values.mjs";
  * creature, type and size named must be among those offered there, a type or size only where it
  * offers more than one, else `"creature"`, as only a sheet out of date sends. Without `summon` it's
  * cast as dnd5e casts it, nothing chosen beforehand; and where dnd5e's card would ask nothing, as
- * for one creature and no choice, nothing is noted.
+ * for one creature and no choice, nothing is noted. Since 0.58.0, for a summoning by Challenge
+ * Rating, the creature itself, a compendium Actor's uuid, checked again as it's cast, as
+ * `chosenCreature` has it, else `"creature"`; noted on the card with its name even where dnd5e's
+ * card would ask nothing.
  * @param {object} command
  * @param {Activity} activity   The activity used, its item the one the card is of.
  * @param {Activity} scaled     The activity as it's cast, at the level it's cast at.
- * @returns {{refusal: string}|{item: string, activity: string, profile: string, label: string,
- *   type?: string, size?: string}|null}
+ * @param {object} [options]
+ * @param {Campaign|null} [options.campaign]   Whose compendiums the creature is of.
+ * @param {boolean} [options.through]          Is it used through another activity, a forward or a
+ *                                             Cast, whose player chooses no creature?
+ * @returns {Promise<{refusal: string}|{item: string, activity: string, profile: string, label: string,
+ *   type?: string, size?: string, creature?: {uuid: string, name: string}}|null>}
  */
-export function summonChoice(command, activity, scaled) {
+export async function summonChoice(command, activity, scaled, { campaign=null, through=false }={}) {
   if ( (Array.isArray(command.targets) && command.targets.length) || (command.self === true) ) return { refusal: "target" };
   const offered = offeredProfiles(scaled);
   if ( !offered.length ) return { refusal: "creature" };
@@ -46,15 +53,45 @@ export function summonChoice(command, activity, scaled) {
   const profile = offered.find(each => each._id === summon.profile);
   if ( !profile ) return { refusal: "creature" };
   if ( !offers(scaled.creatureTypes, summon.type) || !offers(scaled.creatureSizes, summon.size) ) return { refusal: "creature" };
-  if ( !asksOnCard(scaled) ) return null;
+  const creature = given(summon.creature)
+    ? await chosenCreature(summon.creature, scaled, profile, { campaign, through: through || given(command.of) }) : null;
+  if ( given(summon.creature) && !creature ) return { refusal: "creature" };
+  if ( !asksOnCard(scaled) && !creature ) return null;
   return {
     item: activity.item.id,
     activity: activity.id,
     profile: profile._id,
     label: summonLabel(scaled, profile),
     ...(given(summon.type) && { type: summon.type }),
-    ...(given(summon.size) && { size: summon.size })
+    ...(given(summon.size) && { size: summon.size }),
+    ...(creature && { creature })
   };
+}
+
+/**
+ * The creature the player chose for a summoning by Challenge Rating, since 0.58.0, as its card notes
+ * it, `{uuid, name}`, checked as it's cast: of one of the campaign's compendiums, still in its index,
+ * and one the profile may summon at the level it's cast at, as the app was told (`fitsBand`). Null
+ * where it can't be summoned so: through another activity or for a companion, whose player chooses
+ * none, or for a summoning not by Challenge Rating.
+ * @param {string} uuid
+ * @param {Activity} scaled     The activity as it's cast.
+ * @param {object} profile
+ * @param {object} options
+ * @param {Campaign|null} options.campaign
+ * @param {boolean} options.through
+ * @returns {Promise<{uuid: string, name: string}|null>}
+ */
+async function chosenCreature(uuid, scaled, profile, { campaign, through }) {
+  if ( through || (scaled?.summon?.mode !== "cr") ) return null;
+  const found = packEntryOf(uuid);
+  const pack = found ? summonPoolOf(campaign).find(each => each.collection === found.collection) : null;
+  if ( !pack ) return null;
+  const index = await pack.getIndex({ fields: CREATURE_INDEX_FIELDS });
+  const entry = index?.get?.(found.id) ?? null;
+  const band = bandOf(scaled, profile);
+  if ( (band === null) || !fitsBand(entry, pack, band, Array.from(profile.types ?? [])) ) return null;
+  return { uuid, name: String(entry.name ?? "").slice(0, 200) };
 }
 
 /**
@@ -211,17 +248,33 @@ let clicked = null;
 
 /**
  * A card's choice, as `summonChoice` wrote it, where it can be read: its item, activity and profile
- * ids, its label, and the type and size keys where chosen. Null for anything else.
+ * ids, its label, the type and size keys where chosen, and since 0.58.0 the creature where chosen,
+ * a compendium Actor's uuid and its name. Null for anything else.
  * @param {unknown} flag
  * @returns {{item: string, activity: string, profile: string, label: string, type?: string,
- *   size?: string}|null}
+ *   size?: string, creature?: {uuid: string, name: string}}|null}
  */
 function cardChoice(flag) {
   if ( !flag || (typeof flag !== "object") ) return null;
-  const { item, activity, profile, label, type, size } = flag;
+  const { item, activity, profile, label, type, size, creature } = flag;
   if ( !isId(item) || !isId(activity) || !isId(profile) || (typeof label !== "string") || !label ) return null;
   if ( (given(type) && !isKey(type)) || (given(size) && !isKey(size)) ) return null;
-  return { item, activity, profile, label, ...(given(type) && { type }), ...(given(size) && { size }) };
+  if ( given(creature) && !isCreature(creature) ) return null;
+  return {
+    item, activity, profile, label, ...(given(type) && { type }), ...(given(size) && { size }),
+    ...(given(creature) && { creature: { uuid: creature.uuid, name: creature.name } })
+  };
+}
+
+/**
+ * Is this a card's creature, as `chosenCreature` noted it, since 0.58.0: a compendium Actor's uuid
+ * and a name of 1 to 200 characters?
+ * @param {unknown} creature
+ * @returns {boolean}
+ */
+function isCreature(creature) {
+  return isObject(creature) && (typeof creature.uuid === "string") && FORM_UUID.test(creature.uuid)
+    && (typeof creature.name === "string") && (creature.name.length >= 1) && (creature.name.length <= 200);
 }
 
 /**
@@ -251,7 +304,8 @@ function choiceWords(choice) {
  * on it noted as clicked, with the card's choice, before dnd5e's own listener, which is the
  * message's and runs as the click bubbles, opens its dialog; and on a card the app cast with a
  * choice, the line that says it, "Chosen on Sending Stone: Owl (Fey)", once, before the card's
- * buttons, or at the end of the card where a viewer is shown none.
+ * buttons, or at the end of the card where a viewer is shown none. Since 0.58.0 a creature chosen
+ * leads it: "Chosen on Sending Stone: Wolf for 2 × Challenge Rating of 1 or lower".
  * @param {ChatMessage} message
  * @param {HTMLElement} html
  * @returns {void}
@@ -270,7 +324,9 @@ export function drawSummonChoice(message, html) {
   if ( !choice || html.querySelector(".sending-stone-summon-choice") ) return;
   const line = html.ownerDocument.createElement("p");
   line.className = "sending-stone-summon-choice";
-  line.textContent = game.i18n.format("SENDINGSTONE.Roll.SummonChoice", { choice: choiceWords(choice) });
+  line.textContent = choice.creature
+    ? game.i18n.format("SENDINGSTONE.Roll.SummonCreatureChoice", { creature: choice.creature.name, choice: choiceWords(choice) })
+    : game.i18n.format("SENDINGSTONE.Roll.SummonChoice", { choice: choiceWords(choice) });
   const row = buttons[0]?.closest(".card-buttons, .icon-row");
   if ( row ) {
     row.before(line);

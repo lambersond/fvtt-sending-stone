@@ -159,7 +159,7 @@ export async function runUseCommand(command, campaign, { signal }={}) {
   if ( !found ) return failedResult(command, "unknown");
   const { actor } = found;
   const use = await prepareUse(command, actor, {
-    pastCount: moreTargetReader(campaign.id), inFoundry: inFoundryReader(campaign.id)
+    pastCount: moreTargetReader(campaign.id), inFoundry: inFoundryReader(campaign.id), campaign
   });
   if ( use.refusal ) return failedResult(command, use.refusal, use.error ?? null);
   use.character = found.character;
@@ -193,10 +193,12 @@ export async function runUseCommand(command, campaign, { signal }={}) {
  *                                        app that says it sends them.
  * @param {boolean} [options.inFoundry]   Since 0.58.0: one the app may use only as it is is taken,
  *                                        for an app that reads them.
+ * @param {Campaign|null} [options.campaign]   Since 0.58.0: the campaign, whose compendiums a
+ *                                        summoning's creature the player chose is checked against.
  * @returns {Promise<object>}   `{refusal, error}`, or what the use is made with: since 0.56.0 with
  *                              `most`, how many it takes at the level it's cast at.
  */
-async function prepareUse(command, actor, { pastCount=false, inFoundry=false }={}) {
+async function prepareUse(command, actor, { pastCount=false, inFoundry=false, campaign=null }={}) {
   const attack = command.kind === "attack";
   const named = actor.items.get(command.item);
   if ( !named || (named.system?.identified === false) || (named.system?.quantity === 0) ) return { refusal: "item" };
@@ -277,7 +279,9 @@ async function prepareUse(command, actor, { pastCount=false, inFoundry=false }={
   // One used as it is chooses none (since 0.58.0).
   const summons = (activity.type === "summon") && !asIs;
   if ( !summons && given(command.summon) ) return { refusal: "invalid", error: "summon" };
-  const summoning = summons ? summonChoice(command, activity, scaledActivity(activity, slot)) : null;
+  const summoning = summons ? await summonChoice(command, activity, scaledActivity(activity, slot), {
+    campaign, through: Boolean(forward || linked)
+  }) : null;
   if ( summoning?.refusal ) return summoning;
 
   const targets = self ? [{ ...selfTarget(actor), picked: { self: true } }] : [];
