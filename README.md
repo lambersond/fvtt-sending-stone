@@ -1162,9 +1162,9 @@ Gamemaster-only information switched on.
   - **Dodging, Ethereal, Hiding, Marked, Sleeping, Stable and cover,** put on from the token's
     menu, come back as conditions do: one put on the form is put on the druid, and one of hers
     taken off the form is taken off her. Sleeping put on the form ends Wild Shape, as it makes the
-    form Incapacitated, and the druid comes back asleep. Burrowing, Flying and Hovering stay the
-    beast's: one put on the form ends with it, and one the druid already had stays on her though it
-    was taken off the form.
+    form Incapacitated, and the druid comes back asleep and Prone, as dnd5e puts Prone beside
+    Sleeping. Burrowing, Flying and Hovering stay the beast's: one put on the form ends with it, and
+    one the druid already had stays on her though it was taken off the form.
   - **At 0 hit points or Incapacitated** Wild Shape ends, and so does every concentration of the
     druid's, with what it keeps up.
   - **A spell cast as a beast** goes on after the return, but the buttons on its chat card from
