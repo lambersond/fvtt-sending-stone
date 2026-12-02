@@ -1675,9 +1675,34 @@ async function effectsCarriedBack(formId) {
         await back()
         await settle(80)
         assert.deepEqual([count(GUARD), updatesOf(mark, GUARD)], [0, []], '77g: changed on the Wolf, then taken off it: taken off her, never written first')
+        // 77h: turned off and on again on the Wolf, noted, but as hers: nothing written. One changed on
+        // the Wolf, then run out on it: taken off her, never written first. And neither a write the
+        // module makes itself, as its own, nor a change to a status effect's own (her Poisoned), which
+        // comes back by its condition, is noted.
+        await own({ _id: GUARD, name: 'Guardian', changes: [] })
+        await elowen.toggleStatusEffect('poisoned', { active: true })
+        wolf = await shapeAs()
+        await wolf.effects.get(LS).update({ disabled: true })
+        await wolf.effects.get(LS).update({ disabled: false })
+        await wolf.effects.get(GUARD).update({ disabled: true })
+        await wolf.effects.get(GUARD).update({ 'duration.expired': true })
+        await wolf.effects.get(POISONED).update({ name: 'Poisoned (worse)' })
+        const lsName = hers(LS).name
+        await wolf.effects.get(LS).update({ name: 'Longstrider (its own)' }, OWN)
+        await wolf.effects.get(LS).update({ name: lsName }, OWN)
+        await until(() => recordOf(wolf).changed?.[LS]?.disabled && recordOf(wolf).changed[GUARD]?.duration, '77h: the changes noted')
+        await settle(40)
+        assert.deepEqual([recordOf(wolf).changed[LS], recordOf(wolf).changed[POISONED]], [{ disabled: true }, undefined],
+          "77h: the module's own write on the Wolf, and the change to her Poisoned there, noted nowhere")
+        mark = port.effectWrites.length
+        await back()
+        await settle(80)
+        assert.deepEqual([hers(LS).disabled, hers(LS).name, updatesOf(mark, LS), count(GUARD), updatesOf(mark, GUARD), hers(POISONED)?.name], [false, lsName, [], 0, [], 'Poisoned'],
+          '77h: turned off and on again on the Wolf, hers as it was, nothing written; changed and then run out on the Wolf, taken off her, never written first; her Poisoned as it was')
+        await elowen.toggleStatusEffect('poisoned', { active: false })
         for (const id of [LS, GUARD, CONC, SELF]) if (hers(id)) await hers(id).delete()
       }
-      ok("0.58.0, item 77: one of her own effects the Wolf carried comes back as the Wolf left it: applied again with a new time and flags, turned off, a change edited; one changed on her own actor meanwhile is left as it is, and one the Wolf's making started afresh noted nowhere, nothing written; one re-pointed on the Wolf to the Wolf's copy of her concentration comes back tied to her own and ends with it; along a chain, the Black Bear's record keeps what the Wolf's noted; one whose write throws is logged by its name and the rest written; one changed and then taken off the Wolf is taken off her, never written first")
+      ok("0.58.0, item 77: one of her own effects the Wolf carried comes back as the Wolf left it: applied again with a new time and flags, turned off, a change edited; one changed on her own actor meanwhile is left as it is, and one the Wolf's making started afresh noted nowhere, nothing written; one re-pointed on the Wolf to the Wolf's copy of her concentration comes back tied to her own and ends with it; along a chain, the Black Bear's record keeps what the Wolf's noted; one whose write throws is logged by its name and the rest written; one changed and then taken off the Wolf, or run out on it, is taken off her, never written first; one turned off and on again on the Wolf is left as it is, nothing written; and neither the module's own write on the Wolf nor a change to a status effect's own there is noted")
 
       if (bearId === BEAR_ADDED) await shapeItem().update({ [`system.activities.${ACTIVITY}.profiles`]: profilesOf().filter(profile => profile._id !== BEAR_ADDED) })
     }
