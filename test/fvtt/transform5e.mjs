@@ -12,9 +12,9 @@
 // firing its hooks, its pre-hooks first where Foundry has them; their items (activity5e.mjs's,
 // updated through the actor, `preUpdateItem` first); their effects (effects-core.mjs's), created in
 // a batch with a new id each unless `keepId`, dnd5e's rider conditions after one created active (since
-// module 0.58.0 a status's own too, and under dnd5e 5 sent before its creator goes on), and updated in
-// a batch; a condition toggled by its status's static id as core's toggleStatusEffect
-// does, its implied statuses with it;
+// module 0.58.0 a status's own too, and under dnd5e 5 sent as the effect is made, sooner than dnd5e 5
+// sends them, as createEmbeddedDocuments says), and updated in a batch; a condition toggled by its
+// status's static id as core's toggleStatusEffect does, its implied statuses with it;
 // scenes' tokens updated in a batch (token-core.mjs's scenes); a canvas showing one scene; and
 // compendiums with their indexes, folders and documents, holding dnd5e 5.3.3's own 2024 Beasts, each
 // fixture's numbers read from its P file (packs/_source), its art from dnd5e's own mapping
@@ -896,11 +896,18 @@ export class TActor extends Character {
    * unless it is there: `flags.dnd5e.riders.statuses` under dnd5e 5, `system.rider.statuses` under
    * 6, and since module 0.58.0 a status's own riders, of each of its statuses (Unconscious's Prone,
    * and so Sleeping's; D5 documents/active-effect.mjs:461-484, D6
-   * data/abstract/active-effect-data-model.mjs:149-170). Under dnd5e 5 they are sent as the effect is
-   * made, before the createActiveEffect hook and before its creator goes on, as `_onCreate` sends
-   * them, unawaited (D5 :608-613); under 6 a turn later, unawaited, as before (D6 :768-783) [core,
-   * unverified: whether core awaits `_onCreateOperation` before a creation resolves]. A rider that
-   * can't be made is logged, as dnd5e's uncaught failure is in the console.
+   * data/abstract/active-effect-data-model.mjs:149-170). dnd5e 5's `_onCreate` reads which the
+   * actor holds as the effect is made, but sends the rest only once it has awaited
+   * `fromStatusEffect` for each (D5 :155-158, :474-483, :608-611), so after `_onCreate` has given
+   * way to core: after the createActiveEffect hook, where core calls the hook straight after
+   * `_onCreate` without awaiting it, and before or after its creator goes on [core, unverified:
+   * both]. Here they are read and sent as the effect is made, before the hook, the soonest of
+   * these: the stub's hooks are awaited handler by handler, so after them would be later than
+   * dnd5e 5 sends them, past what each handler awaits; and no row rests on which, as the module
+   * puts no condition on from this hook and leaves a rider to dnd5e. Under 6 they are sent a turn
+   * later, unawaited, as before (D6 :768-783) [core, unverified: whether core awaits
+   * `_onCreateOperation` before a creation resolves]. A rider that can't be made is logged, as
+   * dnd5e's uncaught failure is in the console.
    * Faults: `refuseEffect`, `slowEffects` and `resetEffectStart`, as `port` says.
    */
   async createEmbeddedDocuments(type, list = [], options = {}) {
