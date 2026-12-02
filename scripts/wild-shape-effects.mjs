@@ -379,9 +379,10 @@ export function changedInForm(form, record, chain, original) {
 /**
  * What to write of a document a concentration begun in form keeps up, since module 0.58.0, to tie
  * it to the druid's own copy, as flat paths, and what puts it back: `flags.dnd5e.dependentOn` her
- * copy; `origin` and dnd5e 6's `system.origin.effect` her copy where they are the form's; dnd5e 6's
- * `system.origin.item` and `.activity` through `hersIn`, where that changes them. `undo` holds each
- * path's value before.
+ * copy; `origin` and dnd5e 6's `system.origin.effect` her copy where they are the form's, and dnd5e
+ * 6's `system.origin.item` and `.activity`, and any other `origin` or `system.origin.effect` naming
+ * something of the form's she holds (the spell, its activity), through `hersIn`, as `gainedOf` writes
+ * the effects carried; each only where that changes it. `undo` holds each path's value before.
  * @param {object} data           The document's source data.
  * @param {string} key            The uuid of the form's copy it depends on.
  * @param {string} to             The uuid of hers.
@@ -400,11 +401,9 @@ export function dependentChanges(data, key, to, chain, uuid, held) {
     undo[path] = was ?? null;
   };
   write("flags.dnd5e.dependentOn", to);
-  if ( data?.origin === key ) write("origin", to);
-  if ( data?.system?.origin?.effect === key ) write("system.origin.effect", to);
-  for ( const field of ["item", "activity"] ) {
-    const was = data?.system?.origin?.[field];
-    if ( typeof was === "string" ) write(`system.origin.${field}`, hersIn(was, chain, uuid, held));
+  for ( const path of ["origin", "system.origin.effect", "system.origin.item", "system.origin.activity"] ) {
+    const was = foundry.utils.getProperty(data ?? {}, path);
+    if ( typeof was === "string" ) write(path, (was === key) ? to : hersIn(was, chain, uuid, held));
   }
   return { changes, undo };
 }

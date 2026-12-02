@@ -1619,6 +1619,26 @@ async function effectsCarriedBack(formId) {
       }
       ok("0.58.0, item 76: never moved: a concentration begun under a Polymorph (its leftover deleted, the Glow neither ended nor tied to her), one on the Wolf's own Bite, one the Wolf was saved with, and one on a form recorded with no formEffects")
 
+      // Row 1b: what it keeps up on Rowan with its origin the Wolf's copy of the spell's activity, as a
+      // module may write one (dnd5e's and Midi-QOL's name the concentration): its origin names her own
+      // Moonbeam's activity after the return, as an effect carried onto her does, and it ends with hers.
+      {
+        const wolf = await shapeAs()
+        const b = await begunOn(wolf, `p${++tag11f}`)
+        const MARKED = `begunMark${tag11f}`.padEnd(16, '0')
+        await rowan.createEmbeddedDocuments('ActiveEffect', [{
+          _id: MARKED, name: 'Moonbeam (Marked)', disabled: false, duration: minutes(10, 588),
+          origin: `${wolf.uuid}.Item.${MOONBEAM}.Activity.moonbeamSave0000`, flags: { dnd5e: { dependentOn: b.concUuid } },
+        }], { keepId: true })
+        await back()
+        await settle(120)
+        const marked = rowan.effects.get(MARKED)?.toObject()
+        assert.deepEqual([marked?.origin, marked?.flags.dnd5e.dependentOn], [HER_ACTIVITY, herUuid(b.concId)], "its origin names her own Moonbeam's activity, its tie her copy")
+        await endsAll(b, 'its origin the Wolf\'s activity')
+        assert.equal(rowan.effects.get(MARKED) ?? null, null, 'gone with hers')
+        await b.gone()
+      }
+
       // Row 6b, 76e2 on her player's own return: her copy can't be made on her player's client, which
       // logs it once and takes what it kept up on herself off her; the bridge, before it deletes the
       // leftover, ends the Wolf's copy through dnd5e's own, so the Glow goes with it and nothing is
@@ -1715,7 +1735,7 @@ async function effectsCarriedBack(formId) {
         errors.length = 0
         await b.gone()
       }
-      ok("0.58.0, item 76: her copy that can't be made on her player's own return is logged once by its name, the bridge ending the Wolf's copy before it deletes the leftover, the Glow with it, nothing left tied to it; two updates of the leftover heard one after the other make one request to delete it and end the Wolf's copy once; a Glow tied since to Rowan's own concentration, though still listed under the Wolf's copy, is neither tied to her copy nor written, and ends with Rowan's; where the bridge's reading of a leftover throws as it sees to what began in it, that is logged once and the leftover deleted all the same")
+      ok("0.58.0, item 76: what it keeps up on Rowan with its origin the Wolf's copy of the spell's activity names her own after the return, and ends with hers; her copy that can't be made on her player's own return is logged once by its name, the bridge ending the Wolf's copy before it deletes the leftover, the Glow with it, nothing left tied to it; two updates of the leftover heard one after the other make one request to delete it and end the Wolf's copy once; a Glow tied since to Rowan's own concentration, though still listed under the Wolf's copy, is neither tied to her copy nor written, and ends with Rowan's; where the bridge's reading of a leftover throws as it sees to what began in it, that is logged once and the leftover deleted all the same")
 
       // Row 12, item 77: one of her own effects the Wolf carried, changed on the Wolf, comes back as
       // the Wolf left it; one changed on her own actor meanwhile is left as it is.
