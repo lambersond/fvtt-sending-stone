@@ -2,18 +2,20 @@
 // it is, dnd5e's own use on the Gamemaster's client with nothing chosen, its card left for the
 // Gamemaster to finish: a summoning whose creature isn't found, which dnd5e's Summon button can't
 // find either, and a transformation into one set creature, not by Challenge Rating, not Wild Shape's,
-// not Midi-QOL's own. What a reader's sheet marks (`inFoundry`), and what an app that doesn't read
-// them is sent, byte for byte as before; and the use from the app, with no target, creature or
+// not Midi-QOL's own; never a summoning dnd5e offers no creature at its user's level. What a
+// reader's sheet marks (`inFoundry`), a druid's form's as her own, and what an app that doesn't
+// read them is sent, byte for byte as before; and the use from the app, with no target, creature or
 // enchantment, its card posted, its slot or uses spent, nothing placed or transformed, a spell's
-// transformation into the one creature it offers at the level it's cast at. The real
-// module; dnd5e 5.3.3's real dice classes, or 6.0.5's with DND5E6=1; dnd5e's actors, items and
-// activities ported (actor5e.mjs, activity5e.mjs; the Transform activity from transform5e.mjs);
-// scenes and tokens as v14 has them (token-core.mjs); with MIDI=1, midi-fake.mjs's workflow and
-// Midi's own Transform activity, and at the end dnd5e's own beside it, as with Midi's Replace dnd5e
-// activities off; a stand-in Foundry core and app. Run with --import
+// transformation into the one creature it offers at the level it's cast at, and a use it spent
+// restored. The real module; dnd5e 5.3.3's real dice classes, or 6.0.5's with DND5E6=1; dnd5e's
+// actors, items and activities ported (actor5e.mjs, activity5e.mjs; the Transform activity from
+// transform5e.mjs); scenes and tokens as v14 has them (token-core.mjs); with MIDI=1,
+// midi-fake.mjs's workflow and Midi's own Transform activity, and at the end dnd5e's own beside it,
+// as with Midi's Replace dnd5e activities off; a stand-in Foundry core and app. Run with --import
 // ./unref-timers.mjs --import ./dnd5e-register.mjs, and SLIM_CHECK=1 (every full sheet posted slims
 // and expands back).
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { JSDOM } from 'jsdom'
 import { settings, user, users, actors } from './stub.mjs'
 import { DND5E5, DND5E6 as DND5E6_ROOT } from './paths.mjs'
@@ -81,6 +83,8 @@ Object.assign(game.i18n.translations, {
   'DND5E.SUMMON.Profile.ChallengeRatingLabel': 'Challenge Rating of {cr} or lower',
   'DND5E.SUMMON.Action.Summon': 'Summon',
   'DND5E.TRANSFORM.Action.Transform': 'Transform',
+  // The module's own line for a use restored, as its lang file words it.
+  'SENDINGSTONE.Chat.Regains': JSON.parse(readFileSync(`${MODULE}/lang/en.json`, 'utf8')).SENDINGSTONE.Chat.Regains,
 })
 game.i18n.format = function (key, data = {}) {
   return this.localize(key).replace(/\{(\w+)\}/g, (match, name) => ((name in data) ? String(data[name]) : match))
@@ -185,6 +189,10 @@ equip(thorin, {
     { id: 'orderly', name: 'Orderly', type: 'feat', system: {}, activities: [{ id: 'orderOrder000000', type: 'order' }] },
     { id: 'homebrew', name: 'Homebrew', type: 'feat', system: {}, activities: [{ id: 'homebrewUse00000', type: 'homebrew' }] },
     { id: 'enchantLater', name: 'Enchant Later', type: 'feat', system: {}, activities: [{ id: 'enchantNone00000', type: 'enchant' }] },
+    // A feature that calls a creature found nowhere, offered only from its user's 5th level, as its
+    // profile's levels have it: at Thorin's, dnd5e offers it none, so it stays Foundry's.
+    { id: 'deepCall', name: 'Call of the Deep', type: 'feat', system: {},
+      activities: [{ id: 'dcSummon', type: 'summon', affects: '', profiles: [profile('deepProfile00000', { uuid: GONE, level: { min: 5, max: null } })] }] },
     // A staff that casts Call the Lost from its charges, through the copy dnd5e keeps.
     { id: 'staffLost', name: 'Staff of the Lost', type: 'consumable', system: { properties: [], quantity: 1, uses: { max: 3, spent: 0 } },
       activities: [{ id: 'slCast', type: 'cast', spell: { level: 1 }, consumption: [{ type: 'itemUses', value: '1' }] }] },
@@ -197,6 +205,18 @@ equip(thorin, {
           consumption: [{ type: 'activityUses', value: '1' }], uses: { max: 1, spent: 0, recovery: [{ period: 'lr' }] } }] },
   ],
 })
+
+// ---- Elowen, Alice's druid, in Wild Shape as a Wolf: dnd5e's form keeping her Call the Lost and
+// her Shape of the Wolf (transformInto's keepSpells and keepFeats), a world actor of its own,
+// dnd5e's flags naming her ----
+const elowenItems = () => [
+  summonSpell('elowenLost', 'Call the Lost', 1, { id: 'elSummon', profiles: [profile('lostProfile00000', { uuid: GONE })] }),
+  oneFormItem({ id: 'elowenWolfShape' }),
+]
+const elowen = add(new Actor5e({ id: 'elowen', name: 'Elowen', owners: ['alice'], mods: { wis: 3 } }))
+equip(elowen, { spells, items: elowenItems() })
+const elowenWolf = add(new Actor5e({ id: 'elowenWolf', name: 'Elowen (Wolf)', owners: ['alice'], mods: { str: 2 }, flags: { isPolymorphed: true, originalActor: 'elowen' } }))
+equip(elowenWolf, { spells, items: elowenItems() })
 
 // ---- The arena, and Brakka, Alice's sidekick, who turns into a Wolf too ----
 const arena = scene('arena', { active: true })
@@ -211,9 +231,10 @@ const scenesSync = globalThis.fromUuidSync
 globalThis.fromUuidSync = (uuid, options) => CREATURES[uuid] ?? scenesSync?.(uuid, options) ?? null
 
 // ---- The app ----
-// Ashlands' app reads uses finished in Foundry; Mirkwood's reads summons but not those.
-const READS = { commands: true, companions: 1, summons: 1, inFoundry: 1 }
-const OLDER = { commands: true, companions: 1, summons: 1 }
+// Ashlands' app reads uses finished in Foundry; Mirkwood's reads summons but not those. Each takes
+// Wild Shape, as a shaped character's sheet is her form's.
+const READS = { commands: true, companions: 1, wildShape: 1, summons: 1, inFoundry: 1 }
+const OLDER = { commands: true, companions: 1, wildShape: 1, summons: 1 }
 const app = { events: [], polls: [], waiting: new Map(), wake: null, answers: { 'camp-a': READS, 'camp-b': OLDER } }
 const json = body => ({ ok: true, status: 200, statusText: 'OK', headers: new Headers({ 'content-type': 'application/json' }), json: async () => body })
 globalThis.fetch = async (url, init) => {
@@ -259,8 +280,8 @@ await Hooks.callAll('init')
 settings.set('listenerUrl', 'https://stone.example')
 settings.set('campaignSecrets', { 'camp-a': 'a-secret', 'camp-b': 'b-secret' })
 settings.set('campaigns', [
-  { id: 'camp-a', title: 'Ashlands', characters: ['thorin'], rolls: true, attacks: true },
-  { id: 'camp-b', title: 'Mirkwood', characters: ['thorin'], rolls: true, attacks: true },
+  { id: 'camp-a', title: 'Ashlands', characters: ['thorin', 'elowen'], rolls: true, attacks: true },
+  { id: 'camp-b', title: 'Mirkwood', characters: ['thorin', 'elowen'], rolls: true, attacks: true },
 ])
 await Hooks.callAll('ready')
 const { diceStatus } = await import(`${MODULE}/scripts/dice-plan.mjs`)
@@ -269,6 +290,7 @@ const { characterSheet } = await import(`${MODULE}/scripts/sheet.mjs`)
 const { inFoundryReader, noteInFoundryFormat } = await import(`${MODULE}/scripts/in-foundry.mjs`)
 await until(() => app.polls.length > 0, 'the first fetch')
 await until(() => sheetOf('thorin') && sheetOf('thorin', 'camp-b'), "Thorin's sheets")
+await until(() => sheetOf('elowen') && sheetOf('elowen', 'camp-b'), "Elowen's sheets")
 await until(() => companionSheet('brakka') && companionSheet('brakka', 'camp-b'), "Brakka's sheets")
 await settle()
 assert.equal(diceStatus.ready, true, `self-test: ${diceStatus.error}`)
@@ -384,15 +406,32 @@ const ONE_FORM = 'shapeOfTheWoForm'
     assert.equal(actionOf(sheet, id), null, why)
   }
   assert.equal(actionOf(sheetOf('thorin', 'camp-b'), 'shapeOfTheWolf0'), null, 'to an app that reads no inFoundry, none')
+  // Its own use counted on its row, its maximum, stored as "1", worked out as dnd5e works it out.
+  const counted = rowOf(sheet, 'shapeOfTheWolf0')?.uses
+  assert.deepEqual([counted?.value, counted?.max, counted?.counter], [1, 1, { item: 'shapeOfTheWolf0' }], 'its use counted, 1 of 1')
   ok(MIDI
     ? 'F5: under Midi-QOL no transformation is marked, into one set creature or not'
     : 'F5: a transformation into one set creature is {type: "transform", inFoundry: true}; into one of two, by Challenge Rating or with Wild Shape\'s preset, none, as to an app that reads no inFoundry')
+  ok('F5: Shape of the Wolf\'s own use counted on its row, 1 of 1, its item\'s')
 }
 {
   // F6: what's left to Foundry still.
   const sheet = sheetOf('thorin')
   assert.deepEqual(['orderly', 'homebrew', 'enchantLater'].map(id => actionOf(sheet, id)), [null, null, null])
   ok('F6: an Order activity, another module\'s and an enchantment with nothing to enchant with stay Foundry\'s')
+}
+{
+  // F6b: a summoning whose creature isn't found, but that dnd5e offers no profile at its user's
+  // level, would summon nothing even in Foundry: it stays Foundry's, unmarked, and its use from the
+  // app is refused "activity", nothing posted.
+  const sheet = sheetOf('thorin')
+  assert.ok(rowOf(sheet, 'deepCall'), 'Call of the Deep is listed')
+  assert.equal(activityOf(sheet, 'deepCall'), null, 'unmarked')
+  assert.equal(activityOf(characterSheet(thorin, undefined, { summons: true, inFoundry: true }), 'deepCall'), null, 'built so too')
+  const cards = messages.size
+  assert.deepEqual(refusalOf(await use('deepCall', 'dcSummon')), ['failed', 'activity', null], 'its use refused')
+  assert.equal(messages.size, cards, 'nothing posted')
+  ok('F6b: a summoning whose creature isn\'t found and that offers none at its user\'s level stays Foundry\'s: unmarked, its use refused "activity", nothing posted')
 }
 {
   // F7: a Cast whose spell leads with a summoning whose creature isn't found is marked; a forward to
@@ -501,6 +540,18 @@ async function usesThrough(Class, act) {
     ok("F8: Shape of the Wolf used from the app: dnd5e's own use once, configure false, no template; one card flagged with the Wolf's profile and uuid, nothing transformed, a use spent; done, its use a transform")
   }
 }
+if (!MIDI) {
+  // F14: Shape of the Wolf's use, spent by F8, restored from the app as any item's uses are: from
+  // the count the app showed, 0, back to 1, with the character's line in chat.
+  assert.equal(usesOf(thorin, 'shapeOfTheWolf0'), 1, 'its one use spent')
+  const id = `restore-${++ids}`
+  const made = await send({ id, actorId: 'thorin', kind: 'restore', mode: 0, explicit: false, counter: { item: 'shapeOfTheWolf0' }, count: 1, from: 0 })
+  assert.equal(made.status, 'done', JSON.stringify(made))
+  const line = [...messages.values()].find(m => m.flags?.['sending-stone']?.request === id)
+  assert.deepEqual([usesOf(thorin, 'shapeOfTheWolf0'), line?.content], [0, '<p>Regains 1 · Shape of the Wolf</p>'], 'none spent, 1 of 1 again, its line naming it')
+  assert.deepEqual(refusalOf(await send({ id: `restore-${++ids}`, actorId: 'thorin', kind: 'restore', mode: 0, explicit: false, counter: { item: 'shapeOfTheWolf0' }, count: 1, from: 1 })), ['failed', 'full', null], 'none used now')
+  ok('F14: Shape of the Wolf\'s use, spent from the app, restored from it, 0 to 1 of 1, its line naming it; again at full, "full"')
+}
 {
   // F8b: a spell's transformation read again at the level it's cast at: at the 3rd, where dnd5e
   // offers two creatures and would ask which in its window, refused "activity", nothing spent or
@@ -592,6 +643,27 @@ async function usesThrough(Class, act) {
   assert.equal(made.status, 'done', JSON.stringify(made))
   assert.deepEqual(useCard(made.id)?.flags['sending-stone']?.summon?.profile, 'owlProfile000000', 'its choice on its card')
   ok("F4: Find Familiar cast from an app that reads inFoundry goes through the player's Owl, as before, its card noting it")
+}
+{
+  // F15: Elowen in Wild Shape as a Wolf: her sheet, to an app that takes Wild Shape, is her
+  // form's, which marks what the form holds as her own would, Call the Lost, and but under
+  // Midi-QOL Shape of the Wolf; to an app that reads no inFoundry, none. Cast as her Wolf from the
+  // app, Call the Lost spends the form's slot, hers untouched, its card posted and nothing placed.
+  const marked = sheetOf('elowen')
+  const older = sheetOf('elowen', 'camp-b')
+  assert.ok(marked?.form && older?.form, 'each her form\'s sheet')
+  assert.deepEqual([markOf(activityOf(marked, 'elowenLost')), markOf(actionOf(marked, 'elowenWolfShape'))],
+    [SUMMON_LOST, MIDI ? null : TRANSFORMED], "the form's marked")
+  assert.deepEqual([activityOf(older, 'elowenLost'), actionOf(older, 'elowenWolfShape')], [null, null], 'none to an app that reads no inFoundry')
+  const hers = slots(elowen)
+  const form = slots(elowenWolf)
+  const cards = messages.size
+  const placed = screen.placed.length
+  const made = await send({ id: `use-${++ids}`, actorId: 'elowen', kind: 'use', item: 'elowenLost', activity: 'elSummon', targets: [], slot: 'spell1' })
+  assert.equal(made.status, 'done', JSON.stringify(made))
+  assert.deepEqual([slots(elowen), slots(elowenWolf).spell1], [hers, form.spell1 - 1], "the form's slot, hers untouched")
+  assert.deepEqual([screen.placed.length, messages.size, made.use?.type], [placed, cards + 1, 'summon'], 'nothing placed, its card posted')
+  ok(`F15: Elowen as her Wolf: the form's sheet marks Call the Lost${MIDI ? '' : ' and Shape of the Wolf'} for an app that reads inFoundry, none for one that doesn't; cast as her Wolf, the form's slot spent, hers untouched, its card posted, nothing placed`)
 }
 if (MIDI) {
   // F13: Midi-QOL with its Replace dnd5e activities off: Midi registers its own beside dnd5e's, as

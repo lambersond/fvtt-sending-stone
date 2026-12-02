@@ -308,6 +308,13 @@ export class Item5e {
           .sort((a, b) => a.label.localeCompare(b.label))
       },
     }
+    // Since module 0.58.0: its uses' maximum, stored as a formula, worked out as uses-field.mjs:43
+    // (5.3.3 and 6.0.5 alike) works it out, by prepareFormulaValue: here one that is a number,
+    // such as "1", made that number; any other kept as it's stored. What's left isn't kept, but
+    // read from what's spent.
+    if (system.uses && (typeof system.uses.max === 'string') && /^\s*\d+\s*$/.test(system.uses.max)) {
+      this.system.uses = { ...system.uses, max: Number(system.uses.max) }
+    }
     // Since module 0.55.0: the item's data as stored, as a DataModel keeps it, not listed among its own.
     Object.defineProperty(this.system, '_source', { value: deepClone(system), configurable: true, enumerable: false })
     if (system.damage?.base) this.system.damage = { ...system.damage, base: new DamageData(system.damage.base) }
