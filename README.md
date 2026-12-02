@@ -448,7 +448,8 @@ an attack hit only where the game shows players.
   for you; one whose concentration has ended by then isn't applied at all, as dnd5e's card no longer
   offers it. Choices made once, such as Eldritch Spear or Spell Mastery, and a magic item's
   templates, such as a Shield's +1, are left to Foundry; placing a summoned creature and
-  transforming are yours to do, or Wild Shape from the app where the campaign allows it.
+  transforming are yours to do, or Wild Shape from the app where the campaign allows it, and since
+  0.58.0 a transformation into one set creature is used from the app for you to finish (below).
 - **Summoning.** Since 0.54.0 a summon activity, such as Find Familiar, Summon Beast, Conjure
   Animals or a Steel Defender, is cast from the app as dnd5e casts it, its slot or use spent and its
   concentration begun, and nothing placed. Where dnd5e's dialog would ask which creature, type or
@@ -459,6 +460,14 @@ an attack hit only where the game shows players.
   and may place it. One by Challenge Rating has its creature picked in dnd5e's compendium browser.
   A staff's, a free casting's, a companion's and a druid's form's are cast alike. With no scene up,
   Summon does nothing, as in Foundry; each click places the creature again.
+- **Finished in Foundry.** Since 0.58.0, to an app that reads them, a summoning whose creature can't
+  be found in Foundry, which dnd5e's Summon button couldn't find either, such as the 2024 Conjure
+  Animals where its Spectral Animals aren't in your compendiums, and a transformation into one set
+  creature, not by Challenge Rating nor Wild Shape's, are used from the app as they are: at no one,
+  nothing chosen, their slot or use spent and their card posted, with no template. You place the
+  creature by hand, or press Transform on the card. Under Midi-QOL a transformation stays yours to
+  use in Foundry, as Midi transforms its targets as it's used; so does one into one of several
+  creatures, or by Challenge Rating, as dnd5e would ask which.
 - **Changed damage.** A right-click or long-press on damage in the app lets a player roll it at its
   highest, or add more of its first die, or make that die another size, as a versatile weapon or
   Toll the Dead has, as dnd5e's damage dialog would. The game rolls it so, with their dice, a
