@@ -1556,7 +1556,8 @@ export function wildShapeItem({ spent = 0, legacy = false } = {}) {
  * Gamemaster's own item names one: a Transform activity of mode "" (a creature named, not by
  * Challenge Rating) and no preset, its one profile dnd5e 5.3.3's 2024 Wolf (P/actors24/beast/wolf.yml,
  * as BEASTS has it); with `forms: 2` the Wolf or the Riding Horse, which dnd5e asks of in its
- * window. Its own uses, `max` of `max`, which its activity spends, an Action.
+ * window. Its own uses, `max` of `max`, which its activity spends, an Action. Its activities a list,
+ * each with its id, as activity5e's actors take them, and transform5e's too.
  * @param {object} [options]
  * @param {string} [options.id]        Its item's id.
  * @param {number} [options.forms]     1 or 2 profiles.
@@ -1567,19 +1568,18 @@ export function oneFormItem({ id = 'shapeOfTheWolf0', forms = 1, max = 1 } = {})
   const profile = (_id, beastId, name) => ({ _id, name, uuid: `Compendium.dnd5e.actors24.Actor.${beastId}`, cr: '', sizes: [], types: [], movement: [], level: { min: null, max: null } })
   const profiles = [profile('wolfProfile00000', 'mmWolf0000000000', 'Wolf')]
   if (forms > 1) profiles.push(profile('horseProfile0000', 'mmRidingHorse000', 'Riding Horse'))
+  // Its activities a list, each with its id, as activity5e's Item5e takes them and toItem5e takes a list.
   return {
-    _id: id, name: (forms > 1) ? 'Beast Shapes' : 'Shape of the Wolf', type: 'feat', sort: 340000,
+    id, name: (forms > 1) ? 'Beast Shapes' : 'Shape of the Wolf', type: 'feat', sort: 340000,
     system: {
-      identifier: (forms > 1) ? 'beast-shapes' : 'shape-of-the-wolf', type: { value: '' },
+      identifier: (forms > 1) ? 'beast-shapes' : 'shape-of-the-wolf', type: { value: '' }, properties: [],
       uses: { max: String(max), spent: 0, recovery: [{ period: 'lr', type: 'recoverAll' }] },
-      activities: {
-        [`${id.slice(0, 12)}Form`]: {
-          _id: `${id.slice(0, 12)}Form`, type: 'transform', activation: { type: 'action', value: 1 },
-          consumption: [{ type: 'itemUses', value: '1', target: '' }], uses: { spent: 0, max: '' },
-          affects: 'creature', count: 1, profiles, transform: { customize: false, mode: '', preset: '' },
-        },
-      },
     },
+    activities: [{
+      id: `${id.slice(0, 12)}Form`, type: 'transform', activation: { type: 'action', value: 1 },
+      consumption: [{ type: 'itemUses', value: '1', target: '' }], uses: { spent: 0, max: '' },
+      affects: 'creature', count: 1, profiles, transform: { customize: false, mode: '', preset: '' },
+    }],
   }
 }
 

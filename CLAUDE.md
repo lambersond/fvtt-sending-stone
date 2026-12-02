@@ -18,8 +18,8 @@ The scripts stand in seven layers, bottom to top:
 1. **Ground.** What the rest reads: constants and settings, the campaigns, the dice a roll is given,
    which abilities checks are sent on, which dnd5e runs and which other modules (the author's own,
    Midi-QOL's Bonus Actions and reactions, and how many targets it holds a use to), which apps send
-   a use more targets than its count, which client sends, the issue forms' links, and what the
-   commands' checks ask in common.
+   a use more targets than its count, which apps read uses finished in Foundry, which client sends,
+   the issue forms' links, and what the commands' checks ask in common.
 2. **The post.** The queue that posts events, and what became of each post.
 3. **The game.** Which characters and parties are a campaign's, who may type a character's dice, its
    combats as it is told them and how hurt a creature in them is, the rules of what players are
@@ -130,7 +130,7 @@ those too. The module's only two, `findLink`'s in `command-links.mjs`, point dow
   `test/fvtt/<area>.mjs`, under both releases where they differ. A change that only moves code
   changes no assertion: only the import lines that name what moved. The app's e2e imports
   `test/fvtt/`'s stand-ins too: a change to one can break it.
-- **test/README.md's counts stay true:** "54 harnesses, 131 runs" changes with `harness-all.sh`.
+- **test/README.md's counts stay true:** "55 harnesses, 135 runs" changes with `harness-all.sh`.
 - **The dnd5e checkouts are read-only:** `test:setup` fetches them at pinned SHAs into
   `.cache/dnd5e/` (or set `DND5E5_DIR` and `DND5E6_DIR`). Never edit or commit them; a pin moves in
   `test/pins.env` alone.

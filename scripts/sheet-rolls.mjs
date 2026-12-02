@@ -1,11 +1,12 @@
 import { MOST_ALONE_CHOICES } from "./constants.mjs";
 import { describeEnchant, enchantInPlay } from "./sheet-enchant.mjs";
-import { castAt, describeSummon, summonInPlay } from "./sheet-summon.mjs";
+import { availableProfiles, castAt, describeSummon, summonInPlay } from "./sheet-summon.mjs";
 import { formulaRoll } from "./dice-plan.mjs";
 import {
   aloneSubject, challenge, checkOptions, criticalAdditions, DND5E_ACTIVITIES, eligibleSlots, ownDamageConfig,
   previewDamage, slotChoice
 } from "./sheet-links.mjs";
+import { isMidiActivity } from "./midi-economy.mjs";
 import { castCopy, countedUses, finite, limitedUses, localize, RESOURCES } from "./sheet-values.mjs";
 import { midiHoldsCount } from "./target-counts.mjs";
 
@@ -31,6 +32,17 @@ import { midiHoldsCount } from "./target-counts.mjs";
  * summoning, cast as dnd5e casts it, its creature placed by the Gamemaster from its card.
  */
 export const USES = new Set(["save", "damage", "heal", "utility", "check", "enchant", "summon"]);
+
+/**
+ * The kinds of activity the app may have used in Foundry as they are, since 0.58.0, dnd5e's own use
+ * with nothing chosen, its card left for the Gamemaster to finish, as `usedAsIs` has it: a summoning
+ * whose creature isn't found, and a transformation into one set creature. No others: a check, an
+ * enchantment or an Order activity left to Foundry would be rolled with Foundry's dice for whoever
+ * clicks, or take a choice dnd5e asks of the one who uses it, and another module's kind does what
+ * the module can't know.
+ * @type {Set<string>}
+ */
+const AS_IS_KINDS = new Set(["summon", "transform"]);
 
 /**
  * The kinds of activity a forward may be used through from the app: an attack, and those used
@@ -177,11 +189,19 @@ let tablingSummons = false;
 let tablingCapped = false;
 
 /**
+ * Does the sheet being built mark, since 0.58.0, the activities the app may use as they are, its
+ * card finished in Foundry (`inFoundry`), for an app that reads them?
+ * @type {boolean}
+ */
+let tablingInFoundry = false;
+
+/**
  * Build a sheet, working out each activity's damage on its own once; since 0.41.0 with its choices
  * where asked, since 0.52.0 its check activities on any ability where asked, since 0.54.0 its
  * summon activities where asked, and since 0.56.0 each use the game holds to its count marked where
- * asked. A sheet built within another on other terms works out its own damage; its checks, summons
- * and marks, which aren't kept, need not.
+ * asked, and since 0.58.0 the activities the app may use as they are marked where asked. A sheet
+ * built within another on other terms works out its own damage; its checks, summons and marks,
+ * which aren't kept, need not.
  * @template T
  * @param {() => T} build
  * @param {object} [options]
@@ -189,19 +209,22 @@ let tablingCapped = false;
  * @param {boolean} [options.anyAbility]   With checks on any ability the game has?
  * @param {boolean} [options.summons]      With the summon activities the app may cast?
  * @param {boolean} [options.capped]       With each use the game holds to its count marked?
+ * @param {boolean} [options.inFoundry]    With the activities the app may use as they are marked?
  * @returns {T}
  */
-export function tablingSheet(build, { choices=false, anyAbility=false, summons=false, capped=false }={}) {
+export function tablingSheet(build, { choices=false, anyAbility=false, summons=false, capped=false, inFoundry=false }={}) {
   const outer = tabled;
   const outerChoices = tablingChoices;
   const outerAbilities = tablingAbilities;
   const outerSummons = tablingSummons;
   const outerCapped = tablingCapped;
+  const outerInFoundry = tablingInFoundry;
   tabled = (outer && (outerChoices === choices)) ? outer : new Map();
   tablingChoices = choices;
   tablingAbilities = anyAbility;
   tablingSummons = summons;
   tablingCapped = capped;
+  tablingInFoundry = inFoundry;
   try {
     return build();
   } finally {
@@ -210,6 +233,7 @@ export function tablingSheet(build, { choices=false, anyAbility=false, summons=f
     tablingAbilities = outerAbilities;
     tablingSummons = outerSummons;
     tablingCapped = outerCapped;
+    tablingInFoundry = outerInFoundry;
   }
 }
 
@@ -341,7 +365,7 @@ function activityRolls(item, activity, texts) {
     // A third d20 with advantage, which the player types in where they type their dice.
     ...(attack && elvenAccuracyOf(item, activity) && { elvenAccuracy: true }),
     // What else it's used through, such as a save or healing, so the app can have it used here.
-    activity: usedHere(item, activity) ? describeUse(item, activity) : null,
+    activity: useOf(item, activity),
     attackModes: attack ? attackModesOf(item) : null,
     ammunition: attack ? ammunitionOf(item) : null,
     save: saveOf(activity),
@@ -520,6 +544,39 @@ function elvenAccuracyOf(item, activity) {
   const actor = activity.actor ?? item.actor;
   const abilities = CONFIG.DND5E.characterFlags?.elvenAccuracy?.abilities ?? [];
   return Boolean(actor?.getFlag?.("dnd5e", "elvenAccuracy")) && abilities.includes(activity.ability);
+}
+
+/**
+ * What an activity is used through from the app, as `describeUse` describes it: one the app uses,
+ * as `usedHere` has it; or since 0.58.0, for an app that reads them, one it may use as it is, as
+ * `usedAsIs` has it, marked so; none otherwise.
+ * @param {Item} item
+ * @param {Activity} activity
+ * @returns {object|null}
+ */
+function useOf(item, activity) {
+  if ( usedHere(item, activity) ) return describeUse(item, activity);
+  if ( tablingInFoundry && usedAsIs(item, activity) ) return describeUse(item, activity, { asIs: true });
+  return null;
+}
+
+/**
+ * Is this an activity the app may use as it is, since 0.58.0, dnd5e's own use on the Gamemaster's
+ * client with nothing chosen, its card left for the Gamemaster to finish: a summoning whose
+ * creature isn't found, as `summonInPlay` has it, which dnd5e's Summon button can't find either,
+ * while dnd5e offers a profile at its level; or a transformation into a set creature, one offered,
+ * not by Challenge Rating, not of Wild Shape's preset, and not Midi-QOL's, which transforms the
+ * targets it's used at as it's used. It reads none of the sheet being built: the Commands ask it
+ * the same of a use.
+ * @param {Item} item
+ * @param {Activity} activity
+ * @returns {boolean}
+ */
+export function usedAsIs(item, activity) {
+  if ( !AS_IS_KINDS.has(activity?.type) ) return false;
+  if ( activity.type === "summon" ) return !summonInPlay(activity) && (availableProfiles(activity).length > 0);
+  return (activity.transform?.mode === "") && (activity.transform?.preset !== "wildshape") && !isMidiActivity(activity)
+    && (availableProfiles(activity).length === 1);
 }
 
 /**
@@ -1115,7 +1172,8 @@ function forwardRolls(item, forward, texts) {
   if ( !target || !FORWARDED.has(target.type) || followUpCheck(item, target)
     || (forward.consumption?.scaling?.allowed === true) ) return { ...NO_ROLLS, damage: [] };
   const { consumesSlot, ...rolls } = activityRolls(item, target, texts);
-  if ( !rolls.attackId && !rolls.activity ) return { ...NO_ROLLS, damage: [] };
+  // Since 0.58.0 none used through one the app may use only as it is: a forward never is.
+  if ( (!rolls.attackId && !rolls.activity) || rolls.activity?.inFoundry ) return { ...NO_ROLLS, damage: [] };
   // A summoning offers what it summons at the level the forward casts it at, and no other.
   if ( rolls.activity?.summon ) {
     const level = (finite(item.system?.level) ?? 0) + forwardScaling(item, forward, target);
@@ -1220,14 +1278,18 @@ function forwardCount(item, forward, target) {
  * where it spends anything, so that the app can tell a count it shows is the one using it spends;
  * since 0.54.0, for a summon activity, what it may summon, as `describeSummon` has it; and since
  * 0.56.0, to an app that sends more targets than a count, `capped` where Midi-QOL holds it to its
- * count (`midiHoldsCount`), left out otherwise, never false.
+ * count (`midiHoldsCount`), left out otherwise, never false. Since 0.58.0, one the app may use only
+ * as it is, as `usedAsIs` has it, says so, `inFoundry`, with no `enchant` or `summon`: nothing is
+ * chosen of it.
  * @param {Item} item
  * @param {Activity} activity
+ * @param {object} [options]
+ * @param {boolean} [options.asIs]   Used as it is, its card finished in Foundry?
  * @returns {{id: string, type: string, targets: {self: boolean, area: boolean, count: number|null,
  *   perLevel: number|null, affects: string|null, fromSelf: boolean, capped?: true},
- *   enchant?: object, summon?: object, spends?: {counter: object, amount: number|null}[]}}
+ *   inFoundry?: true, enchant?: object, summon?: object, spends?: {counter: object, amount: number|null}[]}}
  */
-export function describeUse(item, activity) {
+export function describeUse(item, activity, { asIs=false }={}) {
   const target = activity.target ?? {};
   const affects = target.affects?.type || null;
   const area = Boolean(target.template?.type);
@@ -1245,8 +1307,9 @@ export function describeUse(item, activity) {
       fromSelf: activity.range?.units === "self",
       ...((tablingCapped && !self && (count > 0) && midiHoldsCount(activity)) && { capped: true })
     },
-    ...((activity.type === "enchant") && { enchant: describeEnchant(item, activity) }),
-    ...((activity.type === "summon") && { summon: describeSummon(activity) }),
+    ...(asIs && { inFoundry: true }),
+    ...((activity.type === "enchant") && !asIs && { enchant: describeEnchant(item, activity) }),
+    ...((activity.type === "summon") && !asIs && { summon: describeSummon(activity) }),
     ...withSpends({}, spendsOf(item, activity))
   };
 }

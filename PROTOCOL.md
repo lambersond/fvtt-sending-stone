@@ -21,7 +21,7 @@ Authorization: Bearer <the campaign's secret>     (only when one is configured)
 
 | Your answer | What the module does |
 | --- | --- |
-| Any `2xx` | Delivered. `204 No Content` is fine. A JSON body of `{"resend": "hello"}` asks for the campaign's full state again; see [Keeping in step](#keeping-in-step). In answer to a `bridge.hello` or `bridge.heartbeat`, `{"features": {"commands": true}}` says the listener has players' rolls for the module to fetch; see [Rolls from the app](#rolls-from-the-app). Since module 0.22.0, in answer to those and to a `character.updated`, `features`' `slimSheets` and `maxBytes` say what the listener takes of sheets and posts; see [below](#post-size-and-slim-sheets). Since module 0.27.0, in answer to a `bridge.hello` or `bridge.heartbeat`, `features`' `midiPrompts` says the listener reads [Midi-QOL's prompts](#midi-qols-own-saves). Since module 0.30.0, in answer to those, `features`' `groups` says it reads [groups](#group), and `settings` that it reads [`bridge.settings`](#bridgesettings); and a `group.updated`'s answer says what it takes of sheets, as a `character.updated`'s does. Since module 0.38.0, in answer to a `bridge.hello` or `bridge.heartbeat`, `features`' `dishes` says the listener takes [dishes from the Magical Recipe Book](#dishes-from-the-magical-recipe-book). Since module 0.41.0, in answer to those, `features`' `companions` at 2 or more says it reads the [saves the game asks](#saves-the-game-asks-for) of companions, as well as companions. Since module 0.44.0, in answer to those, `features`' `hitPoints` says it takes [hit points set](#hit-points) from the app, and `diceAsks` that it reads [dice asks](#dice-the-game-rolls-later), the dice the game rolls later asked of a player typing theirs. Since module 0.50.0, in answer to those, `features`' `health` says it reads how hurt [other creatures](#combatant) in a fight are, and `quiet` that it answers [fetches](#fetching-rolls) quietly while nobody is in it. Since module 0.51.0, in answer to those, `features`' `companions` at 3 or more says it reads companions on every scene, each with `away` ([Companions](#companions)). Since module 0.52.0, in answer to those, `features`' `anyAbility` says it reads checks on any ability the game has ([Links in descriptions](#links-in-descriptions)); a heartbeat's answer that starts or stops saying so has the campaign's sheets, and its companions', sent again. Since module 0.53.0, in answer to those, `features`' `gmRollMessages` says it reads every chat message one of the Gamemaster's commands makes, up to 21, in a [`command.result`](#commandresult)'s `messages`. Since module 0.54.0, in answer to those, `features`' `companions` at 4 or more says it reads the Gamemaster's constant companions ([Companions](#companions), rule 9), `wildShape` at 2 or more says it takes known forms from anywhere a character's players could use in Foundry ([Wild Shape](#wild-shape)), and `summons` says it reads [summon activities](#summons); a heartbeat's answer that starts or stops saying `summons` has the campaign's sheets, and its companions', sent again. Since module 0.56.0, in answer to those, `features`' `moreTargets` says the listener may send a use, or an area attack, more targets than its `count`, and reads `capped` ([Spells and features](#spells-and-features)); a heartbeat's answer that starts or stops saying so has the campaign's sheets, and its companions', sent again. All may be in one body. Anything else is ignored. |
+| Any `2xx` | Delivered. `204 No Content` is fine. A JSON body of `{"resend": "hello"}` asks for the campaign's full state again; see [Keeping in step](#keeping-in-step). In answer to a `bridge.hello` or `bridge.heartbeat`, `{"features": {"commands": true}}` says the listener has players' rolls for the module to fetch; see [Rolls from the app](#rolls-from-the-app). Since module 0.22.0, in answer to those and to a `character.updated`, `features`' `slimSheets` and `maxBytes` say what the listener takes of sheets and posts; see [below](#post-size-and-slim-sheets). Since module 0.27.0, in answer to a `bridge.hello` or `bridge.heartbeat`, `features`' `midiPrompts` says the listener reads [Midi-QOL's prompts](#midi-qols-own-saves). Since module 0.30.0, in answer to those, `features`' `groups` says it reads [groups](#group), and `settings` that it reads [`bridge.settings`](#bridgesettings); and a `group.updated`'s answer says what it takes of sheets, as a `character.updated`'s does. Since module 0.38.0, in answer to a `bridge.hello` or `bridge.heartbeat`, `features`' `dishes` says the listener takes [dishes from the Magical Recipe Book](#dishes-from-the-magical-recipe-book). Since module 0.41.0, in answer to those, `features`' `companions` at 2 or more says it reads the [saves the game asks](#saves-the-game-asks-for) of companions, as well as companions. Since module 0.44.0, in answer to those, `features`' `hitPoints` says it takes [hit points set](#hit-points) from the app, and `diceAsks` that it reads [dice asks](#dice-the-game-rolls-later), the dice the game rolls later asked of a player typing theirs. Since module 0.50.0, in answer to those, `features`' `health` says it reads how hurt [other creatures](#combatant) in a fight are, and `quiet` that it answers [fetches](#fetching-rolls) quietly while nobody is in it. Since module 0.51.0, in answer to those, `features`' `companions` at 3 or more says it reads companions on every scene, each with `away` ([Companions](#companions)). Since module 0.52.0, in answer to those, `features`' `anyAbility` says it reads checks on any ability the game has ([Links in descriptions](#links-in-descriptions)); a heartbeat's answer that starts or stops saying so has the campaign's sheets, and its companions', sent again. Since module 0.53.0, in answer to those, `features`' `gmRollMessages` says it reads every chat message one of the Gamemaster's commands makes, up to 21, in a [`command.result`](#commandresult)'s `messages`. Since module 0.54.0, in answer to those, `features`' `companions` at 4 or more says it reads the Gamemaster's constant companions ([Companions](#companions), rule 9), `wildShape` at 2 or more says it takes known forms from anywhere a character's players could use in Foundry ([Wild Shape](#wild-shape)), and `summons` says it reads [summon activities](#summons); a heartbeat's answer that starts or stops saying `summons` has the campaign's sheets, and its companions', sent again. Since module 0.56.0, in answer to those, `features`' `moreTargets` says the listener may send a use, or an area attack, more targets than its `count`, and reads `capped` ([Spells and features](#spells-and-features)); a heartbeat's answer that starts or stops saying so has the campaign's sheets, and its companions', sent again. Since module 0.58.0, in answer to those, `features`' `inFoundry` says the listener reads activities [used as they are](#uses-finished-in-foundry), their cards finished in Foundry; a heartbeat's answer that starts or stops saying so has the campaign's sheets, and its companions', sent again. All may be in one body. Anything else is ignored. |
 | `408`, `425`, `429`, any `5xx`, no answer, or no answer within 10 s | Retried after 1 s, then again after 3 s, with the same envelope. Dropped after the third failure. |
 | Any other status, such as `400` or `401` | Dropped immediately. |
 
@@ -519,7 +519,8 @@ activity also lists each in `activities`, its first first, so that each can be r
 | --- | --- |
 | `id` | The activity's id, by which an attack or a use [names it](#attacks). |
 | `name` | Its name, such as `"Bonus Hex Damage"` or `"Grapple/Shove"`, or else its kind's, such as `"Attack"`. Since module 0.55.0, an activity with no name of its own is named as dnd5e names its kind, such as `"Attack"` or `"Use"`, even where Midi-QOL's Activity Prefix names it `"Midi Attack"` or `"Midi Use"`. A name stored on the item is sent as stored, except a free casting's that dnd5e built from Midi-QOL's word, which is sent with dnd5e's, as `"Use (free casting)"`. |
-| `type` | Its kind, such as `"attack"`, `"save"`, `"damage"`, `"heal"`, `"utility"`, `"check"`, `"forward"` or `"enchant"`, and since module 0.54.0, to a listener that reads summons, `"summon"`; or one the app can't use, such as `"transform"`, or `"summon"` to any other listener. A forward's stays `"forward"`, whatever it's used through. |
+| `type` | Its kind, such as `"attack"`, `"save"`, `"damage"`, `"heal"`, `"utility"`, `"check"`, `"forward"` or `"enchant"`, and since module 0.54.0, to a listener that reads summons, `"summon"`; since module 0.58.0, to a listener that reads uses finished in Foundry, `"summon"` or `"transform"` with `inFoundry`; or one the app can't use, such as `"transform"`, or `"summon"` to any other listener. A forward's stays `"forward"`, whatever it's used through. |
+| `inFoundry` | Since module 0.58.0, to a listener that answers `"inFoundry": 1`: `true` on an activity the app may use only as it is, its card finished in Foundry ([Uses finished in Foundry](#uses-finished-in-foundry)). Left out otherwise. |
 | `activation`, `activationType`, `range`, `target`, `uses` | As on an action, for this activity alone. A Cast activity's `uses` are those casting its spell spends, such as the item's charges. |
 | `toHit`, `attackId`, `activity`, `attackModes`, `ammunition`, `save`, `damage`, `attackArea`, `rollFormula`, `consumesSlot` | What it rolls, and what it's used through, as on an action. |
 | `check` | For a check activity, `{ checks, dc, own }`, the checks it calls for, as below. Module 0.21.0. |
@@ -668,6 +669,11 @@ one is sent what it summons at the level the forward casts it at.
 | `profiles` | The creatures it may summon, in dnd5e's order, one to twenty, each `{ id, name, count, min, max, higher }`: `id` the profile's; `name` and `count` what dnd5e's usage dialog writes for it, `name` the profile's own, or for one by Challenge Rating dnd5e's "Challenge Rating of 2 or lower" (½ and ¼ as dnd5e writes them), or else its creature's, up to 200 characters, `count` the number before it, such as `"2"` or `"1d4"`, a whole number made one, up to 50 characters, or `null` where dnd5e writes none; for a leveled spell every one, `name` and `count` at the spell's own level, `min` and `max` the spell levels it's offered at, either `null` for no limit, and `higher` each level above its own, up to the 9th and within them, at which dnd5e writes otherwise, `{ level, name, count }`; for anything else, or a forward, those offered at the level it's cast at, `min` and `max` `null`, `higher` `[]`. One whose creature can't be found is left out. |
 | `types` | The creature types it may give them, `{ key, label }`, as dnd5e's dialog labels them, where it offers more than one; else `[]`. |
 | `sizes` | The sizes, likewise. |
+
+Since module 0.58.0, to a listener whose latest answer says `"inFoundry": 1`, a summon activity
+whose creatures can't be found, and a Transform activity into one set creature, have `activity`
+with `inFoundry: true`, to be used as they are, their cards finished in Foundry ([Uses finished in
+Foundry](#uses-finished-in-foundry)).
 
 Since module 0.29.0 an `activity` says what using it spends, `spends`, where it spends anything:
 each of its consumption targets that spends uses, `{ counter, amount }`, `counter` named as
@@ -2872,6 +2878,14 @@ An ask:
   beside `coins` or `prepare` is refused. No flag: a listener offers it only where the kind is
   listed, one before 0.58.0 keeps only the kinds it knows, and a module before 0.58.0 never lists
   it, nor takes one (`"kind"`).
+- Module 0.58.0 marks, `inFoundry`, an activity the app may use only as it is, its card finished in
+  Foundry ([Uses finished in Foundry](#uses-finished-in-foundry)): a summon activity whose creatures
+  can't be found, with no `summon`, and, never under Midi-QOL, a Transform activity into one set
+  creature, `type` `"transform"`; a Cast whose spell leads with one too. It's sent only in the sheets
+  built for a listener that answers `"inFoundry": 1`, a character's, a form's and a companion's, and
+  they're sent again when a heartbeat's answer turns it on or off. A listener before 0.58.0 never
+  answers it and is sent none: those activities have no `activity`, as before. A module before
+  0.58.0 sends no mark.
 
 ## Changes from protocol 1
 
@@ -3663,6 +3677,24 @@ there, or a type or size it doesn't offer a choice of, as only a sheet out of da
 *Auto Remove Summoned Creature* doesn't reach a creature placed from the card, as in Foundry.
 Summoning again leaves those summoned before, and concentration's end removes none, as dnd5e has
 it. `command.result` is a use's: `use` `{ type: "summon" }` and `damage` `null`.
+
+#### Uses finished in Foundry
+
+Since module 0.58.0, to a listener whose latest answer says `"inFoundry": 1`, an activity the app
+can't use itself that it may use as it is, dnd5e's own use with nothing chosen, its card left for
+the Gamemaster to finish, is sent on the [sheet](#what-an-item-rolls) with `activity`, and
+`inFoundry: true` on it:
+
+- a summon activity whose creatures can't be found, so that dnd5e's Summon button couldn't place
+  them either: `type` `"summon"`, with no `summon`, whether or not the listener reads summons;
+- and, never under Midi-QOL, a Transform activity into one set creature: `type` `"transform"`, its
+  mode not by Challenge Rating, one profile, and its preset not Wild Shape's.
+
+A Cast activity whose spell leads with one is marked so too; a forward to one never is. An item
+whose only activity is marked so is listed and rolled as any other. A character's, a form's and a
+companion's are sent alike. To any other listener they're as before, with no `activity`: used in
+Foundry. A heartbeat's answer that starts or stops saying `"inFoundry": 1` has the campaign's
+sheets, and its companions', sent again.
 
 ### Concentration, charges and Heroic Inspiration
 

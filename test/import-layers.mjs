@@ -87,6 +87,7 @@ const LAYERS = [
       'command-checks.mjs',         // imports only constants.mjs; journals.mjs, below the commands, asks it
       'check-abilities.mjs',        // imports nothing: which abilities checks are sent on, read from Sheets up
       'target-counts.mjs',          // imports only midi-economy.mjs: more targets than a count, read from Sheets up
+      'in-foundry.mjs',             // imports nothing: which apps read uses finished in Foundry, read from Sheets up
     ],
   },
   {

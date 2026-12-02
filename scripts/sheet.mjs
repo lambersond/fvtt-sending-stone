@@ -49,10 +49,11 @@ import { combinedMode, finite, localize, rollMode } from "./sheet-values.mjs";
  * @param {boolean} [options.anyAbility]    Are its check activities' checks on any ability?
  * @param {boolean} [options.summons]       Does it carry the summon activities it may cast?
  * @param {boolean} [options.capped]        Does each use the game holds to its count say so?
+ * @param {boolean} [options.inFoundry]     Since 0.58.0, are the uses the app may use as they are marked?
  * @returns {object|null}
  */
-export function characterSheet(actor, texts=new SheetTexts(), { secrets=true, ops=true, aloneChoices=false, anyAbility=false, summons=false, capped=false }={}) {
-  return enchantingSheet(() => tablingSheet(() => sheetOf(actor, texts, { secrets, ops }), { choices: aloneChoices, anyAbility, summons, capped }));
+export function characterSheet(actor, texts=new SheetTexts(), { secrets=true, ops=true, aloneChoices=false, anyAbility=false, summons=false, capped=false, inFoundry=false }={}) {
+  return enchantingSheet(() => tablingSheet(() => sheetOf(actor, texts, { secrets, ops }), { choices: aloneChoices, anyAbility, summons, capped, inFoundry }));
 }
 
 /**

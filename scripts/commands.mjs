@@ -28,7 +28,9 @@ import { runDamageCommand, runUseCommand } from "./command-uses.mjs";
 import { isId } from "./command-checks.mjs";
 import { attacksUnavailable, failedResult, HIT_DICE_KINDS, runRollCommand } from "./command-rolls.mjs";
 import { runAskCommand, runTextDamageCommand, runTextRollCommand, textKinds } from "./command-texts.mjs";
-import { noteAloneReader, noteAnyAbilityReader, noteMoreTargetReader, noteSummonReader } from "./character-sync.mjs";
+import {
+  noteAloneReader, noteAnyAbilityReader, noteInFoundryReader, noteMoreTargetReader, noteSummonReader
+} from "./character-sync.mjs";
 import { gmRollOf } from "./chat-data.mjs";
 import { healthReader, noteHealthReader } from "./creature-health.mjs";
 import { noteCompanionReader } from "./creature-sync.mjs";
@@ -406,6 +408,7 @@ export function noteListenerFeatures(campaignId, features, type) {
   noteAnyAbilityReader(campaignId, features, type);
   noteSummonReader(campaignId, features, type);
   noteMoreTargetReader(campaignId, features, type);
+  noteInFoundryReader(campaignId, features, type);
   noteNotesReader(campaignId, features, type);
   noteTidyReader(campaignId, features, type);
   noteCompanionReader(campaignId, features, type);
