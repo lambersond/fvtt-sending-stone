@@ -1399,6 +1399,7 @@ const lineWords = async (made, { asGm = true } = {}) => linesOf(await renderCard
     [{ item: 'conjureAnimals', activity: 'caSummon', level: 3 }, {}, ['failed', 'invalid', 'summonCreatures'], 'no profile'],
     [{ ...listing, creature: POOL_UUID('Wolf') }, {}, ['failed', 'invalid', 'summonCreatures'], 'another key'],
     [{ ...listing }, { slot: 'spell3' }, ['failed', 'invalid', 'summonCreatures'], 'a slot named'],
+    [{ ...listing }, { coins: { op: 'add', currency: { gp: 5 } } }, ['failed', 'invalid', 'summonCreatures'], 'coins beside it'],
     [{ ...listing }, { dice: [{ faces: 20, results: [7] }] }, ['failed', 'invalid', 'dice'], 'dice thrown'],
     [{ ...listing, level: 2 }, {}, ['failed', 'invalid', 'summonCreatures'], 'below its own level'],
     [{ item: 'wildCompanion', activity: 'wcShape', profile: 'wcProfile0000000', level: 1 }, {}, ['failed', 'invalid', 'summonCreatures'], 'a level for a feature'],
@@ -1415,13 +1416,20 @@ const lineWords = async (made, { asGm = true } = {}) => linesOf(await renderCard
   const checked = summonCreatures => checkCommand({ id: 'x', actorId: 'thorin', kind: 'summonCreatures', mode: 0, explicit: false, extras: [], dice: [], summonCreatures })
   assert.deepEqual([3, null, 0, 9, 10, -1, 2.5, '3'].map(level => checked({ ...listing, level })),
     [null, null, null, null, 'summonCreatures', 'summonCreatures', 'summonCreatures', 'summonCreatures'], 'a level checked: 0 to 9, or null')
+  // Every other kind's own field beside it, refused whatever its value, 0 too: only one undefined or
+  // null isn't given.
+  const OTHER_KINDS = ['transfer', 'remove', 'typed', 'rerolls', 'favorite', 'note', 'dish', 'effect', 'wildShape', 'spellSlot', 'counter',
+    'count', 'from', 'inspiration', 'concentration', 'enchantment', 'prepare', 'turn', 'undo', 'coins', 'hitPoints']
+  const beside = (key, value) => checkCommand({ id: 'x', actorId: 'thorin', kind: 'summonCreatures', mode: 0, explicit: false, extras: [], dice: [], summonCreatures: listing, [key]: value })
+  assert.deepEqual(OTHER_KINDS.flatMap(key => [1, 0, null].map(value => [key, value, beside(key, value)])),
+    OTHER_KINDS.flatMap(key => [[key, 1, 'summonCreatures'], [key, 0, 'summonCreatures'], [key, null, null]]), "each of another kind's fields beside it")
   if (MIDI) {
     settings.set('midiIntegration', false)
     assert.deepEqual(refusalOf(await listCreatures(listing)), ['failed', 'midi-off', null], "Midi-QOL's integration off")
     settings.delete('midiIntegration')
   }
   assert.deepEqual([cardsMade(), slots(thorin)], [cards, before], 'nothing posted, nothing spent')
-  ok(`U24 (module 0.58.0): a listing refused, nothing written: a companion's (of), the Gamemaster's (by), another shape, a level past the 9th, below the spell's own or for a feature, a slot named or dice thrown (invalid); Find Familiar's creatures, the staff's Cast or an item not there (activity); a profile not offered (creature)${MIDI ? "; with Midi-QOL's integration off (midi-off)" : ''}`)
+  ok(`U24 (module 0.58.0): a listing refused, nothing written: a companion's (of), the Gamemaster's (by), another shape, a level past the 9th, below the spell's own or for a feature, a slot named, any of the 21 fields other kinds name beside it, or dice thrown (invalid); Find Familiar's creatures, the staff's Cast or an item not there (activity); a profile not offered (creature)${MIDI ? "; with Midi-QOL's integration off (midi-off)" : ''}`)
 }
 
 {
