@@ -95,10 +95,11 @@ export const SETTINGS = Object.freeze({
   HELP_MENU: "helpMenu",
 
   /** World-scope list of campaigns: {id, title, characters, groups, rolls, attacks, prompts,
-   *  manualDice, transfers, dishes, effects, wildShape, wildShapePacks, hitPoints, coins,
-   *  coinChange, companionInitiative}, characters and groups being actor ids, since 0.40.0 the
-   *  Beasts' packs by collection, since 0.44.0 `hitPoints`, a missing one read as on, and since
-   *  0.49.0 `coins` and `coinChange`, each read as on where missing. */
+   *  manualDice, transfers, dishes, effects, wildShape, wildShapePacks, summonPacks, hitPoints,
+   *  coins, coinChange, companionInitiative}, characters and groups being actor ids, since 0.40.0
+   *  the Beasts' packs by collection, since 0.44.0 `hitPoints`, a missing one read as on, since
+   *  0.49.0 `coins` and `coinChange`, each read as on where missing, and since 0.58.0 the summoned
+   *  creatures' packs by collection. */
   CAMPAIGNS: "campaigns",
 
   /** World-scope list of the dish cards deleted undecided, since 0.38.0, so that their app hears of
@@ -444,6 +445,13 @@ export const MOST_FORMS = 200;
 
 /** The compendiums a campaign's druids learn Beasts from until its Gamemaster chooses, since 0.40.0: dnd5e's 2024 Actors. */
 export const WILD_SHAPE_PACKS = Object.freeze(["dnd5e.actors24"]);
+
+/**
+ * The compendiums a campaign's players choose summoned creatures from until its Gamemaster chooses,
+ * since 0.58.0: dnd5e's Monsters (SRD) and its 2024 Actors.
+ * @type {readonly string[]}
+ */
+export const SUMMON_PACKS = Object.freeze(["dnd5e.monsters", "dnd5e.actors24"]);
 
 /**
  * The statuses that end a Wild Shape as Incapacitated does, since 0.40.0: Incapacitated, and each

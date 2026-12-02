@@ -1,4 +1,4 @@
-import { CHAT_SCOPES, COMPANION_INITIATIVE, MODULE_ID, RESULTS_MODES, SETTINGS, WILD_SHAPE_PACKS } from "./constants.mjs";
+import { CHAT_SCOPES, COMPANION_INITIATIVE, MODULE_ID, RESULTS_MODES, SETTINGS, SUMMON_PACKS, WILD_SHAPE_PACKS } from "./constants.mjs";
 import { announce } from "./bridge.mjs";
 import { getCampaigns } from "./campaigns.mjs";
 import { MANUAL_DICE } from "./companions.mjs";
@@ -108,6 +108,9 @@ export function registerSettings() {
       healthHitPoints: new BooleanField({ initial: false }),
       // The compendiums its druids learn Beasts from, since 0.40.0.
       wildShapePacks: new ArrayField(new StringField({ blank: false }), { initial: () => [...WILD_SHAPE_PACKS] }),
+      // The compendiums its players choose the creature of a summoning by Challenge Rating from, since
+      // 0.58.0; a campaign saved before has none, read as dnd5e's Monsters (SRD) and Actors.
+      summonPacks: new ArrayField(new StringField({ blank: false }), { initial: () => [...SUMMON_PACKS] }),
       // How its characters' companions enter initiative, since 0.36.0: each its own roll, or right
       // after its character, where this module keeps them.
       companionInitiative: new StringField({

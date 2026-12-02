@@ -4417,8 +4417,9 @@ assert.equal(fieldset().querySelector('legend').textContent.trim(), 'Wild Shape'
 assert.equal(fieldset().querySelector('label[for="sending-stone-wild-shape"]').textContent.trim(), label)
 const order2 = [...win.element.querySelectorAll('fieldset')].map(each => each.className)
 // Changed on purpose (module 0.44.0, the v0.44 plan's item 4): Hit points between it and Companions.
-assert.deepEqual(order2.slice(order2.indexOf('sending-stone-effects'), order2.indexOf('sending-stone-effects') + 4),
-  ['sending-stone-effects', 'sending-stone-wild-shape', 'sending-stone-hit-points', 'sending-stone-companions'], 'between Active effects and Hit points')
+// Changed on purpose (module 0.58.0, item 130): Summoning between it and Hit points.
+assert.deepEqual(order2.slice(order2.indexOf('sending-stone-effects'), order2.indexOf('sending-stone-effects') + 5),
+  ['sending-stone-effects', 'sending-stone-wild-shape', 'sending-stone-summoning', 'sending-stone-hit-points', 'sending-stone-companions'], 'between Active effects and Summoning')
 assert.equal(find(win, '[name="campaign.wildShape"]').checked, true, 'ticked, as saved')
 const boxes = () => [...fieldset().querySelectorAll('.sending-stone-wild-shape-packs input[type="checkbox"]')].map(box => [box.name, box.checked])
 assert.deepEqual(boxes(), [
@@ -4436,6 +4437,44 @@ tick(win, 'campaign.wildShape', false)
 tick(win, 'campaign.wildShapePacks.world.secret-beasts', false)
 await save(win)
 assert.deepEqual([settings.get('campaigns')[0].wildShape, settings.get('campaigns')[0].wildShapePacks], [false, ['dnd5e.actors24']], 'saved off, the pack unticked')
+// Since module 0.58.0 (item 130), U28: Summoning's Summoned creatures come from, a box for each of the
+// world's Actor compendiums, the system's first, dnd5e's Monsters (SRD) and Actors ticked by default,
+// a campaign saved before having none; saved by its own prefix, the Beasts' as they were; a pack it
+// names that isn't an Actor compendium, so shown no box, kept where it was.
+{
+  const summoning = () => find(win, 'fieldset.sending-stone-summoning')
+  const summonBoxes = () => [...summoning().querySelectorAll('.sending-stone-summon-packs input[type="checkbox"]')].map(box => [box.name, box.checked])
+  win = await openSettings()
+  await view(win, 'campaign', { campaignId: 'camp-a', tab: 'actions' })
+  assert.deepEqual([summoning().querySelector('legend').textContent.trim(), summoning().querySelector('#sending-stone-summon-packs').textContent.trim()],
+    ['Summoning', 'Summoned creatures come from'])
+  assert.equal(summoning().querySelector('.hint').textContent.trim(), words['SENDINGSTONE.Config.Actions.SummonPacksHint'])
+  assert.deepEqual(summonBoxes(), [
+    ['campaign.summonPacks.dnd5e.actors24', true], ['campaign.summonPacks.dnd5e.monsters', true], ['campaign.summonPacks.world.secret-beasts', false],
+  ], "the world's Actor compendiums, the system's first, Monsters (SRD) and Actors ticked by default")
+  const summonGroup = summoning().querySelector('.sending-stone-summon-packs')
+  assert.deepEqual([summonGroup.getAttribute('role'), summonGroup.getAttribute('aria-labelledby')], ['group', 'sending-stone-summon-packs'])
+  tick(win, 'campaign.summonPacks.dnd5e.monsters', false)
+  tick(win, 'campaign.summonPacks.world.secret-beasts')
+  await save(win)
+  assert.deepEqual([settings.get('campaigns')[0].summonPacks, settings.get('campaigns')[0].wildShapePacks], [['dnd5e.actors24', 'world.secret-beasts'], ['dnd5e.actors24']],
+    "saved by its own prefix, a pack id's dots kept, the Beasts' as they were")
+  packs.set('world.scrolls', { collection: 'world.scrolls', documentName: 'Item', title: 'Scrolls', metadata: { packageType: 'world', packageName: 'world' } })
+  settings.set('campaigns', settings.get('campaigns').map((campaign, i) => (i ? campaign : { ...campaign, summonPacks: ['world.scrolls', 'dnd5e.actors24'] })))
+  win = await openSettings()
+  await view(win, 'campaign', { campaignId: 'camp-a', tab: 'actions' })
+  assert.deepEqual(summonBoxes().map(([name]) => name).includes('campaign.summonPacks.world.scrolls'), false, 'no box for an Item compendium')
+  tick(win, 'campaign.summonPacks.dnd5e.monsters')
+  await save(win)
+  assert.deepEqual(settings.get('campaigns')[0].summonPacks, ['world.scrolls', 'dnd5e.actors24', 'dnd5e.monsters'], 'the pack shown no box kept, first, as it was')
+  packs.delete('world.scrolls')
+  settings.set('campaigns', settings.get('campaigns').map((campaign, i) => {
+    if (i) return campaign
+    const { summonPacks, ...rest } = campaign
+    return rest
+  }))
+  ok('U28 (module 0.58.0): Summoning in Manage Campaigns, after Wild Shape: Summoned creatures come from, every Actor compendium a box, Monsters (SRD) and Actors ticked by default; saved by its own prefix, the Beasts\' untouched; a pack it names with no box kept')
+}
 win = await openSettings()
 await view(win, 'campaign', { campaignId: 'camp-a', tab: 'actions' })
 assert.equal(find(win, '[name="campaign.wildShape"]').checked, false)

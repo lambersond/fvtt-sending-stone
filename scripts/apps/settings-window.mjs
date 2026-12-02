@@ -1,5 +1,6 @@
 import {
-  CHAT_SCOPES, COMPANION_INITIATIVE, EVENTS, MODULE_ID, RESULTS_MODES, SETTINGS, STATUS_HOOK, TIDY, WILD_SHAPE_PACKS
+  CHAT_SCOPES, COMPANION_INITIATIVE, EVENTS, MODULE_ID, RESULTS_MODES, SETTINGS, STATUS_HOOK, SUMMON_PACKS, TIDY,
+  WILD_SHAPE_PACKS
 } from "../constants.mjs";
 import { getCampaigns, manualDiceOn } from "../campaigns.mjs";
 import { candidateActors, playerOwners, transformed } from "../characters.mjs";
@@ -168,12 +169,12 @@ export default class SettingsWindow extends HandlebarsApplicationMixin(Applicati
    * The campaigns as being edited, each with the secret this browser holds for it.
    * @type {{id: string, title: string, secret: string, characters: Set<string>, groups: Set<string>,
    *   rolls: boolean, attacks: boolean, prompts: boolean, manualDice: boolean, transfers: boolean,
-   *   dishes: boolean, effects: boolean, wildShape: boolean, wildShapePacks: string[], hitPoints: boolean,
-   *   coins: boolean, coinChange: boolean, health: boolean, healthHitPoints: boolean,
+   *   dishes: boolean, effects: boolean, wildShape: boolean, wildShapePacks: string[], summonPacks: string[],
+   *   hitPoints: boolean, coins: boolean, coinChange: boolean, health: boolean, healthHitPoints: boolean,
    *   companionInitiative: string, constantCompanions: {actorId: string, characterId: string}[]}[]}
    */
   #campaigns = getCampaigns().map(campaign => ({
-    ...campaign, wildShapePacks: [...campaign.wildShapePacks], secret: getSecret(campaign.id),
+    ...campaign, wildShapePacks: [...campaign.wildShapePacks], summonPacks: [...campaign.summonPacks], secret: getSecret(campaign.id),
     constantCompanions: campaign.constantCompanions.map(mark => ({ ...mark }))
   }));
 
@@ -295,6 +296,7 @@ export default class SettingsWindow extends HandlebarsApplicationMixin(Applicati
         effects: campaign.effects,
         wildShape: campaign.wildShape,
         wildShapePacks: campaign.wildShapePacks,
+        summonPacks: campaign.summonPacks,
         hitPoints: campaign.hitPoints,
         coins: campaign.coins,
         coinChange: campaign.coinChange,
@@ -341,18 +343,9 @@ export default class SettingsWindow extends HandlebarsApplicationMixin(Applicati
       ] ) {
         if ( has(`campaign.${name}`) ) campaign[name] = data[`campaign.${name}`] === true;
       }
-      // Since 0.40.0 the Beasts' compendiums, a box each, named for its collection, whose own id has a
-      // dot in it: read by the name's prefix, never split on dots. A pack the world has no longer
-      // keeps its place, as getCampaigns drops it once read.
-      const prefix = "campaign.wildShapePacks.";
-      const boxes = Object.entries(data).filter(([name]) => name.startsWith(prefix));
-      if ( boxes.length ) {
-        const shown = new Set(boxes.map(([name]) => name.slice(prefix.length)));
-        campaign.wildShapePacks = [
-          ...campaign.wildShapePacks.filter(pack => !shown.has(pack)),
-          ...boxes.filter(([, checked]) => checked === true).map(([name]) => name.slice(prefix.length))
-        ];
-      }
+      // Since 0.40.0 the Beasts' compendiums, and since 0.58.0 the summoned creatures', a box each.
+      campaign.wildShapePacks = tickedPacks("campaign.wildShapePacks.", campaign.wildShapePacks, data);
+      campaign.summonPacks = tickedPacks("campaign.summonPacks.", campaign.summonPacks, data);
       // A choice, as the General section's are, never a switch.
       if ( has("campaign.companionInitiative") ) {
         campaign.companionInitiative = (String(data["campaign.companionInitiative"]) === COMPANION_INITIATIVE.AFTER)
@@ -918,7 +911,8 @@ export default class SettingsWindow extends HandlebarsApplicationMixin(Applicati
           reason: game.i18n.localize("SENDINGSTONE.Config.Actions.RollsReason.system")
         }) : null,
       wildShapeApp: campaign.wildShape && commandsOffered(campaign.id) && !wildShapeReader(campaign.id),
-      wildShapePackChoices: wildShapePackChoices(campaign),
+      wildShapePackChoices: actorPackChoices(campaign.wildShapePacks),
+      summonPackChoices: actorPackChoices(campaign.summonPacks),
       hitPoints: campaign.hitPoints,
       hitPointsUnavailable: (game.system?.id !== "dnd5e")
         ? game.i18n.format("SENDINGSTONE.Config.Actions.Unavailable", {
@@ -1305,7 +1299,8 @@ export default class SettingsWindow extends HandlebarsApplicationMixin(Applicati
     const campaign = {
       id: foundry.utils.randomID(), title: "", secret: "", characters: new Set(), groups: new Set(), rolls: false,
       attacks: false, prompts: false, manualDice: false, transfers: false, dishes: false, effects: false,
-      wildShape: false, wildShapePacks: [...WILD_SHAPE_PACKS], hitPoints: true, coins: true, coinChange: true,
+      wildShape: false, wildShapePacks: [...WILD_SHAPE_PACKS], summonPacks: [...SUMMON_PACKS], hitPoints: true, coins: true,
+      coinChange: true,
       health: false, healthHitPoints: false, companionInitiative: COMPANION_INITIATIVE.OWN, constantCompanions: []
     };
     this.#campaigns.push(campaign);
@@ -1699,6 +1694,7 @@ export default class SettingsWindow extends HandlebarsApplicationMixin(Applicati
       effects: campaign.effects,
       wildShape: campaign.wildShape,
       wildShapePacks: [...campaign.wildShapePacks],
+      summonPacks: [...campaign.summonPacks],
       hitPoints: campaign.hitPoints,
       coins: campaign.coins,
       coinChange: campaign.coinChange,
@@ -1719,13 +1715,35 @@ export default class SettingsWindow extends HandlebarsApplicationMixin(Applicati
 }
 
 /**
- * The world's Actor compendiums a campaign's druids may learn Beasts from, since 0.40.0, each labelled
- * by its title and its package's, the system's first, and ticked where the campaign takes Beasts from
- * it.
- * @param {{wildShapePacks: string[]}} campaign
+ * The compendiums a campaign takes creatures from, as its boxes say, by their names' prefix: each box
+ * named for its pack's collection, whose own id has a dot in it, so read by the prefix, never split on
+ * dots. Where none is shown, as the open tab isn't the one with them, the list stays as it was; else
+ * each ticked one is taken, and a pack saved but not shown, as the world has it no longer, keeps its
+ * place, as getCampaigns drops it once read. The Beasts' since 0.40.0, the summoned creatures' since
+ * 0.58.0.
+ * @param {string} prefix   "campaign.wildShapePacks." or "campaign.summonPacks.".
+ * @param {string[]} saved
+ * @param {object} data     The form's data.
+ * @returns {string[]}
+ */
+function tickedPacks(prefix, saved, data) {
+  const boxes = Object.entries(data).filter(([name]) => name.startsWith(prefix));
+  if ( !boxes.length ) return saved;
+  const shown = new Set(boxes.map(([name]) => name.slice(prefix.length)));
+  return [
+    ...saved.filter(pack => !shown.has(pack)),
+    ...boxes.filter(([, checked]) => checked === true).map(([name]) => name.slice(prefix.length))
+  ];
+}
+
+/**
+ * The world's Actor compendiums a campaign may take creatures from, each labelled by its title and its
+ * package's, the system's first, and ticked where the campaign takes them from it: since 0.40.0 its
+ * druids' Beasts, and since 0.58.0 its summoned creatures.
+ * @param {string[]} chosen   The collections ticked.
  * @returns {{id: string, label: string, checked: boolean}[]}
  */
-function wildShapePackChoices(campaign) {
+function actorPackChoices(chosen) {
   const packs = Array.from(game.packs ?? []).filter(pack => pack?.documentName === "Actor");
   const owner = pack => {
     const { packageType, packageName } = pack.metadata ?? {};
@@ -1737,7 +1755,7 @@ function wildShapePackChoices(campaign) {
   return [...packs.filter(system), ...packs.filter(pack => !system(pack))].map(pack => ({
     id: pack.collection,
     label: `${pack.title ?? pack.metadata?.label ?? pack.collection} (${owner(pack) ?? ""})`,
-    checked: campaign.wildShapePacks.includes(pack.collection)
+    checked: chosen.includes(pack.collection)
   }));
 }
 
