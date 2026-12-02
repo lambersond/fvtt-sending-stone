@@ -470,8 +470,8 @@ an attack hit only where the game shows players.
   activities on, as by default) a transformation stays yours to use in Foundry, as Midi transforms
   its targets as it's used; so does one into one of several creatures, or by Challenge Rating, as
   dnd5e would ask which, and under dnd5e 6 one into one of its user's own forms. A spell cast from
-  the app at a level where it offers more than one creature is refused, with nothing spent; a
-  summoning dnd5e offers no creature at its user's level stays yours too.
+  the app at a level where it offers anything but one creature is refused, with nothing spent; a
+  summoning dnd5e offers no creature at its own level stays yours too.
 - **Changed damage.** A right-click or long-press on damage in the app lets a player roll it at its
   highest, or add more of its first die, or make that die another size, as a versatile weapon or
   Toll the Dead has, as dnd5e's damage dialog would. The game rolls it so, with their dice, a

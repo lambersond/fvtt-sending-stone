@@ -671,9 +671,9 @@ one is sent what it summons at the level the forward casts it at.
 | `sizes` | The sizes, likewise. |
 
 Since module 0.58.0, to a listener whose latest answer says `"inFoundry": 1`, a summon activity
-whose creatures can't be found, and a Transform activity into one set creature, have `activity`
-with `inFoundry: true`, to be used as they are, their cards finished in Foundry ([Uses finished in
-Foundry](#uses-finished-in-foundry)).
+whose creatures can't be found, where dnd5e offers it a profile at its own level, and a Transform
+activity into one set creature, have `activity` with `inFoundry: true`, to be used as they are,
+their cards finished in Foundry ([Uses finished in Foundry](#uses-finished-in-foundry)).
 
 Since module 0.29.0 an `activity` says what using it spends, `spends`, where it spends anything:
 each of its consumption targets that spends uses, `{ counter, amount }`, `counter` named as
@@ -2880,13 +2880,13 @@ An ask:
   it, nor takes one (`"kind"`).
 - Module 0.58.0 marks, `inFoundry`, an activity the app may use only as it is, its card finished in
   Foundry ([Uses finished in Foundry](#uses-finished-in-foundry)): a summon activity whose creatures
-  can't be found, with no `summon`, and a Transform activity into one set creature, never
-  Midi-QOL's own (Midi's while its Replace dnd5e activities is on), `type` `"transform"`; a Cast
-  whose spell leads with one too. It's sent only in the sheets built for a listener that answers
-  `"inFoundry": 1`, a character's, a form's and a companion's, and they're sent again when a
-  heartbeat's answer turns it on or off. A listener before 0.58.0 never
-  answers it and is sent none: those activities have no `activity`, as before. A module before
-  0.58.0 sends no mark.
+  can't be found, where dnd5e offers it a profile at its own level, with no `summon`, and a
+  Transform activity into one set creature, never Midi-QOL's own (Midi's while its Replace dnd5e
+  activities is on), `type` `"transform"`; a Cast whose spell leads with one too. It's sent only in
+  the sheets built for a listener that answers `"inFoundry": 1`, a character's, a form's and a
+  companion's, and they're sent again when a heartbeat's answer turns it on or off. A listener
+  before 0.58.0 never answers it and is sent none: those activities have no `activity`, as before. A
+  module before 0.58.0 sends no mark.
 - Module 0.58.0 takes a `use` of one marked `inFoundry` ([Uses finished in
   Foundry](#uses-finished-in-foundry)), from a listener that answers `"inFoundry": 1`: at no one,
   with no creature or enchantment chosen, dnd5e's own use with nothing asked, nothing placed or
@@ -2894,8 +2894,8 @@ An ask:
   offered at the level it's cast at; `command.result`'s `use` may be `{ type: "transform" }`.
   Refused: `"target"` for any target or `self`, `"invalid"` (`"summon"`, `"enchant"`) for a choice,
   and `"activity"` for a listener that doesn't answer it, through a forward, or for a
-  transformation offering more than one creature at the level it's cast at. A module before 0.58.0
-  refuses such a `use` `"activity"`, spending nothing.
+  transformation offering anything but one creature at the level it's cast at. A module before
+  0.58.0 refuses such a `use` `"activity"`, spending nothing.
 
 ## Changes from protocol 1
 
@@ -3696,7 +3696,8 @@ the Gamemaster to finish, is sent on the [sheet](#what-an-item-rolls) with `acti
 `inFoundry: true` on it:
 
 - a summon activity whose creatures can't be found, so that dnd5e's Summon button couldn't place
-  them either: `type` `"summon"`, with no `summon`, whether or not the listener reads summons;
+  them either, where dnd5e offers it a profile at its own level (a spell's own, else its class's or
+  character's): `type` `"summon"`, with no `summon`, whether or not the listener reads summons;
 - and a Transform activity into one set creature, never Midi-QOL's own, which takes dnd5e's place
   while Midi's Replace dnd5e activities is on, as by default: `type` `"transform"`, its mode not by
   Challenge Rating, one profile offered at its own level (another may be offered at a higher one),
@@ -3718,10 +3719,10 @@ flagged with its creature (`flags.dnd5e.transform`). A transformation is used on
 offers it one creature at the level it's cast at, and its card names that one, where dnd5e's own
 use with nothing chosen would name the first offered at the spell's own level. Refused beforehand,
 spending nothing: `"activity"` (one the sheet doesn't mark, or one asked by a listener whose latest
-answer doesn't say `"inFoundry": 1`, or through a forward, or a transformation offering more than
-one creature at the level it's cast at, as dnd5e would ask which in its window); `"target"` (any
-target, or `self`); and `"invalid"`, `error` `"summon"` or `"enchant"` (a creature or an
-enchantment chosen). `command.result` is a use's: `use` `{ type: "summon" }` or `{ type:
+answer doesn't say `"inFoundry": 1`, or through a forward, or a transformation offering anything but
+one creature at the level it's cast at: several, as dnd5e would ask which in its window, or none);
+`"target"` (any target, or `self`); and `"invalid"`, `error` `"summon"` or `"enchant"` (a creature
+or an enchantment chosen). `command.result` is a use's: `use` `{ type: "summon" }` or `{ type:
 "transform" }`, and `damage` `null`.
 
 ### Concentration, charges and Heroic Inspiration
