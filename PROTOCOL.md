@@ -2896,6 +2896,9 @@ An ask:
   and `"activity"` for a listener that doesn't answer it, through a forward, or for a
   transformation offering anything but one creature at the level it's cast at. A module before
   0.58.0 refuses such a `use` `"activity"`, spending nothing.
+- Module 0.58.0 keeps on a character a concentration begun in [Wild Shape](#wild-shape), and what it
+  keeps up. Nothing new is sent or accepted: a listener reads the character's sheet as before. A
+  module before 0.58.0 ends with the form a concentration begun in it.
 
 ## Changes from protocol 1
 
@@ -5899,28 +5902,42 @@ party put there is its player's to turn off or delete
 its items; none of the effects the form was made with (`baseline.effects` and
 `baseline.formEffects`); and none of: a status effect's own, by its static id, one of
 `CONFIG.statusEffects` or of the fixed ids dnd5e keeps for its own, as Bloodied's (a condition is
-carried as above, exhaustion counted); a concentration; one whose duration has expired; one whose
-origin (`origin`, or dnd5e 6's `system.origin`) or `flags.dnd5e.dependentOn` is relative, a bare id,
-or names an item, effect or activity on the form or an earlier form of its chain, the form's own
-doing; one whose `dependentOn` names an actor's own effect, a concentration, that is no longer
-there. One whose origin is the form's actor itself, as made on its sheet, is carried with the
-character's actor as its origin. Each is created turned off, then turned on where it was on, so that
-dnd5e adds no rider condition and asks nothing; then its start and duration are written again where
-creating it or turning it on changed them; neither is written for one the character no longer holds
-by then, as one whose concentration ended meanwhile. Where the module ends the form, they are put
-on the character before dnd5e's return, and taken off again if that return throws, is refused or is
-stopped. Each effect the form carried from the character that is gone from the form is deleted from
-the character, and so is one that has expired on the form and hadn't as the form was made: one
-`baseline.expired` names, expired already then, is left as it was, and where a record has no such
-list, as one from before 0.49.0, none is deleted for having expired. Before 0.49.0 only a condition
-or a concentration was taken off, and those two are still taken off only where gone from the form.
-Never a status effect's own that is no condition: Bloodied or Encumbered, which dnd5e keeps from the
-character's own numbers, and as much one put on by hand, as Sleeping, Dodging, Hiding or Marked, or
-another module's, so that one of those put on the form ends with it, and one the character already
-had stays on the character though it was taken off the form. A form recorded before 0.49.0, with no
-`formEffects`, has no gained effect carried, nor has one dnd5e made from such a form, or from a form
-with no record. One that can't be read on the form is not carried, and is logged, as is one that
-can't be written on the character; the rest of the return goes on.
+carried as above, exhaustion counted); a concentration (but one begun in form, below); one whose
+duration has expired; one whose origin (`origin`, or dnd5e 6's `system.origin`) or
+`flags.dnd5e.dependentOn` is relative, a bare id, or names an item, effect or activity on the form
+or an earlier form of its chain, the form's own doing; one whose `dependentOn` names an actor's own
+effect, a concentration, that is no longer there. One whose origin is the form's actor itself, as
+made on its sheet, is carried with the character's actor as its origin. Each is created turned off,
+then turned on where it was on, so that dnd5e adds no rider condition and asks nothing; then its
+start and duration are written again where creating it or turning it on changed them; neither is
+written for one the character no longer holds by then, as one whose concentration ended meanwhile.
+Where the module ends the form, they are put on the character before dnd5e's return, and taken off
+again if that return throws, is refused or is stopped. Each effect the form carried from the
+character that is gone from the form is deleted from the character, and so is one that has expired
+on the form and hadn't as the form was made: one `baseline.expired` names, expired already then, is
+left as it was, and where a record has no such list, as one from before 0.49.0, none is deleted for
+having expired. Before 0.49.0 only a condition or a concentration was taken off, and those two are
+still taken off only where gone from the form. Never a status effect's own that is no condition:
+Bloodied or Encumbered, which dnd5e keeps from the character's own numbers, and as much one put on
+by hand, as Sleeping, Dodging, Hiding or Marked, or another module's, so that one of those put on
+the form ends with it, and one the character already had stays on the character though it was taken
+off the form. A form recorded before 0.49.0, with no `formEffects`, has no gained effect carried,
+nor has one dnd5e made from such a form, or from a form with no record. One that can't be read on
+the form is not carried, and is logged, as is one that can't be written on the character; the rest
+of the return goes on.
+
+Since module 0.58.0, what the character began in form. Each concentration on the form's own actor
+that the form wasn't made with, hasn't expired, and is on an item the character holds by its id, is
+put on the character with its id and its time left, its `origin`, `description` and dnd5e's item and
+activity naming the character's own copy. An effect on the form tied to it
+(`flags.dnd5e.dependentOn`) is carried with the rest, tied to the character's. On a Gamemaster's
+client, each document anywhere it keeps up (an effect on another creature; under Midi-QOL a
+template's region or a token) has its `dependentOn`, and its `origin` and dnd5e 6's `system.origin`
+where they name the form's, pointed at the character's, sent with the character's creation before
+dnd5e deletes the form; dnd5e's registry of dependents is told it no longer depends on the form's
+copy. Where the return throws or is refused they are pointed back before the character's copy is
+taken off; where the character's copy can't be made, what it kept up is deleted, as its end would. A
+player's own return leaves that to the bridge, before it deletes the form.
 
 **Made in Foundry.** A return made in Foundry, by the character's player or the Gamemaster, is
 carried back by the client that made it and noted `"foundry"`. A form deleted by hand from the
@@ -5928,16 +5945,17 @@ sidebar, which dnd5e doesn't return, is treated as a return by the bridge once i
 seconds), unless a return made it, as its `ended.formId` or the bridge's own return says: the
 character's tokens put back, and hit points, temporary ones, spell slots and what was spent or gained
 in form carried back to the character, effects among it since module 0.49.0, but one whose
-concentration ended with the form. Where a return did make the deletion, the bridge then takes off
-the character any effect that return put there whose concentration has gone since. An earlier form
-of a chain, deleted with the later one that lists it or before it, is carried on in that later form,
-which was made from it: never carried back itself where the later one is a Wild Shape, which holds
-what it spent; under another kind, as a Polymorph cast on the shaped druid, what it spent is carried
-back, and no hit points, which dnd5e's return of the later one copies. A player's own return in
-Foundry leaves the form in the world, unflagged: the bridge deletes it, as a Gamemaster's return
-does, at once, or where no Gamemaster was connected, once a client becomes the bridge. A Polymorph or any other kind of transformation is followed (`form.kind` `"other"`, no time) and
-returned in Foundry; the module carries nothing back for it; an effect gained or taken off under
-that other kind is not.
+concentration ended with the form; since module 0.58.0 a concentration begun in form, with what it
+still keeps up. Where a return did make the deletion, the bridge then takes off the character any
+effect that return put there whose concentration has gone since. An earlier form of a chain, deleted
+with the later one that lists it or before it, is carried on in that later form, which was made from
+it: never carried back itself where the later one is a Wild Shape, which holds what it spent; under
+another kind, as a Polymorph cast on the shaped druid, what it spent is carried back, and no hit
+points, which dnd5e's return of the later one copies. A player's own return in Foundry leaves the
+form in the world, unflagged: the bridge deletes it, as a Gamemaster's return does, at once, or
+where no Gamemaster was connected, once a client becomes the bridge. A Polymorph or any other kind
+of transformation is followed (`form.kind` `"other"`, no time) and returned in Foundry; the module
+carries nothing back for it; an effect gained or taken off under that other kind is not.
 
 **The chat lines**, public, from the character, flagged `flags.sending-stone.wildShape` `{ op, form,
 why }`: "{name} uses Wild Shape and becomes a Wolf.", "{name} uses Wild Shape again and becomes a

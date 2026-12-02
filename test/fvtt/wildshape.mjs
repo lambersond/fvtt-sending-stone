@@ -472,29 +472,38 @@ async function gainedOn(form, tag, fields = {}) {
  * documents/actor/actor.mjs:3155, :3213-3237; D6 :3233, :3291-3316), so on a return made in Foundry
  * the kept effects' creation has to be sent from inside the hook, with nothing awaited first. Read by
  * a listener put on after the module's own: Hooks.callAll runs it in the same turn, once the module's
- * has returned.
+ * has returned. Since module 0.58.0, with `updates`, the ids of the effects written by then too
+ * (effects-core.mjs's `writes` of op "update"), as what a concentration begun in form keeps up is
+ * tied to her copy: `{created, updated}`.
  * @param {() => Promise<unknown>} returning   Makes the return, and waits for it.
- * @returns {Promise<string[][]|null>}   Null where dnd5e's hook never fired.
+ * @param {{updates?: boolean}} [options]
+ * @returns {Promise<string[][]|{created: string[][]|null, updated: string[]|null}|null>}   Null where
+ *                                                                                     dnd5e's hook never fired.
  */
-async function sentInHook(returning) {
+async function sentInHook(returning, { updates = false } = {}) {
+  const { writes: effectWrites } = await import('./effects-core.mjs')
   const mark = port.effectWrites.length
+  const updateMark = effectWrites.length
   let sent = null
+  let updated = null
   const listener = Hooks.on('dnd5e.revertOriginalForm', () => {
     sent ??= port.effectWrites.slice(mark).filter(write => (write.actor === 'elowen') && (write.op === 'create')).map(write => write.data.map(each => each._id))
+    updated ??= effectWrites.slice(updateMark).filter(write => write.op === 'update').map(write => write.id)
   })
   try {
     await returning()
   } finally {
     Hooks.off('dnd5e.revertOriginalForm', listener)
   }
-  return sent
+  return updates ? { created: sent, updated } : sent
 }
 
 /**
  * Module 0.49.0 (item 29): effects carried back from Wild Shape. Those others put on the form are
  * kept on her, with their ids, time left and tie to the caster's concentration; those of hers taken
- * off the form, or run out on it, are taken off her; never a status effect's own, the form's own
- * doing or a concentration begun in form; one bad effect never costs the rest, be it one that can't
+ * off the form, or run out on it, are taken off her; never a status effect's own or the form's own
+ * doing, but since module 0.58.0 a concentration begun in form on a spell of hers, and what it keeps
+ * up (11f); one bad effect never costs the rest, be it one that can't
  * be made or one that can't be read; a return refused leaves nothing of them on her, and one that
  * fails never leaves her marked as ending; dnd5e's rider conditions never come back with a copy; on
  * a return made in Foundry their creation is sent from inside dnd5e's own hook (`sentInHook`), and
@@ -598,14 +607,22 @@ async function effectsCarriedBack(formId) {
       wolfBiteEffect00: { name: 'Bite (Bleeding)', origin: `${wolf.uuid}.Item.mmBite0000000000` },
       luckyOnWolf00000: { name: 'Lucky', origin: `${wolf.uuid}.Item.elowenLucky00000` },
       relativeOnWolf00: { name: 'Pack Tactics', origin: '.Item.mmPackTactics000.Activity.packTactics00000' },
-      bareTieOnWolf000: { name: 'Faerie Fire', origin: ROWAN_BLESS, flags: { dnd5e: { dependentOn: 'wolfConcInForm00' } } },
-      wolfConcInForm00: { name: 'Concentrating: Moonbeam', statuses: ['concentrating'], origin: `${wolf.uuid}.Item.elowenMoonbeam00` },
-      moonlitOnWolf000: { name: 'Moonbeam (Glow)', origin: inForm, flags: { dnd5e: { dependentOn: inForm } } },
-      tiedInFormOnWolf: { name: 'Faerie Fire (Outline)', origin: ROWAN_BLESS, flags: { dnd5e: { dependentOn: inForm } } },
-      wolfConcOther000: { name: 'Concentrating: Guidance', statuses: ['concentrating'], origin: 'Actor.elowen.Item.elowenMoonbeam00' },
+      // Changed on purpose (module 0.58.0, item 76): a bare id to depend on that names a concentration
+      // which isn't hers, the one on the Wolf's Bite, where the bare tie below names hers and comes back.
+      bareOtherOnWolf0: { name: 'Faerie Fire (Lingering)', origin: ROWAN_BLESS, flags: { dnd5e: { dependentOn: 'wolfConcOther000' } } },
+      wolfConcOther000: { name: 'Concentrating: Guidance', statuses: ['concentrating'], origin: 'Actor.elowen.Item.elowenMoonbeam00', flags: { dnd5e: { item: { type: 'weapon', id: 'mmBite0000000000' } } } },
       [BLOODIED]: { name: 'Bloodied', statuses: ['bloodied'] },
     }
-    await onForm(wolf, ...Object.entries(NEVER).map(([_id, data]) => ({ _id, ...data })))
+    // Changed on purpose (module 0.58.0, item 76): a concentration begun in form on her Moonbeam, and
+    // what depends on it by its origin, by its dependentOn alone and by a bare id, come back with her.
+    const BEGUN = {
+      bareTieOnWolf000: { name: 'Faerie Fire', origin: ROWAN_BLESS, flags: { dnd5e: { dependentOn: 'wolfConcInForm00' } } },
+      wolfConcInForm00: { name: 'Concentrating: Moonbeam', statuses: ['concentrating'], origin: `${wolf.uuid}.Item.elowenMoonbeam00`,
+        flags: { dnd5e: { item: { type: 'spell', id: 'elowenMoonbeam00', uuid: `${wolf.uuid}.Item.elowenMoonbeam00` } } } },
+      moonlitOnWolf000: { name: 'Moonbeam (Glow)', origin: inForm, flags: { dnd5e: { dependentOn: inForm } } },
+      tiedInFormOnWolf: { name: 'Faerie Fire (Outline)', origin: ROWAN_BLESS, flags: { dnd5e: { dependentOn: inForm } } },
+    }
+    await onForm(wolf, ...Object.entries({ ...NEVER, ...BEGUN }).map(([_id, data]) => ({ _id, ...data })))
     // And one whose time has run out though nothing has marked it so yet: its duration says so only
     // once brought up to date, as core's updateDuration does, which the carry-back asks of it first.
     const STALE = 'staleOnWolf00000'
@@ -616,8 +633,15 @@ async function effectsCarriedBack(formId) {
     mark = port.effectWrites.length
     await back()
     assert.deepEqual([...Object.keys(NEVER), STALE, 'wolfKeenSenses00'].filter(id => hers(id)), [],
-      "never on her: one run out, the form's own item's, its copy of her Lucky's, a relative origin, a bare id to depend on, a concentration begun in form and what depends on it, by its origin or by its dependentOn alone, a concentration of any origin, Bloodied, one found run out once its duration is brought up to date, the creature's own")
-    assert.deepEqual(elowenWrites(mark).filter(write => write.options.sendingStone), [], "nothing made on her by the module's own write")
+      "never on her: one run out, the form's own item's, its copy of her Lucky's, a relative origin, a bare id to depend on a concentration not hers, a concentration on the Wolf's own Bite, of any origin, Bloodied, one found run out once its duration is brought up to date, the creature's own")
+    const herConc = `${elowen.uuid}.ActiveEffect.wolfConcInForm00`
+    assert.deepEqual(Object.keys(BEGUN).map(id => [id, count(id), hers(id)?.flags.dnd5e.dependentOn ?? null]),
+      [['bareTieOnWolf000', 1, 'wolfConcInForm00'], ['wolfConcInForm00', 1, null], ['moonlitOnWolf000', 1, herConc], ['tiedInFormOnWolf', 1, herConc]],
+      'since 0.58.0, a concentration begun in form on her Moonbeam on her, and what depends on it tied to hers, the bare tie kept bare, naming hers on her')
+    assert.deepEqual(elowenWrites(mark).filter(write => (write.op === 'create') && write.options.sendingStone).flatMap(write => write.data.map(each => each._id)).sort(), Object.keys(BEGUN).sort(),
+      "the module's own creation of her effects: only those four")
+    await elowen.endConcentration('wolfConcInForm00')
+    assert.deepEqual(Object.keys(BEGUN).map(id => count(id)), [0, 0, 0, 0], 'ending it ends what depends on it, the bare tie too')
     assert.equal(count(BLINDED), 1, 'Blinded, gained in form, one effect on her, by the condition path')
     await elowen.toggleStatusEffect('blinded', { active: false })
 
@@ -1078,7 +1102,7 @@ async function effectsCarriedBack(formId) {
       await swept.gone()
     }
     assert.deepEqual(errors, [], 'nothing else logged')
-    ok('0.49.0, effects carried back: four put on the Wolf by others (one tied to Rowan\'s concentration, a potion\'s with its item used up, one made on the form\'s own sheet, one with no origin and turned off) are on her after the return with their ids, each as the form had it, the sheet-made one with her as its origin, in two writes before dnd5e deletes the form (created turned off with their ids kept, then the three that were on turned on), Shield of Faith hers to turn off or delete on her sheet before the result and the sheet-made one the Gamemaster\'s; a second return and a second pass of the carry-back write nothing; it leaves her when Rowan ends his concentration; never carried: one run out (marked so, or found so once its duration is brought up to date), the form\'s own item\'s, its copy of her Lucky\'s, a relative origin, a bare id to depend on, a concentration begun in form and what depends on it (by its origin, or by its dependentOn alone), a concentration of any origin, Bloodied, and the creature\'s own, which the record\'s formEffects names, while Blinded gained in form is one effect; one tied to an unlinked creature\'s concentration that is gone is not carried, and one whose tie can\'t be read is, and stays; taken off: one deleted on the form and one run out on it are deleted from her, one still on it not written; one of hers deleted from her own actor meanwhile and still on the form is not put back; one taken off that can\'t be deleted from her is logged by name and the next deleted all the same, the return going on; one of hers that had already run out before she shaped, which the record\'s expired names, is left as it was; a condition and a concentration of hers that have only run out on the form are left, taken off only where gone; her Encumbered and her Exhaustion effect are never deleted, her exhaustion 0 by the sum; a status effect that is no condition and is put on by hand is neither kept nor taken off, her Hiding taken off the form still hers and Marked put on the form not on her, and Sleeping put on the form ends Wild Shape and is not on her after; her concentration and what it kept up on herself, both taken off in form, end once with no second delete; one effect that can\'t be made, which was on, is logged by name and the other three kept, no update naming it, the rest of the return going on; one ended again as it was made, with its caster\'s concentration, is named by neither the turning-on nor the time put right, and nothing is logged of it; one on the form that can\'t be read, its duration throwing as it is brought up to date, is left out and logged by name, once, the other kept, on the app\'s return and for a form deleted by hand, whose spending is carried back and ending noted all the same, and one of hers whose time can\'t be read on the form is taken as not run out and stays hers; a return whose reading of the form itself throws fails, and the next is made, she not left marked as ending; a return refused, and one that throws (logged), each leave nothing of it on her, and the next carries it once; where one put on her for a refused return can\'t be taken off again it is logged by name and the other taken off, and where it is gone again already nothing more is written or logged; where one of three could not be made and the return is then refused, the two made one by one are taken off again in one delete; a rider condition cured in form does not come back with its effect; where creating or enabling starts an effect\'s time afresh, a third write puts its start and duration right; with a deleted actor\'s effects each told of, carried and tied all the same; on a return made in Foundry with the canvas not ready and a use spent in form, her copy\'s creation is sent from inside dnd5e\'s own hook, ahead of the use\'s write and of the form\'s deletion, and carried; once the deletion by a return made in Foundry has settled, her copy whose caster\'s concentration has gone by then is swept off her in one delete, and nothing is written where she has been deleted from the world by then too')
+    ok('0.49.0, effects carried back: four put on the Wolf by others (one tied to Rowan\'s concentration, a potion\'s with its item used up, one made on the form\'s own sheet, one with no origin and turned off) are on her after the return with their ids, each as the form had it, the sheet-made one with her as its origin, in two writes before dnd5e deletes the form (created turned off with their ids kept, then the three that were on turned on), Shield of Faith hers to turn off or delete on her sheet before the result and the sheet-made one the Gamemaster\'s; a second return and a second pass of the carry-back write nothing; it leaves her when Rowan ends his concentration; never carried: one run out (marked so, or found so once its duration is brought up to date), the form\'s own item\'s, its copy of her Lucky\'s, a relative origin, a bare id to depend on a concentration not hers, a concentration on the form\'s own item, of any origin, Bloodied, and the creature\'s own, which the record\'s formEffects names, while Blinded gained in form is one effect, and since 0.58.0 a concentration begun in form on her Moonbeam and what depends on it, by its origin, its dependentOn alone or a bare id, are on her, tied to hers, and go when she ends it; one tied to an unlinked creature\'s concentration that is gone is not carried, and one whose tie can\'t be read is, and stays; taken off: one deleted on the form and one run out on it are deleted from her, one still on it not written; one of hers deleted from her own actor meanwhile and still on the form is not put back; one taken off that can\'t be deleted from her is logged by name and the next deleted all the same, the return going on; one of hers that had already run out before she shaped, which the record\'s expired names, is left as it was; a condition and a concentration of hers that have only run out on the form are left, taken off only where gone; her Encumbered and her Exhaustion effect are never deleted, her exhaustion 0 by the sum; a status effect that is no condition and is put on by hand is neither kept nor taken off, her Hiding taken off the form still hers and Marked put on the form not on her, and Sleeping put on the form ends Wild Shape and is not on her after; her concentration and what it kept up on herself, both taken off in form, end once with no second delete; one effect that can\'t be made, which was on, is logged by name and the other three kept, no update naming it, the rest of the return going on; one ended again as it was made, with its caster\'s concentration, is named by neither the turning-on nor the time put right, and nothing is logged of it; one on the form that can\'t be read, its duration throwing as it is brought up to date, is left out and logged by name, once, the other kept, on the app\'s return and for a form deleted by hand, whose spending is carried back and ending noted all the same, and one of hers whose time can\'t be read on the form is taken as not run out and stays hers; a return whose reading of the form itself throws fails, and the next is made, she not left marked as ending; a return refused, and one that throws (logged), each leave nothing of it on her, and the next carries it once; where one put on her for a refused return can\'t be taken off again it is logged by name and the other taken off, and where it is gone again already nothing more is written or logged; where one of three could not be made and the return is then refused, the two made one by one are taken off again in one delete; a rider condition cured in form does not come back with its effect; where creating or enabling starts an effect\'s time afresh, a third write puts its start and duration right; with a deleted actor\'s effects each told of, carried and tied all the same; on a return made in Foundry with the canvas not ready and a use spent in form, her copy\'s creation is sent from inside dnd5e\'s own hook, ahead of the use\'s write and of the form\'s deletion, and carried; once the deletion by a return made in Foundry has settled, her copy whose caster\'s concentration has gone by then is swept off her in one delete, and nothing is written where she has been deleted from the world by then too')
 
     // 13. dnd5e 6.0.5: the origin in `system.origin`.
     if (DND5E6) {
@@ -1110,6 +1134,291 @@ async function effectsCarriedBack(formId) {
       assert.equal(count('sofSixOnWolf0000'), 0, "gone when Rowan's concentration ends")
       await clear('noOriginOnWolf00', 'sheetSixOnWolf00', 'charmSixOnWolf00')
       ok('0.49.0, dnd5e 6.0.5: an effect whose origin is in system.origin (the caster\'s activity and concentration) is carried as it was, hers to turn off or delete, and ends with that concentration; one with no origin at all is carried, the Gamemaster\'s; one whose system.origin.actor is the form is carried with her as its origin; a spell\'s type "condition" effect with an id of its own is carried; one whose system.origin.item is on the form, one with a relative system.origin.activity, and one whose system.origin.effect is an effect on the form, are not')
+    }
+
+
+    // 0.58.0: what she begins in form, for 11f and case 14.
+    const { regionOn, regions } = await import('./effects-core.mjs')
+    const MOONBEAM = 'elowenMoonbeam00'
+    const HER_MOONBEAM = `${elowen.uuid}.Item.${MOONBEAM}`
+    const HER_ACTIVITY = `${HER_MOONBEAM}.Activity.moonbeamSave0000`
+    const minutes = (n, left = n * 60) => ({ value: n, units: 'minute', expiry: null, seconds: n * 60, rounds: n * 10, remaining: left })
+    const herUuid = id => `${elowen.uuid}.ActiveEffect.${id}`
+    const wildshapeSetting = () => new TransformationSetting({ ...CONFIG.DND5E.transformation.presets.wildshape.settings, preset: 'wildshape' })
+    const polymorphSetting = () => new TransformationSetting({ ...CONFIG.DND5E.transformation.presets.polymorph.settings, preset: 'polymorph' })
+    const anywhere = id => Array.from(game.actors.values()).flatMap(actor => Array.from(actor.effects ?? [])).filter(effect => effect.id === id)
+    /**
+     * A concentration of hers begun on a form: on her Moonbeam, as dnd5e's
+     * createConcentrationEffectData makes one on the form (D5 documents/active-effect.mjs:693-718, D6
+     * :921-955: Concentrating, its origin and dnd5e's item and activity the form's copy of the spell,
+     * its description embedding it, its duration, dnd5e 6's `system.type`); an effect applied from its
+     * card to the form itself, and "Moonbeam (Glow)" on Rowan, each tied to it as dnd5e ties one
+     * (D5 applications/components/effect-application.mjs:182-214: its origin and `dependentOn`; D6
+     * :232-265: `dependentOn`, and `system.origin`'s effect and the caster's activity); and with
+     * `region`, under MIDI=1, a Region of the scene tied to it, tracked, as Midi-QOL ties and tracks a
+     * template's (its Workflow.ts:1827, patching.ts:107-221). `gone()` takes them all away again.
+     */
+    const begunOn = async (form, tag, { region = false, data = {} } = {}) => {
+      const id = stem => `${stem}${tag}`.padEnd(16, '0')
+      const itemUuid = `${form.uuid}.Item.${MOONBEAM}`
+      const activityUuid = `${itemUuid}.Activity.moonbeamSave0000`
+      const concId = id('begunConc')
+      const concUuid = `${form.uuid}.ActiveEffect.${concId}`
+      const conc = {
+        _id: concId, name: 'Concentrating: Moonbeam', img: 'systems/dnd5e/icons/svg/statuses/concentrating.svg', statuses: ['concentrating'],
+        origin: itemUuid, description: `<p>You are concentrating on Moonbeam.</p><hr><p>@Embed[${itemUuid} inline]</p>`,
+        start: { time: game.time.worldTime - 12, combat: null, combatant: null, initiative: null, round: null, turn: null }, duration: minutes(10, 588),
+        flags: { dnd5e: { activity: { type: 'save', id: 'moonbeamSave0000', uuid: activityUuid }, item: { type: 'spell', id: MOONBEAM, uuid: itemUuid }, spellLevel: 2 } },
+        ...(DND5E6 && { system: { type: 'concentrating' } }), ...data,
+      }
+      const applied = fields => (DND5E6
+        ? { ...fields, flags: { dnd5e: { dependentOn: concUuid } }, system: { origin: { effect: concUuid, activity: activityUuid } } }
+        : { ...fields, origin: concUuid, flags: { dnd5e: { dependentOn: concUuid } } })
+      const [selfId, glowId] = [id('begunSelf'), id('begunGlow')]
+      await onForm(form, conc, applied({ _id: selfId, name: 'Moonlit', duration: minutes(10, 588) }))
+      await rowan.createEmbeddedDocuments('ActiveEffect', [{ disabled: false, ...applied({ _id: glowId, name: 'Moonbeam (Glow)', duration: minutes(10, 588) }) }], { keepId: true })
+      const zone = (region && MIDI) ? regionOn(hall, { _id: id('begunZone'), name: 'Moonbeam', flags: { dnd5e: { dependentOn: concUuid } } }, { tracked: true }) : null
+      const gone = async () => {
+        for (const actor of Array.from(game.actors.values())) {
+          for (const effect of [...(actor.effects ?? [])]) if ([concId, selfId, glowId].includes(effect.id) && actor.effects.includes(effect)) await effect.delete()
+        }
+        if (zone && regions.has(zone.uuid)) await zone.delete()
+      }
+      return { concId, selfId, glowId, concUuid, conc, glow: () => rowan.effects.get(glowId) ?? null, zone, gone }
+    }
+    /** What row 1 asks of her after the return: her copy naming her Moonbeam with its time, and what it keeps up tied to it. */
+    const movedToHer = (b, how) => {
+      const mine = hers(b.concId)?.toObject()
+      assert.ok(mine, `${how}: the concentration begun in form on her, with its id`)
+      assert.deepEqual([mine.origin, mine.flags.dnd5e.item.uuid, mine.flags.dnd5e.activity.uuid, mine.description.includes(`@Embed[${HER_MOONBEAM} inline]`), mine.description.includes(b.concUuid.split('.ActiveEffect')[0])],
+        [HER_MOONBEAM, HER_MOONBEAM, HER_ACTIVITY, true, false], `${how}: its origin, dnd5e's item and activity and its description naming her own Moonbeam, never the form's`)
+      assert.deepEqual([mine.duration, mine.start, mine.disabled], [b.conc.duration, b.conc.start, false], `${how}: its time left as on the form, and on`)
+      assert.deepEqual(characterSheet(elowen).concentration.effects.find(each => each.id === b.concId), { id: b.concId, name: 'Moonbeam', item: MOONBEAM }, `${how}: on her sheet as a concentration on Moonbeam`)
+      const self = hers(b.selfId)?.toObject()
+      const glow = b.glow()?.toObject()
+      const tiedSo = DND5E6 ? (each => [each?.flags?.dnd5e?.dependentOn, each?.system?.origin?.effect, each?.system?.origin?.activity]) : (each => [each?.flags?.dnd5e?.dependentOn, each?.origin])
+      const want = DND5E6 ? [herUuid(b.concId), herUuid(b.concId), HER_ACTIVITY] : [herUuid(b.concId), herUuid(b.concId)]
+      assert.deepEqual([tiedSo(self), tiedSo(glow)], [want, want], `${how}: her copy of the effect on herself, and Rowan's Glow, tied to her copy`)
+    }
+    /** Ending her copy ends what it keeps up, on her and on Rowan. */
+    const endsAll = async (b, how) => {
+      await elowen.endConcentration(b.concId)
+      assert.deepEqual([count(b.concId), count(b.selfId), b.glow()], [0, 0, null], `${how}: ending hers ends what it keeps up, on her and on Rowan`)
+    }
+    const LEFTOVER_UPDATE = { flags: { dnd5e: { '-=isPolymorphed': null, '-=previousActorIds': null } } }
+    const BEAR_ADDED = 'begunBear0000000'
+    let bearId = profilesOf().find(profile => profile.name === 'Black Bear')?._id
+    if (!bearId) {
+      await shapeItem().update({ [`system.activities.${ACTIVITY}.profiles`]: [...profilesOf(), { _id: BEAR_ADDED, name: 'Black Bear', uuid: uuidOf('Black Bear') }] })
+      bearId = BEAR_ADDED
+    }
+
+    // 11f. What she began in form (module 0.58.0, items 76, 77 and 78), in all three runs.
+    {
+      // Row 1, 76a: every ending moves it to her.
+      const endings11f = {
+        "the app's return": async () => { await back() },
+        time: async wolf => {
+          await setWorldTime(game.time.worldTime + 7200)
+          await until(() => !game.actors.get(wolf.id), 'the time ending')
+        },
+        "the Gamemaster's sidebar return": async wolf => { await wolf.revertOriginalForm() },
+        "the Gamemaster's sidebar return with the canvas not ready, a use spent in form": async wolf => {
+          await wolf.items.get(LUCKY_ID).update({ 'system.uses.spent': 1 })
+          port.faults.noCanvas = true
+          await wolf.revertOriginalForm()
+          port.faults.noCanvas = false
+        },
+        "her player's own return": async wolf => {
+          as('alice')
+          await wolf.revertOriginalForm()
+          await settle(40)
+          as('gm')
+          await Hooks.callAll('updateActor', wolf, LEFTOVER_UPDATE, {}, 'alice')
+          await until(() => !game.actors.get(wolf.id), 'the leftover deleted by the bridge')
+          // Its fetching stopped while this client was her player's: the next hello starts it again.
+          await hello()
+        },
+        'deleted by hand': async wolf => { await wolf.delete() },
+        'a change': async () => { assert.equal((await made(transform(bearId))).result.status, 'done') },
+      }
+      let tag11f = 0
+      for (const [how, end] of Object.entries(endings11f)) {
+        await elowen.items.get(LUCKY_ID).update({ 'system.uses.spent': 0 })
+        const wolf = await shapeAs()
+        const b = await begunOn(wolf, `a${++tag11f}`)
+        await end(wolf)
+        await settle(160)
+        const bear = formOf()
+        if (how === 'a change') {
+          assert.ok(bear?.effects.get(b.concId) && recordOf(bear).baseline.effects.includes(b.concId), 'a change: on the Black Bear too, as hers going in')
+          await back()
+        }
+        movedToHer(b, how)
+        await endsAll(b, how)
+        await b.gone()
+      }
+      await elowen.items.get(LUCKY_ID).update({ 'system.uses.spent': luckyWas })
+      ok("0.58.0, item 76: a concentration of hers begun on the Wolf, on her Moonbeam, comes back on her with its id, its time left, and its origin, dnd5e's item and activity and description naming her own Moonbeam, on her sheet as a concentration on Moonbeam; the effect it put on the Wolf comes back tied to her copy, and Rowan's Glow is tied to her copy; ending hers ends both; on the app's return, time, the Gamemaster's sidebar return, that return with the canvas not ready and a use spent in form, her player's own return and the bridge's deletion of the leftover, a deletion by hand, and a change (on the Black Bear too, as hers going in)")
+
+      // Row 3, 76c: core's other reading of a deleted actor's effects: what was tied to her copy
+      // survives the form's deletion; deleted by hand, it goes with the form.
+      port.faults.cascadeEffects = true
+      try {
+        for (const [how, end] of [["the app's return", async () => { await back() }], ["the Gamemaster's sidebar return", async wolf => { await wolf.revertOriginalForm() }]]) {
+          const wolf = await shapeAs()
+          const b = await begunOn(wolf, `c${++tag11f}`)
+          await end(wolf)
+          await settle(160)
+          movedToHer(b, `${how}, a deleted actor's effects each told of`)
+          await endsAll(b, how)
+          await b.gone()
+        }
+        const wolf = await shapeAs()
+        const b = await begunOn(wolf, `c${++tag11f}`)
+        await wolf.delete()
+        await settle(160)
+        assert.deepEqual([count(b.concId), b.glow(), count(b.selfId)], [1, null, 1],
+          'deleted by hand, a deleted actor\'s effects each told of: the Glow went with the form\'s copy, her concentration comes back keeping up only what was on the form itself')
+        await b.gone()
+      } finally {
+        port.faults.cascadeEffects = false
+      }
+      ok("0.58.0, item 76, with a deleted actor's effects each told of: on the app's return and the Gamemaster's sidebar return, Rowan's Glow, tied to her copy and no longer listed under the form's, survives the form's deletion; deleted by hand, it goes with the form's copy, and her concentration comes back keeping up only what was on the form")
+
+      // Row 4, 76d: on a return made in Foundry with the canvas not ready, the Glow's tie is sent from
+      // inside dnd5e's own hook, with her copies' creation.
+      {
+        const wolf = await shapeAs()
+        const b = await begunOn(wolf, `d${++tag11f}`)
+        port.faults.noCanvas = true
+        const sentThere = await sentInHook(() => wolf.revertOriginalForm(), { updates: true })
+        port.faults.noCanvas = false
+        await settle(120)
+        assert.deepEqual(sentThere, { created: [[b.concId, b.selfId]], updated: [b.glowId] }, "her copies' creation and the Glow's tie both sent by the time dnd5e's own hook came back")
+        movedToHer(b, 'the sidebar return with the canvas not ready')
+        await endsAll(b, 'the sidebar return with the canvas not ready')
+        await b.gone()
+      }
+
+      // Row 5, 76e: a return refused, or one that throws: her copy taken off again, and the Glow
+      // tied to the Wolf's copy again before it is, so its deletion ends nothing.
+      for (const fault of ['refuseRevert', 'throwOnRevert']) {
+        const wolf = await shapeAs()
+        const b = await begunOn(wolf, `e${++tag11f}`)
+        port.faults[fault] = true
+        errors.length = 0
+        const it5 = await made(revert())
+        assert.deepEqual([refusal(it5), formOf()?.id, count(b.concId), count(b.selfId)], [['failed', 'cancelled', null], wolf.id, 0, 0], `${fault}: still the Wolf, her copies taken off`)
+        const glow = b.glow()?.toObject()
+        assert.deepEqual([Boolean(glow), glow?.flags.dnd5e.dependentOn, DND5E6 ? glow?.system.origin.effect : glow?.origin], [true, b.concUuid, b.concUuid], `${fault}: the Glow tied to the Wolf's copy again, still on Rowan`)
+        errors.length = 0
+        await back()
+        await settle(120)
+        movedToHer(b, `${fault}, then the next return`)
+        await endsAll(b, `${fault}, then the next return`)
+        await b.gone()
+      }
+
+      // Row 6, 76e2: her copy can't be made: logged by its name, once; what it would keep up ended as
+      // its end would, the Glow deleted and the effect on herself taken off again; nothing left tied to
+      // a concentration that isn't there.
+      {
+        const wolf = await shapeAs()
+        const b = await begunOn(wolf, `f${++tag11f}`)
+        port.faults.refuseEffect = 'Concentrating: Moonbeam'
+        errors.length = 0
+        await back()
+        port.faults.refuseEffect = null
+        await settle(120)
+        assert.deepEqual(errors.map(args => String(args[0])), ['sending-stone | Could not keep Concentrating: Moonbeam on Elowen'], 'logged by its name, once')
+        assert.deepEqual([count(b.concId), count(b.selfId), b.glow()], [0, 0, null], 'not on her; the Glow deleted, the effect on herself taken off her')
+        const tiedToNothing = Array.from(game.actors.values()).flatMap(actor => Array.from(actor.effects ?? [])).filter(effect => [herUuid(b.concId), b.concUuid].includes(effect.flags?.dnd5e?.dependentOn))
+        assert.deepEqual(tiedToNothing, [], 'nothing tied to a concentration that is not there')
+        errors.length = 0
+        await b.gone()
+      }
+
+      // Row 7, 76f: one that has run out on the form is not moved, and the Glow is left as it was.
+      {
+        const wolf = await shapeAs()
+        const b = await begunOn(wolf, `g${++tag11f}`, { data: { duration: { ...minutes(10, 0), expired: true } } })
+        await back()
+        await settle(120)
+        assert.deepEqual([count(b.concId), count(b.selfId), b.glow()?.flags.dnd5e.dependentOn], [0, 0, b.concUuid], 'run out on the form: not on her, the Glow untouched')
+        await b.gone()
+      }
+
+      // Row 8, 76g: a chain, the Black Bear made in Foundry from the Wolf, then the app's return: the
+      // Glow, tied to the Wolf's copy, tied to hers and alive, with a deleted actor's effects each told
+      // of or not.
+      for (const cascade of [false, true]) {
+        const wolf = await shapeAs()
+        const b = await begunOn(wolf, `h${++tag11f}`)
+        await wolf.transformInto(await fromUuid(uuidOf('Black Bear')), wildshapeSetting())
+        const bear = formOf()
+        assert.ok(bear && (bear.id !== wolf.id) && bear.effects.get(b.concId), 'the Black Bear made from the Wolf, its copy with it')
+        port.faults.cascadeEffects = cascade
+        await back()
+        port.faults.cascadeEffects = false
+        await settle(120)
+        assert.deepEqual([game.actors.get(wolf.id), game.actors.get(bear.id)], [undefined, undefined], 'both forms gone')
+        movedToHer(b, `a chain${cascade ? ", a deleted actor's effects each told of" : ''}`)
+        await endsAll(b, 'a chain')
+        await b.gone()
+      }
+      ok("0.58.0, item 76: on a return made in Foundry with the canvas not ready, her copies' creation and the Glow's tie are both sent from inside dnd5e's own hook; a return refused, or one that throws, takes her copies off again and ties the Glow to the Wolf's copy again first, and the next return moves them; her copy that can't be made is logged once by its name, the Glow deleted and the effect on herself taken off her, nothing left tied to it; one run out on the form is not moved, the Glow untouched; along a chain, a Black Bear made in Foundry from the Wolf, the Glow tied to the Wolf's copy is tied to hers and alive, with a deleted actor's effects told of or not")
+
+      // Row 10, 76i: never moved: under a Polymorph; on the Wolf's own item; one the form was made
+      // with; and a form recorded before 0.49.0, with no formEffects.
+      {
+        const ape = await (async () => {
+          await elowen.transformInto(await fromUuid(uuidOf('Giant Ape')), polymorphSetting())
+          return formOf()
+        })()
+        const b = await begunOn(ape, `i${++tag11f}`)
+        assert.deepEqual([recordOf(ape).kind, snapshot(ape, elowen).form.moved], ['other', []], 'a Polymorph: nothing moved')
+        as('alice')
+        await ape.revertOriginalForm()
+        await settle(40)
+        as('gm')
+        await Hooks.callAll('updateActor', ape, LEFTOVER_UPDATE, {}, 'alice')
+        await until(() => !game.actors.get(ape.id), 'the leftover ape deleted by the bridge')
+        await hello()
+        assert.deepEqual([count(b.concId), b.glow()?.flags.dnd5e.dependentOn], [0, b.concUuid], "a Polymorph's leftover: nothing of it on her, the Glow neither ended nor tied to her")
+        await b.gone()
+      }
+      {
+        const wolf = await shapeAs()
+        const b = await begunOn(wolf, `j${++tag11f}`, { data: { flags: { dnd5e: { item: { type: 'weapon', id: 'mmBite0000000000', uuid: `${wolf.uuid}.Item.mmBite0000000000` } } } } })
+        await back()
+        await settle(120)
+        assert.deepEqual([count(b.concId), count(b.selfId), b.glow()?.flags.dnd5e.dependentOn], [0, 0, b.concUuid], "on the Wolf's own Bite: not moved, ending with the form")
+        await b.gone()
+      }
+      {
+        const SAVED = 'wolfSavedConc000'
+        wolfSource.effects.push({ _id: SAVED, name: 'Concentrating: Moonbeam', statuses: ['concentrating'], flags: { dnd5e: { item: { type: 'spell', id: MOONBEAM } } } })
+        const wolf = await shapeAs()
+        wolfSource.effects.length = 0
+        assert.ok(recordOf(wolf).baseline.formEffects.includes(SAVED), "a Wolf saved concentrating: its concentration among the record's formEffects")
+        await back()
+        await settle(120)
+        assert.equal(count(SAVED), 0, 'one the form was made with: not moved')
+      }
+      {
+        const wolf = await shapeAs()
+        await wolf.update({ 'flags.sending-stone.form.baseline.-=formEffects': null })
+        assert.equal(recordOf(wolf).baseline.formEffects, undefined, 'a form recorded as before 0.49.0')
+        const b = await begunOn(wolf, `k${++tag11f}`)
+        await back()
+        await settle(120)
+        assert.deepEqual([count(b.concId), count(b.selfId)], [0, 0], 'a form recorded with no formEffects: nothing moved')
+        await b.gone()
+      }
+      ok("0.58.0, item 76: never moved: a concentration begun under a Polymorph (its leftover deleted, the Glow neither ended nor tied to her), one on the Wolf's own Bite, one the Wolf was saved with, and one on a form recorded with no formEffects")
+
+      if (bearId === BEAR_ADDED) await shapeItem().update({ [`system.activities.${ACTIVITY}.profiles`]: profilesOf().filter(profile => profile._id !== BEAR_ADDED) })
     }
 
     // 14. Midi-QOL at its defaults: it deletes a caster's concentration once the last effect it keeps up
@@ -1161,6 +1470,25 @@ async function effectsCarriedBack(formId) {
           if (bear) await back()
           await tiedTo.gone()
         }
+        // Since module 0.58.0, a concentration begun on the Wolf keeping up a Region of the scene, tied
+        // and tracked as Midi-QOL ties and tracks a template's, over the same endings: the Region tied
+        // to her copy, alive, her concentration not ended by Midi-QOL's hook, and gone when she ends it.
+        tag = 0
+        for (const [how, end] of Object.entries(endings)) {
+          await elowen.items.get(LUCKY_ID).update({ 'system.uses.spent': 0 })
+          wolf = await shapeAs()
+          const zoned = await begunOn(wolf, `z${++tag}`, { region: true })
+          await end(wolf)
+          await until(() => !game.actors.get(wolf.id), `the Wolf gone by ${how}`)
+          await settle(120)
+          if (formOf()) await back()
+          assert.deepEqual([regions.has(zoned.zone.uuid), zoned.zone.flags.dnd5e?.dependentOn, count(zoned.concId)], [true, herUuid(zoned.concId), 1],
+            `${how}: the Region alive and tied to her copy, her concentration not ended by Midi-QOL's hook`)
+          movedToHer(zoned, `${how}, a Region kept up`)
+          await elowen.endConcentration(zoned.concId)
+          assert.equal(regions.has(zoned.zone.uuid), false, `${how}: the Region gone when she ends it`)
+          await zoned.gone()
+        }
         await elowen.items.get(LUCKY_ID).update({ 'system.uses.spent': luckyWas })
         // The sidebar return again, her copy's creation slow: the caster's concentration goes with the
         // form's copy, and the bridge sweeps hers once the deletion has settled.
@@ -1201,7 +1529,7 @@ async function effectsCarriedBack(formId) {
         if (statusList) CONFIG.statusEffects.splice(CONFIG.statusEffects.indexOf(marker), 1)
         else delete CONFIG.statusEffects.bonusaction
         assert.deepEqual(errors, [], 'nothing logged')
-        ok("0.49.0, Midi-QOL at its defaults, a deleted form's effects each told of: Shield of Faith on the Wolf alone, the last thing Rowan's concentration keeps up, and the app's return, a change, 0 hit points, time, the Gamemaster's sidebar return, and that return with the canvas not ready and a use spent in form, each leave Rowan concentrating and the effect on her (on the Black Bear too after a change), gone when he ends it, her copy's creation sent each time by the time dnd5e's own hook came back; where her copy is made too late on a sidebar return, his concentration goes and the bridge sweeps hers off her; deleted by hand, it went with its concentration and is never put on her; Midi-QOL's Bonus Action marker on the form is never carried, her Bonus Action marked once through Midi-QOL")
+        ok("0.49.0, Midi-QOL at its defaults, a deleted form's effects each told of: Shield of Faith on the Wolf alone, the last thing Rowan's concentration keeps up, and the app's return, a change, 0 hit points, time, the Gamemaster's sidebar return, and that return with the canvas not ready and a use spent in form, each leave Rowan concentrating and the effect on her (on the Black Bear too after a change), gone when he ends it, her copy's creation sent each time by the time dnd5e's own hook came back; since 0.58.0, over the same endings, a concentration begun on the Wolf keeping up a Region of the scene comes back on her, the Region tied to her copy and alive, not ended by Midi-QOL's hook, and gone when she ends it; where her copy is made too late on a sidebar return, his concentration goes and the bridge sweeps hers off her; deleted by hand, it went with its concentration and is never put on her; Midi-QOL's Bonus Action marker on the form is never carried, her Bonus Action marked once through Midi-QOL")
       } finally {
         Hooks.off('deleteActiveEffect', midiHook)
         Object.assign(port.faults, { cascadeEffects: false, slowEffects: 0, noCanvas: false })

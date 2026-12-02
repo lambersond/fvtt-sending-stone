@@ -1151,12 +1151,13 @@ Gamemaster-only information switched on.
 - **Wild Shape from the app is the 2024 Wild Shape only:** a 2014 druid's Wild Shape is used in
   Foundry, and the app follows the form, shown as Wild Shape, but never times, ends or returns it:
   the 2014 rules end it differently (0 hit points or Unconscious), and you return it in Foundry.
-- **What a druid begins in Wild Shape isn't carried back:** a spell the druid casts as a beast and
-  concentrates on ends with the form, as does an effect one of the form's own features gave it, and
-  anything on the form's items. Effects others put on the form are kept on the druid, and those
-  taken off the form, or run out on it, are taken off the druid. One the druid already had that is
-  only changed on the form, turned off, edited, or applied again for longer, stays as it was on the
-  druid, as does one that had already run out before Wild Shape.
+- **What a druid begins in Wild Shape comes back with her:** a spell the druid casts as a beast and
+  concentrates on goes on after the return, with its time left and what it keeps up, on her or on
+  others. Effects others put on the form are kept on the druid, and those taken off the form, or run
+  out on it, are taken off the druid. An effect one of the form's own features gave it, and anything
+  on the form's items, end with the form. One the druid already had that is only changed on the
+  form, turned off, edited, or applied again for longer, stays as it was on the druid, as does one
+  that had already run out before Wild Shape.
   - **An effect you make on the form's own sheet is kept on the druid** when Wild Shape ends: delete
     it there first if it was only for the form.
   - **A status effect that is no condition,** such as Sleeping, Dodging, Hiding or Marked, is
@@ -1164,6 +1165,8 @@ Gamemaster-only information switched on.
     stays on the druid though it was taken off the form. Sleeping put on the form ends Wild Shape,
     as it makes the form Incapacitated, and the druid comes back without it: you put it on the
     druid.
+  - **A spell cast as a beast** goes on after the return, but the buttons on its chat card from
+    before don't find it: roll its later saves and damage by hand.
 - **Worn gear isn't modelled:** dnd5e gives a form none of the druid's gear, so a ring that should
   work on the form doesn't; you decide.
 - **Bonus Actions are counted only under Midi-QOL's Enforce bonus actions, in a fight (the encounter
@@ -1183,7 +1186,8 @@ Gamemaster-only information switched on.
 - **Uses spent by a module's consumption hooks** (Midi-QOL's, a module watching uses) aren't run for a
   change from the app, which writes the use itself.
 - **Under Midi-QOL, its "auto undo transformations"** may return the druid when a concentration ends:
-  that's a return made in Foundry.
+  that's a return made in Foundry, and Midi then ends every concentration on the druid, one begun as
+  a beast among them.
 - **A companion summoned while shaped** counts as the druid's only while the form exists; after the
   return its summon names a deleted actor.
 - **Enchantments on the druid's weapons** can't be ended from the app while shaped: the form's sheet
@@ -1447,7 +1451,7 @@ between releases; check the published manifest, not this file, to see what actua
 | `scripts/command-effects.mjs` | A player's own effects turned off, on and deleted from the app, from 0.39.0, by the campaign's switch under dnd5e: fetching them from an app that takes them; each checked against what `sheet-effects.mjs` says its player may do, written with the mark of the app's own Turn off, and read again; the hook that clears the mark on any other change; nothing posted |
 | `scripts/command-hit-points.mjs` | Hit points and temporary hit points set from the app, from 0.44.0, by the campaign's switch, on by default, under dnd5e: fetching them from an app that takes them; the character's, its form's or a companion's, each field only from the number the app showed, within the maximum the sheet shows, one plain update read again; nothing posted |
 | `scripts/command-plain.mjs` | A plain roll of the app's dice tray, from 0.44.0, wherever players' rolls are made: its formula from the dice and the number added, made by dnd5e's basic roll with the player's dice, its card dnd5e 5's generic roll or dnd5e 6's generic message |
-| `scripts/wild-shape-effects.mjs` | Which of a Wild Shape form's effects come back with the druid, from 0.49.0: those gained in form, told from the creature's own and the form's own doing, and those of the druid's taken off it |
+| `scripts/wild-shape-effects.mjs` | Which of a Wild Shape form's effects come back with the druid, from 0.49.0: those gained in form, told from the creature's own and the form's own doing, and those of the druid's taken off it; from 0.58.0 a concentration begun in form and what it keeps up |
 | `scripts/wild-shape.mjs` | Wild Shape, from 0.40.0, by the 2024 rules: the campaign's switch, under dnd5e, and which apps take it; a druid's Wild Shape and what the rules allow the druid now; the campaign's compendiums, the Beasts the druid may learn and the known forms' summaries; from 0.54.0, whether a known form from anywhere else is used from the app, by the gates Foundry sets each of the druid's players; the record written on every form as dnd5e makes it; the character's tokens switched and put back on every scene; what comes back on every return, as sums, and the character's hit points; ending a form, and why one is due; a form deleted by hand, and a player's leftover form |
 | `scripts/wild-shape-hooks.mjs` | Wild Shape's hooks, from 0.40.0, and the watch that ends each form when it's due, on the bridge: as world time moves, as a form or its effects change, when a character's queue of commands settles, and when a browser becomes the one that sends; from 0.54.0, also on the bridge, a known form's source and the settings that decide whether one from anywhere is used from the app |
 | `scripts/sheet-wild-shape.mjs` | A 2024 druid's `wildShape` block and a transformed character's `form` on the sheet, from 0.40.0 |

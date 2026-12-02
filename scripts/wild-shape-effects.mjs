@@ -2,7 +2,8 @@
  * Which of a Wild Shape form's effects come back with the druid, since module 0.49.0, as plain data:
  * those gained in form, told from the effects the form was made with (hers, the creature's own and
  * dnd5e's own for the change) and from the form's own doing; and which of hers have run out on it.
- * dnd5e's return keeps no effect and offers no setting for it, in 5.3.3 or 6.0.5.
+ * dnd5e's return keeps no effect and offers no setting for it, in 5.3.3 or 6.0.5. Since module 0.58.0
+ * a concentration begun in form too, and what it keeps up, pointed at her own copy.
  *
  * A script of its own so that the rule is read apart from the writes, which wild-shape.mjs makes:
  * nothing here writes, and it reads nothing of the module's.
@@ -128,6 +129,62 @@ function fromTheForm(data, chain) {
 }
 
 /**
+ * An item or effect of the form's, or of an earlier form of its chain, named in a string:
+ * `Actor.<id>.Item.<id>` or `Actor.<id>.ActiveEffect.<id>`, never after a dot, as a token's actor's
+ * would be.
+ * @type {RegExp}
+ */
+const FORM_REFERENCE = /(?<![\w.])Actor\.([A-Za-z0-9]+)\.(Item|ActiveEffect)\.([A-Za-z0-9]+)/g;
+
+/**
+ * What the druid holds by id, that a reference to the form may name instead: her items, her own
+ * effects, and the concentrations begun in form that come back to her (since module 0.58.0).
+ * @param {Actor} original
+ * @param {string[]} [moved]   The ids of the concentrations moved to her.
+ * @returns {Set<string>}
+ */
+export function heldOf(original, moved=[]) {
+  return new Set([...Array.from(original?.items ?? [], item => item.id), ...ownIds(original), ...moved]);
+}
+
+/**
+ * A value with each reference to the form, or to an earlier form of its chain, written as the
+ * druid's own, since module 0.58.0: in every string of it, each `Actor.<id of the chain>.Item.<id>`
+ * or `….ActiveEffect.<id>` whose last id she holds becomes `<her uuid>.Item.<id>` or
+ * `<her uuid>.ActiveEffect.<id>`, what follows it kept, as an activity's. A string, an array or a
+ * plain object, copied; anything else as it is.
+ * @param {unknown} value
+ * @param {string[]} chain      The form's id, and each earlier form's of its chain.
+ * @param {string} uuid         The druid's own.
+ * @param {Set<string>} held    `heldOf`'s.
+ * @returns {unknown}
+ */
+function hersIn(value, chain, uuid, held) {
+  if ( typeof value === "string" ) {
+    return value.replace(FORM_REFERENCE, (whole, actor, type, id) => (chain.includes(actor) && held.has(id)) ? `${uuid}.${type}.${id}` : whole);
+  }
+  if ( Array.isArray(value) ) return value.map(each => hersIn(each, chain, uuid, held));
+  if ( value && (typeof value === "object") && (Object.getPrototypeOf(value) === Object.prototype) ) {
+    return Object.fromEntries(Object.entries(value).map(([key, each]) => [key, hersIn(each, chain, uuid, held)]));
+  }
+  return value;
+}
+
+/**
+ * Write a field of an effect's data through `hersIn`, where it has one.
+ * @param {object} data   Changed in place.
+ * @param {string} path
+ * @param {string[]} chain
+ * @param {string} uuid
+ * @param {Set<string>} held
+ * @returns {void}
+ */
+function hersAt(data, path, chain, uuid, held) {
+  const value = foundry.utils.getProperty(data, path);
+  if ( value !== undefined ) foundry.utils.setProperty(data, path, hersIn(value, chain, uuid, held));
+}
+
+/**
  * An effect's data with the form's actor, or an earlier form's, written as the druid's own where it
  * is the origin itself, in `origin` and in `system.origin.actor`.
  * @param {object} data      An effect's source data, changed in place.
@@ -143,6 +200,43 @@ function asHers(data, chain, uuid) {
 }
 
 /**
+ * The concentrations begun in form that come back to the druid, since module 0.58.0, as the data to
+ * put on her, each with its own id and its time left: each on the form's own actor that the form
+ * wasn't made with (her own it carried, and `formEffects`), hasn't run out, and is on an item she
+ * holds by its id (`flags.dnd5e.item.id`), as a spell of hers the form kept is; its `origin`,
+ * `description`, and dnd5e's item and activity naming her own copy (`hersIn`). One on an item she
+ * doesn't hold is the creature's own, and ends with the form. None where the baseline has no
+ * `formEffects`, as one recorded before 0.49.0. Each is read on its own: one that can't be read is
+ * named in `unread` with what it threw, as `gainedOf` does.
+ * @param {Actor} form
+ * @param {object|null} baseline   The record's.
+ * @param {string[]} chain         The form's id, and each earlier form's of its chain.
+ * @param {Actor} original         The druid.
+ * @returns {{moved: object[], unread: {name: string, err: unknown}[]}}
+ */
+export function begunInForm(form, baseline, chain, original) {
+  const begun = [];
+  const unread = [];
+  if ( !Array.isArray(baseline?.formEffects) ) return { moved: begun, unread };
+  const made = new Set([...(baseline.effects ?? []), ...baseline.formEffects]);
+  for ( const effect of form?.effects ?? [] ) {
+    try {
+      if ( made.has(effect.id) || !isConcentration(effect) || hasExpired(effect) ) continue;
+      const item = effect.flags?.dnd5e?.item?.id;
+      if ( !item || !original?.items?.has?.(item) ) continue;
+      begun.push(asHers(effect.toObject(), chain, original.uuid));
+    } catch (err) {
+      unread.push({ name: effect?.name, err });
+    }
+  }
+  const held = heldOf(original, begun.map(data => data._id));
+  for ( const data of begun ) {
+    for ( const path of ["origin", "description", "flags.dnd5e.item.uuid", "flags.dnd5e.activity.uuid"] ) hersAt(data, path, chain, original.uuid, held);
+  }
+  return { moved: begun, unread };
+}
+
+/**
  * The effects gained in form, as the data to put on the druid, each with its own id: those on the
  * form's own actor, never its items', that the form wasn't made with (her own it carried, and
  * `formEffects`), that are no status effect's own, no concentration and haven't run out, and that
@@ -150,28 +244,71 @@ function asHers(data, chain, uuid) {
  * 0.49.0: without it the creature's own can't be told from what was gained. Each is read on its
  * own: one that can't be read, its duration or its data throwing as it is asked, as another module's
  * might, is left out, and named in `unread` with what it threw, so that it never costs the rest.
+ * Since module 0.58.0 one tied to a concentration that comes back to her (`flags.dnd5e.dependentOn`
+ * its bare id, or the form's copy of it on the chain) is gained though it is the form's own doing,
+ * its `origin`, `dependentOn` and `system.origin` naming her own copies (`hersIn`).
  * @param {Actor} form
  * @param {object|null} baseline   The record's.
  * @param {string[]} chain         The form's id, and each earlier form's of its chain.
  * @param {Actor} original         The druid.
+ * @param {object[]} [moved]       `begunInForm`'s.
  * @returns {{gained: object[], unread: {name: string, err: unknown}[]}}
  */
-export function gainedOf(form, baseline, chain, original) {
+export function gainedOf(form, baseline, chain, original, moved=[]) {
   const gained = [];
   const unread = [];
   if ( !Array.isArray(baseline?.formEffects) ) return { gained, unread };
   const made = new Set([...(baseline.effects ?? []), ...baseline.formEffects]);
+  const ids = moved.map(data => data._id);
+  const ties = new Set([...ids, ...chain.flatMap(form => ids.map(id => `Actor.${form}.ActiveEffect.${id}`))]);
+  const held = heldOf(original, ids);
   for ( const effect of form?.effects ?? [] ) {
     try {
       if ( made.has(effect.id) || isStatusEffect(effect) || isConcentration(effect) || hasExpired(effect) ) continue;
       const data = effect.toObject();
-      if ( fromTheForm(data, chain) ) continue;
-      gained.push(asHers(data, chain, original.uuid));
+      const tied = ties.has(data.flags?.dnd5e?.dependentOn);
+      if ( !tied && fromTheForm(data, chain) ) continue;
+      asHers(data, chain, original.uuid);
+      if ( tied ) for ( const path of ["origin", "flags.dnd5e.dependentOn", "system.origin"] ) hersAt(data, path, chain, original.uuid, held);
+      gained.push(data);
     } catch (err) {
       unread.push({ name: effect?.name, err });
     }
   }
   return { gained, unread };
+}
+
+/**
+ * What to write of a document a concentration begun in form keeps up, since module 0.58.0, to tie
+ * it to the druid's own copy, as flat paths, and what puts it back: `flags.dnd5e.dependentOn` her
+ * copy; `origin` and dnd5e 6's `system.origin.effect` her copy where they are the form's; dnd5e 6's
+ * `system.origin.item` and `.activity` through `hersIn`, where that changes them. `undo` holds each
+ * path's value before.
+ * @param {object} data           The document's source data.
+ * @param {string} key            The uuid of the form's copy it depends on.
+ * @param {string} to             The uuid of hers.
+ * @param {string[]} chain        The form's id, and each earlier form's of its chain.
+ * @param {string} uuid           The druid's own.
+ * @param {Set<string>} held      `heldOf`'s.
+ * @returns {{changes: object, undo: object}}
+ */
+export function dependentChanges(data, key, to, chain, uuid, held) {
+  const changes = {};
+  const undo = {};
+  const write = (path, value) => {
+    const was = foundry.utils.getProperty(data, path);
+    if ( value === was ) return;
+    changes[path] = value;
+    undo[path] = was ?? null;
+  };
+  write("flags.dnd5e.dependentOn", to);
+  if ( data?.origin === key ) write("origin", to);
+  if ( data?.system?.origin?.effect === key ) write("system.origin.effect", to);
+  for ( const field of ["item", "activity"] ) {
+    const was = data?.system?.origin?.[field];
+    if ( typeof was === "string" ) write(`system.origin.${field}`, hersIn(was, chain, uuid, held));
+  }
+  return { changes, undo };
 }
 
 /**
