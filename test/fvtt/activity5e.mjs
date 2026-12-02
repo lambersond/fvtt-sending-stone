@@ -46,9 +46,14 @@ let concentrations = 0
 /**
  * What happened on the Gamemaster's screen that shouldn't: dialogs, warnings, placements. Since
  * module 0.54.0 also what dnd5e's summon activity would place (`placed`, from `placeSummons`) and
- * each of its usage dialogs opened by a card's Summon button (`summonDialogs`).
+ * each of its usage dialogs opened by a card's Summon button (`summonDialogs`). Since module 0.58.0
+ * the creature it then fetches to place, and how many (`fetched`); how often its compendium browser
+ * opened to pick one by Challenge Rating (`browsed`), and what the browser picks (`browserPick`, a
+ * case's to set; null, as when it's closed).
  */
-export const screen = { notifications: [], subsequent: [], templates: 0, summons: 0, placed: [], summonDialogs: [] }
+export const screen = {
+  notifications: [], subsequent: [], templates: 0, summons: 0, placed: [], summonDialogs: [], fetched: [], browsed: 0, browserPick: null,
+}
 
 /**
  * A button's dataset as dnd5e's `dnd5e-dataset` helper writes it: `data-` and each key in kebab case.
@@ -941,7 +946,11 @@ export class Activity {
   /** mixin.mjs:842: nothing follows a use but for the kinds that roll at once. */
   _triggerSubsequentActions(config, results) {}
 
-  /** mixin.mjs:1138-1150 */
+  /**
+   * mixin.mjs:1138-1150 [6.0.5 1180-1192]: dnd5e returns a flag only for hit dice spent, which no
+   * summon spends; so a card's button runs on a clone only where it was cast above its own level
+   * (`onChatAction` below), as dnd5e's does for every summon.
+   */
   createConsumedFlag(actor, deltas) {
     if (!actor || !deltas) return
     return undefined
@@ -1413,7 +1422,10 @@ async function drawingDocument() {
  * `_finalizeMessageConfig` (79-82), `_usageChatButtons` (87-96; under dnd5e 6, 6.0.5's 80-87 shape),
  * `shouldHideChatButton` (101-104) and `_finalizeUsage` (109-119), which counts `screen.summons`; and
  * `placeSummons` (130-147) to `dnd5e.preSummon`, where what it would place is kept in `screen.placed`
- * with the item's scaling: nothing is fetched, placed or put on a canvas. Its card is drawn as 5.3.3's
+ * with the item's scaling; since module 0.58.0 on to the creature fetched (150 [6.0.5 141]): for a
+ * summoning by Challenge Rating the one `queryActor` (236-249 [229-242]) answers, else the profile's,
+ * kept in `screen.fetched` with as many as `getPlacement` (495-509 [491-503]) would place, and
+ * nothing further: nothing is placed or put on a canvas. Its card is drawn as 5.3.3's
  * activity-card.hbs draws it, or under dnd5e 6 as 6.0.5's card-face.hbs and card-buttons.hbs do,
  * for the Gamemaster (`summonCardHtml` draws it for another viewer); the card's Summon button's
  * action is 563-600's, with `SummonUsageDialog` below. Line references are to 5.3.3.
@@ -1526,10 +1538,13 @@ export class SummonActivity extends Activity {
   }
 
   /**
-   * summon.mjs:130-147: refused without `canSummon` or a scene; the profile found, or an error;
-   * `dnd5e.preSummon`. dnd5e then fetches the creature (for a summoning by Challenge Rating, from its
-   * compendium browser), asks where to place it, and makes its tokens, none of which is ported: what
-   * it would place is kept, with the item's scaling, the level it's cast at.
+   * summon.mjs:130-155 [6.0.5 121-146]: refused without `canSummon` or a scene; the profile found,
+   * or an error; `dnd5e.preSummon`, where what it would place is kept, with the item's scaling, the
+   * level it's cast at. Since module 0.58.0, then the creature's uuid, as dnd5e reads it: by
+   * Challenge Rating from `this.queryActor`, which an own property of the activity answers before
+   * its class's, else the profile's; nothing more where none comes back. What dnd5e then fetches is
+   * kept, with as many as `getPlacement` places, by the profile's count at the level it's cast at;
+   * where to place them and their tokens aren't ported.
    */
   async placeSummons(options) {
     if (!this.canSummon || !globalThis.canvas?.scene) return
@@ -1537,7 +1552,22 @@ export class SummonActivity extends Activity {
     if (!profile) throw new Error(`DND5E.SUMMON.Warning.NoProfile ${options?.profile} ${this.item.name}`)
     if (Hooks.call('dnd5e.preSummon', this, profile, options) === false) return
     screen.placed.push({ ...options, scaling: this.item.flags.dnd5e?.scaling ?? 0, item: this.item.id, activity: this.id })
+    const uuid = (this.summon.mode === 'cr') ? await this.queryActor(profile) : profile.uuid
+    if (!uuid) return
+    screen.fetched.push({ uuid, count: parseInt(countOf5e(profile.count || '1', this.getRollData())), item: this.item.id, activity: this.id })
     return []
+  }
+
+  /**
+   * summon.mjs:236-249 [6.0.5 229-242]: dnd5e's compendium browser, opened for one NPC of the
+   * profile's Challenge Rating or lower, of its types where it names any: counted, never drawn; what
+   * it picks, `screen.browserPick`, or null as when it's closed.
+   * @param {object} profile
+   * @returns {Promise<string|null>}
+   */
+  async queryActor(profile) {
+    screen.browsed++
+    return screen.browserPick ?? null
   }
 
   /** summon.mjs:563-600: the card's Summon button, on the activity as it was cast. */

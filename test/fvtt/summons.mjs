@@ -73,6 +73,9 @@ CONFIG.DND5E = {
   actorSizes: { tiny: { label: 'Tiny' }, sm: { label: 'Small' }, med: { label: 'Medium' }, lg: { label: 'Large' }, huge: { label: 'Huge' } },
   activityActivationTypes: { action: { label: 'Action' }, bonus: { label: 'Bonus Action' }, reaction: { label: 'Reaction' } },
   characterFlags: { elvenAccuracy: { abilities: ['dex', 'int', 'wis', 'cha'] } },
+  // config.mjs's, as the sheet labels a creature's speeds by them (since module 0.58.0).
+  movementTypes: { walk: 'Walk', burrow: 'Burrow', climb: 'Climb', fly: 'Fly', swim: 'Swim' },
+  movementUnits: { ft: { label: 'Feet', abbreviation: 'ft' } },
 }
 CONFIG.specialStatusEffects = { CONCENTRATING: 'concentrating' }
 settings.set('messageMode', 'public')
@@ -164,6 +167,43 @@ const CREATURES = {
 }
 const MONSTER = name => Object.keys(CREATURES).find(uuid => CREATURES[uuid].name === name)
 
+// ---- Since module 0.58.0, the world's Actor compendiums, which a summoning by Challenge Rating lists
+// creatures from: transform5e.mjs's stand-in, its index read as Foundry's is. `pool.beasts`, which
+// the campaigns tick, holds Beasts of every Challenge Rating a case reads, a Fey, a summon's spirit in
+// a Summons folder and a character; `pool.other`, never ticked, a Beast. Each saved as dnd5e saves it,
+// its speeds under `movement.speeds` under dnd5e 6 (movement-field.mjs:22), its armor class natural
+// or by Dexterity.
+const { PackStandIn, packs } = await import('./transform5e.mjs')
+game.packs = packs
+const poolCreature = (_id, name, cr, type, size, { ac = { calc: 'default' }, dex = 10, speeds = { walk: '30' }, folder = null, kind = 'npc' } = {}) => ({
+  _id, name, type: kind, img: `icons/${_id}.webp`, folder,
+  system: {
+    abilities: { dex: { value: dex } },
+    attributes: { ac, movement: DND5E6 ? { speeds, units: null, hover: false } : { ...speeds, units: null, hover: false } },
+    details: { cr, type: { value: type } }, traits: { size },
+  },
+})
+const POOL = new PackStandIn({
+  collection: 'pool.beasts', title: 'Pool Beasts', packageType: 'world',
+  folders: [{ _id: 'summonsFolder000', name: 'Summons' }, { _id: 'spiritsFolder000', name: 'Spirits', folder: 'summonsFolder000' }],
+  documents: [
+    poolCreature('poolWolf00000000', 'Wolf', 0.25, 'beast', 'med', { ac: { calc: 'natural', flat: 13 }, dex: 15, speeds: { walk: '40' } }),
+    poolCreature('poolBoar00000000', 'Boar', 0.25, 'beast', 'med', { ac: { calc: 'natural', flat: 11 }, speeds: { walk: '40' } }),
+    poolCreature('poolPanther00000', 'Panther', 0.25, 'beast', 'med', { dex: 15, speeds: { walk: '50', climb: '40' } }),
+    poolCreature('poolBrownBear000', 'Brown Bear', 1, 'beast', 'lg', { ac: { calc: 'natural', flat: 11 }, speeds: { walk: '40', climb: '30' } }),
+    poolCreature('poolDireWolf0000', 'Dire Wolf', 1, 'beast', 'lg', { ac: { calc: 'natural', flat: 14 }, dex: 15, speeds: { walk: '50' } }),
+    poolCreature('poolGiantElk0000', 'Giant Elk', 2, 'beast', 'huge', { ac: { calc: 'natural', flat: 14 }, speeds: { walk: '60' } }),
+    poolCreature('poolBlinkDog0000', 'Blink Dog', 0.25, 'fey', 'med', { ac: { calc: 'natural', flat: 13 }, dex: 17, speeds: { walk: '40' } }),
+    poolCreature('poolOwl000000000', 'Owl', 0, 'beast', 'tiny', { dex: 13, speeds: { walk: '5', fly: '60' } }),
+    poolCreature('poolSpirit000000', 'Bestial Spirit', 0.25, 'beast', 'sm', { folder: 'spiritsFolder000' }),
+    poolCreature('poolWolfHero0000', 'Wolf Hero', 0.25, 'beast', 'med', { kind: 'character' }),
+  ],
+})
+const OTHER = new PackStandIn({ collection: 'pool.other', title: 'Other Beasts', packageType: 'world',
+  documents: [poolCreature('poolHiddenHound0', 'Hidden Hound', 0.25, 'beast', 'med')] })
+for (const pack of [POOL, OTHER]) packs.set(pack.collection, pack)
+const POOL_UUID = name => `Compendium.pool.beasts.Actor.${POOL.index.find(entry => entry.name === name)._id}`
+
 // ---- The characters ----
 const add = actor => { actors.set(actor.id, actor); return actor }
 // Slots enough for every case's casting, each at the level it names.
@@ -212,8 +252,9 @@ equip(thorin, {
       profiles: [['caCr2', '2', 1], ['caCr1', '1', 2], ['caCrHalf', '0.5', 4], ['caCrQuarter', '0.25', 8]].map(([id, cr, n]) =>
         profile(id.padEnd(16, '0'), { cr, count: `${n} * floor((@item.level - 1) / 2)`, types: ['beast'] })),
     }, { properties: ['concentration'] }),
-    // Conjure Fey, 6th, by Challenge Rating: one fey of the spell's level or lower.
-    summonSpell('conjureFey', 'Conjure Fey', 6, { id: 'cfSummon', summon: { mode: 'cr', prompt: true }, profiles: [profile('cfProfile0000000', { cr: '@item.level', types: ['fey'] })] },
+    // Conjure Fey, 6th, by Challenge Rating: one beast or fey of the spell's level or lower, as dnd5e's
+    // spells/6th-level/conjure-fey.yml names them.
+    summonSpell('conjureFey', 'Conjure Fey', 6, { id: 'cfSummon', summon: { mode: 'cr', prompt: true }, profiles: [profile('cfProfile0000000', { cr: '@item.level', types: ['beast', 'fey'] })] },
       { properties: ['concentration'] }),
     // Find Steed, 2nd: its one steed, Celestial, Fey or Fiend (dnd5e's 2024 spells/2nd-level/find-steed.yml).
     summonSpell('findSteed', 'Find Steed', 2, {
@@ -328,6 +369,10 @@ const scenesSync = globalThis.fromUuidSync
 globalThis.fromUuidSync = (uuid, options) => {
   if (CREATURES[uuid]) return CREATURES[uuid]
   if (uuid === 'Actor.steelDef') return steelDef
+  // Since module 0.58.0, a world compendium's entry, as Foundry's fromUuidSync gives its index entry
+  // where the document isn't loaded; null where it's gone.
+  const [kind, scope, name, type, id] = String(uuid).split('.')
+  if ((kind === 'Compendium') && packs.has(`${scope}.${name}`)) return ((type === 'Actor') && packs.get(`${scope}.${name}`).index.get(id)) || null
   return scenesSync?.(uuid, options) ?? null
 }
 
