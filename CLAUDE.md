@@ -25,7 +25,8 @@ The scripts stand in seven layers, bottom to top:
    combats as it is told them and how hurt a creature in them is, the rules of what players are
    shown of results, a dish's effects, and the rule of paying in coins.
 4. **Sheets.** A character's or a party's sheet as plain data, with its descriptions and their
-   links, and the creatures its summonings offer; a druid's Wild Shape and its forms; and which
+   links, and the creatures its summonings offer; the creatures a compendium's index lists, read
+   alike for Wild Shape's Beasts and a summoning's; a druid's Wild Shape and its forms; and which
    creatures are a character's companions.
 5. **What each app was told.** Keeping every campaign's copy current: characters and parties,
    companions, journals, dishes' cards, chat, combat and its creatures' health, the saves the game
@@ -34,8 +35,9 @@ The scripts stand in seven layers, bottom to top:
 6. **Commands.** What the app asks to be made here: each command's check and each kind's run, the
    dice the game rolls later, whose answer is a command, and the fetcher with its queues; the
    player's choice of creature, written on a summoning's card and chosen beforehand in dnd5e's
-   dialog; and a campaign's Foundry settings for its Gamemaster, which say why attacks can't be
-   made.
+   dialog, the creatures a summoning by Challenge Rating may summon, listed, and the one chosen
+   placed from its card; and a campaign's Foundry settings for its Gamemaster, which say why
+   attacks can't be made.
 7. **The bridge and the entry.** The hello, the settings' registration and their windows, Wild
    Shape's hooks, which wait on the command queue, and `module.mjs`.
 

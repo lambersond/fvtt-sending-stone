@@ -133,7 +133,8 @@ for v in X=1 "X=1 DND5E6=1"; do run health $v; done
 # the creatures, types and sizes each offers at each level, labelled as dnd5e's usage dialog labels
 # them; cast from the app, nothing placed, the player's choice on the card and chosen in dnd5e's
 # dialog when its Summon button is clicked (dnd5e 5.3.3 and 6.0.5 stand-ins, with and without
-# Midi-QOL's).
+# Midi-QOL's). Since module 0.58.0, a summoning by Challenge Rating's creatures listed from the
+# campaign's compendiums, the one a use names on its card and placed without dnd5e's browser.
 for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "MIDI=1 DND5E6=1"; do run summons $v; done
 # Module 0.55.0: dnd5e's own Bless, its count on the spell, takes one more a level, said to the app and
 # taken at a higher slot; and a spell's area used at those picked, through dnd5e alone and Midi-QOL's
