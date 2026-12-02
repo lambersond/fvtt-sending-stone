@@ -139,7 +139,8 @@ for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "M
 for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "MIDI=1 DND5E6=1"; do run targets $v; done
 # Module 0.58.0: uses finished in Foundry, to an app that reads them and none to an older one: a
 # summoning whose creature isn't found and a transformation into one set creature marked, a Cast of
-# one too, none under Midi-QOL for a transformation, resent as a heartbeat's answer turns them on or off
-# (dnd5e 5.3.3 and 6.0.5 stand-ins, with and without Midi-QOL's).
+# one and a druid's form's too; no transformation that is Midi-QOL's own (its Replace dnd5e
+# activities on), dnd5e's own marked with it off; resent as a heartbeat's answer turns them on or
+# off (dnd5e 5.3.3 and 6.0.5 stand-ins, with and without Midi-QOL's).
 for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "MIDI=1 DND5E6=1"; do run in-foundry $v; done
 exit $fail
