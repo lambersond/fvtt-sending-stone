@@ -1,10 +1,10 @@
-import { ENDING_STATUSES, EVENTS, FORM_GONE_SETTLE, MODULE_ID, MOST_FORMS, NOT_FORM_FOLDERS } from "./constants.mjs";
+import { ENDING_STATUSES, EVENTS, FORM_GONE_SETTLE, MODULE_ID, MOST_FORMS } from "./constants.mjs";
 import { canSend } from "./bridge-role.mjs";
 import { getCampaigns } from "./campaigns.mjs";
 import { recheckCombats } from "./campaign-combats.mjs";
 import { characterPlayers, endedForms, madeForm, originalOf, playerOwners, transformed } from "./characters.mjs";
-import { traitsOf } from "./sheet-details.mjs";
 import { damageOf, toHitOf } from "./sheet-rolls.mjs";
+import { CREATURE_INDEX_FIELDS, indexAc, isMadeCreature, packEntryOf, sizeLabel, speedsOf } from "./pack-creatures.mjs";
 import { finite, localize } from "./sheet-values.mjs";
 import {
   begunInForm, chainedBaseline, changedInForm, dependentChanges, expiredOf, formEffectsOf, gainedOf, heldOf, isConcentration,
@@ -42,15 +42,6 @@ import {
  * used from the app too where each of the druid's players could use it in Foundry (`foundryOnlyWhy`),
  * for an app that says `wildShape` 2 or more.
  */
-
-/**
- * The fields of a compendium's index a Beast is judged and listed by.
- * @type {string[]}
- */
-const INDEX_FIELDS = [
-  "system.details.cr", "system.details.type", "system.traits.size", "system.attributes.movement",
-  "system.attributes.ac", "system.abilities.dex.value", "img", "folder"
-];
 
 /**
  * The world settings, by their keys, whose change may change whether a known form from anywhere
@@ -258,24 +249,13 @@ export function knownProfiles(activity) {
 /* -------------------------------------------- */
 
 /**
- * The compendium and entry a uuid names, if it names an Actor in one: `Compendium.<package>.<pack>.Actor.<id>`.
- * @param {unknown} uuid
- * @returns {{collection: string, id: string}|null}
- */
-function packOf(uuid) {
-  const parts = String(uuid ?? "").split(".");
-  if ( (parts.length !== 5) || (parts[0] !== "Compendium") || (parts[3] !== "Actor") || !parts[4] ) return null;
-  return { collection: `${parts[1]}.${parts[2]}`, id: parts[4] };
-}
-
-/**
  * Does a uuid name a Beast in one of the campaign's compendiums?
  * @param {unknown} uuid
  * @param {Campaign} campaign
  * @returns {boolean}
  */
 export function inPool(uuid, campaign) {
-  const found = packOf(uuid);
+  const found = packEntryOf(uuid);
   return Boolean(found) && (campaign?.wildShapePacks ?? []).includes(found.collection);
 }
 
@@ -328,7 +308,7 @@ function hasLevel(document, user, level) {
 function sourceOf(uuid) {
   const id = worldActorId(uuid);
   if ( id ) return { kind: "actor", document: game.actors?.get?.(id) ?? null };
-  const found = packOf(uuid);
+  const found = packEntryOf(uuid);
   if ( !found ) return null;
   const pack = game.packs?.get?.(found.collection) ?? null;
   return { kind: "pack", document: (pack?.documentName === "Actor") ? pack : null };
@@ -460,10 +440,10 @@ export async function entryOf(uuid) {
     const actor = game.actors?.get?.(id) ?? null;
     return actor ? { entry: actor, pack: null } : null;
   }
-  const found = packOf(uuid);
+  const found = packEntryOf(uuid);
   const pack = found ? game.packs?.get(found.collection) : null;
   if ( !pack ) return null;
-  const index = await pack.getIndex({ fields: INDEX_FIELDS });
+  const index = await pack.getIndex({ fields: CREATURE_INDEX_FIELDS });
   const entry = index?.get?.(found.id) ?? null;
   return entry ? { entry, pack } : null;
 }
@@ -486,7 +466,7 @@ export function eligible(entry, rules, pack=null) {
   if ( (details.type?.value !== "beast") || details.type?.swarm ) return false;
   if ( !Number.isFinite(details.cr) || (details.cr > rules.cr) ) return false;
   if ( !rules.fly && flies(entry.system?.attributes?.movement) ) return false;
-  return !inNotFormFolder(entry, pack);
+  return !isMadeCreature(entry, pack);
 }
 
 /**
@@ -498,24 +478,6 @@ export function eligible(entry, rules, pack=null) {
  */
 function flies(movement) {
   return [movement?.fly, movement?.speeds?.fly].some(speed => Number(speed) > 0);
-}
-
-/**
- * Is an entry in a pack folder whose creatures are no form, or in a folder within one? Since 0.54.0
- * a world actor too, by its folder's document and that folder's own.
- * @param {object} entry
- * @param {CompendiumCollection|null} pack
- * @returns {boolean}
- */
-function inNotFormFolder(entry, pack) {
-  const folders = pack?.folders;
-  const folderOf = value => ((typeof value === "string") ? (folders?.get?.(value) ?? null) : (value ?? null));
-  let folder = folderOf(entry.folder ?? entry._source?.folder);
-  for ( let depth = 0; folder && (depth < 32); depth++ ) {
-    if ( NOT_FORM_FOLDERS.includes(folder.name) ) return true;
-    folder = folderOf(folder.folder);
-  }
-  return false;
 }
 
 /**
@@ -531,7 +493,7 @@ export async function beastsFor(campaign, character) {
   const known = new Set(knownProfiles(rules?.activity).map(profile => profile.uuid));
   const found = [];
   for ( const pack of poolOf(campaign) ) {
-    const index = await pack.getIndex({ fields: INDEX_FIELDS });
+    const index = await pack.getIndex({ fields: CREATURE_INDEX_FIELDS });
     for ( const entry of index ?? [] ) {
       if ( !eligible(entry, rules, pack) ) continue;
       const uuid = entry.uuid ?? `Compendium.${pack.collection}.Actor.${entry._id}`;
@@ -547,67 +509,6 @@ export async function beastsFor(campaign, character) {
     more: found.length > MOST_FORMS,
     limits: { count: rules?.count ?? 0, cr: rules?.cr ?? 0, fly: rules?.fly ?? false }
   };
-}
-
-/**
- * A Beast's armor class as its index has it: its flat one where it's natural or flat, ten and its
- * Dexterity modifier where it's worked out by default, as a stat block's is with no armour; else null.
- * @param {object} entry
- * @returns {number|null}
- */
-function indexAc(entry) {
-  const ac = entry.system?.attributes?.ac ?? {};
-  if ( ["natural", "flat"].includes(ac.calc) ) return finite(Number(ac.flat));
-  const dex = entry.system?.abilities?.dex?.value;
-  return ((ac.calc ?? "default") === "default") && Number.isFinite(dex) ? 10 + Math.floor((dex - 10) / 2) : null;
-}
-
-/**
- * A creature's size, as dnd5e labels it.
- * @param {object} creature   An actor or an index entry.
- * @returns {string|null}
- */
-export function sizeLabel(creature) {
-  const size = CONFIG.DND5E?.actorSizes?.[creature?.system?.traits?.size];
-  return size ? (localize(size.label ?? size) || null) : null;
-}
-
-/**
- * Speeds, as the sheet labels them: "Walk 40 ft". Read from a loaded document, prepared, or from an
- * index entry, which holds them as saved: dnd5e 5 and 6 save each speed as a formula, "40", and the
- * units as null for the world's default, which only a prepared document has as its number and "ft".
- * So a speed saved as a plain number is read as one, any other formula left out, and missing units
- * are the world's default length, as dnd5e prepares them.
- * @param {object} [movement]
- * @returns {string[]}
- */
-function speedsOf(movement) {
-  if ( !movement ) return [];
-  const asSaved = speeds => {
-    if ( !speeds || (typeof speeds !== "object") ) return speeds;
-    const read = { ...speeds };
-    for ( const key of Object.keys(CONFIG.DND5E?.movementTypes ?? {}) ) {
-      if ( typeof read[key] === "string" ) read[key] = /^\s*\d+(\.\d+)?\s*$/.test(read[key]) ? Number(read[key]) : null;
-    }
-    return read;
-  };
-  const read = asSaved(movement);
-  if ( movement.speeds ) read.speeds = asSaved(movement.speeds);
-  read.units ??= defaultLength();
-  return traitsOf({ system: { attributes: { movement: read } } }).find(trait => trait.id === "speeds")?.values ?? [];
-}
-
-/**
- * The world's default unit of length, as dnd5e prepares a creature's speeds with it: "ft", or "m"
- * where the world uses metric lengths; null where dnd5e can't say.
- * @returns {string|null}
- */
-function defaultLength() {
-  try {
-    return globalThis.dnd5e?.utils?.defaultUnits?.("length") ?? null;
-  } catch {
-    return null;
-  }
 }
 
 /* -------------------------------------------- */
@@ -711,7 +612,7 @@ export function formName(profile, original, campaign) {
   if ( String(profile?.name ?? "").trim() ) return profile.name;
   const players = playerOwners(original);
   const seenBy = document => Boolean(players.length) && players.every(user => document?.testUserPermission?.(user, "OBSERVER"));
-  const found = packOf(profile?.uuid);
+  const found = packEntryOf(profile?.uuid);
   let name = null;
   if ( found ) {
     const pack = game.packs?.get(found.collection);
@@ -739,7 +640,7 @@ export function fitsNow(uuid, summary, rules) {
     const actor = game.actors?.get?.(id) ?? null;
     return actor ? eligible(actor, rules) : false;
   }
-  const found = packOf(uuid);
+  const found = packEntryOf(uuid);
   const pack = found ? (game.packs?.get(found.collection) ?? null) : null;
   if ( summary?.facts ) return eligible(summary.facts, rules, pack);
   const entry = pack?.index?.get?.(found.id);

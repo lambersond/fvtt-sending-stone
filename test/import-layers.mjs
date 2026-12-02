@@ -131,6 +131,7 @@ const LAYERS = [
       'sheet-favorites.mjs',
       'sheet-group.mjs',
       'sheet.mjs',
+      'pack-creatures.mjs',         // the creatures a compendium's index lists, for Wild Shape and summonings
       'wild-shape-effects.mjs',     // which of a form's effects come back; wild-shape.mjs writes them
       'wild-shape.mjs',             // a druid's forms, built on sheet-rolls.mjs; sheet-wild-shape.mjs reads it
       'sheet-wild-shape.mjs',
