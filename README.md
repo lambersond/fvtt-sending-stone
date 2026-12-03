@@ -479,9 +479,9 @@ an attack hit only where the game shows players.
   creature by hand, or press Transform on the card. Where Midi-QOL makes the uses (its Replace dnd5e
   activities on, as by default) a transformation stays yours to use in Foundry, as Midi transforms
   its targets as it's used; so does one into one of several creatures, or by Challenge Rating, as
-  dnd5e would ask which, and under dnd5e 6 one into one of its user's own forms. A spell cast from
-  the app at a level where it offers anything but one creature is refused, with nothing spent; a
-  summoning dnd5e offers no creature at its own level stays yours too.
+  dnd5e would ask which, and under dnd5e 6 one into one of its user's own forms. A spell's
+  transformation cast from the app at a level where it offers anything but one creature is refused,
+  with nothing spent; a summoning dnd5e offers no creature at its own level stays yours too.
 - **Changed damage.** A right-click or long-press on damage in the app lets a player roll it at its
   highest, or add more of its first die, or make that die another size, as a versatile weapon or
   Toll the Dead has, as dnd5e's damage dialog would. The game rolls it so, with their dice, a
@@ -1165,8 +1165,9 @@ Gamemaster-only information switched on.
   concentrates on goes on after the return, with its time left and what it keeps up, on her or on
   others. Effects others put on the form are kept on the druid, and those taken off the form, or run
   out on it, are taken off the druid; one of the druid's own changed on the form, turned off,
-  edited, or applied again for longer, comes back as the form left it. An effect one of the form's
-  own features gave it, and anything on the form's items, end with the form.
+  edited, or applied again for longer, comes back as the form left it, and one that had already run
+  out before Wild Shape is left as it was. An effect one of the form's own features gave it, and
+  anything on the form's items, end with the form.
   - **An effect you make on the form's own sheet is kept on the druid** when Wild Shape ends: delete
     it there first if it was only for the form.
   - **Dodging, Ethereal, Hiding, Marked, Sleeping, Stable and cover,** put on from the token's
@@ -1449,7 +1450,7 @@ between releases; check the published manifest, not this file, to see what actua
 | `scripts/command-checks.mjs` | What the kinds' checks of a command ask in common: whether it names anything a roll names its item, targets, prompt or link by, whether it throws no dice, whether a value is a plain object or an id; and hit points' check whole, with the paths its two fields are kept at; a script below `command-rolls.mjs`, which asks it that check as it asks `journals.mjs` a note's |
 | `scripts/command-links.mjs` | Finding the link a player's command names in its character's descriptions, as the module sent them: above the sheet and its texts, which it loads as it's called |
 | `scripts/command-texts.mjs` | Asking the table for a description's save or check, and rolling a description's damage, healing or roll with a player's dice |
-| `scripts/command-uses.mjs` | Making a player's attack, spell or feature and its damage or healing, through dnd5e's cards or Midi-QOL's workflow; a spell an item casts at the level chosen; check activities, and forwards used through the activity they name; an enchant activity used, by dnd5e's card or Midi-QOL's workflow, with what `command-enchant.mjs` chose and applies; from 0.54.0 a summon activity cast with nothing placed |
+| `scripts/command-uses.mjs` | Making a player's attack, spell or feature and its damage or healing, through dnd5e's cards or Midi-QOL's workflow; a spell an item casts at the level chosen; check activities, and forwards used through the activity they name; an enchant activity used, by dnd5e's card or Midi-QOL's workflow, with what `command-enchant.mjs` chose and applies; from 0.54.0 a summon activity cast with nothing placed; from 0.58.0 a summoning whose creature isn't found, or a transformation into one set creature, used as it is, its card left for the Gamemaster to finish |
 | `scripts/command-alone.mjs` | An action's damage or healing on its own, dnd5e's card with no targets for the Gamemaster to apply, and a spent recharge rolled, each with the player's dice, outside Midi-QOL's workflow; from 0.41.0, at the level, in the attack mode and with the ammunition chosen, spending what its use would where asked |
 | `scripts/midi-economy.mjs` | Midi-QOL's Bonus Actions and reactions, from 0.41.0: whether Midi makes uses and enforces them for an actor, whether one is used, and marking one used, for uses, damage on its own and Wild Shape; from 0.53.0, which encounter a creature fights in, which a use at its user reads too, and taking off at its next turn there a mark written in an encounter you don't have up; and from 0.56.0 which activities are Midi's, read by the uses and the sheets' marks alike |
 | `scripts/dnd5e-generation.mjs` | Which generation of dnd5e the world runs, 5 or 6, by the first number of the system's version: for damage on its own, a plain roll, the dishes and, from 0.50.0, how hurt a creature is |
@@ -1457,7 +1458,7 @@ between releases; check the published manifest, not this file, to see what actua
 | `scripts/command-summon.mjs` | Summoning from the app, from 0.54.0: the creature, type and size a use names, checked at the level it's cast at; written on its card where dnd5e would ask; and chosen beforehand in dnd5e's dialog when that card's Summon button is clicked; from 0.58.0 the creatures a summoning by Challenge Rating may summon, listed from the campaign's Summoned creatures come from, the one a use names checked and noted on its card, and placed from its Summon button without dnd5e's compendium browser |
 | `scripts/command-concentration.mjs` | Ending a character's concentration from the app, through dnd5e |
 | `scripts/command-turn.mjs` | Ending the current turn from the app, the character's or one of its companions', where it's still the turn the app was shown, by Foundry's own Next Turn; and taking back the turn one just ended, with Foundry's turn events off |
-| `scripts/command-charges.mjs` | Spending a character's charges and using or gaining Heroic Inspiration from the app, each with its line in chat; from 0.42.1, a spell slot spent or restored; from 0.49.0, a line whispered to the users named, never posted for no one |
+| `scripts/command-charges.mjs` | Spending a character's charges and using or gaining Heroic Inspiration from the app, each with its line in chat; from 0.42.1, a spell slot spent or restored; from 0.49.0, a line whispered to the users named, never posted for no one; from 0.58.0, charges spent restored, from the count the app showed |
 | `scripts/journals.mjs` | Journal notes in Foundry: each character's and party's journal for a campaign, found by its flag and made the first time it's written to, with its folder; who may see it and own each note, kept in step with the actors' ownership; reading a journal for the app, only what's shared as the journal is and never a secret its readers couldn't read in Foundry, and sending it in `journal.updated` after a hello, a change heard of in Foundry, or a note command, with who last deleted or reordered a page the app is sent; and what a note command from the app must look like, which `command-rolls.mjs` asks before `command-notes.mjs` makes it |
 | `scripts/tidy-journal.mjs` | From 0.44.0, Tidy 5e Sheets' journal on a campaign's characters, read only: its current sheet's entries and its Classic sheet's boxes, read straight off the character's flags whether Tidy is active or not, in Tidy's order, without secrets where no player owns the character; what the hello says of it; sending each character's in `journal.tidy` after a hello's books and 500 ms after its Tidy flags or ownership change, never twice the same, withheld when too large |
 | `scripts/command-notes.mjs` | A note or chapter added, changed or deleted, or a group's notes put in order, from the app: checked whole, the page's revision against what the change was made from, and the rights, before anything is written; made once in effect, one at a time, in Foundry's order, new and moved notes last, its Markdown converted and cleaned; the journal sent before the result |

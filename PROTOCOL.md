@@ -2898,14 +2898,6 @@ An ask:
   and `"activity"` for a listener that doesn't answer it, through a forward, or for a
   transformation offering anything but one creature at the level it's cast at. A module before
   0.58.0 refuses such a `use` `"activity"`, spending nothing.
-- Module 0.58.0 keeps on a character a concentration begun in [Wild Shape](#wild-shape), and what it
-  keeps up; ends every concentration at 0 hit points or Incapacitated; ends the other copy of a
-  concentration of the character's that ends on one side while shaped; brings back an effect of the
-  character's changed on the form as changed (the record's new `changed`); and brings back Dodging,
-  Ethereal, Hiding, Marked, Sleeping, Stable and the covers as conditions, and a condition dnd5e
-  brings as another's rider, as Prone, once, made by dnd5e. Nothing new is sent or accepted: a
-  listener reads the character's sheet as before. A module before 0.58.0 ends with the form a
-  concentration begun in it.
 - Module 0.58.0 lets a player choose the creature of a summoning by Challenge Rating ([Choosing the
   creature](#choosing-the-creature)): to a listener that answers `"summons": 2`, the summoning on
   the character's sheet has `choosable: true`, sent again when a heartbeat's answer changes the
