@@ -1,8 +1,9 @@
 import { EVENTS, MODULE_ID } from "./constants.mjs";
 import { canSend } from "./bridge-role.mjs";
 import { anyAbilityReader, noteAnyAbilityFormat } from "./check-abilities.mjs";
-import { noteSummonFormat, summonReader } from "./sheet-summon.mjs";
+import { noteSummonFormat, summonFormat } from "./sheet-summon.mjs";
 import { moreTargetReader, noteMoreTargetFormat } from "./target-counts.mjs";
+import { inFoundryReader, noteInFoundryFormat } from "./in-foundry.mjs";
 import { getCampaigns } from "./campaigns.mjs";
 import { activeForm, campaignActors, noteFormDeleted, originalOf, rosterEntry, transformed } from "./characters.mjs";
 import {
@@ -221,8 +222,9 @@ export function noteAnyAbilityReader(campaignId, features, type) {
 
 /**
  * Note whether a campaign's app reads summon activities, since 0.54.0: `features.summons`, 1 or
- * later, kept by sheet-summon.mjs, whose sheets then carry the summon activities it may cast. One
- * that says nothing of it, as an older app, is sent none. An answer to a heartbeat that changes it
+ * later, kept by sheet-summon.mjs, whose sheets then carry the summon activities it may cast; since
+ * 0.58.0 at 2 or more with its own summonings by Challenge Rating marked `choosable`. One that says
+ * nothing of it, as an older app, is sent none. An answer to a heartbeat that changes the format
  * sends the campaign's sheets and its companions' again; a hello's are sent after it anyway.
  * @param {string} campaignId
  * @param {object|null} features
@@ -231,7 +233,7 @@ export function noteAnyAbilityReader(campaignId, features, type) {
  */
 export function noteSummonReader(campaignId, features, type) {
   const was = noteSummonFormat(campaignId, features);
-  if ( (was !== summonReader(campaignId)) && (type !== EVENTS.HELLO) ) sendSheetsAgain(campaignId);
+  if ( (was !== summonFormat(campaignId)) && (type !== EVENTS.HELLO) ) sendSheetsAgain(campaignId);
 }
 
 /**
@@ -248,6 +250,22 @@ export function noteSummonReader(campaignId, features, type) {
 export function noteMoreTargetReader(campaignId, features, type) {
   const was = noteMoreTargetFormat(campaignId, features);
   if ( (was !== moreTargetReader(campaignId)) && (type !== EVENTS.HELLO) ) sendSheetsAgain(campaignId);
+}
+
+/**
+ * Note whether a campaign's app reads uses finished in Foundry, since 0.58.0:
+ * `features.inFoundry`, 1 or later, kept by in-foundry.mjs, whose sheets then mark the activities
+ * the app may use as they are, their cards finished in Foundry. One that says nothing of it, as an
+ * older app, is sent no marks. An answer to a heartbeat that changes it sends the campaign's sheets
+ * and its companions' again; a hello's are sent after it anyway.
+ * @param {string} campaignId
+ * @param {object|null} features
+ * @param {string} [type]   The event answered.
+ * @returns {void}
+ */
+export function noteInFoundryReader(campaignId, features, type) {
+  const was = noteInFoundryFormat(campaignId, features);
+  if ( (was !== inFoundryReader(campaignId)) && (type !== EVENTS.HELLO) ) sendSheetsAgain(campaignId);
 }
 
 /* -------------------------------------------- */
@@ -536,7 +554,8 @@ function sendSheet(campaign, actor) {
  * Since 0.41.0, to one that reads damage on its own's choices, with them; since 0.52.0, to one
  * that reads checks on any ability the game has, with its check activities on any; since 0.54.0,
  * to one that reads summon activities, with those it may cast, her form's too; and since 0.56.0, to
- * one that sends more targets than a count, with the uses the game holds to theirs marked.
+ * one that sends more targets than a count, with the uses the game holds to theirs marked; and
+ * since 0.58.0, to one that reads uses finished in Foundry, with those it may use as they are marked.
  * @param {Campaign} campaign
  * @param {Actor} actor
  * @param {SheetTexts} texts
@@ -545,12 +564,13 @@ function sendSheet(campaign, actor) {
 function seatSheet(campaign, actor, texts) {
   const aloneChoices = aloneReader(campaign.id);
   const anyAbility = anyAbilityReader(campaign.id);
-  const summons = summonReader(campaign.id);
+  const summons = summonFormat(campaign.id);
   const capped = moreTargetReader(campaign.id);
-  if ( !wildShapeReader(campaign.id) ) return characterSheet(actor, texts, { aloneChoices, anyAbility, summons, capped });
+  const inFoundry = inFoundryReader(campaign.id);
+  if ( !wildShapeReader(campaign.id) ) return characterSheet(actor, texts, { aloneChoices, anyAbility, summons, capped, inFoundry });
   const form = activeForm(actor);
-  const sheet = form ? characterSheet(form, texts, { ops: false, aloneChoices, anyAbility, summons, capped })
-    : characterSheet(actor, texts, { aloneChoices, anyAbility, summons, capped });
+  const sheet = form ? characterSheet(form, texts, { ops: false, aloneChoices, anyAbility, summons, capped, inFoundry })
+    : characterSheet(actor, texts, { aloneChoices, anyAbility, summons, capped, inFoundry });
   if ( !sheet ) return sheet;
   const shape = form ? formBlock(form, actor, campaign) : undefined;
   const block = wildShapeBlock(actor, form ?? actor, campaign);

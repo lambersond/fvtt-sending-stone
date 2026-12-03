@@ -1,8 +1,9 @@
 import { EVENTS, MODULE_ID } from "./constants.mjs";
 import { canSend } from "./bridge-role.mjs";
 import { anyAbilityReader } from "./check-abilities.mjs";
-import { summonReader } from "./sheet-summon.mjs";
+import { summonFormat } from "./sheet-summon.mjs";
 import { moreTargetReader } from "./target-counts.mjs";
+import { inFoundryReader } from "./in-foundry.mjs";
 import { recheckCombats } from "./campaign-combats.mjs";
 import { getCampaigns } from "./campaigns.mjs";
 import { combatEnabled } from "./config.mjs";
@@ -328,15 +329,18 @@ export function sendCompanion(campaign, entry, actor) {
       // A companion's effects take no commands, so its sheet offers none. Since 0.41.0 its damage on
       // its own carries its choices, to an app that reads them.
       const aloneChoices = aloneReader(campaign.id);
-      // Since 0.54.0 the summon activities it may cast, to an app that reads them.
-      const summons = summonReader(campaign.id);
+      // Since 0.54.0 the summon activities it may cast, to an app that reads them; since 0.58.0 never
+      // marked `choosable`: a companion's summoning asks how many only.
+      const summons = Math.min(summonFormat(campaign.id), 1);
       // Since 0.56.0 each use the game holds to its count marked, to an app that sends more.
       const capped = moreTargetReader(campaign.id);
+      // Since 0.58.0 the uses it may use as they are marked, to an app that reads them.
+      const inFoundry = inFoundryReader(campaign.id);
       return {
         texts,
         data: {
           companion: { ...entry },
-          sheet: sheet ? characterSheet(actor, texts, { secrets, ops: false, aloneChoices, anyAbility, summons, capped }) : null
+          sheet: sheet ? characterSheet(actor, texts, { secrets, ops: false, aloneChoices, anyAbility, summons, capped, inFoundry }) : null
         }
       };
     }

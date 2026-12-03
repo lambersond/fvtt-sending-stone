@@ -263,8 +263,10 @@ const checks = ['skill', 'tool', 'ability', 'save', 'death', 'initiative', 'hitD
 // Changed on purpose (round 0.36.0 §6.14): and taking one back, right after it.
 // Changed on purpose (round 0.42.1 §U.7.1): and a spell slot spent or restored, after Heroic Inspiration.
 // Changed on purpose (round 0.42.1 §P.6.1): and a spell prepared or unprepared, after the charges.
+// Changed on purpose (module 0.58.0): and charges restored, right after a spell slot.
+// Changed on purpose (module 0.58.0, item 130): and a summoning's creatures listed, right after ending an enchantment.
 assert.deepEqual(hellos, {
-  Ashlands: [...checks, 'endConcentration', 'endTurn', 'undoEndTurn', 'attack', 'use', 'damage', 'endEnchantment', 'spend', 'inspiration', 'spellSlot', 'prepare', 'textRoll', 'textDamage', 'itemDamage', 'recharge'],
+  Ashlands: [...checks, 'endConcentration', 'endTurn', 'undoEndTurn', 'attack', 'use', 'damage', 'endEnchantment', 'summonCreatures', 'spend', 'inspiration', 'spellSlot', 'restore', 'prepare', 'textRoll', 'textDamage', 'itemDamage', 'recharge'],
   Mirkwood: [...checks, 'endConcentration', 'endTurn', 'undoEndTurn', 'textRoll'],
 })
 const areas = Object.fromEntries(app.events.filter(e => e.type === 'bridge.hello').map(e => [e.campaign.title, e.data.features.rolls.areaAttacks]))
@@ -1145,7 +1147,8 @@ if (!MIDI) {
   // Changed on purpose (round 0.36.0 §6.14): nor taking one back.
   // Changed on purpose (round 0.42.1 §U.7.1): and a spell slot spent or restored, after Heroic Inspiration.
   // Changed on purpose (round 0.42.1 §P.6.1): and a spell prepared or unprepared, after the charges.
-  assert.deepEqual(ashlands().at(-1).data.features.rolls.kinds, [...checks, 'endConcentration', 'endTurn', 'undoEndTurn', 'spend', 'inspiration', 'spellSlot', 'prepare', 'textRoll', 'textDamage', 'itemDamage', 'recharge'])
+  // Changed on purpose (module 0.58.0): and charges restored, right after a spell slot.
+  assert.deepEqual(ashlands().at(-1).data.features.rolls.kinds, [...checks, 'endConcentration', 'endTurn', 'undoEndTurn', 'spend', 'inspiration', 'spellSlot', 'restore', 'prepare', 'textRoll', 'textDamage', 'itemDamage', 'recharge'])
   assert.equal(ashlands().at(-1).data.features.rolls.areaAttacks, false)
   assert.equal(ashlands().at(-1).data.features.rolls.modifiers, true)
   const off = await attack()

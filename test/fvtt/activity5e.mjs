@@ -46,9 +46,14 @@ let concentrations = 0
 /**
  * What happened on the Gamemaster's screen that shouldn't: dialogs, warnings, placements. Since
  * module 0.54.0 also what dnd5e's summon activity would place (`placed`, from `placeSummons`) and
- * each of its usage dialogs opened by a card's Summon button (`summonDialogs`).
+ * each of its usage dialogs opened by a card's Summon button (`summonDialogs`). Since module 0.58.0
+ * the creature it then fetches to place, and how many (`fetched`); how often its compendium browser
+ * opened to pick one by Challenge Rating (`browsed`), and what the browser picks (`browserPick`, a
+ * case's to set; null, as when it's closed).
  */
-export const screen = { notifications: [], subsequent: [], templates: 0, summons: 0, placed: [], summonDialogs: [] }
+export const screen = {
+  notifications: [], subsequent: [], templates: 0, summons: 0, placed: [], summonDialogs: [], fetched: [], browsed: 0, browserPick: null,
+}
 
 /**
  * A button's dataset as dnd5e's `dnd5e-dataset` helper writes it: `data-` and each key in kebab case.
@@ -307,6 +312,13 @@ export class Item5e {
           .map(ammo => ({ item: ammo, value: ammo.id, label: `${ammo.name} (${ammo.system.quantity})`, disabled: !ammo.system.quantity }))
           .sort((a, b) => a.label.localeCompare(b.label))
       },
+    }
+    // Since module 0.58.0: its uses' maximum, stored as a formula, worked out as uses-field.mjs:43
+    // (5.3.3 and 6.0.5 alike) works it out, by prepareFormulaValue: here one that is a number,
+    // such as "1", made that number; any other kept as it's stored. What's left isn't kept, but
+    // read from what's spent.
+    if (system.uses && (typeof system.uses.max === 'string') && /^\s*\d+\s*$/.test(system.uses.max)) {
+      this.system.uses = { ...system.uses, max: Number(system.uses.max) }
     }
     // Since module 0.55.0: the item's data as stored, as a DataModel keeps it, not listed among its own.
     Object.defineProperty(this.system, '_source', { value: deepClone(system), configurable: true, enumerable: false })
@@ -934,7 +946,11 @@ export class Activity {
   /** mixin.mjs:842: nothing follows a use but for the kinds that roll at once. */
   _triggerSubsequentActions(config, results) {}
 
-  /** mixin.mjs:1138-1150 */
+  /**
+   * mixin.mjs:1138-1150 [6.0.5 1180-1192]: dnd5e returns a flag only for hit dice spent, which no
+   * summon spends; so a card's button runs on a clone only where it was cast above its own level
+   * (`onChatAction` below), as dnd5e's does for every summon.
+   */
   createConsumedFlag(actor, deltas) {
     if (!actor || !deltas) return
     return undefined
@@ -1406,7 +1422,10 @@ async function drawingDocument() {
  * `_finalizeMessageConfig` (79-82), `_usageChatButtons` (87-96; under dnd5e 6, 6.0.5's 80-87 shape),
  * `shouldHideChatButton` (101-104) and `_finalizeUsage` (109-119), which counts `screen.summons`; and
  * `placeSummons` (130-147) to `dnd5e.preSummon`, where what it would place is kept in `screen.placed`
- * with the item's scaling: nothing is fetched, placed or put on a canvas. Its card is drawn as 5.3.3's
+ * with the item's scaling; since module 0.58.0 on to the creature fetched (150 [6.0.5 141]): for a
+ * summoning by Challenge Rating the one `queryActor` (236-249 [229-242]) answers, else the profile's,
+ * kept in `screen.fetched` with as many as `getPlacement` (495-509 [491-503]) would place, and
+ * nothing further: nothing is placed or put on a canvas. Its card is drawn as 5.3.3's
  * activity-card.hbs draws it, or under dnd5e 6 as 6.0.5's card-face.hbs and card-buttons.hbs do,
  * for the Gamemaster (`summonCardHtml` draws it for another viewer); the card's Summon button's
  * action is 563-600's, with `SummonUsageDialog` below. Line references are to 5.3.3.
@@ -1519,10 +1538,13 @@ export class SummonActivity extends Activity {
   }
 
   /**
-   * summon.mjs:130-147: refused without `canSummon` or a scene; the profile found, or an error;
-   * `dnd5e.preSummon`. dnd5e then fetches the creature (for a summoning by Challenge Rating, from its
-   * compendium browser), asks where to place it, and makes its tokens, none of which is ported: what
-   * it would place is kept, with the item's scaling, the level it's cast at.
+   * summon.mjs:130-155 [6.0.5 121-146]: refused without `canSummon` or a scene; the profile found,
+   * or an error; `dnd5e.preSummon`, where what it would place is kept, with the item's scaling, the
+   * level it's cast at. Since module 0.58.0, then the creature's uuid, as dnd5e reads it: by
+   * Challenge Rating from `this.queryActor`, which an own property of the activity answers before
+   * its class's, else the profile's; nothing more where none comes back. What dnd5e then fetches is
+   * kept, with as many as `getPlacement` places, by the profile's count at the level it's cast at;
+   * where to place them and their tokens aren't ported.
    */
   async placeSummons(options) {
     if (!this.canSummon || !globalThis.canvas?.scene) return
@@ -1530,7 +1552,22 @@ export class SummonActivity extends Activity {
     if (!profile) throw new Error(`DND5E.SUMMON.Warning.NoProfile ${options?.profile} ${this.item.name}`)
     if (Hooks.call('dnd5e.preSummon', this, profile, options) === false) return
     screen.placed.push({ ...options, scaling: this.item.flags.dnd5e?.scaling ?? 0, item: this.item.id, activity: this.id })
+    const uuid = (this.summon.mode === 'cr') ? await this.queryActor(profile) : profile.uuid
+    if (!uuid) return
+    screen.fetched.push({ uuid, count: parseInt(countOf5e(profile.count || '1', this.getRollData())), item: this.item.id, activity: this.id })
     return []
+  }
+
+  /**
+   * summon.mjs:236-249 [6.0.5 229-242]: dnd5e's compendium browser, opened for one NPC of the
+   * profile's Challenge Rating or lower, of its types where it names any: counted, never drawn; what
+   * it picks, `screen.browserPick`, or null as when it's closed.
+   * @param {object} profile
+   * @returns {Promise<string|null>}
+   */
+  async queryActor(profile) {
+    screen.browsed++
+    return screen.browserPick ?? null
   }
 
   /** summon.mjs:563-600: the card's Summon button, on the activity as it was cast. */
@@ -1775,12 +1812,15 @@ const listened = new WeakMap()
  * is drawn, before `dnd5e.renderChatMessage`; under dnd5e 6 chat-message-data-model.mjs:87, 162-179
  * and usage-message-data.mjs:318-321, the left button only), attached once, then the button clicked,
  * so that a listener on the button itself runs first. Resolves once dnd5e's action has run, its
- * dialog used or closed.
+ * dialog used or closed. Since module 0.58.0 a Shift-click where asked: the click's `shiftKey`, which
+ * dnd5e's action reads nothing of (summon.mjs's `#placeSummons`).
  * @param {object} message
  * @param {HTMLElement} html
+ * @param {object} [options]
+ * @param {boolean} [options.shiftKey]
  * @returns {Promise<void>}
  */
-export function clickSummon(message, html) {
+export function clickSummon(message, html, { shiftKey = false } = {}) {
   if (!listened.has(html)) {
     const state = { running: null }
     listened.set(html, state)
@@ -1795,7 +1835,8 @@ export function clickSummon(message, html) {
   if (!button) throw new Error('the card has no Summon button')
   const state = listened.get(html)
   state.running = null
-  button.click()
+  const View = html.ownerDocument.defaultView
+  button.dispatchEvent(new View.MouseEvent('click', { bubbles: true, cancelable: true, button: 0, shiftKey }))
   return state.running ?? Promise.resolve()
 }
 
@@ -2051,7 +2092,8 @@ export class ConsumptionError extends Error {}
  * value of the uses per use, more for each level of scaling where it scales by amount. Since module
  * 0.44.0 exported, as a harness may hand it to the module as dnd5e's
  * (`dnd5e.dataModels.activity.ConsumptionTargetData`), whose `resolveCost` it wraps; and its cost
- * rolled as dnd5e rolls it, by `resolveCost` itself unless told not to evaluate it.
+ * rolled as dnd5e rolls it, by `resolveCost` itself unless told not to evaluate it. Since module
+ * 0.58.0 spell slots too (consumeSpellSlots), as a druid's Wild Companion spends one.
  */
 export class ConsumptionTarget {
   constructor(activity, { type = 'itemUses', target = '', value = 1, scaling = {}, combatOnly = false } = {}) {
@@ -2111,6 +2153,7 @@ export class ConsumptionTarget {
   async consume(config, updates) {
     if (this.type === 'activityUses') return this.#consumeActivityUses(config, updates)
     if (this.type === 'attribute') return this.#consumeAttribute(config, updates)
+    if (this.type === 'spellSlots') return this.#consumeSpellSlots(config, updates)
     const item = this.target ? this.activity.actor.items.get(this.target) : this.activity.item
     const spent = Number(item.system.uses?.spent) || 0
     const value = Math.max((Number(item.system.uses?.max) || 0) - spent, 0)
@@ -2167,7 +2210,41 @@ export class ConsumptionTarget {
     if (warning) throw new ConsumptionError(`${warning} ${this.activity.name} ${cost}/${uses.value}`)
     mergeObject(updates.activity, { uses: { spent: uses.spent + cost } })
   }
+
+  /**
+   * Since module 0.58.0, consumption-targets-field.mjs:319-341 (consumeSpellSlots; 6.0.5's :318-340
+   * the same but for `_loc`): its cost spent from the slots of the level `resolveLevel` gives, kept
+   * between the 1st and dnd5e's highest spell level, as a druid's Wild Companion spends a 1st-level
+   * slot. dnd5e's actor always has the nine levels' slots; one here with none of that level is
+   * refused as one with no slots of it is.
+   */
+  async #consumeSpellSlots(config, updates) {
+    const levelNumber = Math.clamp(this.resolveLevel({ config, rolls: updates.rolls }), 1, Object.keys(SPELL_LEVELS).length - 1)
+    const keyPath = `system.spells.spell${levelNumber}.value`
+    const cost = (await this.resolveCost({ config, delta: { keyPath }, rolls: updates.rolls })).total
+    const levelData = this.activity.actor.system.spells?.[`spell${levelNumber}`]
+    const newValue = (levelData?.value ?? 0) - cost
+    let warning
+    if (!levelData?.max) warning = 'DND5E.CONSUMPTION.Warning.MissingSpellSlot'
+    else if ((cost > 0) && !levelData.value) warning = 'DND5E.CONSUMPTION.Warning.None'
+    else if (newValue < 0) warning = 'DND5E.CONSUMPTION.Warning.NotEnough'
+    if (warning) throw new ConsumptionError(`${warning} ${SPELL_LEVELS[levelNumber]} ${cost}/${levelData?.value ?? 0}`)
+    updates.actor[keyPath] = Math.max(0, newValue)
+  }
+
+  /**
+   * Since module 0.58.0, consumption-targets-field.mjs:722-728 (6.0.5's :734-740): the spell level
+   * a slot is spent at, its target's formula, raised by the scaling where it scales by level.
+   */
+  resolveLevel({ config = {}, ...options } = {}) {
+    const roll = this._resolveScaledRoll(this.target, (this.scaling.mode === 'level') ? (config.scaling ?? 0) : 0, { ...options, evaluate: false })
+    roll.evaluateSync()
+    return roll.total
+  }
 }
+
+/** config.mjs's spellLevels (DND5E.spellLevels), as consumeSpellSlots keeps a level within them. */
+const SPELL_LEVELS = ['Cantrip', '1st Level', '2nd Level', '3rd Level', '4th Level', '5th Level', '6th Level', '7th Level', '8th Level', '9th Level']
 
 /**
  * The activity a relative UUID on an actor names, such as ".Item.staff.Activity.cast-barbs", as

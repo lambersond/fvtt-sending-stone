@@ -1,7 +1,9 @@
 // Spending charges and Heroic Inspiration from the app (module 0.29.0): the sheet's counters, which
 // it says may be spent, and what each use spends; the spend and inspiration commands, their
 // refusals, the line each posts in chat, and the Gamemaster's, marked theirs; and since 0.42.1 the
-// spellSlot command, one of the character's spell slots spent or restored. The real module and
+// spellSlot command, one of the character's spell slots spent or restored; and since 0.58.0 the
+// restore command, so many of a counter's uses spent given back, under DND5E6=1 on dnd5e 6.0.5's
+// dice and version too. The real module and
 // its language file, dnd5e 5.3.3's real dice classes, dnd5e's items and activities ported
 // (activity5e.mjs), a stand-in Foundry core and app. Under X=1 the attack self-test fails, as this
 // world has no damage rolls; under MIDI=1 it passes, Midi-QOL makes items' uses, and the Gamemaster
@@ -12,8 +14,11 @@ import { readFileSync } from 'node:fs'
 import { settings, user, actors } from './stub.mjs'
 
 const MODULE = process.env.MODULE_DIR
-import { DND5E5 } from './paths.mjs'
-const DND5E = `${DND5E5}/module/dice`
+import { DND5E5, DND5E6 as DND5E6_ROOT } from './paths.mjs'
+// Since module 0.58.0, under DND5E6=1, dnd5e 6.0.5's dice and version: it keeps activities' uses as
+// its own, which charges restored meet.
+const DND5E6 = Boolean(process.env.DND5E6)
+const DND5E = DND5E6 ? `${DND5E6_ROOT}/module/dice` : `${DND5E5}/module/dice`
 const MIDI = Boolean(process.env.MIDI)
 const ok = message => console.log('ok -', message)
 
@@ -34,6 +39,7 @@ globalThis.Hooks = {
 const realSetTimeout = globalThis.setTimeout
 globalThis.setTimeout = (fn, ms = 0, ...args) => realSetTimeout(fn, ms >= 1000 ? ms / 100 : ms, ...args)
 globalThis.document = { hidden: false }
+if (DND5E6) game.system.version = '6.0.5'
 
 const { messages } = await import('./dice-core.mjs')
 const { default: BasicDie } = await import(`${DND5E}/basic-die.mjs`)
@@ -536,23 +542,109 @@ assert.deepEqual(pools(), { spell1: 2, spell2: 0, spell3: 0, spell4: 4, pact: 1 
 thorin.system.favorites.pop()
 ok('0.42.1: refused in order: no such pool before a count it isn\'t ("slot"); a count it isn\'t before none left ("changed", not "slots")')
 
+// ---- 0.58.0: charges restored ----
+// So many of a counter's uses spent given back from the app, as dnd5e's sheet would set them, only
+// from the count the app showed, never past the maximum; the counters a spend may spend, no others.
+const restore = (counter, count, from, fields) => send('restore', { counter, count, from, ...fields })
+/** A restore that's refused, with nothing written, posted or changed: why. */
+async function refusedRestore(fields, why) {
+  const before = [writes.length, messages.size, usesOf('luck').value, thorin.system.resources.primary.value]
+  const made = await send('restore', fields)
+  assert.deepEqual([writes.length, messages.size, usesOf('luck').value, thorin.system.resources.primary.value], before, `${why}: nothing written, posted or changed`)
+  return refusal(made)
+}
+offered = await helloNow()
+assert.equal(offered.rolls.kinds.indexOf('restore'), offered.rolls.kinds.indexOf('spellSlot') + 1, 'right after spellSlot')
+assert.ok(!offered.companions.kinds.includes('restore'), "never among a companion's kinds")
+settings.set('campaigns', campaigns.map(campaign => ({ ...campaign, attacks: false })))
+offered = await helloNow()
+assert.ok(!offered.rolls.kinds.includes('restore'), 'none where players may not attack')
+settings.set('campaigns', campaigns)
+offered = await helloNow()
+assert.ok(offered.rolls.kinds.includes('restore') && !offered.companions.kinds.includes('restore'), 'offered again')
+ok("0.58.0: the hello offers restore right after spellSlot wherever players may attack, never among the companions' kinds, and not where they may not")
+
+assert.equal(usesOf('luck').value, 0)
+made = await restore({ item: 'luck' }, 1, 0)
+assert.deepEqual(made.result, { id: made.command.id, status: 'done', reason: null, error: null, messageId: made.line.id, visible: true, rolls: [] })
+assert.deepEqual(writes.at(-1), ['item', 'luck', { 'system.uses.spent': 2 }], 'its maximum less what is then left, as a spend writes it')
+assert.equal(usesOf('luck').value, 1)
+assert.equal(made.line.content, '<p>Regains 1 · Lucky</p>')
+assert.ok(!/\b3\b/.test(made.line.content), 'never how many there are')
+assert.deepEqual([made.line.author.id, made.line.speaker.actor, made.line.whisper, made.line.flags['sending-stone']], ['alice', 'thorin', [], { request: made.command.id }])
+const restoredSheet = made.after.find(e => (e.type === 'character.updated') && (e.data.character.id === 'thorin'))
+assert.equal(restoredSheet?.data.character.sheet.features.flatMap(s => s.features).find(f => f.id === 'luck').uses.value, 1, 'the sheet goes before the result')
+made = await restore({ item: 'luck' }, 2, 1)
+assert.deepEqual([made.result.status, writes.at(-1), usesOf('luck').value, made.line.content], ['done', ['item', 'luck', { 'system.uses.spent': 0 }], 3, '<p>Regains 2 · Lucky</p>'])
+ok('0.58.0: restores 1 of Lucky from 0 left, then 2 from 1, as dnd5e\'s sheet writes them; posts "Regains 1 · Lucky" as Thorin\'s player, for everyone, never how many; the sheet goes before the result')
+
+let restoreWrites = writes.length
+made = await restore({ item: 'legacy', activity: 'dark' }, 1, 1)
+assert.equal(made.result.status, 'done', JSON.stringify(made.result))
+assert.deepEqual(writes.slice(restoreWrites), [
+  ['activity', 'legacy', 'dark', { 'uses.spent': 0 }],
+  ['item', 'legacy', { 'system.activities.dark': { uses: { spent: 0 } } }],
+])
+assert.equal(made.line.content, '<p>Regains 1 · Fiendish Legacy: Darkness</p>')
+made = await restore({ resource: 'primary' }, 2, 1)
+assert.equal(made.result.status, 'done', JSON.stringify(made.result))
+assert.deepEqual([writes.at(-1), made.line.content], [['actor', 'thorin', { 'system.resources.primary.value': 3 }], '<p>Regains 2 · Superiority Dice</p>'])
+ok("0.58.0: an activity's own uses restored through updateActivity, a resource through the actor, each named in its line")
+
+assert.deepEqual(await refusedRestore({ counter: { item: 'luck' }, count: 1, from: 2 }, 'a count it isn\'t'), ['failed', 'changed', null])
+assert.deepEqual(await refusedRestore({ counter: { resource: 'primary' }, count: 1, from: 1 }, 'a count it isn\'t'), ['failed', 'changed', null])
+assert.deepEqual(await refusedRestore({ counter: { item: 'luck' }, count: 1, from: 3 }, 'none used'), ['failed', 'full', null])
+assert.deepEqual(await refusedRestore({ counter: { resource: 'primary' }, count: 2, from: 3 }, 'one more than are used'), ['failed', 'full', null])
+ok('0.58.0: refused with nothing written or posted: "changed" from a count it isn\'t, as a use spent in Foundry meanwhile would leave it; "full" for more than are used')
+
+for (const [counter, why] of [
+  [{ item: 'ring' }, 'an item not identified yet'], [{ item: 'potion' }, 'one used up as it runs out'], [{ item: 'hellish' }, 'a spell'],
+  [{ item: 'quicken' }, 'no limited uses'], [{ resource: 'secondary' }, 'an unnamed resource'], [{ resource: 'tertiary' }, 'a resource of no maximum'],
+  [{ item: 'ring', activity: 'glow' }, 'an activity of an item not identified yet'], [{ item: 'hellish', activity: 'rebuke-cast' }, "a spell's activity"],
+]) assert.deepEqual(await refusedRestore({ counter, count: 1, from: 0 }, why), ['failed', 'uses', null], why)
+for (const [counter, why] of [
+  [{ item: 'gone' }, 'an item not the character\'s'], [{ item: 'legacy', activity: 'gone' }, 'an activity not the item\'s'],
+  [{ item: 'legacy', activity: 'veiled' }, 'an activity its player can\'t see'],
+]) assert.deepEqual(await refusedRestore({ counter, count: 1, from: 0 }, why), ['failed', 'item', null], why)
+ok("0.58.0: refuses what a spend may not spend: an unidentified item's, a potion's, a spell's, their activities' own, one without uses, an unnamed or empty resource; and what isn't the character's to see")
+
+for (const [fields, error] of [
+  [{ counter: undefined }, 'counter'], [{ counter: { item: 'luck', resource: 'primary' } }, 'counter'], [{ item: 'luck' }, 'counter'],
+  [{ count: 0 }, 'count'], [{ count: 1000 }, 'count'], [{ count: 1.5 }, 'count'], [{ count: undefined }, 'count'],
+  [{ from: -1 }, 'from'], [{ from: 1.5 }, 'from'], [{ from: '1' }, 'from'], [{ from: undefined }, 'from'],
+  [{ mode: 1 }, 'dice'], [{ dice: [{ faces: 20, results: [3] }] }, 'dice'],
+  [{ of: 'wolf000000000000' }, 'of'], [{ by: 'player' }, 'by'],
+]) assert.deepEqual(await refusedRestore({ counter: { item: 'luck' }, count: 1, from: 3, ...fields }, JSON.stringify(fields)), ['failed', 'invalid', error], JSON.stringify(fields))
+assert.deepEqual(await refusedRestore({ counter: { item: 'luck' }, count: 1, from: 3, actorId: 'stranger' }, 'a stranger'), ['failed', 'unknown', null])
+// The count a restore was made from is no other kind's: coins and a spell prepared refuse it.
+for (const [kind, fields] of [['coins', { coins: { op: 'add', currency: { gp: 1 } } }], ['prepare', { prepare: { id: 'hellish', op: 'prepare' } }]]) {
+  assert.deepEqual(refusal(await send(kind, { ...fields, from: 2 })), ['failed', 'invalid', kind], `${kind} naming from`)
+}
+ok("0.58.0: refuses a restore that names anything but a counter, how many, from 1 to 999, and the count it was made from, a whole number from 0, or throws dice; one for a companion (\"of\"), and one for a character not in the campaign")
+
+made = await restore({ item: 'beads' }, 1, usesOf('beads').value, { by: 'gm' })
+assert.equal(made.result.status, 'done', JSON.stringify(made.result))
+assert.deepEqual([made.line.content, made.line.author.id, made.line.flags['sending-stone'], made.result.messages], ['<p>Regains 1 · Bead &lt;b&gt;of&lt;/b&gt; Force &amp; Fire</p>', 'alice', { request: made.command.id, by: 'gm' }, [made.line.id]])
+ok("0.58.0: the Gamemaster's restore posts its line as Thorin's player's, marked the Gamemaster's, and their result lists it; a name escaped")
+
 // ---- Where they're offered ----
 const changed = change => campaigns.map(campaign => ({ ...campaign, ...change }))
 settings.set('campaigns', changed({ attacks: false }))
-const attacksOff = [await spend({ item: 'beads' }, 1), await send('inspiration', { inspiration: 'gain' })]
+const attacksOff = [await spend({ item: 'beads' }, 1), await send('inspiration', { inspiration: 'gain' }), await restore({ item: 'luck' }, 1, 2)]
 // Since 0.31.0 only a campaign whose players move items and coins is fetched for while the dice
 // aren't ready: what's fetched then is refused, as fetched while rolls are off.
 settings.set('campaigns', changed({ transfers: true }))
 diceStatus.ready = false
-const diceOff = [await spend({ item: 'beads' }, 1), await send('inspiration', { inspiration: 'gain' })]
+const diceOff = [await spend({ item: 'beads' }, 1), await send('inspiration', { inspiration: 'gain' }), await restore({ item: 'luck' }, 1, 2)]
 diceStatus.ready = true
 settings.set('campaigns', campaigns)
 assert.deepEqual([...attacksOff, ...diceOff].map(refusal), [
-  ['failed', 'attacks-off', null], ['failed', 'attacks-off', null], ['failed', 'off', null], ['failed', 'off', null],
+  ['failed', 'attacks-off', null], ['failed', 'attacks-off', null], ['failed', 'attacks-off', null],
+  ['failed', 'off', null], ['failed', 'off', null], ['failed', 'off', null],
 ])
 made = await spend({ item: 'beads' }, 1)
 assert.equal(made.result.status, 'done')
 ok(`refused where the Gamemaster doesn't let players attack, or the dice aren't ready; made while attacks can't be made here only for ${MIDI ? "Midi's integration being off" : 'the attack self-test'}`)
 
-console.log(`${MIDI ? 'midi' : 'dnd5e'}: done`)
+console.log(`${MIDI ? 'midi' : 'dnd5e'}${DND5E6 ? ' (dnd5e 6)' : ''}: done`)
 process.exit(0)

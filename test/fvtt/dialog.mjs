@@ -36,9 +36,11 @@ await save(win)
 // Changed on purpose (module 0.50.0, item 58): and whether its players see other creatures' health,
 // and their hit points, both off, as every new campaign's are.
 // Changed on purpose (module 0.54.0, item 98): and its constant companions, none.
+// Changed on purpose (module 0.58.0, item 130): and the compendiums its players choose summoned
+// creatures from, dnd5e's Monsters (SRD) and Actors.
 assert.deepEqual(settings.get('campaigns'), [
-  { id: a, title: 'Erebor', characters: ['thorin'], groups: [], rolls: false, attacks: false, prompts: false, manualDice: false, transfers: false, dishes: false, effects: false, wildShape: false, wildShapePacks: ['dnd5e.actors24'], hitPoints: true, coins: true, coinChange: true, health: false, healthHitPoints: false, companionInitiative: 'own', constantCompanions: [] },
-  { id: b, title: 'Mirkwood', characters: ['vex'], groups: [], rolls: false, attacks: false, prompts: false, manualDice: false, transfers: false, dishes: false, effects: false, wildShape: false, wildShapePacks: ['dnd5e.actors24'], hitPoints: true, coins: true, coinChange: true, health: false, healthHitPoints: false, companionInitiative: 'own', constantCompanions: [] },
+  { id: a, title: 'Erebor', characters: ['thorin'], groups: [], rolls: false, attacks: false, prompts: false, manualDice: false, transfers: false, dishes: false, effects: false, wildShape: false, wildShapePacks: ['dnd5e.actors24'], summonPacks: ['dnd5e.monsters', 'dnd5e.actors24'], hitPoints: true, coins: true, coinChange: true, health: false, healthHitPoints: false, companionInitiative: 'own', constantCompanions: [] },
+  { id: b, title: 'Mirkwood', characters: ['vex'], groups: [], rolls: false, attacks: false, prompts: false, manualDice: false, transfers: false, dishes: false, effects: false, wildShape: false, wildShapePacks: ['dnd5e.actors24'], summonPacks: ['dnd5e.monsters', 'dnd5e.actors24'], hitPoints: true, coins: true, coinChange: true, health: false, healthHitPoints: false, companionInitiative: 'own', constantCompanions: [] },
 ])
 assert.equal(win.element.isConnected, false, 'saved, it closes')
 console.log('ok - saves campaigns in order, trims titles, drops unticked and missing characters')
@@ -337,6 +339,11 @@ assert.ok((campaignFields.effects instanceof foundry.data.fields.BooleanField) &
 assert.ok((campaignFields.wildShape instanceof foundry.data.fields.BooleanField) && (campaignFields.wildShape.initial === false), 'wildShape is in the schema')
 assert.ok((campaignFields.wildShapePacks instanceof foundry.data.fields.ArrayField) && (campaignFields.wildShapePacks.element instanceof foundry.data.fields.StringField), 'wildShapePacks is in the schema')
 assert.deepEqual(campaignFields.wildShapePacks.initial(), ['dnd5e.actors24'])
+// Module 0.58.0 (item 130): so are the compendiums its players choose summoned creatures from, a list
+// of their ids, dnd5e's Monsters (SRD) and Actors to begin with, a new list each time.
+assert.ok((campaignFields.summonPacks instanceof foundry.data.fields.ArrayField) && (campaignFields.summonPacks.element instanceof foundry.data.fields.StringField), 'summonPacks is in the schema')
+assert.deepEqual(campaignFields.summonPacks.initial(), ['dnd5e.monsters', 'dnd5e.actors24'])
+assert.notEqual(campaignFields.summonPacks.initial(), campaignFields.summonPacks.initial(), 'a list of its own for each campaign')
 // Module 0.44.0 (the v0.44 plan's item 4): so is hitPoints, the only switch on until it's turned off.
 assert.ok((campaignFields.hitPoints instanceof foundry.data.fields.BooleanField) && (campaignFields.hitPoints.initial === true), 'hitPoints is in the schema, on')
 // Module 0.49.0: so are coins and coinChange, each on until it's turned off.
@@ -590,8 +597,9 @@ const order = [...win.element.querySelectorAll('fieldset')].map(each => each.cla
 // Changed on purpose (round 0.40.0 §10.2): and Wild Shape after Active effects.
 // Changed on purpose (module 0.44.0, the v0.44 plan's item 4): and Hit points after Wild Shape.
 // Changed on purpose (module 0.49.0): and Coins right after Items and coins.
-assert.deepEqual(order.slice(order.indexOf('sending-stone-transfers'), order.indexOf('sending-stone-transfers') + 7),
-  ['sending-stone-transfers', 'sending-stone-coins', 'sending-stone-dishes', 'sending-stone-effects', 'sending-stone-wild-shape', 'sending-stone-hit-points', 'sending-stone-companions'], 'between Coins and Active effects')
+// Changed on purpose (module 0.58.0, item 130): and Summoning after Wild Shape.
+assert.deepEqual(order.slice(order.indexOf('sending-stone-transfers'), order.indexOf('sending-stone-transfers') + 8),
+  ['sending-stone-transfers', 'sending-stone-coins', 'sending-stone-dishes', 'sending-stone-effects', 'sending-stone-wild-shape', 'sending-stone-summoning', 'sending-stone-hit-points', 'sending-stone-companions'], 'between Coins and Active effects')
 assert.equal(find(win, '[name="campaign.dishes"]').checked, false)
 assert.equal(find(win, '[name="campaign.dishes"]').disabled, false, 'whatever the rolls')
 tick(win, 'campaign.dishes')

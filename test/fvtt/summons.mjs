@@ -10,6 +10,13 @@
 // ./dnd5e-register.mjs, and SLIM_CHECK=1 (every full sheet posted slims and expands back).
 // Since constant companions (module 0.54.0, item 98), U19: a Steel Defender the Gamemaster marked
 // Thorin's constant companion, placed from its card, listed as that companion.
+// Since module 0.58.0 (item 130), U20-U27, in Riverlands, a campaign whose app answers summons: 2:
+// a character's own summoning by Challenge Rating marked choosable, never a companion's or a Cast
+// row's; the hello's summonCreatures; the creatures such a summoning may summon at a level listed from
+// the campaign's Summoned creatures come from (transform5e.mjs's Actor compendium stand-in), and every
+// listing refused; on a queue of its own; a use naming its creature, checked again as it's cast, its
+// card naming it; and U26, the card's Summon button placing that creature without dnd5e's compendium
+// browser, which a Shift-click, another band, or a creature no longer found opens as before.
 import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
 import { settings, user, users, actors } from './stub.mjs'
@@ -73,6 +80,9 @@ CONFIG.DND5E = {
   actorSizes: { tiny: { label: 'Tiny' }, sm: { label: 'Small' }, med: { label: 'Medium' }, lg: { label: 'Large' }, huge: { label: 'Huge' } },
   activityActivationTypes: { action: { label: 'Action' }, bonus: { label: 'Bonus Action' }, reaction: { label: 'Reaction' } },
   characterFlags: { elvenAccuracy: { abilities: ['dex', 'int', 'wis', 'cha'] } },
+  // config.mjs's, as the sheet labels a creature's speeds by them (since module 0.58.0).
+  movementTypes: { walk: 'Walk', burrow: 'Burrow', climb: 'Climb', fly: 'Fly', swim: 'Swim' },
+  movementUnits: { ft: { label: 'Feet', abbreviation: 'ft' } },
 }
 CONFIG.specialStatusEffects = { CONCENTRATING: 'concentrating' }
 settings.set('messageMode', 'public')
@@ -90,6 +100,11 @@ game.i18n.format = function (key, data = {}) {
   return this.localize(key).replace(/\{(\w+)\}/g, (match, name) => ((name in data) ? String(data[name]) : match))
 }
 globalThis._loc ??= (key, data) => (data ? game.i18n.format(key, data) : game.i18n.localize(key))
+// Since module 0.58.0, the module's own words for a creature chosen, as its lang/en.json has them.
+const { readFileSync } = await import('node:fs')
+const moduleWords = JSON.parse(readFileSync(`${MODULE}/lang/en.json`, 'utf8')).SENDINGSTONE
+game.i18n.translations['SENDINGSTONE.Roll.SummonCreatureChoice'] = moduleWords.Roll.SummonCreatureChoice
+game.i18n.translations['SENDINGSTONE.Roll.SummonCreatureShift'] = moduleWords.Roll.SummonCreatureShift
 
 /**
  * Arithmetic as dnd5e's simplifyRollFormula and simplifyBonus work it out of the formulas these
@@ -123,6 +138,8 @@ globalThis.dnd5e = {
   utils: {
     // utils.mjs:45-49 (5.3.3), formatNumber's whole numbers as they are.
     formatCR: value => ((value === null) ? '—' : ({ 0.125: '⅛', 0.25: '¼', 0.5: '½' }[value] ?? String(value))),
+    // utils.mjs's defaultUnits, the world's lengths in feet (since module 0.58.0, a creature's speeds).
+    defaultUnits: type => ((type === 'length') ? 'ft' : null),
     // utils.mjs:434-444, for these formulas.
     simplifyBonus: (bonus, data = {}) => {
       if (!bonus) return 0
@@ -163,6 +180,45 @@ const CREATURES = {
   'Compendium.dnd5e.actors24.Actor.steedSpirit00000': { name: 'Otherworldly Steed' },
 }
 const MONSTER = name => Object.keys(CREATURES).find(uuid => CREATURES[uuid].name === name)
+
+// ---- Since module 0.58.0, the world's Actor compendiums, which a summoning by Challenge Rating lists
+// creatures from: transform5e.mjs's stand-in, its index read as Foundry's is. `pool.beasts`, which
+// the campaigns tick, holds Beasts of every Challenge Rating a case reads (the Giant Ape's 7 one Conjure
+// Fey summons cast at the 7th and not at its own 6th), a Fey, a summon's spirit in a Summons folder
+// and a character; `pool.other`, never ticked, a Beast. Each saved as dnd5e saves it,
+// its speeds under `movement.speeds` under dnd5e 6 (movement-field.mjs:22), its armor class natural
+// or by Dexterity.
+const { PackStandIn, packs } = await import('./transform5e.mjs')
+game.packs = packs
+const poolCreature = (_id, name, cr, type, size, { ac = { calc: 'default' }, dex = 10, speeds = { walk: '30' }, folder = null, kind = 'npc' } = {}) => ({
+  _id, name, type: kind, img: `icons/${_id}.webp`, folder,
+  system: {
+    abilities: { dex: { value: dex } },
+    attributes: { ac, movement: DND5E6 ? { speeds, units: null, hover: false } : { ...speeds, units: null, hover: false } },
+    details: { cr, type: { value: type } }, traits: { size },
+  },
+})
+const POOL = new PackStandIn({
+  collection: 'pool.beasts', title: 'Pool Beasts', packageType: 'world',
+  folders: [{ _id: 'summonsFolder000', name: 'Summons' }, { _id: 'spiritsFolder000', name: 'Spirits', folder: 'summonsFolder000' }],
+  documents: [
+    poolCreature('poolWolf00000000', 'Wolf', 0.25, 'beast', 'med', { ac: { calc: 'natural', flat: 13 }, dex: 15, speeds: { walk: '40' } }),
+    poolCreature('poolBoar00000000', 'Boar', 0.25, 'beast', 'med', { ac: { calc: 'natural', flat: 11 }, speeds: { walk: '40' } }),
+    poolCreature('poolPanther00000', 'Panther', 0.25, 'beast', 'med', { dex: 15, speeds: { walk: '50', climb: '40' } }),
+    poolCreature('poolBrownBear000', 'Brown Bear', 1, 'beast', 'lg', { ac: { calc: 'natural', flat: 11 }, speeds: { walk: '40', climb: '30' } }),
+    poolCreature('poolDireWolf0000', 'Dire Wolf', 1, 'beast', 'lg', { ac: { calc: 'natural', flat: 14 }, dex: 15, speeds: { walk: '50' } }),
+    poolCreature('poolGiantElk0000', 'Giant Elk', 2, 'beast', 'huge', { ac: { calc: 'natural', flat: 14 }, speeds: { walk: '60' } }),
+    poolCreature('poolGiantApe0000', 'Giant Ape', 7, 'beast', 'huge', { ac: { calc: 'natural', flat: 12 }, speeds: { walk: '40', climb: '40' } }),
+    poolCreature('poolBlinkDog0000', 'Blink Dog', 0.25, 'fey', 'med', { ac: { calc: 'natural', flat: 13 }, dex: 17, speeds: { walk: '40' } }),
+    poolCreature('poolOwl000000000', 'Owl', 0, 'beast', 'tiny', { dex: 13, speeds: { walk: '5', fly: '60' } }),
+    poolCreature('poolSpirit000000', 'Bestial Spirit', 0.25, 'beast', 'sm', { folder: 'spiritsFolder000' }),
+    poolCreature('poolWolfHero0000', 'Wolf Hero', 0.25, 'beast', 'med', { kind: 'character' }),
+  ],
+})
+const OTHER = new PackStandIn({ collection: 'pool.other', title: 'Other Beasts', packageType: 'world',
+  documents: [poolCreature('poolHiddenHound0', 'Hidden Hound', 0.25, 'beast', 'med')] })
+for (const pack of [POOL, OTHER]) packs.set(pack.collection, pack)
+const POOL_UUID = name => `Compendium.pool.beasts.Actor.${POOL.index.find(entry => entry.name === name)._id}`
 
 // ---- The characters ----
 const add = actor => { actors.set(actor.id, actor); return actor }
@@ -212,8 +268,9 @@ equip(thorin, {
       profiles: [['caCr2', '2', 1], ['caCr1', '1', 2], ['caCrHalf', '0.5', 4], ['caCrQuarter', '0.25', 8]].map(([id, cr, n]) =>
         profile(id.padEnd(16, '0'), { cr, count: `${n} * floor((@item.level - 1) / 2)`, types: ['beast'] })),
     }, { properties: ['concentration'] }),
-    // Conjure Fey, 6th, by Challenge Rating: one fey of the spell's level or lower.
-    summonSpell('conjureFey', 'Conjure Fey', 6, { id: 'cfSummon', summon: { mode: 'cr', prompt: true }, profiles: [profile('cfProfile0000000', { cr: '@item.level', types: ['fey'] })] },
+    // Conjure Fey, 6th, by Challenge Rating: one beast or fey of the spell's level or lower, as dnd5e's
+    // spells/6th-level/conjure-fey.yml names them.
+    summonSpell('conjureFey', 'Conjure Fey', 6, { id: 'cfSummon', summon: { mode: 'cr', prompt: true }, profiles: [profile('cfProfile0000000', { cr: '@item.level', types: ['beast', 'fey'] })] },
       { properties: ['concentration'] }),
     // Find Steed, 2nd: its one steed, Celestial, Fey or Fiend (dnd5e's 2024 spells/2nd-level/find-steed.yml).
     summonSpell('findSteed', 'Find Steed', 2, {
@@ -265,6 +322,20 @@ equip(thorin, {
     // A swarm of twenty-one bats, more than a sheet lists.
     { id: 'batSwarm', name: 'Call the Swarm', type: 'feat', system: {}, activities: [{ id: 'bsSummon', type: 'summon', affects: '',
       profiles: Array.from({ length: 21 }, (_, i) => profile(`swarm${String(i).padStart(2, '0')}`.padEnd(16, '0'), { name: `Bat ${i + 1}`, uuid: MONSTER('Bat') })) }] },
+    // Since module 0.58.0: a feature with uses of its own, as a druid's Wild Shape; and Wild Companion
+    // (dnd5e's classes24 wild-companion.yml), two summonings of a Beast of Challenge Rating 0, made
+    // Fey, with a 1st-level slot or one of those uses.
+    { id: 'shapeUses', name: 'Wild Shape', type: 'feat', system: { uses: { max: 2, spent: 0, recovery: [{ period: 'lr' }] } }, activities: [] },
+    { id: 'wildCompanion', name: 'Wild Companion', type: 'feat', system: {},
+      activities: [['wcSlot', 'Summon with Spell Slot', { type: 'spellSlots', target: '1', value: '1' }], ['wcShape', 'Summon with Wild Shape', { type: 'itemUses', target: 'shapeUses', value: '1' }]]
+        .map(([id, name, consumption]) => ({ id, name, type: 'summon', affects: '', summon: { mode: 'cr', prompt: true }, consumption: [consumption],
+          creatureTypes: ['fey'], profiles: [profile('wcProfile0000000', { cr: '0', types: ['beast'] })] })) },
+    // And a staff that casts Conjure Animals at the 3rd from its charges, through the copy dnd5e keeps.
+    { id: 'staffAnimals', name: 'Staff of the Herd', type: 'consumable', system: { properties: [], quantity: 1, uses: { max: 3, spent: 0 } },
+      activities: [{ id: 'saCast', type: 'cast', spell: { level: 3 }, consumption: [{ type: 'itemUses', value: '1' }] }] },
+    { id: 'staffAnimalsCopy', name: 'Conjure Animals', type: 'spell', flags: { dnd5e: { cachedFor: '.Item.staffAnimals.Activity.saCast' } },
+      system: { level: 3, method: 'spell', properties: ['concentration'] }, activities: [{ id: 'sacSummon', type: 'summon', affects: '', summon: { mode: 'cr', prompt: true },
+        profiles: [profile('sacCr10000000000', { cr: '1', count: '2', types: ['beast'] })] }] },
     // Fey Touched's Find Familiar, cast free once a day through its forward.
     { id: 'feyFamiliar', name: 'Find Familiar (Fey Touched)', type: 'spell', system: { level: 1, method: 'innate', properties: [] },
       activities: [{ id: 'fyCall', type: 'summon', affects: '', ...FAMILIAR },
@@ -318,7 +389,10 @@ canvas.scene ??= arena
 const brakka = companionActor('brakka', 'Brakka', {
   owners: ['alice'], linked: true, spec: { mods: { str: 3 }, hp: { value: 30, max: 30, temp: 0 } },
   gear: { items: [{ id: 'brakkaCall', name: 'Call the Pack', type: 'feat', system: {},
-    activities: [{ id: 'bcSummon', type: 'summon', affects: '', profiles: [profile('brakkaWolves0000', { count: '2', uuid: MONSTER('Wolf') })] }] }] },
+    activities: [{ id: 'bcSummon', type: 'summon', affects: '', profiles: [profile('brakkaWolves0000', { count: '2', uuid: MONSTER('Wolf') })] }] },
+  // Since module 0.58.0, a summoning of hers by Challenge Rating, whose creature her player never chooses.
+  { id: 'brakkaHowl', name: 'Howl', type: 'feat', system: {},
+    activities: [{ id: 'bhSummon', type: 'summon', affects: '', summon: { mode: 'cr', prompt: true }, profiles: [profile('brakkaHowl000000', { cr: '1', types: ['beast'] })] }] }] },
 })
 placeToken(arena, brakka, { id: 'brakkaToken00000', name: 'Brakka', actorLink: true })
 
@@ -328,6 +402,10 @@ const scenesSync = globalThis.fromUuidSync
 globalThis.fromUuidSync = (uuid, options) => {
   if (CREATURES[uuid]) return CREATURES[uuid]
   if (uuid === 'Actor.steelDef') return steelDef
+  // Since module 0.58.0, a world compendium's entry, as Foundry's fromUuidSync gives its index entry
+  // where the document isn't loaded; null where it's gone.
+  const [kind, scope, name, type, id] = String(uuid).split('.')
+  if ((kind === 'Compendium') && packs.has(`${scope}.${name}`)) return ((type === 'Actor') && packs.get(`${scope}.${name}`).index.get(id)) || null
   return scenesSync?.(uuid, options) ?? null
 }
 
@@ -1156,6 +1234,418 @@ if (DND5E6) {
   await until(() => companionFormat('camp-a') === READS.companions, 'Ashlands answering as before')
   await settle(); await settle()
   ok("U19. the Steel Defender marked Thorin's constant companion, to an app that answers companions: 4: listed with no token, placed false; cast from the app, nothing noted, nothing placed; its card's Summon button clicked, the token dnd5e places, of the marked actor itself, is its copy: one companions.listed within 300 ms, the Steel Defender listed once, as the constant companion, its token's ids and uuid, placed, no summoned companion of its own")
+}
+
+/* -------------------------------------------- */
+/*  U20-U27 (module 0.58.0, item 130): the creature chosen */
+/* -------------------------------------------- */
+
+// Riverlands, a third campaign of Thorin's, whose app answers summons: 2, its players choosing the
+// creature of a summoning by Challenge Rating from its Summoned creatures come from, Pool Beasts.
+const { summonFormat } = await import(`${MODULE}/scripts/sheet-summon.mjs`)
+const CHOOSES = { ...READS, summons: 2 }
+const RIVERLANDS = { id: 'camp-c', title: 'Riverlands', characters: ['thorin'], rolls: true, attacks: true, summonPacks: ['pool.beasts'] }
+app.answers['camp-c'] = CHOOSES
+settings.set('campaignSecrets', { ...settings.get('campaignSecrets'), 'camp-c': 'c-secret' })
+const helloOfC = from => ofType(since(from), 'bridge.hello', 'camp-c').at(-1)?.data.features ?? null
+/** Riverlands saved with these fields, as Manage Campaigns saves it, and its hello once sent. */
+async function saveRiverlands(fields = {}) {
+  const from = app.events.length
+  await game.settings.set('sending-stone', 'campaigns', [...settings.get('campaigns').filter(c => c.id !== 'camp-c'), { ...RIVERLANDS, ...fields }])
+  await until(() => helloOfC(from), "Riverlands' hello")
+  await settle()
+  return from
+}
+const choosable = summon => summon?.choosable ?? false
+const waysOf = (sheet, id) => (rowOf(sheet, id)?.activities ?? []).map(entry => [entry.id, choosable(entry.activity?.summon)])
+const listCreatures = (summonCreatures, fields = {}, campaign = 'camp-c') => send({
+  id: `list-${++ids}`, actorId: 'thorin', kind: 'summonCreatures', mode: 0, explicit: false, extras: [], dice: [], summonCreatures, ...fields,
+}, campaign)
+const CA = { item: 'conjureAnimals', activity: 'caSummon' }
+const CR1 = 'caCr100000000000'
+const named = made => made.summonCreatures?.creatures.map(each => each.name) ?? null
+/**
+ * The lines on a use's card as drawn for the Gamemaster, or a player: each one's sentence, and the
+ * Gamemaster's second sentence where drawn (since module 0.58.0, where a creature is named).
+ */
+const lineWords = async (made, { asGm = true } = {}) => linesOf(await renderCard(useCard(made.id), { asGm }))
+  .map(line => [line.firstChild?.textContent ?? '', line.querySelector('.sending-stone-summon-shift')?.textContent ?? null])
+
+{
+  // U20: to an app that answers summons: 2, Thorin's own summonings by Challenge Rating are marked
+  // choosable, Conjure Animals, Conjure Fey and both of Wild Companion's ways; Find Familiar's three
+  // creatures, the staff's Cast row of Conjure Animals and Brakka's Howl, a companion's, are not.
+  let from = await saveRiverlands()
+  await until(() => sheetOf('thorin', 'camp-c', from) && companionSheet('brakka', 'camp-c', from), "Riverlands' sheets")
+  await settle()
+  assert.equal(summonFormat('camp-c'), 2, 'read as 2')
+  const sheet = sheetOf('thorin', 'camp-c', from)
+  assert.deepEqual([choosable(activityOf(sheet, 'conjureAnimals')?.summon), choosable(activityOf(sheet, 'conjureFey')?.summon), waysOf(sheet, 'wildCompanion')],
+    [true, true, [['wcSlot', true], ['wcShape', true]]], 'its summonings by Challenge Rating choosable')
+  const staff = activityOf(sheet, 'staffAnimals')
+  assert.deepEqual([choosable(activityOf(sheet, 'findFamiliar')?.summon), staff?.id, Boolean(staff?.summon), choosable(staff?.summon)], [false, 'saCast', true, false],
+    "Find Familiar's creatures, and the staff's Cast of Conjure Animals, how many only")
+  const howl = activityOf(companionSheet('brakka', 'camp-c', from), 'brakkaHowl')
+  assert.deepEqual([howl?.type, choosable(howl?.summon)], ['summon', false], "Brakka's Howl cast, never chosen")
+  // At 2, the sheet as at 1 but for `choosable`; at 1 none, as Ashlands' app is sent.
+  const at = summons => characterSheet(thorin, undefined, { summons })
+  const unmarked = value => (Array.isArray(value) ? value.map(unmarked) : (value && (typeof value === 'object'))
+    ? Object.fromEntries(Object.entries(value).filter(([key]) => key !== 'choosable').map(([key, each]) => [key, unmarked(each)])) : value)
+  assert.deepEqual(unmarked(at(2)), at(1), 'the same sheet, but for choosable')
+  assert.notDeepEqual(at(2), at(1))
+  assert.deepEqual([JSON.stringify(at(1)).includes('choosable'), JSON.stringify(sheetOf('thorin')).includes('choosable')], [false, false], 'none at 1')
+  // A heartbeat's answer that changes the format sends the sheets again, at 1 with none marked, at 2
+  // with them; one that says the same again sends nothing.
+  for (const [summons, sends] of [[1, true], [1, false], [2, true]]) {
+    from = app.events.length
+    app.answers['camp-c'] = { ...READS, summons }
+    clock += 31_000
+    heartbeat()
+    await until(() => ofType(since(from), 'bridge.heartbeat', 'camp-c').length, `Riverlands' heartbeat, summons ${summons}`)
+    await settle(); await settle()
+    const sent = sheetOf('thorin', 'camp-c', from)
+    assert.deepEqual([summonFormat('camp-c'), Boolean(sent)], [summons, sends], `summons ${summons}: sent again ${sends}`)
+    if (sent) assert.equal(choosable(activityOf(sent, 'conjureAnimals')?.summon), summons >= 2, `marked at ${summons}`)
+  }
+  app.answers['camp-c'] = CHOOSES
+  ok('U20 (module 0.58.0): to an app that answers summons: 2, Conjure Animals, Conjure Fey and both of Wild Companion\'s ways choosable; Find Familiar\'s creatures, the staff\'s Cast of Conjure Animals and Brakka\'s Howl not; at 2 the sheet at 1 but for choosable, none at 1; a heartbeat\'s answer that changes the format sends the sheets again, one that says it again nothing')
+}
+
+{
+  // U21: the hello offers the listing right after ending an enchantment wherever players may attack,
+  // never among a companion's kinds, nor where they may not attack.
+  const features = helloOfC(0)
+  const kinds = features.rolls.kinds
+  assert.deepEqual([kinds[kinds.indexOf('endEnchantment') + 1], features.companions.kinds.includes('summonCreatures')], ['summonCreatures', false],
+    'right after endEnchantment, never for a companion')
+  const from = await saveRiverlands({ attacks: false })
+  assert.equal(helloOfC(from).rolls.kinds.includes('summonCreatures'), false, 'none where players may not attack')
+  // U24, in part: refused where players may not attack, and where their rolls aren't made here.
+  const cards = cardsMade()
+  assert.deepEqual(refusalOf(await listCreatures({ ...CA, profile: CR1, level: 3 })), ['failed', 'attacks-off', null], 'attacks off')
+  // Rolls off, no command is fetched: one fetched before, made after, as the campaign is read again.
+  await saveRiverlands({ rolls: false, attacks: false })
+  const { runSummonCreaturesCommand } = await import(`${MODULE}/scripts/command-summon.mjs`)
+  const late = { id: `list-${++ids}`, actorId: 'thorin', kind: 'summonCreatures', mode: 0, explicit: false, extras: [], dice: [], summonCreatures: { ...CA, profile: CR1, level: 3 } }
+  assert.deepEqual(refusalOf(await runSummonCreaturesCommand(late, { ...RIVERLANDS })), ['failed', 'off', null], 'rolls off')
+  assert.equal(cardsMade(), cards, 'nothing posted')
+  await saveRiverlands()
+  ok('U21 (module 0.58.0): the hello offers summonCreatures right after endEnchantment where players may attack, never among the companions\' kinds nor where they may not; a listing refused attacks-off, and off where rolls are off')
+}
+
+{
+  // U22: the creatures listed, from the ticked compendiums alone, highest Challenge Rating first then
+  // by name: Conjure Animals at the 3rd, its band of Challenge Rating 1, the Beasts of 1 or lower, not
+  // the Blink Dog, a Fey, the Giant Elk, of 2, the Bestial Spirit, a summon's in a Summons folder, the
+  // Wolf Hero, a character, nor the Hidden Hound, of a compendium not ticked. Nothing written, no card.
+  const cards = cardsMade()
+  const before = slots(thorin)
+  let made = await listCreatures({ ...CA, profile: CR1, level: 3 })
+  assert.deepEqual([made.status, made.messageId, made.visible, named(made), made.summonCreatures.more, made.summonCreatures.cr],
+    ['done', null, true, ['Brown Bear', 'Dire Wolf', 'Boar', 'Panther', 'Wolf', 'Owl'], false, 1], 'the Beasts of 1 or lower, strongest first')
+  const creature = name => made.summonCreatures.creatures.find(each => each.name === name)
+  assert.deepEqual(creature('Brown Bear'), {
+    uuid: POOL_UUID('Brown Bear'), name: 'Brown Bear', img: 'icons/poolBrownBear000.webp', size: 'Large', type: 'Beast', cr: 1, ac: 11,
+    speeds: ['Walk 40 ft', 'Climb 30 ft'], source: 'Pool Beasts',
+  }, "the Brown Bear's statistics, as its index has them")
+  assert.deepEqual(['Wolf', 'Panther', 'Owl'].map(name => [name, creature(name).size, creature(name).cr, creature(name).ac, creature(name).speeds]), [
+    ['Wolf', 'Medium', 0.25, 13, ['Walk 40 ft']], ['Panther', 'Medium', 0.25, 12, ['Walk 50 ft', 'Climb 40 ft']], ['Owl', 'Tiny', 0, 11, ['Walk 5 ft', 'Fly 60 ft']],
+  ], 'natural armor or by Dexterity, every speed')
+  assert.deepEqual([cardsMade(), slots(thorin)], [cards, before], 'nothing posted, nothing spent')
+  // Conjure Fey at the 7th: Beasts and Fey of 7 or lower, the Giant Ape, the Giant Elk and the Blink
+  // Dog among them; at its own 6th, of 6 or lower, as it's cast there: not the Giant Ape.
+  made = await listCreatures({ item: 'conjureFey', activity: 'cfSummon', profile: 'cfProfile0000000', level: 7 })
+  assert.deepEqual([named(made), made.summonCreatures.cr, made.summonCreatures.creatures.find(each => each.name === 'Blink Dog')?.type],
+    [['Giant Ape', 'Giant Elk', 'Brown Bear', 'Dire Wolf', 'Blink Dog', 'Boar', 'Panther', 'Wolf', 'Owl'], 7, 'Fey'], 'Conjure Fey at the 7th')
+  made = await listCreatures({ item: 'conjureFey', activity: 'cfSummon', profile: 'cfProfile0000000', level: 6 })
+  assert.deepEqual([named(made), made.summonCreatures.cr],
+    [['Giant Elk', 'Brown Bear', 'Dire Wolf', 'Blink Dog', 'Boar', 'Panther', 'Wolf', 'Owl'], 6], 'Conjure Fey at its own 6th')
+  // Wild Companion, a feature, at no level: Beasts of 0, the Owl alone.
+  made = await listCreatures({ item: 'wildCompanion', activity: 'wcShape', profile: 'wcProfile0000000', level: null })
+  assert.deepEqual([named(made), made.summonCreatures.cr], [['Owl'], 0], 'Wild Companion: the Owl')
+  ok('U22 (module 0.58.0): Conjure Animals at the 3rd lists the Beasts of Challenge Rating 1 or lower from the ticked compendium, strongest first then by name, each with its size, type, Challenge Rating, armor class, speeds and compendium, nothing posted or spent; not a Fey, a CR 2, a summon\'s spirit, a character, nor one of a compendium not ticked; Conjure Fey at the 7th its Fey too, and the Giant Ape of 7, which at its own 6th it lists not; Wild Companion the Owl')
+}
+
+{
+  // U23: at most 200, the strongest, saying there were more; 200 exactly, all of them.
+  const HORDE = new PackStandIn({
+    collection: 'pool.horde', title: 'Horde', packageType: 'world',
+    documents: [poolCreature('hordeRunt0000000', 'Runt', 0, 'beast', 'tiny'),
+      ...Array.from({ length: 200 }, (_, i) => poolCreature(`horde${String(i).padStart(3, '0')}`.padEnd(16, 'x'), `Horde Beast ${String(i).padStart(3, '0')}`, 0.125, 'beast', 'sm'))],
+  })
+  packs.set(HORDE.collection, HORDE)
+  await saveRiverlands({ summonPacks: ['pool.horde'] })
+  let made = await listCreatures({ ...CA, profile: 'caCrQuarter00000', level: 3 })
+  assert.deepEqual([named(made).length, made.summonCreatures.more, named(made).includes('Runt'), named(made)[0]], [200, true, false, 'Horde Beast 000'], '201: 200 listed, the strongest, more')
+  HORDE.remove('horde000xxxxxxxx')
+  made = await listCreatures({ ...CA, profile: 'caCrQuarter00000', level: 3 })
+  assert.deepEqual([named(made).length, made.summonCreatures.more, named(made).at(-1)], [200, false, 'Runt'], '200: all of them')
+  packs.delete(HORDE.collection)
+  await saveRiverlands()
+  ok('U23 (module 0.58.0): 201 creatures that fit, 200 listed, the strongest, with more; 200, every one, with none more')
+}
+
+{
+  // U24: refused, nothing written: a companion's; the Gamemaster's; a listing of another shape, a level
+  // past the 9th or below the spell's own, or one for a feature; not a summoning by Challenge Rating;
+  // a profile not offered there. Under Midi-QOL with its integration off, as a use is.
+  const cards = cardsMade()
+  const before = slots(thorin)
+  const listing = { ...CA, profile: CR1, level: 3 }
+  const refused = [
+    [{ ...listing }, { actorId: 'brakka', of: 'thorin' }, ['failed', 'invalid', 'of'], "a companion's"],
+    [{ ...listing }, { by: 'gm' }, ['failed', 'invalid', 'by'], "the Gamemaster's"],
+    [{ ...listing, level: 10 }, {}, ['failed', 'invalid', 'summonCreatures'], 'level 10'],
+    [{ item: 'conjureAnimals', activity: 'caSummon', level: 3 }, {}, ['failed', 'invalid', 'summonCreatures'], 'no profile'],
+    [{ ...listing, creature: POOL_UUID('Wolf') }, {}, ['failed', 'invalid', 'summonCreatures'], 'another key'],
+    [{ ...listing }, { slot: 'spell3' }, ['failed', 'invalid', 'summonCreatures'], 'a slot named'],
+    [{ ...listing }, { coins: { op: 'add', currency: { gp: 5 } } }, ['failed', 'invalid', 'summonCreatures'], 'coins beside it'],
+    [{ ...listing }, { dice: [{ faces: 20, results: [7] }] }, ['failed', 'invalid', 'dice'], 'dice thrown'],
+    [{ ...listing, level: 2 }, {}, ['failed', 'invalid', 'summonCreatures'], 'below its own level'],
+    [{ item: 'wildCompanion', activity: 'wcShape', profile: 'wcProfile0000000', level: 1 }, {}, ['failed', 'invalid', 'summonCreatures'], 'a level for a feature'],
+    [{ item: 'findFamiliar', activity: 'ffSummon', profile: P.owl, level: 1 }, {}, ['failed', 'activity', null], 'Find Familiar, its creatures listed'],
+    [{ item: 'staffAnimals', activity: 'saCast', profile: 'sacCr10000000000', level: 3 }, {}, ['failed', 'activity', null], "the staff's Cast"],
+    [{ ...listing, profile: 'nopeProfile00000' }, {}, ['failed', 'creature', null], 'a profile not offered'],
+    [{ ...listing, item: 'gone' }, {}, ['failed', 'activity', null], 'an item not there'],
+  ]
+  for (const [summonCreatures, fields, expected, why] of refused) {
+    assert.deepEqual(refusalOf(await listCreatures(summonCreatures, fields)), expected, why)
+  }
+  // Its check alone, as any command's is read before it's made: a level a whole number to the 9th.
+  const { checkCommand } = await import(`${MODULE}/scripts/command-rolls.mjs`)
+  const checked = summonCreatures => checkCommand({ id: 'x', actorId: 'thorin', kind: 'summonCreatures', mode: 0, explicit: false, extras: [], dice: [], summonCreatures })
+  assert.deepEqual([3, null, 0, 9, 10, -1, 2.5, '3'].map(level => checked({ ...listing, level })),
+    [null, null, null, null, 'summonCreatures', 'summonCreatures', 'summonCreatures', 'summonCreatures'], 'a level checked: 0 to 9, or null')
+  // Every other kind's own field beside it, refused whatever its value, 0 too: only one undefined or
+  // null isn't given.
+  const OTHER_KINDS = ['transfer', 'remove', 'typed', 'rerolls', 'favorite', 'note', 'dish', 'effect', 'wildShape', 'spellSlot', 'counter',
+    'count', 'from', 'inspiration', 'concentration', 'enchantment', 'prepare', 'turn', 'undo', 'coins', 'hitPoints']
+  const beside = (key, value) => checkCommand({ id: 'x', actorId: 'thorin', kind: 'summonCreatures', mode: 0, explicit: false, extras: [], dice: [], summonCreatures: listing, [key]: value })
+  assert.deepEqual(OTHER_KINDS.flatMap(key => [1, 0, null].map(value => [key, value, beside(key, value)])),
+    OTHER_KINDS.flatMap(key => [[key, 1, 'summonCreatures'], [key, 0, 'summonCreatures'], [key, null, null]]), "each of another kind's fields beside it")
+  if (MIDI) {
+    settings.set('midiIntegration', false)
+    assert.deepEqual(refusalOf(await listCreatures(listing)), ['failed', 'midi-off', null], "Midi-QOL's integration off")
+    settings.delete('midiIntegration')
+  }
+  assert.deepEqual([cardsMade(), slots(thorin)], [cards, before], 'nothing posted, nothing spent')
+  ok(`U24 (module 0.58.0): a listing refused, nothing written: a companion's (of), the Gamemaster's (by), another shape, a level past the 9th, below the spell's own or for a feature, a slot named, any of the 21 fields other kinds name beside it, or dice thrown (invalid); Find Familiar's creatures, the staff's Cast or an item not there (activity); a profile not offered (creature)${MIDI ? "; with Midi-QOL's integration off (midi-off)" : ''}`)
+}
+
+{
+  // U27: a listing waits on no other command of Thorin's: listed while a use of his is held.
+  const create = ChatMessage.create
+  let release
+  const gate = new Promise(resolve => { release = resolve })
+  let held = false
+  ChatMessage.create = async function (...args) {
+    if (!held) { held = true; await gate }
+    return create.apply(this, args)
+  }
+  const heldUse = { id: `use-${++ids}`, actorId: 'thorin', kind: 'use', item: 'findFamiliar', activity: 'ffSummon', targets: [], slot: null }
+  queue('camp-c', heldUse)
+  await until(() => held, 'the use held as its card is made')
+  const made = await listCreatures({ ...CA, profile: CR1, level: 3 })
+  assert.deepEqual([made.status, results(heldUse.id).length], ['done', 0], 'listed while the use is held')
+  release()
+  ChatMessage.create = create
+  await until(() => results(heldUse.id).length, 'the held use told')
+  assert.equal(results(heldUse.id)[0].status, 'done')
+  ok('U27 (module 0.58.0): a listing answered on a queue of its own while a use of the same character is held')
+}
+
+{
+  // U25: a use naming its creature. Its check takes a compendium Actor's uuid, and nothing else.
+  const { checkCommand } = await import(`${MODULE}/scripts/command-rolls.mjs`)
+  const checkedUse = summon => checkCommand({ id: 'x', actorId: 'thorin', kind: 'use', item: 'conjureAnimals', activity: 'caSummon', targets: [], slot: 'spell3', summon })
+  assert.deepEqual([
+    checkedUse({ profile: CR1, creature: POOL_UUID('Wolf') }), checkedUse({ profile: CR1, creature: 'Actor.wolfInTheWorld0' }),
+    checkedUse({ profile: CR1, creature: 7 }), checkedUse({ profile: CR1, creature: POOL_UUID('Wolf'), pack: 'pool.beasts' }),
+  ], [null, 'summon', 'summon', 'summon'], 'a compendium Actor, and nothing else')
+  const castWith = (item, activity, summon, fields = {}) => send({ id: `use-${++ids}`, actorId: 'thorin', kind: 'use', item, activity, targets: [], slot: null, summon, ...fields }, 'camp-c')
+  const lineOn = async made => (await lineWords(made)).map(([sentence]) => sentence)
+  // Conjure Animals at the 3rd, its band of 1, the Brown Bear: the slot spent, the creature on the card.
+  let before = slots(thorin)
+  let made = await castWith('conjureAnimals', 'caSummon', { profile: CR1, creature: POOL_UUID('Brown Bear') }, { slot: 'spell3' })
+  assert.deepEqual([made.status, slots(thorin).spell3], ['done', before.spell3 - 1], 'cast, a 3rd-level slot spent')
+  assert.deepEqual(useCard(made.id).flags['sending-stone'].summon, {
+    item: 'conjureAnimals', activity: 'caSummon', profile: CR1, label: `2 × ${game.i18n.format('DND5E.SUMMON.Profile.ChallengeRatingLabel', { cr: 1 })}`,
+    creature: { uuid: POOL_UUID('Brown Bear'), name: 'Brown Bear' },
+  }, 'its card names the Brown Bear')
+  assert.deepEqual(await lineOn(made), ['Chosen on Sending Stone: Brown Bear for 2 × Challenge Rating of 1 or lower'], 'the line on it')
+  nothingPlaced()
+  // Conjure Fey, whose card asks nothing: noted all the same, with its creature.
+  made = await castWith('conjureFey', 'cfSummon', { profile: 'cfProfile0000000', creature: POOL_UUID('Blink Dog') }, { slot: 'spell6' })
+  assert.deepEqual([made.status, useCard(made.id).flags['sending-stone'].summon?.creature, await lineOn(made)],
+    ['done', { uuid: POOL_UUID('Blink Dog'), name: 'Blink Dog' }, ['Chosen on Sending Stone: Blink Dog for Challenge Rating of 6 or lower']], 'Conjure Fey noted')
+  // Conjure Fey cast at the 7th, a level above its own, as the Giant Ape, of 7: checked at the level
+  // it's cast at, its 7th-level slot spent, its card naming the Giant Ape and the band there.
+  before = slots(thorin)
+  made = await castWith('conjureFey', 'cfSummon', { profile: 'cfProfile0000000', creature: POOL_UUID('Giant Ape') }, { slot: 'spell7' })
+  assert.deepEqual([refusalOf(made), slots(thorin).spell7], [['done', null, null], before.spell7 - 1], 'Conjure Fey at the 7th as the Giant Ape: cast, a 7th-level slot spent')
+  assert.deepEqual([useCard(made.id).flags['sending-stone'].summon?.creature, await lineOn(made)],
+    [{ uuid: POOL_UUID('Giant Ape'), name: 'Giant Ape' }, ['Chosen on Sending Stone: Giant Ape for Challenge Rating of 7 or lower']], 'its card naming the Giant Ape')
+  // Wild Companion's Wild Shape way, a feature at no level: the Owl, one of Wild Shape's uses spent.
+  const shapeSpent = usesOf(thorin, 'shapeUses')
+  made = await castWith('wildCompanion', 'wcShape', { profile: 'wcProfile0000000', creature: POOL_UUID('Owl') })
+  assert.deepEqual([made.status, usesOf(thorin, 'shapeUses'), useCard(made.id).flags['sending-stone'].summon?.creature?.name, await lineOn(made)],
+    ['done', shapeSpent + 1, 'Owl', ['Chosen on Sending Stone: Owl for Challenge Rating of 0 or lower']], 'Wild Companion noted')
+  nothingPlaced()
+  // And its spell-slot way, as the Owl: with no 1st-level slot left, refused as dnd5e refuses it,
+  // nothing spent or posted; with one, that slot spent, Wild Shape's uses as they were.
+  await thorin.update({ 'system.spells.spell1.value': 0 })
+  before = slots(thorin)
+  const unslotted = cardsMade()
+  made = await castWith('wildCompanion', 'wcSlot', { profile: 'wcProfile0000000', creature: POOL_UUID('Owl') })
+  assert.deepEqual([refusalOf(made), slots(thorin), usesOf(thorin, 'shapeUses'), cardsMade()],
+    [['failed', 'consume', 'DND5E.CONSUMPTION.Warning.None 1st Level 1/0'], before, shapeSpent + 1, unslotted], 'no 1st-level slot: refused, nothing spent')
+  await thorin.update({ 'system.spells.spell1.value': 1 })
+  made = await castWith('wildCompanion', 'wcSlot', { profile: 'wcProfile0000000', creature: POOL_UUID('Owl') })
+  assert.deepEqual([refusalOf(made), slots(thorin), usesOf(thorin, 'shapeUses'), useCard(made.id)?.flags['sending-stone'].summon?.creature?.name, await lineOn(made)],
+    [['done', null, null], { ...before, spell1: 0 }, shapeSpent + 1, 'Owl', ['Chosen on Sending Stone: Owl for Challenge Rating of 0 or lower']],
+    'Wild Companion with a spell slot: its 1st-level slot spent, Wild Shape untouched, the Owl noted')
+  nothingPlaced()
+  // Refused, nothing spent or posted: a creature past the band, of another type, of a compendium not
+  // ticked, gone from its index; on a summoning not by Challenge Rating; for a companion; through a Cast.
+  const cards = cardsMade()
+  before = slots(thorin)
+  const staffSpent = usesOf(thorin, 'staffAnimals')
+  const refusedCasts = [
+    [() => castWith('conjureAnimals', 'caSummon', { profile: CR1, creature: POOL_UUID('Giant Elk') }, { slot: 'spell3' }), 'the Giant Elk, of 2'],
+    [() => castWith('conjureAnimals', 'caSummon', { profile: CR1, creature: POOL_UUID('Blink Dog') }, { slot: 'spell3' }), 'the Blink Dog, a Fey'],
+    [() => castWith('conjureFey', 'cfSummon', { profile: 'cfProfile0000000', creature: POOL_UUID('Giant Ape') }, { slot: 'spell6' }), 'the Giant Ape, of 7, at its own 6th'],
+    [() => castWith('conjureAnimals', 'caSummon', { profile: CR1, creature: 'Compendium.pool.other.Actor.poolHiddenHound0' }, { slot: 'spell3' }), 'the Hidden Hound, not ticked'],
+    [() => castWith('conjureAnimals', 'caSummon', { profile: CR1, creature: 'Compendium.pool.beasts.Actor.missingCreature0' }, { slot: 'spell3' }), 'one gone'],
+    [() => castWith('findFamiliar', 'ffSummon', { profile: P.owl, creature: POOL_UUID('Owl') }, { slot: 'spell4' }), 'on Find Familiar'],
+    [() => castWith('staffAnimals', 'saCast', { profile: 'sacCr10000000000', creature: POOL_UUID('Wolf') }), "through the staff's Cast"],
+    [() => send({ id: `use-${++ids}`, actorId: 'brakka', of: 'thorin', kind: 'use', item: 'brakkaHowl', activity: 'bhSummon', targets: [], slot: null,
+      summon: { profile: 'brakkaHowl000000', creature: POOL_UUID('Wolf') } }, 'camp-c'), "Brakka's"],
+  ]
+  for (const [cast, why] of refusedCasts) assert.deepEqual(refusalOf(await cast()), ['failed', 'creature', null], why)
+  assert.deepEqual([cardsMade(), slots(thorin), usesOf(thorin, 'staffAnimals')], [cards, before, staffSpent], 'nothing posted or spent')
+  ok("U25 (module 0.58.0): a use's creature, a compendium Actor's uuid; Conjure Animals as the Brown Bear, Conjure Fey as the Blink Dog, though its card asks nothing, Conjure Fey at the 7th as the Giant Ape, of 7, and Wild Companion as the Owl, by Wild Shape and by a 1st-level slot (refused with none left), each spending what it spends, its card naming the creature, the line \"Chosen on Sending Stone: Brown Bear for 2 × Challenge Rating of 1 or lower\"; refused, nothing spent, past the band (the Giant Ape at Conjure Fey's own 6th too), another type, a compendium not ticked, gone, on Find Familiar, through a Cast, a companion's")
+}
+
+{
+  // U26: the card's Summon button, the Gamemaster's: dnd5e places the creature the player chose,
+  // its compendium browser never opened (an own queryActor answers once, summon.mjs's placeSummons);
+  // a Shift-click, another band picked in dnd5e's dialog, a card that names none or a creature no
+  // longer found opens the browser as before. No warning along the way.
+  const warned = []
+  const warn = console.warn
+  console.warn = (...args) => { warned.push(args.map(String).join(' ')); warn(...args) }
+  const castWith = (item, activity, summon, fields = {}) => send({ id: `use-${++ids}`, actorId: 'thorin', kind: 'use', item, activity, targets: [], slot: null, ...(summon && { summon }), ...fields }, 'camp-c')
+  const cardOf = async (...args) => {
+    const made = await castWith(...args)
+    assert.equal(made.status, 'done', JSON.stringify(made))
+    return [made, useCard(made.id)]
+  }
+  const seen = () => ({ browsed: screen.browsed, fetched: screen.fetched.length, dialogs: screen.summonDialogs.length })
+  // Conjure Fey, whose card asks nothing: no dialog, the Blink Dog fetched, one, no browser.
+  const [feyMade, fey] = await cardOf('conjureFey', 'cfSummon', { profile: 'cfProfile0000000', creature: POOL_UUID('Blink Dog') }, { slot: 'spell6' })
+  let before = seen()
+  await clickSummon(fey, await renderCard(fey))
+  assert.deepEqual([seen(), screen.fetched.at(-1)], [{ ...before, fetched: before.fetched + 1 },
+    { uuid: POOL_UUID('Blink Dog'), count: 1, item: 'conjureFey', activity: 'cfSummon' }], 'Conjure Fey: the Blink Dog placed, no dialog, no browser')
+  // The Gamemaster's line says a Shift-click picks another; a player's says nothing of it.
+  assert.deepEqual([await lineWords(feyMade), await lineWords(feyMade, { asGm: false })], [
+    [['Chosen on Sending Stone: Blink Dog for Challenge Rating of 6 or lower', 'Shift-click Summon to pick another.']],
+    [['Chosen on Sending Stone: Blink Dog for Challenge Rating of 6 or lower', null]],
+  ], "the Shift sentence, the Gamemaster's alone")
+  // Shift-click: the browser, and what the Gamemaster picks in it, the Wolf.
+  before = seen()
+  screen.browserPick = POOL_UUID('Wolf')
+  await clickSummon(fey, await renderCard(fey), { shiftKey: true })
+  screen.browserPick = null
+  assert.deepEqual([seen(), screen.fetched.at(-1).uuid], [{ ...before, browsed: before.browsed + 1, fetched: before.fetched + 1 }, POOL_UUID('Wolf')],
+    'Shift-click: the browser opened, its pick placed')
+  // Clicked again, no Shift: the Blink Dog again.
+  before = seen()
+  await clickSummon(fey, await renderCard(fey))
+  assert.deepEqual([seen().browsed, screen.fetched.at(-1).uuid], [before.browsed, POOL_UUID('Blink Dog')], 'clicked again: the Blink Dog')
+  // Conjure Animals at the 3rd with the Brown Bear: dnd5e's dialog, its band selected, Summon in it
+  // places two Brown Bears, no browser.
+  const [, animals] = await cardOf('conjureAnimals', 'caSummon', { profile: CR1, creature: POOL_UUID('Brown Bear') }, { slot: 'spell3' })
+  before = seen()
+  await summonThrough(animals, { profile: CR1, type: null }, 'Conjure Animals with the Brown Bear')
+  assert.deepEqual([seen(), screen.fetched.at(-1)], [{ ...before, fetched: before.fetched + 1, dialogs: before.dialogs + 1 },
+    { uuid: POOL_UUID('Brown Bear'), count: 2, item: 'conjureAnimals', activity: 'caSummon' }], 'Conjure Animals: two Brown Bears, no browser')
+  const spell = thorin.items.get('conjureAnimals')
+  assert.equal(Object.hasOwn(spell.system.activities.get('caSummon'), 'queryActor'), false, 'the activity left as dnd5e made it')
+  // Conjure Animals cast at the 5th, two levels above its own, with the Wolf: dnd5e's Summon runs on
+  // a copy of the spell made at that level (mixin.mjs's onChatAction, by the card's scaling), which
+  // the module gives the Wolf: four Wolves, no browser; the spell's own activity is given nothing.
+  const [, higher] = await cardOf('conjureAnimals', 'caSummon', { profile: CR1, creature: POOL_UUID('Wolf') }, { slot: 'spell5' })
+  assert.equal(higher.system?.scaling, 2, 'its card cast two levels above the spell\'s own')
+  before = seen()
+  await summonThrough(higher, { profile: CR1, type: null }, 'Conjure Animals at the 5th with the Wolf')
+  assert.deepEqual([seen(), screen.fetched.at(-1), screen.placed.at(-1).scaling, Object.hasOwn(spell.system.activities.get('caSummon'), 'queryActor')], [
+    { ...before, fetched: before.fetched + 1, dialogs: before.dialogs + 1 }, { uuid: POOL_UUID('Wolf'), count: 4, item: 'conjureAnimals', activity: 'caSummon' }, 2, false,
+  ], 'at the 5th: four Wolves placed from its copy at that level, no browser, the spell\'s own activity left as dnd5e made it')
+  // Another band picked in the dialog, Challenge Rating 2: the browser.
+  let opened = await dialogOf(async () => clickSummon(animals, await renderCard(animals)))
+  before = seen()
+  await opened.dialog.choose('summons.profile', 'caCr200000000000')
+  await opened.dialog.use(); await opened.done
+  assert.deepEqual(seen(), { ...before, browsed: before.browsed + 1 }, 'another band: the browser, nothing placed as it closed')
+  // A card that names no creature, its band chosen: the browser.
+  const [, plain] = await cardOf('conjureAnimals', 'caSummon', { profile: CR1 }, { slot: 'spell3' })
+  assert.equal(plain.flags['sending-stone'].summon.creature, undefined, 'no creature on it')
+  before = seen()
+  await summonThrough(plain, { profile: CR1, type: null }, 'Conjure Animals, no creature')
+  assert.deepEqual(seen(), { ...before, browsed: before.browsed + 1, dialogs: before.dialogs + 1 }, 'no creature: the browser')
+  // Its creature gone from its compendium since: the browser.
+  const FLEETING = new PackStandIn({ collection: 'pool.fleeting', title: 'Fleeting', packageType: 'world', documents: [poolCreature('fleetingFox00000', 'Fox', 0, 'beast', 'tiny')] })
+  packs.set(FLEETING.collection, FLEETING)
+  await saveRiverlands({ summonPacks: ['pool.beasts', 'pool.fleeting'] })
+  const [, fox] = await cardOf('conjureFey', 'cfSummon', { profile: 'cfProfile0000000', creature: 'Compendium.pool.fleeting.Actor.fleetingFox00000' }, { slot: 'spell6' })
+  FLEETING.remove('fleetingFox00000')
+  before = seen()
+  await clickSummon(fox, await renderCard(fox))
+  assert.deepEqual(seen(), { ...before, browsed: before.browsed + 1 }, 'its creature gone: the browser')
+  packs.delete(FLEETING.collection)
+  await saveRiverlands()
+  // A click whose dialog was closed leaves the creature to no other summoning: not a copy of the
+  // spell on another item, its activity's and profiles' ids the same, as a scroll made of it keeps
+  // them, nor another activity of the same item offering a profile of the same id.
+  const copies = [[spell.clone({ id: 'scrollAnimals000' }), 'caSummon', 'a copy on another item'],
+    [spell.clone({ activities: spell._source.activities.map(each => ({ ...each, id: 'caSecond00000000' })) }), 'caSecond00000000', 'another activity of the item']]
+  for (const [item, activity, why] of copies) {
+    opened = await dialogOf(async () => clickSummon(animals, await renderCard(animals)))
+    await opened.dialog.close(); await opened.done
+    before = seen()
+    await item.system.activities.get(activity).placeSummons({ profile: CR1 })
+    assert.deepEqual(seen(), { ...before, browsed: before.browsed + 1 }, `${why}: the browser`)
+  }
+  // A click whose dialog was closed, then the same activity's Place Summons fast-forwarded in
+  // Foundry: the browser, the click forgotten as the activity was used.
+  opened = await dialogOf(async () => clickSummon(animals, await renderCard(animals)))
+  before = seen()
+  await opened.dialog.close(); await opened.done
+  assert.deepEqual(seen(), before, 'closed: nothing placed')
+  const summonsBefore = screen.summons
+  await thorin.items.get('conjureAnimals').system.activities.get('caSummon').use({ create: { summons: true }, summons: { profile: CR1 }, spell: { slot: 'spell3' } }, { configure: false }, {})
+  assert.deepEqual([seen(), screen.summons], [{ ...before, browsed: before.browsed + 1 }, summonsBefore + 1], 'used in Foundry after: the browser')
+  screen.summons = summonsBefore
+  // Leftover: Wild Companion's card, unscaled, its Summon run on the activity itself; another
+  // module stops dnd5e as it begins, after this module gave the activity the Owl. The next summoning,
+  // a card of the same activity that names none, opens the browser all the same.
+  await thorin.items.get('shapeUses').update({ 'system.uses.spent': 0 })
+  const [, owl] = await cardOf('wildCompanion', 'wcShape', { profile: 'wcProfile0000000', creature: POOL_UUID('Owl') })
+  const companion = thorin.items.get('wildCompanion').system.activities.get('wcShape')
+  const stop = Hooks.on('dnd5e.preSummon', () => false)
+  before = seen()
+  await clickSummon(owl, await renderCard(owl))
+  Hooks.off('dnd5e.preSummon', stop)
+  assert.deepEqual([seen(), Object.hasOwn(companion, 'queryActor')], [before, true], 'stopped: nothing placed, the Owl left on the activity')
+  const [, bare] = await cardOf('wildCompanion', 'wcShape', null)
+  assert.equal(bare.flags['sending-stone']?.summon, undefined, 'a card that names nothing')
+  await clickSummon(bare, await renderCard(bare))
+  assert.deepEqual([seen(), Object.hasOwn(companion, 'queryActor')], [{ ...before, browsed: before.browsed + 1 }, false], 'the next summoning: the browser, the Owl gone')
+  placedSeen = screen.placed.length
+  console.warn = warn
+  assert.deepEqual(warned, [], 'no warning')
+  ok("U26 (module 0.58.0): the card's Summon places the creature the player chose without dnd5e's compendium browser: Conjure Fey's Blink Dog, no dialog; Conjure Animals' two Brown Bears through its dialog, and cast at the 5th its four Wolves, from the copy of the spell dnd5e places from, the spell's own activity given nothing; the Gamemaster's line says \"Shift-click Summon to pick another.\", a player's not; the browser where Shift-clicked (its pick placed), another band picked, a card naming none, the creature gone from its compendium, a copy of the spell on another item or another activity of it after a click whose dialog was closed, that activity used in Foundry after one, and after another module stopped a summoning the module had answered; the activity left as dnd5e made it")
 }
 
 console.log(`summons${MIDI ? ' (Midi)' : ''}${DND5E6 ? ' (dnd5e 6)' : ''}: done, ${oks} ok`)

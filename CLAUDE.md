@@ -18,14 +18,15 @@ The scripts stand in seven layers, bottom to top:
 1. **Ground.** What the rest reads: constants and settings, the campaigns, the dice a roll is given,
    which abilities checks are sent on, which dnd5e runs and which other modules (the author's own,
    Midi-QOL's Bonus Actions and reactions, and how many targets it holds a use to), which apps send
-   a use more targets than its count, which client sends, the issue forms' links, and what the
-   commands' checks ask in common.
+   a use more targets than its count, which apps read uses finished in Foundry, which client sends,
+   the issue forms' links, and what the commands' checks ask in common.
 2. **The post.** The queue that posts events, and what became of each post.
 3. **The game.** Which characters and parties are a campaign's, who may type a character's dice, its
    combats as it is told them and how hurt a creature in them is, the rules of what players are
    shown of results, a dish's effects, and the rule of paying in coins.
 4. **Sheets.** A character's or a party's sheet as plain data, with its descriptions and their
-   links, and the creatures its summonings offer; a druid's Wild Shape and its forms; and which
+   links, and the creatures its summonings offer; the creatures a compendium's index lists, read
+   alike for Wild Shape's Beasts and a summoning's; a druid's Wild Shape and its forms; and which
    creatures are a character's companions.
 5. **What each app was told.** Keeping every campaign's copy current: characters and parties,
    companions, journals, dishes' cards, chat, combat and its creatures' health, the saves the game
@@ -34,8 +35,9 @@ The scripts stand in seven layers, bottom to top:
 6. **Commands.** What the app asks to be made here: each command's check and each kind's run, the
    dice the game rolls later, whose answer is a command, and the fetcher with its queues; the
    player's choice of creature, written on a summoning's card and chosen beforehand in dnd5e's
-   dialog; and a campaign's Foundry settings for its Gamemaster, which say why attacks can't be
-   made.
+   dialog, the creatures a summoning by Challenge Rating may summon, listed, and the one chosen
+   placed from its card; and a campaign's Foundry settings for its Gamemaster, which say why
+   attacks can't be made.
 7. **The bridge and the entry.** The hello, the settings' registration and their windows, Wild
    Shape's hooks, which wait on the command queue, and `module.mjs`.
 
@@ -130,7 +132,7 @@ those too. The module's only two, `findLink`'s in `command-links.mjs`, point dow
   `test/fvtt/<area>.mjs`, under both releases where they differ. A change that only moves code
   changes no assertion: only the import lines that name what moved. The app's e2e imports
   `test/fvtt/`'s stand-ins too: a change to one can break it.
-- **test/README.md's counts stay true:** "54 harnesses, 130 runs" changes with `harness-all.sh`.
+- **test/README.md's counts stay true:** "55 harnesses, 135 runs" changes with `harness-all.sh`.
 - **The dnd5e checkouts are read-only:** `test:setup` fetches them at pinned SHAs into
   `.cache/dnd5e/` (or set `DND5E5_DIR` and `DND5E6_DIR`). Never edit or commit them; a pin moves in
   `test/pins.env` alone.

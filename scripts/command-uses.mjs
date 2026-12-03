@@ -19,12 +19,13 @@ import { midiPromptWaits } from "./midi-prompts.mjs";
 import { outcomeOf } from "./results.mjs";
 import { DND5E_ACTIVITIES, eligibleSlots, ownDamageConfig, previewDamage, slotChoice } from "./sheet-links.mjs";
 import { effectsOf, enchantInPlay, originOf } from "./sheet-enchant.mjs";
-import { summonInPlay } from "./sheet-summon.mjs";
+import { availableProfiles, summonInPlay } from "./sheet-summon.mjs";
 import {
-  castSpellOf, checkUsable, followUpCheck, forwardTarget, FORWARDED, freeCheck, offeredLevels, USES
+  castSpellOf, checkUsable, followUpCheck, forwardTarget, FORWARDED, freeCheck, offeredLevels, usedAsIs, USES
 } from "./sheet-rolls.mjs";
 import { castCopy, finite } from "./sheet-values.mjs";
 import { midiRequiresTargets, midiScalesCount, moreTargetReader } from "./target-counts.mjs";
+import { inFoundryReader } from "./in-foundry.mjs";
 
 /**
  * Making a player's attack, spell or feature from the Sending Stone app: using the item as in
@@ -53,6 +54,11 @@ import { midiRequiresTargets, midiScalesCount, moreTargetReader } from "./target
  * template placed from its card its targets has no Place Template on its card; and an area's damage,
  * where Midi takes its targets from the Gamemaster's as it's rolled, waits while a target it was
  * used at is off their canvas.
+ *
+ * Since 0.58.0, for an app that reads them, an activity the app doesn't use itself that it may use
+ * as it is (sheet-rolls.mjs's `usedAsIs`) is used so: dnd5e's own use, at no one, with nothing
+ * chosen, its card left for the Gamemaster to finish, a summoning's creature placed by their hand,
+ * a transformation's Transform pressed by them.
  */
 
 /**
@@ -152,7 +158,9 @@ export async function runUseCommand(command, campaign, { signal }={}) {
   const found = commandActor(command, campaign);
   if ( !found ) return failedResult(command, "unknown");
   const { actor } = found;
-  const use = await prepareUse(command, actor, { pastCount: moreTargetReader(campaign.id) });
+  const use = await prepareUse(command, actor, {
+    pastCount: moreTargetReader(campaign.id), inFoundry: inFoundryReader(campaign.id), campaign
+  });
   if ( use.refusal ) return failedResult(command, use.refusal, use.error ?? null);
   use.character = found.character;
   use.companion = found.companion;
@@ -174,16 +182,23 @@ export async function runUseCommand(command, campaign, { signal }={}) {
  * whatever slot the player chose. An enchant activity is used with the profile and item the player
  * chose, as `enchantChoice` has them. Since 0.54.0 a summon activity is cast with nothing placed,
  * the creature, type and size the player chose noted where dnd5e would ask, as `summonChoice` has
- * them. Since 0.56.0, for an app that says it sends them, at more targets than it takes.
+ * them. Since 0.56.0, for an app that says it sends them, at more targets than it takes. Since
+ * 0.58.0, for an app that reads them, one the app may use only as it is, as `usedAsIs` has it, never
+ * through a forward: at no one, with no creature or enchantment chosen, its summon placing nothing,
+ * a transformation into the one creature offered at the level it's cast at.
  * @param {object} command
  * @param {Actor} actor
  * @param {object} [options]
  * @param {boolean} [options.pastCount]   Since 0.56.0: more targets than it takes are taken, for an
  *                                        app that says it sends them.
+ * @param {boolean} [options.inFoundry]   Since 0.58.0: one the app may use only as it is is taken,
+ *                                        for an app that reads them.
+ * @param {Campaign|null} [options.campaign]   Since 0.58.0: the campaign, whose compendiums a
+ *                                        summoning's creature the player chose is checked against.
  * @returns {Promise<object>}   `{refusal, error}`, or what the use is made with: since 0.56.0 with
  *                              `most`, how many it takes at the level it's cast at.
  */
-async function prepareUse(command, actor, { pastCount=false }={}) {
+async function prepareUse(command, actor, { pastCount=false, inFoundry=false, campaign=null }={}) {
   const attack = command.kind === "attack";
   const named = actor.items.get(command.item);
   if ( !named || (named.system?.identified === false) || (named.system?.quantity === 0) ) return { refusal: "item" };
@@ -197,8 +212,14 @@ async function prepareUse(command, actor, { pastCount=false }={}) {
   const item = linked?.spell ?? named;
   const activity = linked?.lead ?? cast;
   if ( !castable(item) ) return { refusal: "item" };
-  const usable = attack ? (activity?.type === "attack") : USES.has(activity?.type);
+  // Since 0.58.0 one the app may use only as it is, for an app that reads them, never a forward's.
+  const asIs = !attack && !forward && inFoundry && usedAsIs(item, activity);
+  const usable = attack ? (activity?.type === "attack") : (USES.has(activity?.type) || asIs);
   if ( !usable || !activity.canUse ) return { refusal: "activity" };
+  // It's used at no one: its card is finished in Foundry.
+  if ( asIs && ((command.self === true) || given(command.target) || (command.targets?.length > 0)) ) {
+    return { refusal: "target" };
+  }
   // A legendary or mythic action its creature hasn't enough of its pool left for, as dnd5e would
   // refuse it, after warning the Gamemaster, or Midi-QOL would ask them in a dialog.
   const legendary = legendaryRefusal(activity, actor);
@@ -208,7 +229,7 @@ async function prepareUse(command, actor, { pastCount=false }={}) {
   // once, is used there alone, as only one the sheet offers is ended from here.
   if ( (activity.type === "enchant") && !enchantInPlay(activity) ) return { refusal: "activity" };
   // Since 0.54.0 a summon activity with a creature to summon, as the sheet offers it.
-  if ( (activity.type === "summon") && !summonInPlay(activity) ) return { refusal: "activity" };
+  if ( (activity.type === "summon") && !summonInPlay(activity) && !asIs ) return { refusal: "activity" };
   // A spell an item casts is cast at a level its Cast activity offers, whether through the Cast
   // activity or through the spell's copy, as the spellbook casts it.
   const castBy = linked ? cast : ((castCopy(item) && !forward) ? (item.system.linkedActivity ?? null) : null);
@@ -233,6 +254,11 @@ async function prepareUse(command, actor, { pastCount=false }={}) {
     : unslotted ? followUpSlot(command, activity)
     : castBy ? (usage.spell?.slot ?? defaultSlot(activity)) : slotFor(command, activity);
   if ( slot === false ) return { refusal: "slot" };
+  // A transformation used as it is turns into the one creature dnd5e offers at the level it's cast
+  // at, named for it, as dnd5e would otherwise take the first it offers at the spell's own level;
+  // one that offers more there is refused, as dnd5e would ask which in its window (since 0.58.0).
+  const forms = (asIs && (activity.type === "transform")) ? availableProfiles(scaledActivity(activity, slot)) : null;
+  if ( forms && (forms.length !== 1) ) return { refusal: "activity" };
   const weapon = attack ? weaponChoices(command, item, activity) : {};
   if ( weapon.refusal ) return weapon;
   // An enchantment is used at no one, with the profile and item the player chose, as dnd5e's usage
@@ -250,9 +276,12 @@ async function prepareUse(command, actor, { pastCount=false }={}) {
   if ( enchanting ) usage.enchantmentProfile = enchanting.profile;
   // A summoning is cast at no one with nothing placed, the player's choice noted for its card at the
   // level it's cast at; nothing else is used with one (since 0.54.0).
-  const summons = activity.type === "summon";
+  // One used as it is chooses none (since 0.58.0).
+  const summons = (activity.type === "summon") && !asIs;
   if ( !summons && given(command.summon) ) return { refusal: "invalid", error: "summon" };
-  const summoning = summons ? summonChoice(command, activity, scaledActivity(activity, slot)) : null;
+  const summoning = summons ? await summonChoice(command, activity, scaledActivity(activity, slot), {
+    campaign, through: Boolean(forward || linked)
+  }) : null;
   if ( summoning?.refusal ) return summoning;
 
   const targets = self ? [{ ...selfTarget(actor), picked: { self: true } }] : [];
@@ -269,7 +298,8 @@ async function prepareUse(command, actor, { pastCount=false }={}) {
   if ( (targets.length > most) && (!pastCount || (most === 0)) ) return { refusal: "target" };
 
   Object.assign(usage, {
-    create: { ...usage.create, measuredTemplate: false, ...(summons && { summons: false }) },
+    create: { ...usage.create, measuredTemplate: false, ...((activity.type === "summon") && { summons: false }) },
+    ...(forms && { transform: { ...usage.transform, profile: forms[0]._id } }),
     subsequentActions: false,
     ...((slot && !forward) ? { spell: { ...usage.spell, slot } } : {}),
     ...(unslotted ? { consume: { ...usage.consume, spellSlot: false } } : {}),

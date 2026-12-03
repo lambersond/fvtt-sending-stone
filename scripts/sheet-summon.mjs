@@ -6,6 +6,9 @@ import { finite, leveled, localize } from "./sheet-values.mjs";
  * Defender's feature, and the creatures, creature types and sizes each offers, labelled at each
  * level as dnd5e's usage dialog labels them; and which apps read them. Nothing is placed from the
  * app: the creature is placed by the Gamemaster from the card's Summon button (command-summon.mjs).
+ * Since 0.58.0, to an app that says `summons` 2, a character's own summoning by Challenge Rating is
+ * marked `choosable`, its player choosing the creature, and the most Challenge Rating a profile
+ * summons at the level it's cast at is worked out here (`bandOf`).
  *
  * A script of its own, as check-abilities.mjs is: the Sheets and the Commands both ask it what a
  * summon activity offers at the level it's cast at, and it keeps which apps read summons, which
@@ -25,24 +28,31 @@ const MOST_SUMMONS = 20;
 const TOP_LEVEL = 9;
 
 /**
- * The campaigns whose app reads summon activities, by id, as their latest answer to a hello or
- * heartbeat said: `summons` 1 or later, since 0.54.0.
- * @type {Set<string>}
+ * The format of summon activities a campaign's app reads, since 0.58.0, at which its player chooses
+ * the creature of a summoning by Challenge Rating: `summons` 2 or later.
+ * @type {number}
  */
-const readers = new Set();
+export const CHOOSE_FORMAT = 2;
 
 /**
- * Note whether a campaign's app reads summon activities, from what it said in answer to its hello
- * or heartbeat: `features.summons`, an integer, 1 or more; not where it said anything else, or
+ * The campaigns whose app reads summon activities, by id, each with the format its latest answer to a
+ * hello or heartbeat said: `summons` 1 or later, since 0.54.0; since 0.58.0 kept as the number.
+ * @type {Map<string, number>}
+ */
+const readers = new Map();
+
+/**
+ * Note which summon activities a campaign's app reads, from what it said in answer to its hello or
+ * heartbeat: `features.summons`, an integer, 1 or more; none where it said anything else, or
  * nothing. The one writer of the readers.
  * @param {string} campaignId
  * @param {object|null} features
- * @returns {boolean}   Did it read them before?
+ * @returns {number}   The format it read before, 0 for none.
  */
 export function noteSummonFormat(campaignId, features) {
-  const was = readers.has(campaignId);
+  const was = readers.get(campaignId) ?? 0;
   const format = features?.summons;
-  if ( Number.isInteger(format) && (format >= 1) ) readers.add(campaignId);
+  if ( Number.isInteger(format) && (format >= 1) ) readers.set(campaignId, format);
   else readers.delete(campaignId);
   return was;
 }
@@ -53,7 +63,17 @@ export function noteSummonFormat(campaignId, features) {
  * @returns {boolean}
  */
 export function summonReader(campaignId) {
-  return readers.has(campaignId);
+  return summonFormat(campaignId) >= 1;
+}
+
+/**
+ * The format of summon activities a campaign's app reads, as its latest answer said, since 0.58.0: 0
+ * for none, 1 since 0.54.0, 2 or more where its player chooses a summoning's creature.
+ * @param {string} campaignId
+ * @returns {number}
+ */
+export function summonFormat(campaignId) {
+  return readers.get(campaignId) ?? 0;
 }
 
 /* -------------------------------------------- */
@@ -129,6 +149,25 @@ export function summonInPlay(activity) {
   if ( activity?.type !== "summon" ) return false;
   if ( !usableProfiles(activity).length ) return false;
   return leveled(activity.item) || (offeredProfiles(activity).length > 0);
+}
+
+/**
+ * The most Challenge Rating a profile of a summoning by Challenge Rating summons at the level the
+ * activity is cast at, since 0.58.0, as dnd5e's `queryActor` works it out for its compendium browser:
+ * the profile's formula simplified with the activity's deterministic roll data; null where it can't
+ * be worked out to a number.
+ * @param {Activity} activity   As it's cast.
+ * @param {object} profile
+ * @returns {number|null}
+ */
+export function bandOf(activity, profile) {
+  try {
+    const simplify = globalThis.dnd5e?.utils?.simplifyBonus;
+    if ( !simplify ) return null;
+    return finite(simplify(profile?.cr, activity.getRollData({ deterministic: true })));
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -285,14 +324,21 @@ export function summonOptions(activity) {
 
 /**
  * What a summon activity the app may cast offers, as the sheet tells it: its profiles, as
- * `summonProfiles` has them, and its types and sizes.
+ * `summonProfiles` has them, and its types and sizes; and since 0.58.0, where asked and it's a
+ * summoning by Challenge Rating, `choosable`, its player choosing the creature.
  * @param {Activity} activity
  * @param {object} [options]
  * @param {boolean} [options.fixed]
- * @returns {{profiles: object[], types: object[], sizes: object[]}}
+ * @param {boolean} [options.choosable]   May its player choose the creature, to an app that says
+ *                                        `summons` 2?
+ * @returns {{profiles: object[], types: object[], sizes: object[], choosable?: true}}
  */
-export function describeSummon(activity, { fixed=false }={}) {
-  return { profiles: summonProfiles(activity, { fixed }), ...summonOptions(activity) };
+export function describeSummon(activity, { fixed=false, choosable=false }={}) {
+  return {
+    profiles: summonProfiles(activity, { fixed }),
+    ...summonOptions(activity),
+    ...((choosable && (activity?.summon?.mode === "cr")) && { choosable: true })
+  };
 }
 
 /**

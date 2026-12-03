@@ -1,8 +1,9 @@
 import { MODULE_ID } from "./constants.mjs";
+import { sizeLabel } from "./pack-creatures.mjs";
 import { finite } from "./sheet-values.mjs";
 import {
-  anywhereReader, canPlayersSee, fitsNow, formName, formSummary, foundryOnlyWhy, inPool, knownProfiles, sizeLabel,
-  wildShapeOn, wildShapeRules
+  anywhereReader, canPlayersSee, fitsNow, formName, formSummary, foundryOnlyWhy, inPool, knownProfiles, wildShapeOn,
+  wildShapeRules
 } from "./wild-shape.mjs";
 
 /**

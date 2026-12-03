@@ -14,8 +14,9 @@ import { wildShapeReader } from "./wild-shape.mjs";
  * old-style resource's, such as two Sorcery Points or a Luck point, of a counter the sheet names
  * and says may be spent so; and using or gaining Heroic Inspiration, as dnd5e's sheet header does;
  * and since 0.42.1 spending one of their spell slots, or restoring one, as dnd5e's sheet's pips do,
- * one at a time and only from the count the app showed. Nothing else is ever given back from the
- * app: a mistake is the Gamemaster's to put right.
+ * one at a time and only from the count the app showed. Since 0.58.0 so many of a counter's uses
+ * spent are restored, as dnd5e's sheet would set them, only from the count the app showed. Nothing
+ * else is given back from the app: a mistake in anything else is the Gamemaster's to put right.
  *
  * dnd5e posts nothing for what's changed on its sheet, so each posts a line in chat saying what
  * the character did, as the character, such as "Spends 2 · Sorcery Points": never how many are
@@ -51,9 +52,9 @@ export async function runSpendCommand(command, campaign) {
   const actor = actingAs(character, campaign);
   const found = counterOf(actor, command.counter);
   if ( found.refusal ) return failedResult(command, found.refusal);
-  const { uses, name, spend } = found;
+  const { uses, name, leave } = found;
   if ( command.count > uses.value ) return failedResult(command, "short");
-  await spend(uses.value - command.count);
+  await leave(uses.value - command.count);
   const text = game.i18n.format("SENDINGSTONE.Chat.Spends", {
     count: command.count, name: foundry.utils.escapeHTML(name)
   });
@@ -61,16 +62,45 @@ export async function runSpendCommand(command, campaign) {
 }
 
 /**
- * The counter a spend names, live, with its uses as `limitedUses` has them, the name the line says
- * it by and how to leave so many of them: an item's own uses, by its id; one of its activities'
- * own, by both ids, of one its player can see; or an old-style resource's, by its key. Or why not:
+ * Restore so many of a character's charges spent, as fetched from the app, since 0.58.0: of a
+ * counter a spend may spend, as `counterOf` finds it, a form's copy while she's shaped, carried back
+ * on her return as a spend is; only while its uses left are still the count the app showed
+ * (`changed`), so that a use spent in Foundry meanwhile is never given back by a page that hadn't
+ * heard of it, and never past its maximum (`full`). Then the line that says so, as the character.
+ * @param {object} command      `{counter, count, from}`, as fetched from the app.
+ * @param {Campaign} campaign
+ * @returns {Promise<CommandResult>}
+ */
+export async function runRestoreCommand(command, campaign) {
+  const refusal = chargeRefusal(command, campaign);
+  if ( refusal ) return failedResult(command, refusal.reason, refusal.error);
+  const character = characterOf(command, campaign);
+  if ( !character ) return failedResult(command, "unknown");
+  const actor = actingAs(character, campaign);
+  const found = counterOf(actor, command.counter);
+  if ( found.refusal ) return failedResult(command, found.refusal);
+  const { uses, name, leave } = found;
+  if ( uses.value !== command.from ) return failedResult(command, "changed");
+  if ( uses.value + command.count > uses.max ) return failedResult(command, "full");
+  await leave(uses.value + command.count);
+  const text = game.i18n.format("SENDINGSTONE.Chat.Regains", {
+    count: command.count, name: foundry.utils.escapeHTML(name)
+  });
+  return lineResult(command, actor, campaign, await postLine(command, actor, text), character);
+}
+
+/**
+ * The counter a spend or, since 0.58.0, a restore names, live, with its uses as `limitedUses` has
+ * them, the name the line says it by and how to leave so many of them: an item's own uses, by its
+ * id; one of its activities' own, by both ids, of one its player can see; or an old-style
+ * resource's, by its key. Or why not:
  * the item or activity isn't the character's (`item`); or it's not one to spend directly, as
  * `spendsDirectly` has it, or has no limited uses, or the resource has no name or maximum, as the
  * sheet leaves out (`uses`).
  * @param {Actor} actor
  * @param {{item?: string, activity?: string, resource?: string}} counter
  * @returns {{refusal: string}|{uses: {value: number, max: number}, name: string,
- *   spend: (left: number) => Promise<unknown>}}
+ *   leave: (left: number) => Promise<unknown>}}
  */
 function counterOf(actor, counter) {
   if ( counter.resource !== undefined ) {
@@ -81,7 +111,7 @@ function counterOf(actor, counter) {
     return {
       uses: { value: finite(resource.value) ?? 0, max },
       name: String(resource.label),
-      spend: left => actor.update({ [`system.resources.${key}.value`]: left })
+      leave: left => actor.update({ [`system.resources.${key}.value`]: left })
     };
   }
   const item = actor.items?.get(counter.item);
@@ -95,7 +125,7 @@ function counterOf(actor, counter) {
       uses,
       name: `${item.name}: ${activityName(activity)}`,
       // As dnd5e's sheet writes an activity's uses left: as so many spent of its maximum.
-      spend: left => item.updateActivity(activity.id, { "uses.spent": uses.max - left })
+      leave: left => item.updateActivity(activity.id, { "uses.spent": uses.max - left })
     };
   }
   const uses = spendsDirectly(item) ? limitedUses(item.system?.uses, item.labels) : null;
@@ -103,7 +133,7 @@ function counterOf(actor, counter) {
   return {
     uses,
     name: String(item.name ?? ""),
-    spend: left => item.update({ "system.uses.spent": uses.max - left })
+    leave: left => item.update({ "system.uses.spent": uses.max - left })
   };
 }
 

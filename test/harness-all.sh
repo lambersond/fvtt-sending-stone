@@ -45,6 +45,8 @@ run quiet X=1
 # (module 0.29.0), and since 0.42.1 spell slots spent and restored: dnd5e's alone, and with Midi-QOL's
 # stand-ins.
 for v in X=1 MIDI=1; do run concentration $v SLIM_CHECK=1; run charges $v SLIM_CHECK=1; run outcomes $v; done
+# Module 0.58.0: charges restored from the app, under dnd5e 6 too, which keeps activities' uses as its own.
+run charges X=1 DND5E6=1 SLIM_CHECK=1
 # Module 0.30.0: party sheets (dnd5e 5.3.3 and 6.0.5 stand-ins), the Foundry settings field and its
 # verdict against every gate, and chat results matching what Foundry shows players.
 for v in X=1 "X=1 DND5E6=1"; do run groups $v SLIM_CHECK=1; done
@@ -101,6 +103,8 @@ for v in X=1 "X=1 DND5E6=1"; do run effects $v SLIM_CHECK=1; done
 # Module 0.41.0: under MIDI=1, a change and a return refused and marked by Midi-QOL's Bonus Actions.
 # Module 0.49.0: the effects gained in form kept on the druid and those taken off it taken off, in
 # all three; under MIDI=1 with Midi-QOL's own hook on a caster's concentration.
+# Module 0.58.0: section 11f, what she began in form, an effect of hers changed on it, and the status
+# effects kept as conditions.
 for v in "X=1 SLIM_CHECK=1" MIDI=1 "X=1 DND5E6=1"; do run wildshape $v; done
 # Module 0.44.0: hit points and temporary hit points set from the app, the character's and a
 # companion's, by the campaign's own switch, on by default, fetched with every other switch off, and
@@ -129,10 +133,17 @@ for v in X=1 "X=1 DND5E6=1"; do run health $v; done
 # the creatures, types and sizes each offers at each level, labelled as dnd5e's usage dialog labels
 # them; cast from the app, nothing placed, the player's choice on the card and chosen in dnd5e's
 # dialog when its Summon button is clicked (dnd5e 5.3.3 and 6.0.5 stand-ins, with and without
-# Midi-QOL's).
+# Midi-QOL's). Since module 0.58.0, a summoning by Challenge Rating's creatures listed from the
+# campaign's compendiums, the one a use names on its card and placed without dnd5e's browser.
 for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "MIDI=1 DND5E6=1"; do run summons $v; done
 # Module 0.55.0: dnd5e's own Bless, its count on the spell, takes one more a level, said to the app and
 # taken at a higher slot; and a spell's area used at those picked, through dnd5e alone and Midi-QOL's
 # stand-ins, taught Midi's area around its user (dnd5e 5.3.3 and 6.0.5).
 for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "MIDI=1 DND5E6=1"; do run targets $v; done
+# Module 0.58.0: uses finished in Foundry, to an app that reads them and none to an older one: a
+# summoning whose creature isn't found and a transformation into one set creature marked, a Cast of
+# one and a druid's form's too; no transformation that is Midi-QOL's own (its Replace dnd5e
+# activities on), dnd5e's own marked with it off; resent as a heartbeat's answer turns them on or
+# off (dnd5e 5.3.3 and 6.0.5 stand-ins, with and without Midi-QOL's).
+for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "MIDI=1 DND5E6=1"; do run in-foundry $v; done
 exit $fail

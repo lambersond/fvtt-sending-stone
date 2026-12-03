@@ -1,12 +1,15 @@
-import { ENDING_STATUSES, EVENTS, FORM_GONE_SETTLE, MODULE_ID, MOST_FORMS, NOT_FORM_FOLDERS } from "./constants.mjs";
+import { ENDING_STATUSES, EVENTS, FORM_GONE_SETTLE, MODULE_ID, MOST_FORMS } from "./constants.mjs";
 import { canSend } from "./bridge-role.mjs";
 import { getCampaigns } from "./campaigns.mjs";
 import { recheckCombats } from "./campaign-combats.mjs";
 import { characterPlayers, endedForms, madeForm, originalOf, playerOwners, transformed } from "./characters.mjs";
-import { traitsOf } from "./sheet-details.mjs";
 import { damageOf, toHitOf } from "./sheet-rolls.mjs";
+import { CREATURE_INDEX_FIELDS, indexAc, isMadeCreature, packEntryOf, sizeLabel, speedsOf } from "./pack-creatures.mjs";
 import { finite, localize } from "./sheet-values.mjs";
-import { chainedBaseline, expiredOf, formEffectsOf, gainedOf, isStatusEffect, tieOf, timingChanges } from "./wild-shape-effects.mjs";
+import {
+  begunInForm, chainedBaseline, changedInForm, dependentChanges, expiredOf, formEffectsOf, gainedOf, heldOf, isConcentration,
+  isStatusEffect, keptStatusOf, ridersOf, tieOf, timingChanges
+} from "./wild-shape-effects.mjs";
 
 /**
  * Wild Shape from the Sending Stone app, since module 0.40.0, by the 2024 rules: a druid of level 2
@@ -26,7 +29,10 @@ import { chainedBaseline, expiredOf, formEffectsOf, gainedOf, isStatusEffect, ti
  * the Gamemaster is viewing; its endings; and on every return, what she spent or gained in form, which
  * dnd5e's return would lose, carried back onto her own actor, added to anything done to her meanwhile.
  * Since module 0.49.0 effects too: those others put on the form are kept on her, and those of hers
- * taken off it are taken off her; wild-shape-effects.mjs says which, and the writes are here.
+ * taken off it are taken off her; wild-shape-effects.mjs says which, and the writes are here. Since
+ * module 0.58.0 what she began in form comes back too: a concentration of hers, with its time left,
+ * and what it keeps up, on her or on others, tied to her own copy; an effect of hers changed on the
+ * form comes back as changed; and the two copies of her concentration end together.
  *
  * A transformation made in Foundry, Wild Shape or not, is recorded the same way on the client that
  * makes it, so the app follows it; a 2024 Wild Shape made there is timed and ended as one from the
@@ -36,15 +42,6 @@ import { chainedBaseline, expiredOf, formEffectsOf, gainedOf, isStatusEffect, ti
  * used from the app too where each of the druid's players could use it in Foundry (`foundryOnlyWhy`),
  * for an app that says `wildShape` 2 or more.
  */
-
-/**
- * The fields of a compendium's index a Beast is judged and listed by.
- * @type {string[]}
- */
-const INDEX_FIELDS = [
-  "system.details.cr", "system.details.type", "system.traits.size", "system.attributes.movement",
-  "system.attributes.ac", "system.abilities.dex.value", "img", "folder"
-];
 
 /**
  * The world settings, by their keys, whose change may change whether a known form from anywhere
@@ -252,24 +249,13 @@ export function knownProfiles(activity) {
 /* -------------------------------------------- */
 
 /**
- * The compendium and entry a uuid names, if it names an Actor in one: `Compendium.<package>.<pack>.Actor.<id>`.
- * @param {unknown} uuid
- * @returns {{collection: string, id: string}|null}
- */
-function packOf(uuid) {
-  const parts = String(uuid ?? "").split(".");
-  if ( (parts.length !== 5) || (parts[0] !== "Compendium") || (parts[3] !== "Actor") || !parts[4] ) return null;
-  return { collection: `${parts[1]}.${parts[2]}`, id: parts[4] };
-}
-
-/**
  * Does a uuid name a Beast in one of the campaign's compendiums?
  * @param {unknown} uuid
  * @param {Campaign} campaign
  * @returns {boolean}
  */
 export function inPool(uuid, campaign) {
-  const found = packOf(uuid);
+  const found = packEntryOf(uuid);
   return Boolean(found) && (campaign?.wildShapePacks ?? []).includes(found.collection);
 }
 
@@ -322,7 +308,7 @@ function hasLevel(document, user, level) {
 function sourceOf(uuid) {
   const id = worldActorId(uuid);
   if ( id ) return { kind: "actor", document: game.actors?.get?.(id) ?? null };
-  const found = packOf(uuid);
+  const found = packEntryOf(uuid);
   if ( !found ) return null;
   const pack = game.packs?.get?.(found.collection) ?? null;
   return { kind: "pack", document: (pack?.documentName === "Actor") ? pack : null };
@@ -454,10 +440,10 @@ export async function entryOf(uuid) {
     const actor = game.actors?.get?.(id) ?? null;
     return actor ? { entry: actor, pack: null } : null;
   }
-  const found = packOf(uuid);
+  const found = packEntryOf(uuid);
   const pack = found ? game.packs?.get(found.collection) : null;
   if ( !pack ) return null;
-  const index = await pack.getIndex({ fields: INDEX_FIELDS });
+  const index = await pack.getIndex({ fields: CREATURE_INDEX_FIELDS });
   const entry = index?.get?.(found.id) ?? null;
   return entry ? { entry, pack } : null;
 }
@@ -480,7 +466,7 @@ export function eligible(entry, rules, pack=null) {
   if ( (details.type?.value !== "beast") || details.type?.swarm ) return false;
   if ( !Number.isFinite(details.cr) || (details.cr > rules.cr) ) return false;
   if ( !rules.fly && flies(entry.system?.attributes?.movement) ) return false;
-  return !inNotFormFolder(entry, pack);
+  return !isMadeCreature(entry, pack);
 }
 
 /**
@@ -492,24 +478,6 @@ export function eligible(entry, rules, pack=null) {
  */
 function flies(movement) {
   return [movement?.fly, movement?.speeds?.fly].some(speed => Number(speed) > 0);
-}
-
-/**
- * Is an entry in a pack folder whose creatures are no form, or in a folder within one? Since 0.54.0
- * a world actor too, by its folder's document and that folder's own.
- * @param {object} entry
- * @param {CompendiumCollection|null} pack
- * @returns {boolean}
- */
-function inNotFormFolder(entry, pack) {
-  const folders = pack?.folders;
-  const folderOf = value => ((typeof value === "string") ? (folders?.get?.(value) ?? null) : (value ?? null));
-  let folder = folderOf(entry.folder ?? entry._source?.folder);
-  for ( let depth = 0; folder && (depth < 32); depth++ ) {
-    if ( NOT_FORM_FOLDERS.includes(folder.name) ) return true;
-    folder = folderOf(folder.folder);
-  }
-  return false;
 }
 
 /**
@@ -525,7 +493,7 @@ export async function beastsFor(campaign, character) {
   const known = new Set(knownProfiles(rules?.activity).map(profile => profile.uuid));
   const found = [];
   for ( const pack of poolOf(campaign) ) {
-    const index = await pack.getIndex({ fields: INDEX_FIELDS });
+    const index = await pack.getIndex({ fields: CREATURE_INDEX_FIELDS });
     for ( const entry of index ?? [] ) {
       if ( !eligible(entry, rules, pack) ) continue;
       const uuid = entry.uuid ?? `Compendium.${pack.collection}.Actor.${entry._id}`;
@@ -541,67 +509,6 @@ export async function beastsFor(campaign, character) {
     more: found.length > MOST_FORMS,
     limits: { count: rules?.count ?? 0, cr: rules?.cr ?? 0, fly: rules?.fly ?? false }
   };
-}
-
-/**
- * A Beast's armor class as its index has it: its flat one where it's natural or flat, ten and its
- * Dexterity modifier where it's worked out by default, as a stat block's is with no armour; else null.
- * @param {object} entry
- * @returns {number|null}
- */
-function indexAc(entry) {
-  const ac = entry.system?.attributes?.ac ?? {};
-  if ( ["natural", "flat"].includes(ac.calc) ) return finite(Number(ac.flat));
-  const dex = entry.system?.abilities?.dex?.value;
-  return ((ac.calc ?? "default") === "default") && Number.isFinite(dex) ? 10 + Math.floor((dex - 10) / 2) : null;
-}
-
-/**
- * A creature's size, as dnd5e labels it.
- * @param {object} creature   An actor or an index entry.
- * @returns {string|null}
- */
-export function sizeLabel(creature) {
-  const size = CONFIG.DND5E?.actorSizes?.[creature?.system?.traits?.size];
-  return size ? (localize(size.label ?? size) || null) : null;
-}
-
-/**
- * Speeds, as the sheet labels them: "Walk 40 ft". Read from a loaded document, prepared, or from an
- * index entry, which holds them as saved: dnd5e 5 and 6 save each speed as a formula, "40", and the
- * units as null for the world's default, which only a prepared document has as its number and "ft".
- * So a speed saved as a plain number is read as one, any other formula left out, and missing units
- * are the world's default length, as dnd5e prepares them.
- * @param {object} [movement]
- * @returns {string[]}
- */
-function speedsOf(movement) {
-  if ( !movement ) return [];
-  const asSaved = speeds => {
-    if ( !speeds || (typeof speeds !== "object") ) return speeds;
-    const read = { ...speeds };
-    for ( const key of Object.keys(CONFIG.DND5E?.movementTypes ?? {}) ) {
-      if ( typeof read[key] === "string" ) read[key] = /^\s*\d+(\.\d+)?\s*$/.test(read[key]) ? Number(read[key]) : null;
-    }
-    return read;
-  };
-  const read = asSaved(movement);
-  if ( movement.speeds ) read.speeds = asSaved(movement.speeds);
-  read.units ??= defaultLength();
-  return traitsOf({ system: { attributes: { movement: read } } }).find(trait => trait.id === "speeds")?.values ?? [];
-}
-
-/**
- * The world's default unit of length, as dnd5e prepares a creature's speeds with it: "ft", or "m"
- * where the world uses metric lengths; null where dnd5e can't say.
- * @returns {string|null}
- */
-function defaultLength() {
-  try {
-    return globalThis.dnd5e?.utils?.defaultUnits?.("length") ?? null;
-  } catch {
-    return null;
-  }
 }
 
 /* -------------------------------------------- */
@@ -705,7 +612,7 @@ export function formName(profile, original, campaign) {
   if ( String(profile?.name ?? "").trim() ) return profile.name;
   const players = playerOwners(original);
   const seenBy = document => Boolean(players.length) && players.every(user => document?.testUserPermission?.(user, "OBSERVER"));
-  const found = packOf(profile?.uuid);
+  const found = packEntryOf(profile?.uuid);
   let name = null;
   if ( found ) {
     const pack = game.packs?.get(found.collection);
@@ -733,7 +640,7 @@ export function fitsNow(uuid, summary, rules) {
     const actor = game.actors?.get?.(id) ?? null;
     return actor ? eligible(actor, rules) : false;
   }
-  const found = packOf(uuid);
+  const found = packEntryOf(uuid);
   const pack = found ? (game.packs?.get(found.collection) ?? null) : null;
   if ( summary?.facts ) return eligible(summary.facts, rules, pack);
   const entry = pack?.index?.get?.(found.id);
@@ -761,7 +668,8 @@ function profileOf(original, uuid) {
  * since module 0.49.0 with `formEffects`, the effects the form is made with that aren't hers, each
  * later creature's own added along a chain (`chainedBaseline`), and `expired`, those of her effects
  * it carries that had already run out. A form made from a form that has no record gets her baseline
- * as it stands, with neither.
+ * as it stands, with neither. Since module 0.58.0 a form made from a form keeps the earlier's
+ * `changed`, the fields of her effects changed on it (`noteChangedInForm`).
  * @param {Actor} host       The actor transformed: she, or a form of hers.
  * @param {Actor} source     What it's transformed into.
  * @param {object} data      The creation data, mutated.
@@ -792,7 +700,8 @@ export function record(host, source, data, settings, options) {
     hours: rules ? rules.hours : null, endsAt: rules ? now + (rules.hours * 3600) : null,
     profile: options?.sendingStone?.profile ?? profileOf(original, source.uuid),
     request: options?.sendingStone?.request ?? null,
-    baseline
+    baseline,
+    ...(earlier?.changed ? { changed: earlier.changed } : {})
   } };
   if ( options?.sendingStone?.request ) tokenData.set(options.sendingStone.request, foundry.utils.deepClone(data.prototypeToken));
 }
@@ -1002,7 +911,10 @@ export async function restoreTokens(ids, original) {
  * back: this one, and each earlier form of its chain, live or noted as hers when it was deleted.
  * Since module 0.49.0 the effects gained in form too (`gained`, each as the data to put on her),
  * those of them that couldn't be read (`unread`, each by its name, with what it threw) and those run
- * out on it (`expired`), as plain data: the form is gone when a deletion by hand reads it.
+ * out on it (`expired`), as plain data: the form is gone when a deletion by hand reads it. Since
+ * module 0.58.0, of a Wild Shape, the concentrations begun in form (`moved`, each as the data to put
+ * on her), what they keep up elsewhere (`dependents`, `dependentsOf`'s), and her effects changed on
+ * it (`changed`, `changedInForm`'s).
  * @param {Actor} form
  * @param {Actor} original
  * @returns {object}
@@ -1015,7 +927,9 @@ export function snapshot(form, original) {
   const effects = ownEffects(form);
   const chain = id => (id !== original.id) && (game.actors.get(id) ? madeForm(game.actors.get(id), original) : (endedForms.get(id) === original.id));
   const ids = [form.id, ...(form.getFlag("dnd5e", "previousActorIds") ?? []).filter(id => id && chain(id))];
-  const { gained, unread } = gainedOf(form, record.baseline ?? null, ids, original);
+  const begun = (record.kind === "wildShape") ? begunInForm(form, record.baseline ?? null, ids, original) : { moved: [], unread: [] };
+  const { gained, unread } = gainedOf(form, record.baseline ?? null, ids, original, begun.moved);
+  const changed = (record.kind === "wildShape") ? changedInForm(form, record, ids, original) : { changed: [], unread: [] };
   return {
     formId: form.id,
     name: record.name ?? form.name,
@@ -1032,14 +946,66 @@ export function snapshot(form, original) {
       exhaustion: finite(attributes.exhaustion) ?? 0,
       death: { success: finite(attributes.death?.success) ?? 0, failure: finite(attributes.death?.failure) ?? 0 },
       effects: effects.map(effect => effect.id),
-      conditions: effects.map(effect => ({ id: effect.id, status: conditionOf(effect) })).filter(each => each.status),
+      conditions: effects.map(effect => ({ id: effect.id, status: keptStatusOf(effect), name: effect.name })).filter(each => each.status),
       gained,
-      unread,
+      unread: [...begun.unread, ...unread, ...changed.unread],
+      moved: begun.moved,
+      changed: changed.changed,
+      dependents: dependentsOf(form, begun.moved, ids, original),
       expired: expiredOf(form),
       spells: slotsOf(form)
     },
     own: ownOf(original)
   };
+}
+
+/**
+ * What the concentrations begun in form keep up elsewhere, since module 0.58.0, each with what ties
+ * it to her own copy: for each one moved, each copy of it on the form and on each earlier form of the
+ * chain still in the world (a Wolf's and the Bear's made from it), each document its
+ * `getDependents()` gives that can be written, isn't on her or on a form of the chain (carried with
+ * what was gained), and still depends on that copy by its own `flags.dnd5e.dependentOn`, as dnd5e's
+ * registry of dependents may list one tied elsewhere since; once each. One that can't be read is left
+ * out, and logged by its name.
+ * @param {Actor} form
+ * @param {object[]} moved     `begunInForm`'s.
+ * @param {string[]} ids       The form's id, and each earlier form's of its chain.
+ * @param {Actor} original
+ * @returns {{uuid: string, name: string, movedId: string, key: string, to: string, changes: object, undo: object}[]}
+ */
+function dependentsOf(form, moved, ids, original) {
+  if ( !moved.length ) return [];
+  const held = heldOf(original, moved.map(data => data._id));
+  const actors = [...new Set([form, ...ids.slice(1).map(id => game.actors.get(id))])].filter(Boolean);
+  const found = new Map();
+  for ( const { _id: movedId } of moved ) {
+    const to = `${original.uuid}.ActiveEffect.${movedId}`;
+    for ( const actor of actors ) {
+      const copy = ownEffect(actor, movedId);
+      if ( !copy ) continue;
+      const key = copy.uuid;
+      let dependents = [];
+      try {
+        dependents = Array.from(copy.getDependents?.() ?? []);
+      } catch (err) {
+        console.error(`${MODULE_ID} | Could not keep ${copy.name} tied to ${original.name}`, err);
+      }
+      for ( const doc of dependents ) {
+        try {
+          if ( !doc?.uuid || found.has(doc.uuid) || (typeof doc.update !== "function") ) continue;
+          const holder = (doc.parent?.documentName === "Item") ? doc.parent.parent : doc.parent;
+          if ( (holder?.documentName === "Actor") && ((holder.id === original.id) || ids.includes(holder.id)) ) continue;
+          if ( doc.flags?.dnd5e?.dependentOn !== key ) continue;
+          found.set(doc.uuid, {
+            uuid: doc.uuid, name: doc.name ?? doc.uuid, movedId, key, to, ...dependentChanges(doc.toObject(), key, to, ids, original.uuid, held)
+          });
+        } catch (err) {
+          console.error(`${MODULE_ID} | Could not keep ${doc?.name} tied to ${original.name}`, err);
+        }
+      }
+    }
+  }
+  return Array.from(found.values());
 }
 
 /**
@@ -1066,20 +1032,6 @@ function ownChanged(kept) {
 }
 
 /**
- * The condition an effect is, if it's a dnd5e condition's own effect: one whose id is its status
- * effect's static id, of a condition other than exhaustion, which is counted, and death, which a form
- * ends at instead. Never the statuses it implies, as Paralyzed's Incapacitated.
- * @param {ActiveEffect} effect
- * @returns {string|null}
- */
-function conditionOf(effect) {
-  const statuses = Array.isArray(CONFIG.statusEffects) ? CONFIG.statusEffects : Object.values(CONFIG.statusEffects ?? {});
-  const status = statuses.find(each => each?._id && (each._id === effect?.id));
-  if ( !status || ["exhaustion", "dead"].includes(status.id) ) return null;
-  return (status.id in (CONFIG.DND5E?.conditionTypes ?? {})) ? status.id : null;
-}
-
-/**
  * Within a field's range.
  * @param {number} value
  * @param {number} min
@@ -1101,14 +1053,25 @@ const clamp = (value, min, max=Infinity) => Math.min(Math.max(value, min), Numbe
  * concentration never finds itself keeping nothing up. And each of her effects the form carried
  * that is gone from it, or has run out on it, is deleted from her, where before only a condition or
  * a concentration was, which are still taken off only where gone: but a status effect's own that
- * is no condition, as Exhaustion's, which is counted, Bloodied's and Encumbered's, which dnd5e
- * keeps from her own numbers, or one put on by hand, as Sleeping's or Marked's, which stays on her
- * as it was. Run out on it means in form: one that had already run out as the form
+ * comes back as no condition, Exhaustion's, which is counted, Bloodied's and Encumbered's, which
+ * dnd5e keeps from her own numbers, or one put on by hand, as Burrowing's, Flying's, Hovering's or
+ * another module's, which stays on her as it was. Since module 0.58.0 Dodging, Ethereal, Hiding,
+ * Marked, Sleeping, Stable and the covers come back, and are taken off her where gone, as conditions
+ * are (`keptStatusOf`). Run out on it means in form: one that had already run out as the form
  * was made, which the baseline's `expired` names, is left as it was, nothing having happened to it;
  * and where a baseline has no such list, as one recorded before 0.49.0, none is deleted for having
  * run out, as which ran out in form can't be told. Each is read again as its turn comes, as ending
  * a concentration deletes what it kept up on her, and deleted on its own, so one that can't be
  * never stops the next.
+ *
+ * Since module 0.58.0 too, each of her effects changed on the form (snapshot's `changed`) is written
+ * back as the form left it, before the conditions, where she holds it still and it is neither gone
+ * from the form nor run out on it, which take it off her instead; one that can't be written is logged
+ * by its name, and never stops the rest. And a condition dnd5e brings as another's rider is left to
+ * dnd5e (`putConditions`), and each condition put on or taken off, and each concentration ended, is
+ * written alone, as the deletions are: one that can't be is logged by its name, and never stops the
+ * rest of the return. Her concentrations gone from the form are ended before any condition is put
+ * on her, so that dnd5e 6 never asks her to end one that is ending.
  * @param {object} kept       snapshot's.
  * @param {Actor} original
  * @param {object} [options]
@@ -1163,31 +1126,73 @@ export async function carryBack(kept, original, { gained=true }={}) {
   if ( inspiration !== (attributes.inspiration === true) ) changes["system.attributes.inspiration"] = inspiration;
   if ( Object.keys(changes).length ) await original.update(changes, options);
 
-  // Conditions gained in form, each by its own condition, never the statuses it implies.
-  const hers = () => new Set(ownEffects(original).map(effect => effect.id));
-  for ( const { id, status } of f.conditions ?? [] ) {
-    if ( !hers().has(id) ) await original.toggleStatusEffect(status, { active: true });
-  }
-  // Her effects taken off in form: those the form had from her and has no longer, or that ran out
-  // on it, which one that had already run out as the form was made did not.
+  // Since module 0.58.0, her effects changed in form, each as the form left it, where she holds it
+  // still and it is neither gone from the form nor run out on it (taken off below).
   const still = new Set(f.effects ?? []);
   const before = Array.isArray(b.expired) ? new Set(b.expired) : null;
   const ranOut = new Set(before ? Array.from(f.expired ?? []).filter(id => !before.has(id)) : []);
+  const changedBack = Array.from(f.changed ?? []).filter(each => ownEffect(original, each?._id) && still.has(each._id) && !ranOut.has(each._id));
+  await eachOrAll(original, changedBack,
+    batch => original.updateEmbeddedDocuments("ActiveEffect", batch.map(each => ({ _id: each._id, ...each.changes })), options), "keep");
+
+  // Each taken off her alone, since module 0.58.0 a condition and a concentration as well as the
+  // rest: one that can't be is logged by its name, and never stops the next, nor the rest of the
+  // return.
+  const takeOff = async (effect, write) => {
+    try {
+      await write();
+    } catch (err) {
+      console.error(`${MODULE_ID} | Could not take ${effect.name} off ${original.name}`, err);
+    }
+  };
+  // Her concentrations gone from the form ended first, through dnd5e's own, with what they keep up:
+  // since module 0.58.0 before any condition is put on her, so that dnd5e 6 never asks her to end
+  // one that is ending as an Incapacitating condition comes back (Q2 b's endings among them).
   for ( const id of b.effects ?? [] ) {
     const effect = ownEffect(original, id);
-    if ( !effect ) continue;
+    if ( effect?.statuses?.has?.("concentrating") && !still.has(id) ) await takeOff(effect, () => original.endConcentration(effect));
+  }
+  await putConditions(original, f.conditions);
+  // Her other effects taken off in form: those the form had from her and has no longer, or that ran
+  // out on it, which one that had already run out as the form was made did not.
+  for ( const id of b.effects ?? [] ) {
+    const effect = ownEffect(original, id);
+    if ( !effect || effect.statuses?.has?.("concentrating") ) continue;
     const gone = !still.has(id);
-    const status = conditionOf(effect);
+    const status = keptStatusOf(effect);
     if ( status ) {
-      if ( gone ) await original.toggleStatusEffect(status, { active: false });
-    } else if ( effect.statuses?.has?.("concentrating") ) {
-      if ( gone ) await original.endConcentration(effect);
+      if ( gone ) await takeOff(effect, () => original.toggleStatusEffect(status, { active: false }));
     } else if ( !isStatusEffect(effect) && (gone || ranOut.has(id)) ) {
-      try {
-        await effect.delete(options);
-      } catch (err) {
-        console.error(`${MODULE_ID} | Could not take ${effect.name} off ${original.name}`, err);
-      }
+      await takeOff(effect, () => effect.delete(options));
+    }
+  }
+}
+
+/**
+ * Put on her the conditions gained in form, each by its own condition, never the statuses it
+ * implies, through core's toggle as the token's menu puts one on. Since module 0.58.0 never one that
+ * another of them brings as dnd5e's rider (`ridersOf`: Unconscious's Prone, and so Sleeping's):
+ * dnd5e makes that one itself as the other is created, on this client and without anyone waiting on
+ * it, and the module's own would race it, one of the two creations of its id failing. So those no
+ * other brings go first, then one that is a rider, only where nothing put on before it brings it.
+ * Each alone: one that can't be put on is logged by its name, unless she holds it by then, as when
+ * dnd5e's rider was made first, and never stops the next, nor the rest of the return.
+ * @param {Actor} original
+ * @param {{id: string, status: string, name?: string}[]} [conditions]   snapshot's.
+ * @returns {Promise<void>}
+ */
+async function putConditions(original, conditions) {
+  const hers = () => new Set(ownEffects(original).map(effect => effect.id));
+  const wanted = Array.from(conditions ?? []).filter(each => !hers().has(each.id));
+  const ridden = new Set(wanted.flatMap(each => ridersOf(each.status)));
+  const brought = new Set();
+  for ( const each of [...wanted.filter(one => !ridden.has(one.status)), ...wanted.filter(one => ridden.has(one.status))] ) {
+    if ( brought.has(each.status) || hers().has(each.id) ) continue;
+    try {
+      await original.toggleStatusEffect(each.status, { active: true });
+      for ( const rider of ridersOf(each.status) ) brought.add(rider);
+    } catch (err) {
+      if ( !hers().has(each.id) ) console.error(`${MODULE_ID} | Could not keep ${each.name ?? each.status} on ${original.name}`, err);
     }
   }
 }
@@ -1255,16 +1260,27 @@ async function eachOrAll(original, list, write, failed) {
  * which is nothing to write and no failure. The first write is sent before anything is awaited, as
  * `carryBack` needs of it. One that couldn't be read on the form (snapshot's `unread`) is logged
  * here by its name, as one that can't be made is: once for an ending, by whoever keeps the rest.
+ *
+ * Since module 0.58.0 the concentrations begun in form first, in the same writes (snapshot's
+ * `moved`), and an effect tied to one of them, though her copy isn't made yet; and, on a
+ * Gamemaster's client, what they keep up elsewhere tied to her copies (`retieDependents`), sent
+ * straight after the first write, before anything is awaited. Where her copy of one couldn't be made,
+ * what was tied to it is deleted, as its end would, and what was gained tied to it taken off her.
  * @param {object} kept       snapshot's.
  * @param {Actor} original
- * @returns {Promise<string[]>}   The ids of the effects it made.
+ * @returns {Promise<{made: string[], retied: object[]}>}   The ids of the effects it made, and what
+ *                                                         it tied to her copies.
  */
 async function putGained(kept, original) {
   for ( const { name, err } of kept?.form?.unread ?? [] ) console.error(`${MODULE_ID} | Could not keep ${name} on ${original.name}`, err);
-  const wanted = Array.from(kept?.form?.gained ?? []).filter(data => data?._id && !ownEffect(original, data._id) && !untied(data));
-  if ( !wanted.length ) return [];
-  const made = await eachOrAll(original, wanted.map(data => ({ ...data, disabled: true })),
+  const moved = Array.from(kept?.form?.moved ?? []);
+  const hers = new Set(moved.map(data => `${original.uuid}.ActiveEffect.${data._id}`));
+  const wanted = [...moved, ...Array.from(kept?.form?.gained ?? [])]
+    .filter(data => data?._id && !ownEffect(original, data._id) && (!untied(data) || hers.has(tieOf(data))));
+  const creating = eachOrAll(original, wanted.map(data => ({ ...data, disabled: true })),
     batch => original.createEmbeddedDocuments("ActiveEffect", batch, { keepId: true, sendingStone: OWN }), "keep");
+  const retying = game.user?.isGM ? retieDependents(kept?.form?.dependents ?? [], original) : Promise.resolve([]);
+  const made = await creating;
   const update = async batch => {
     const held = batch.filter(each => ownEffect(original, each._id));
     if ( !held.length ) return [];
@@ -1274,7 +1290,75 @@ async function putGained(kept, original) {
   const timing = wanted.map(data => ({ _id: data._id, name: data.name, ...timingChanges(ownEffect(original, data._id)?.toObject(), data) }))
     .filter(each => each.start || each.duration);
   await eachOrAll(original, timing, update, "keep");
-  return made.map(effect => effect?.id).filter(Boolean);
+  const retied = await retying;
+  for ( const { _id: id } of moved ) {
+    if ( ownEffect(original, id) ) continue;
+    for ( const entry of retied.filter(each => each.movedId === id) ) {
+      const doc = fromUuidSync(entry.uuid, { strict: false });
+      try {
+        await doc?.delete();
+      } catch (err) {
+        console.error(`${MODULE_ID} | Could not end ${entry.name} on ${doc?.parent?.name ?? original.name}`, err);
+      }
+    }
+    const tied = new Set([id, `${original.uuid}.ActiveEffect.${id}`]);
+    await takeBack(original, Array.from(kept?.form?.gained ?? []).filter(data => tied.has(data?.flags?.dnd5e?.dependentOn)).map(data => data._id));
+  }
+  return { made: made.map(effect => effect?.id).filter(Boolean), retied };
+}
+
+/**
+ * Tie what the concentrations begun in form keep up elsewhere to her own copies, or, `back`, to the
+ * form's again, since module 0.58.0, on a Gamemaster's client: each still there read again, and
+ * written (`dependentChanges`), each write sent before any is awaited; as each lands, dnd5e's
+ * registry of dependents on this client is told it no longer depends on the copy it was tied to,
+ * which it would list it under until it is deleted. One that can't be written is logged by its name,
+ * and never stops the next.
+ * @param {object[]} list      snapshot's `dependents`, or what was tied.
+ * @param {Actor} original
+ * @param {object} [options]
+ * @param {boolean} [options.back]   Tie them to the form's copy again.
+ * @returns {Promise<object[]>}   Those written.
+ */
+async function retieDependents(list, original, { back=false }={}) {
+  const sent = [];
+  for ( const entry of list ?? [] ) {
+    let doc = null;
+    try {
+      doc = fromUuidSync(entry.uuid, { strict: false });
+    } catch {
+      doc = null;
+    }
+    if ( !doc ) continue;
+    let writing;
+    try {
+      writing = Promise.resolve(doc.update(back ? entry.undo : entry.changes, { sendingStone: OWN }));
+    } catch (err) {
+      writing = Promise.reject(err);
+    }
+    sent.push(writing.then(written => {
+      if ( !written ) return null;
+      dnd5e.registry?.dependents?.untrack?.(back ? entry.to : entry.key, doc);
+      return entry;
+    }, err => {
+      console.error(`${MODULE_ID} | Could not keep ${entry.name} tied to ${original.name}`, err);
+      return null;
+    }));
+  }
+  return (await Promise.all(sent)).filter(Boolean);
+}
+
+/**
+ * Undo what `putGained` did for a return that didn't happen, since module 0.58.0: what it tied to her
+ * copies tied to the form's again, then what it made taken off her. In that order, so that her
+ * copy's deletion, which deletes what it keeps up on the active Gamemaster's client, finds nothing.
+ * @param {Actor} original
+ * @param {{made: string[], retied: object[]}} put   `putGained`'s.
+ * @returns {Promise<void>}
+ */
+async function undoPut(original, put) {
+  await retieDependents(put?.retied ?? [], original, { back: true });
+  await takeBack(original, put?.made ?? []);
 }
 
 /**
@@ -1362,9 +1446,89 @@ export async function correctSlots(kept, original, { copied=true }={}) {
   if ( Object.keys(changes).length ) await original.update(changes, { sendingStone: OWN });
 }
 
+/**
+ * Note a change to one of her own effects on her form, since module 0.58.0, on the client that made
+ * it, so that her copy comes back as the form left it: re-applied for longer, turned off, edited.
+ * Only a Wild Shape's, only one of her own effects the form carries (`baseline.effects`) and no
+ * status effect's own, whose conditions come back by their own path; never the module's own write
+ * (`sendingStone`). The form's making creates its copies and changes none, so nothing is noted then.
+ * The top-level fields the change names (never `_id` or `_stats`) are noted in the record's
+ * `changed`, by the effect's id, each as a key set true, where that adds one; one that can't be
+ * noted is logged by its name.
+ * @param {ActiveEffect} effect
+ * @param {object} changed   The change, as the hook gives it.
+ * @param {object} options
+ * @param {string} userId    Who made it.
+ * @returns {void}
+ */
+export function noteChangedInForm(effect, changed, options, userId) {
+  if ( (userId !== game.user?.id) || options?.sendingStone ) return;
+  const form = effect?.parent;
+  if ( (form?.documentName !== "Actor") || !transformed(form) ) return;
+  const record = form.getFlag(MODULE_ID, "form");
+  if ( (record?.kind !== "wildShape") || !(record.baseline?.effects ?? []).includes(effect.id) || isStatusEffect(effect) ) return;
+  const had = record.changed?.[effect.id] ?? {};
+  const added = Object.keys(changed ?? {}).filter(key => !["_id", "_stats"].includes(key) && (had[key] !== true));
+  if ( !added.length ) return;
+  // Each field its own flag, so that two notes on their way at once never write over each other.
+  const update = Object.fromEntries(added.map(key => [`flags.${MODULE_ID}.form.changed.${effect.id}.${key}`, true]));
+  void Promise.resolve()
+    .then(() => form.update(update, { sendingStone: OWN }))
+    .catch(err => console.error(`${MODULE_ID} | Could not note ${effect.name} changed on ${form.name}`, err));
+}
+
 /* -------------------------------------------- */
 /*  Ending it                                   */
 /* -------------------------------------------- */
+
+/**
+ * The endings at which every concentration on the form ends with it, since module 0.58.0, by the 2024
+ * rules: knocked out of the form at 0 hit points or Incapacitated, she can't keep one up.
+ * @type {readonly string[]}
+ */
+const CONCENTRATION_ENDINGS = Object.freeze(["hp", "incapacitated"]);
+
+/**
+ * End every concentration on a form, since module 0.58.0, each through dnd5e's own, with what it
+ * keeps up (on the bridge, its active Gamemaster's client, dnd5e deletes that too): one begun in
+ * form, and one of hers the form carried, which then ends on her as gone from the form. Each alone;
+ * one that can't be ended is logged by its name, and never stops the next.
+ * @param {Actor} form
+ * @returns {Promise<void>}
+ */
+async function endConcentrations(form) {
+  for ( const effect of Array.from(form.effects ?? []).filter(isConcentration) ) {
+    try {
+      await form.endConcentration(effect);
+    } catch (err) {
+      console.error(`${MODULE_ID} | Could not end ${effect.name} on ${form.name}`, err);
+    }
+  }
+}
+
+/**
+ * End the copy left of a concentration of hers the form carried, since module 0.58.0, on the bridge
+ * while she is shaped: where one has ended on one side, on the form or on her own actor, the other is
+ * ended too, through dnd5e's own, with what it keeps up, so that she never keeps up a spell on one
+ * actor that she dropped on the other. The watch that calls it never does while she is being ended,
+ * nor while a command of hers is on its way, as End from the app, which ends both copies itself.
+ * Each alone; one that can't be ended is logged by its name.
+ * @param {Actor} form
+ * @param {Actor} original
+ * @returns {Promise<void>}
+ */
+export async function endLoneCopies(form, original) {
+  for ( const id of form.getFlag(MODULE_ID, "form")?.baseline?.effects ?? [] ) {
+    const [hers, its] = [ownEffect(original, id), ownEffect(form, id)];
+    const [actor, lone] = (hers && !its) ? [original, hers] : ((its && !hers) ? [form, its] : [null, null]);
+    if ( !lone || !isConcentration(lone) ) continue;
+    try {
+      await actor.endConcentration(lone);
+    } catch (err) {
+      console.error(`${MODULE_ID} | Could not end ${lone.name} on ${actor.name}`, err);
+    }
+  }
+}
 
 /**
  * End a Wild Shape as the rules end it, on the bridge: dnd5e's own return, told why, then what
@@ -1374,8 +1538,12 @@ export async function correctSlots(kept, original, { copied=true }={}) {
  * dnd5e didn't make of her (`madeForm`). Since module 0.49.0 the effects gained in form are put on
  * her before dnd5e's return, so that a caster's concentration always has her copy to keep up when
  * the form's goes with the form (Midi-QOL ends one left keeping nothing up); and taken off her
- * again where the return throws, is refused, or is stopped. Whatever is thrown here, the reading of
- * the form before anything is written too, she is never left marked as ending.
+ * again where the return throws, is refused, or is stopped. Since module 0.58.0 a concentration begun
+ * in form with them, and what it keeps up elsewhere tied to her copy first, tied back to the form's
+ * on such a return; and at 0 hit points or Incapacitated (`CONCENTRATION_ENDINGS`) every
+ * concentration on the form ended first, so that she comes back concentrating on nothing. Whatever is
+ * thrown here, the reading of the form before anything is written too, she is never left marked as
+ * ending.
  * @param {Actor} form
  * @param {"app"|"change"|"time"|"hp"|"incapacitated"} why
  * @returns {Promise<boolean>}   Is the form gone?
@@ -1387,6 +1555,7 @@ export async function endWildShape(form, why) {
   if ( !original || !madeForm(form, original) || ending.has(original.id) ) return false;
   ending.add(original.id);
   try {
+    if ( CONCENTRATION_ENDINGS.includes(why) ) await endConcentrations(form);
     const kept = snapshot(form, original);
     for ( const id of kept.ids ) returning.add(id);
     const put = await putGained(kept, original);
@@ -1395,14 +1564,14 @@ export async function endWildShape(form, why) {
     } catch (err) {
       console.error(`${MODULE_ID} | Could not end the Wild Shape of ${original.name}`, err);
       for ( const id of kept.ids ) returning.delete(id);
-      await takeBack(original, put);
+      await undoPut(original, put);
       return false;
     }
     // A return dnd5e refused, or a module's hook stopped: nothing more is written, and what was
     // put on her for it is taken off again.
     if ( game.actors.get(form.id) ) {
       for ( const id of kept.ids ) returning.delete(id);
-      await takeBack(original, put);
+      await undoPut(original, put);
       return false;
     }
     await carryBack(kept, original, { gained: false });
@@ -1447,7 +1616,9 @@ export function switchedOnCharacters() {
 /**
  * On the client that returns her, from wherever: what comes back, unless the module is returning her
  * itself, which carries it back once dnd5e is done (the effects gained in form first, since module
- * 0.49.0, sent from this hook ahead of dnd5e's deletion of the form: see `carryBack`); and the
+ * 0.49.0, sent from this hook ahead of dnd5e's deletion of the form: see `carryBack`; since 0.58.0
+ * a concentration begun in form with them, and on a Gamemaster's client what it keeps up tied to her
+ * copy, sent with them, while a player's return leaves that to the bridge, `leftover`); and the
  * ending noted on her Wild Shape, before
  * dnd5e deletes the form, for the app's banner and the deletion safety net. Only where this user owns
  * her, and the form is a Wild Shape's.
@@ -1597,18 +1768,49 @@ function copiesSlots(form) {
  * A player's own return in Foundry leaves her forms unflagged in the world: the bridge deletes one
  * carrying the module's record once dnd5e's return has unflagged it, as a Gamemaster's return
  * deletes it, its id first among those being returned. Only one dnd5e made of her (`madeForm`): a
- * player may write the same flags on an actor of their own.
+ * player may write the same flags on an actor of their own. Since module 0.58.0 what a concentration
+ * begun in it keeps up is seen to first (`keepBegun`), and a second update of it before it is gone
+ * deletes nothing more; where seeing to that throws, it is logged and the form deleted all the same.
  * @param {Actor} actor
  * @returns {void}
  */
 export function leftover(actor) {
   if ( !canSend() || !actor?.getFlag?.(MODULE_ID, "form") || transformed(actor) ) return;
-  const original = actor.getFlag("dnd5e", "originalActor");
-  if ( (typeof original !== "string") || (original === actor.id) || !game.actors.get(actor.id) ) return;
-  if ( !madeForm(actor, game.actors.get(original)) ) return;
+  const originalId = actor.getFlag("dnd5e", "originalActor");
+  if ( (typeof originalId !== "string") || (originalId === actor.id) || !game.actors.get(actor.id) ) return;
+  const original = game.actors.get(originalId);
+  if ( !madeForm(actor, original) || returning.has(actor.id) ) return;
   returning.add(actor.id);
-  // One deleted meanwhile, as by its owner, is gone all the same.
-  void actor.delete().catch(() => returning.delete(actor.id));
+  // Deleted whatever seeing to what began in it does, as before 0.58.0; one deleted meanwhile, as by
+  // its owner, is gone all the same.
+  void keepBegun(actor, original)
+    .catch(err => console.error(`${MODULE_ID} | Could not keep what ${original.name} began as ${actor.name}`, err))
+    .then(() => actor.delete())
+    .catch(() => returning.delete(actor.id));
+}
+
+/**
+ * On the bridge, before a player's leftover form is deleted, since module 0.58.0: her player's client
+ * made her copy of each concentration begun in it, and couldn't tie to it what it keeps up elsewhere,
+ * which a Gamemaster's write must; so that is tied to her copy here (`retieDependents`); and each one
+ * she has no copy of is ended on the form, through dnd5e's own, with what it keeps up, which would
+ * otherwise be left tied to a form that is gone. One that can't be ended is logged by its name.
+ * @param {Actor} form
+ * @param {Actor} original
+ * @returns {Promise<void>}
+ */
+async function keepBegun(form, original) {
+  const kept = snapshot(form, original);
+  const holds = new Set(kept.form.moved.filter(data => ownEffect(original, data._id)).map(data => data._id));
+  await retieDependents(kept.form.dependents.filter(entry => holds.has(entry.movedId)), original);
+  for ( const data of kept.form.moved ) {
+    if ( holds.has(data._id) ) continue;
+    try {
+      await form.endConcentration(data._id);
+    } catch (err) {
+      console.error(`${MODULE_ID} | Could not end ${data.name} on ${form.name}`, err);
+    }
+  }
 }
 
 /**

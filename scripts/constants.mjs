@@ -95,10 +95,11 @@ export const SETTINGS = Object.freeze({
   HELP_MENU: "helpMenu",
 
   /** World-scope list of campaigns: {id, title, characters, groups, rolls, attacks, prompts,
-   *  manualDice, transfers, dishes, effects, wildShape, wildShapePacks, hitPoints, coins,
-   *  coinChange, companionInitiative}, characters and groups being actor ids, since 0.40.0 the
-   *  Beasts' packs by collection, since 0.44.0 `hitPoints`, a missing one read as on, and since
-   *  0.49.0 `coins` and `coinChange`, each read as on where missing. */
+   *  manualDice, transfers, dishes, effects, wildShape, wildShapePacks, summonPacks, hitPoints,
+   *  coins, coinChange, companionInitiative}, characters and groups being actor ids, since 0.40.0
+   *  the Beasts' packs by collection, since 0.44.0 `hitPoints`, a missing one read as on, since
+   *  0.49.0 `coins` and `coinChange`, each read as on where missing, and since 0.58.0 the summoned
+   *  creatures' packs by collection. */
   CAMPAIGNS: "campaigns",
 
   /** World-scope list of the dish cards deleted undecided, since 0.38.0, so that their app hears of
@@ -280,6 +281,15 @@ export const ATTACK_KINDS = Object.freeze(["attack", "use", "damage"]);
 export const ENCHANT_KINDS = Object.freeze(["endEnchantment"]);
 
 /**
+ * What a player can have listed here from the app for a summoning by Challenge Rating of their own
+ * character's, since 0.58.0: the creatures of the campaign's compendiums it may summon at the level
+ * it would be cast at, to choose one before it's cast. Offered where `ATTACK_KINDS` are, as the
+ * summoning is cast by a use; it throws no dice and writes nothing.
+ * @type {readonly string[]}
+ */
+export const SUMMON_KINDS = Object.freeze(["summonCreatures"]);
+
+/**
  * What a player can have done here from the app to a concentration of their character's: end it,
  * as dnd5e's Break Concentration does, with what depends on it, such as Bless on their allies.
  * Offered wherever their rolls are made, as their concentration checks are: it throws no dice and
@@ -292,12 +302,13 @@ export const CONCENTRATION_KINDS = Object.freeze(["endConcentration"]);
  * What a player, or their Gamemaster as them, can have done here from the app to what their
  * character spends: spend charges of a feature, an item, an activity or a resource directly, as
  * they would on dnd5e's sheet, such as two Sorcery Points; and use or gain Heroic Inspiration;
- * and since 0.42.1 spend or restore one of their spell slots. Each posts a line in chat saying so.
+ * and since 0.42.1 spend or restore one of their spell slots; and since 0.58.0 restore so many of a
+ * counter's uses spent. Each posts a line in chat saying so.
  * Offered wherever the Gamemaster lets the campaign's players attack and cast from the app, whether
  * or not those can be made here now: none throws dice or goes through Midi-QOL.
  * @type {readonly string[]}
  */
-export const CHARGE_KINDS = Object.freeze(["spend", "inspiration", "spellSlot"]);
+export const CHARGE_KINDS = Object.freeze(["spend", "inspiration", "spellSlot", "restore"]);
 
 /**
  * What a player, or their Gamemaster, can have done here from the app with what their character
@@ -438,11 +449,21 @@ export const PROFILE_ID = /^[A-Za-z0-9]{16}$/;
  */
 export const FORM_UUID = /^Compendium\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.Actor\.[A-Za-z0-9]{16}$/;
 
-/** The most Beasts a list of those to learn holds, since 0.40.0; past it, it says there are more. */
+/**
+ * The most Beasts a list of those to learn holds, since 0.40.0, and since 0.58.0 the most creatures a
+ * summoning's list holds; past it, it says there are more.
+ */
 export const MOST_FORMS = 200;
 
 /** The compendiums a campaign's druids learn Beasts from until its Gamemaster chooses, since 0.40.0: dnd5e's 2024 Actors. */
 export const WILD_SHAPE_PACKS = Object.freeze(["dnd5e.actors24"]);
+
+/**
+ * The compendiums a campaign's players choose summoned creatures from until its Gamemaster chooses,
+ * since 0.58.0: dnd5e's Monsters (SRD) and its 2024 Actors.
+ * @type {readonly string[]}
+ */
+export const SUMMON_PACKS = Object.freeze(["dnd5e.monsters", "dnd5e.actors24"]);
 
 /**
  * The statuses that end a Wild Shape as Incapacitated does, since 0.40.0: Incapacitated, and each
@@ -513,12 +534,14 @@ export const MOST_COMPANIONS_EACH = 20;
  * prepared, which an NPC's sheet has prepared already, and what's its character's to do, as ending a
  * turn or taking one back, which the character's command does for the companion's turn too (round
  * 0.36.0 §2.8), or since 0.44.0 a plain roll of the dice tray, which is the character's player's and
- * names no one's sheet, or since 0.49.0 coins added or taken away, which are a character's own. But
- * not hit points, which since 0.44.0 a player sets for their companion as they could on its sheet.
+ * names no one's sheet, or since 0.49.0 coins added or taken away, which are a character's own, or
+ * since 0.58.0 charges restored, as charges spent are, and a summoning's creatures listed, which only
+ * a character's player chooses. But not hit points, which since 0.44.0 a player sets for their
+ * companion as they could on its sheet.
  */
 export const COMPANION_UNTAKEN = Object.freeze([
-  "inspiration", "hitDie", "hitDice", "spend", "spellSlot", "transfer", "remove", "favorite", "dish", "effect",
-  "wildShape", "prepare", "note", "endTurn", "undoEndTurn", "plainRoll", "coins"
+  "inspiration", "hitDie", "hitDice", "spend", "restore", "spellSlot", "transfer", "remove", "favorite", "dish",
+  "effect", "wildShape", "prepare", "note", "endTurn", "undoEndTurn", "plainRoll", "coins", "summonCreatures"
 ]);
 
 /**

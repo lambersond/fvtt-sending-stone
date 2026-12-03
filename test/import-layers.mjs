@@ -87,6 +87,7 @@ const LAYERS = [
       'command-checks.mjs',         // imports only constants.mjs; journals.mjs, below the commands, asks it
       'check-abilities.mjs',        // imports nothing: which abilities checks are sent on, read from Sheets up
       'target-counts.mjs',          // imports only midi-economy.mjs: more targets than a count, read from Sheets up
+      'in-foundry.mjs',             // imports nothing: which apps read uses finished in Foundry, read from Sheets up
     ],
   },
   {
@@ -130,6 +131,7 @@ const LAYERS = [
       'sheet-favorites.mjs',
       'sheet-group.mjs',
       'sheet.mjs',
+      'pack-creatures.mjs',         // the creatures a compendium's index lists, for Wild Shape and summonings
       'wild-shape-effects.mjs',     // which of a form's effects come back; wild-shape.mjs writes them
       'wild-shape.mjs',             // a druid's forms, built on sheet-rolls.mjs; sheet-wild-shape.mjs reads it
       'sheet-wild-shape.mjs',

@@ -85,7 +85,7 @@ campaign. Edits are kept as you move between sections, and nothing is saved unti
 | Modules | | Which of the author's other modules are installed and on, such as [Manual Dice](https://github.com/lambersond/fvtt-manual-dice) and [Combat Focus](https://github.com/lambersond/fvtt-combat-focus), and what each unlocks here; whether Midi-QOL and libWrapper are active, and a note naming Midi-QOL's version where it lacks what asking its saves in the app needs; since 0.44.0 whether Tidy 5e Sheets is active, turned off or not installed, none of which is a fault; and whether the game system is D&D Fifth Edition. |
 | A campaign's Players | | Its player characters, by player. **Add characters** lists the world's others, by player, to pick from, and a campaign with none can copy another's. While its players may enter their own dice results, each character shows whether its player may: its player's name where they have Make Manual Rolls, or that they need it, or that it has no player. |
 | A campaign's Companions | | Its constant companions, by character: drop an NPC from the Actors sidebar onto a character, or **Add companions**, and **Remove**. Under D&D Fifth Edition. |
-| A campaign's Player actions | Players roll in the app, Attacks, spells and features, Save and concentration prompts, Allow Players to enter dice results manually, Players move items and coins, Allow Players to add and take away coins from the app, Pay with other coins when a character is short of one, Dishes from the Magical Recipe Book, Allow Players to disable & remove their own active effects, Allow Players to use Wild Shape from the app, Allow Players to change their hit points from the app, Companions' initiative, Allow Players to see other creatures' health in the app, Show their hit points too | Whether its players' rolls, and attacks and spells, in the app are made here, and whether they're asked there for the saves the game asks of them, Midi-QOL's too while the character is open there. Under **Who rolls the dice**, whether its players may type in what their own dice show instead, which needs Players roll in the app and Manual Dice on; each player then turns it on for themselves in the app's settings, where their Foundry user has Make Manual Rolls, which Manual Dice's roles set. Under **Items and coins**, whether its players may [move items and coins](#moving-items-and-coins) from the app, apart from their rolls. Under **Coins**, whether its players may [add coins to their characters and take them away](#adding-and-taking-away-coins) from the app, on until you turn it off, and whether a character short of a coin pays with its other coins, on until you turn it off too. Under **Magical Recipe Book**, whether its players' [dishes](#dishes-from-the-magical-recipe-book) reach you, apart from their rolls. Under **Active effects**, whether its players may turn off and delete, from the app, the effects their party put on their own characters, and turn off their items' temporary ones ([Players' own effects](#players-own-effects)). Under **Wild Shape**, whether a 2024 druid's player may choose their known forms and change into them from the app, and which compendiums the Beasts come from ([Wild Shape](#wild-shape)). Under **Hit points**, whether its players may set their characters', forms' and companions' hit points and temporary hit points from the app, on by default ([Hit points](#hit-points)). Under **Companions**, whether its characters' companions roll their own initiative or act right after their character. Under **Other creatures' health**, whether its players see in the app how hurt the other creatures in a fight are, and their hit points too, both off by default ([Other creatures' health](#other-creatures-health)). |
+| A campaign's Player actions | Players roll in the app, Attacks, spells and features, Save and concentration prompts, Allow Players to enter dice results manually, Players move items and coins, Allow Players to add and take away coins from the app, Pay with other coins when a character is short of one, Dishes from the Magical Recipe Book, Allow Players to disable & remove their own active effects, Allow Players to use Wild Shape from the app, Summoned creatures come from, Allow Players to change their hit points from the app, Companions' initiative, Allow Players to see other creatures' health in the app, Show their hit points too | Whether its players' rolls, and attacks and spells, in the app are made here, and whether they're asked there for the saves the game asks of them, Midi-QOL's too while the character is open there. Under **Who rolls the dice**, whether its players may type in what their own dice show instead, which needs Players roll in the app and Manual Dice on; each player then turns it on for themselves in the app's settings, where their Foundry user has Make Manual Rolls, which Manual Dice's roles set. Under **Items and coins**, whether its players may [move items and coins](#moving-items-and-coins) from the app, apart from their rolls. Under **Coins**, whether its players may [add coins to their characters and take them away](#adding-and-taking-away-coins) from the app, on until you turn it off, and whether a character short of a coin pays with its other coins, on until you turn it off too. Under **Magical Recipe Book**, whether its players' [dishes](#dishes-from-the-magical-recipe-book) reach you, apart from their rolls. Under **Active effects**, whether its players may turn off and delete, from the app, the effects their party put on their own characters, and turn off their items' temporary ones ([Players' own effects](#players-own-effects)). Under **Wild Shape**, whether a 2024 druid's player may choose their known forms and change into them from the app, and which compendiums the Beasts come from ([Wild Shape](#wild-shape)). Under **Summoning**, since 0.58.0, which compendiums its players choose a summoning's creature from, Monsters (SRD) and Actors until you choose ([Players' attacks and spells](#players-attacks-and-spells)). Under **Hit points**, whether its players may set their characters', forms' and companions' hit points and temporary hit points from the app, on by default ([Hit points](#hit-points)). Under **Companions**, whether its characters' companions roll their own initiative or act right after their character. Under **Other creatures' health**, whether its players see in the app how hurt the other creatures in a fight are, and their hit points too, both off by default ([Other creatures' health](#other-creatures-health)). |
 | A campaign's Connection | Title, Secret | Its title and its secret (sent as `Authorization: Bearer …` with its events), **Test**, and how its events and its players' rolls are going. |
 | Roster | | Every player character against every campaign, to tick who plays in which. |
 
@@ -448,7 +448,8 @@ an attack hit only where the game shows players.
   for you; one whose concentration has ended by then isn't applied at all, as dnd5e's card no longer
   offers it. Choices made once, such as Eldritch Spear or Spell Mastery, and a magic item's
   templates, such as a Shield's +1, are left to Foundry; placing a summoned creature and
-  transforming are yours to do, or Wild Shape from the app where the campaign allows it.
+  transforming are yours to do, or Wild Shape from the app where the campaign allows it, and since
+  0.58.0 a transformation into one set creature is used from the app for you to finish (below).
 - **Summoning.** Since 0.54.0 a summon activity, such as Find Familiar, Summon Beast, Conjure
   Animals or a Steel Defender, is cast from the app as dnd5e casts it, its slot or use spent and its
   concentration begun, and nothing placed. Where dnd5e's dialog would ask which creature, type or
@@ -458,7 +459,29 @@ an attack hit only where the game shows players.
   when a player casts it in Foundry; a player whom Allow Summoning lets summon also sees the button,
   and may place it. One by Challenge Rating has its creature picked in dnd5e's compendium browser.
   A staff's, a free casting's, a companion's and a druid's form's are cast alike. With no scene up,
-  Summon does nothing, as in Foundry; each click places the creature again.
+  Summon does nothing, as in Foundry; each click places the creature again. Since 0.58.0, to an app
+  that reads it, the player of a summoning by Challenge Rating, such as the 2014 Conjure Animals,
+  Conjure Fey or Wild Companion, may choose its creature in the app, from the campaign's **Summoned
+  creatures come from**, under **Summoning** on its Player actions tab (dnd5e's Monsters (SRD) and
+  Actors until you choose): they see every creature there that fits, its name and statistics,
+  whatever the compendium's sharing. Its card says it, "Chosen on Sending Stone: Wolf for 2 ×
+  Challenge Rating of 1 or lower", and its Summon button has dnd5e place that creature, as many as
+  the profile summons, without its compendium browser: Shift-click Summon to pick another, as the
+  card reminds you. Another band picked in dnd5e's dialog, or a creature no longer in its
+  compendium, opens the browser as before. A companion's summoning, one cast from an item and one
+  used through another feature ask how many only: you pick the creature.
+- **Finished in Foundry.** Since 0.58.0, to an app that reads them, a summoning whose creature can't
+  be found in Foundry, which dnd5e's Summon button couldn't find either, such as the 2024 Conjure
+  Animals where its Spectral Animals aren't in your compendiums, and a transformation into one set
+  creature, not by Challenge Rating nor Wild Shape's, are used from the app as they are: at no one,
+  nothing chosen, their slot or use spent and their card posted, with no template, a spell's
+  transformation naming the one creature it offers at the level it's cast at. You place the
+  creature by hand, or press Transform on the card. Where Midi-QOL makes the uses (its Replace dnd5e
+  activities on, as by default) a transformation stays yours to use in Foundry, as Midi transforms
+  its targets as it's used; so does one into one of several creatures, or by Challenge Rating, as
+  dnd5e would ask which, and under dnd5e 6 one into one of its user's own forms. A spell's
+  transformation cast from the app at a level where it offers anything but one creature is refused,
+  with nothing spent; a summoning dnd5e offers no creature at its own level stays yours too.
 - **Changed damage.** A right-click or long-press on damage in the app lets a player roll it at its
   highest, or add more of its first die, or make that die another size, as a versatile weapon or
   Toll the Dead has, as dnd5e's damage dialog would. The game rolls it so, with their dice, a
@@ -507,7 +530,8 @@ an attack hit only where the game shows players.
   Points, a Luck point or a staff's charge, as they would on dnd5e's sheet, whether or not their
   attacks can be made now. Never a spell's own uses, which casting it spends, an item not identified
   yet, or a potion's, scroll's or other item's that's used up as it runs out, which only using it
-  should spend. Nothing is given back from the app: a mis-tap is yours to put right on the sheet.
+  should spend. Since 0.58.0 a use spent can be restored from the app, from the count the player
+  saw, with a line in chat; nothing else is given back.
 - **Recharges.** A spent Recharge 5–6 can be rolled from the app.
 - **Heroic Inspiration.** With the same switch, a player can use or gain Heroic Inspiration, as
   dnd5e's sheet header toggles it.
@@ -1137,19 +1161,25 @@ Gamemaster-only information switched on.
 - **Wild Shape from the app is the 2024 Wild Shape only:** a 2014 druid's Wild Shape is used in
   Foundry, and the app follows the form, shown as Wild Shape, but never times, ends or returns it:
   the 2014 rules end it differently (0 hit points or Unconscious), and you return it in Foundry.
-- **What a druid begins in Wild Shape isn't carried back:** a spell the druid casts as a beast and
-  concentrates on ends with the form, as does an effect one of the form's own features gave it, and
-  anything on the form's items. Effects others put on the form are kept on the druid, and those
-  taken off the form, or run out on it, are taken off the druid. One the druid already had that is
-  only changed on the form, turned off, edited, or applied again for longer, stays as it was on the
-  druid, as does one that had already run out before Wild Shape.
+- **What a druid begins in Wild Shape comes back with her:** a spell the druid casts as a beast and
+  concentrates on goes on after the return, with its time left and what it keeps up, on her or on
+  others. Effects others put on the form are kept on the druid, and those taken off the form, or run
+  out on it, are taken off the druid; one of the druid's own changed on the form, turned off,
+  edited, or applied again for longer, comes back as the form left it, and one that had already run
+  out before Wild Shape is left as it was. An effect one of the form's own features gave it, and
+  anything on the form's items, end with the form.
   - **An effect you make on the form's own sheet is kept on the druid** when Wild Shape ends: delete
     it there first if it was only for the form.
-  - **A status effect that is no condition,** such as Sleeping, Dodging, Hiding or Marked, is
-    neither kept nor taken off: one put on the form ends with it, and one the druid already had
-    stays on the druid though it was taken off the form. Sleeping put on the form ends Wild Shape,
-    as it makes the form Incapacitated, and the druid comes back without it: you put it on the
-    druid.
+  - **Dodging, Ethereal, Hiding, Marked, Sleeping, Stable and cover,** put on from the token's
+    menu, come back as conditions do: one put on the form is put on the druid, and one of hers
+    taken off the form is taken off her. Sleeping put on the form ends Wild Shape, as it makes the
+    form Incapacitated, and the druid comes back asleep and Prone, as dnd5e puts Prone beside
+    Sleeping. Burrowing, Flying and Hovering stay the beast's: one put on the form ends with it, and
+    one the druid already had stays on her though it was taken off the form.
+  - **At 0 hit points or Incapacitated** Wild Shape ends, and so does every concentration of the
+    druid's, with what it keeps up.
+  - **A spell cast as a beast** goes on after the return, but the buttons on its chat card from
+    before don't find it: roll its later saves and damage by hand.
 - **Worn gear isn't modelled:** dnd5e gives a form none of the druid's gear, so a ring that should
   work on the form doesn't; you decide.
 - **Bonus Actions are counted only under Midi-QOL's Enforce bonus actions, in a fight (the encounter
@@ -1169,7 +1199,8 @@ Gamemaster-only information switched on.
 - **Uses spent by a module's consumption hooks** (Midi-QOL's, a module watching uses) aren't run for a
   change from the app, which writes the use itself.
 - **Under Midi-QOL, its "auto undo transformations"** may return the druid when a concentration ends:
-  that's a return made in Foundry.
+  that's a return made in Foundry, and Midi then ends every concentration on the druid, one begun as
+  a beast among them.
 - **A companion summoned while shaped** counts as the druid's only while the form exists; after the
   return its summon names a deleted actor.
 - **Enchantments on the druid's weapons** can't be ended from the app while shaped: the form's sheet
@@ -1232,6 +1263,12 @@ Gamemaster-only information switched on.
   fields from its own `config` after Foundry's `preRenderSummonUsageDialog` hook, where the choice
   is set; were they drawn first, it would open with dnd5e's defaults, the card's line still saying
   the choice. With Midi-QOL the line may sit elsewhere on Midi's card, such as at its end.
+- **A card's Summon button places the player's creature,** since 0.58.0, where the card names one:
+  as dnd5e begins to place that summoning, the activity is given its own `queryActor`, which dnd5e
+  asks in place of its compendium browser, and which answers that creature once, then is taken off,
+  or as the next summoning begins. Nothing of dnd5e's is replaced. It relies on dnd5e's
+  `placeSummons` asking `this.queryActor` for a summoning by Challenge Rating after its
+  `dnd5e.preSummon` hook; were it to ask otherwise, the browser would open, as before.
 - **Summons are placed on the scene whoever places them is viewing,** for one cast from the app the
   Gamemaster who clicks the card's Summon button: one placed on a prep scene shows once its token is
   on the active scene; it shows at once, marked on another scene, to an app from v0.51.0.
@@ -1382,12 +1419,13 @@ between releases; check the published manifest, not this file, to see what actua
 | `scripts/sheet-actions.mjs` | A character's actions, listed as Tidy 5e's Actions tab lists them, an item in a section for each kind of action it has |
 | `scripts/sheet-favorites.mjs` | A character's favorites, as dnd5e's sheet shows them under Favorites; and the feature each old-style resource stands for; whether one would be listed, for the app's to be added |
 | `scripts/sheet-enchant.mjs` | Which enchant activities the app may use, with their profiles and the items each may enchant, as dnd5e's rules have it; and the enchantments an item carries, and which of them its player may end |
-| `scripts/sheet-summon.mjs` | From 0.54.0, which summon activities may be cast from the app, and the creatures, creature types and sizes each offers, labelled at each level as dnd5e's usage dialog labels them; whether dnd5e's card would ask which; and which campaigns' apps read them |
+| `scripts/sheet-summon.mjs` | From 0.54.0, which summon activities may be cast from the app, and the creatures, creature types and sizes each offers, labelled at each level as dnd5e's usage dialog labels them; whether dnd5e's card would ask which; and which campaigns' apps read them, from 0.58.0 in which format: a summoning by Challenge Rating marked choosable for an app that reads 2, and the most Challenge Rating a profile summons at a level |
 | `scripts/sheet-rolls.mjs` | What an action, spell, feature or inventory item rolls, and each activity it's used through; the levels an item may cast its spell at, and their cost; the checks a check activity calls for, and what a forward is used through and spends; what each use spends |
 | `scripts/sheet-texts.mjs` | Sheets' descriptions: enriched, their links marked, hashed, and sent only when a campaign lacks them; a group's without secrets and without links to act on, under hashes of their own |
 | `scripts/sheet-links.mjs` | The links in a description the app can act on, marked as its own spans, and one read back from a description by its number |
 | `scripts/check-abilities.mjs` | Which abilities a check sent to a campaign's app may be made with, from 0.52.0: dnd5e's six to an app before 0.52.0, and any the game has, by a key the app takes, to one that reads them. It imports nothing: every script that sends a check, from the sheets up, asks it |
 | `scripts/target-counts.mjs` | How many targets a use is made at past its count, from 0.56.0: which campaigns' apps send more and read which counts the game holds, and where Midi-QOL holds a use to its count, a formula as Midi reads one or any count while its Requires Targets is "always"; and, from 0.57.0, whether Midi-QOL reads a creature as in a fight for its Requires Targets, as its own `isInCombat` does. It imports only midi-economy.mjs: the sheets mark those uses, and the uses refuse past them |
+| `scripts/in-foundry.mjs` | Which campaigns' apps read uses finished in Foundry, from 0.58.0: a summoning whose creature isn't found, or a transformation into one set creature, used from the app as it is, its card left for the Gamemaster to finish. It imports nothing: the sheets mark those uses for those apps, and the uses take them from them |
 | `scripts/sheet-values.mjs` | Helpers for describing a sheet as plain JSON; which counter a count is, and whether its player may spend it; whether a spell is the copy an item casts, and whether an item is a leveled spell; the kinds of item the inventory lists, and its sections |
 | `scripts/groups.mjs` | A campaign's groups (party sheets): the world's Group actors to pick from, the primary party first, and which of the campaign's characters see each, by their players' ownership |
 | `scripts/sheet-group.mjs` | A group's sheet: its members' names and portraits, its description, and its inventory without what items roll or are used through |
@@ -1412,15 +1450,15 @@ between releases; check the published manifest, not this file, to see what actua
 | `scripts/command-checks.mjs` | What the kinds' checks of a command ask in common: whether it names anything a roll names its item, targets, prompt or link by, whether it throws no dice, whether a value is a plain object or an id; and hit points' check whole, with the paths its two fields are kept at; a script below `command-rolls.mjs`, which asks it that check as it asks `journals.mjs` a note's |
 | `scripts/command-links.mjs` | Finding the link a player's command names in its character's descriptions, as the module sent them: above the sheet and its texts, which it loads as it's called |
 | `scripts/command-texts.mjs` | Asking the table for a description's save or check, and rolling a description's damage, healing or roll with a player's dice |
-| `scripts/command-uses.mjs` | Making a player's attack, spell or feature and its damage or healing, through dnd5e's cards or Midi-QOL's workflow; a spell an item casts at the level chosen; check activities, and forwards used through the activity they name; an enchant activity used, by dnd5e's card or Midi-QOL's workflow, with what `command-enchant.mjs` chose and applies; from 0.54.0 a summon activity cast with nothing placed |
+| `scripts/command-uses.mjs` | Making a player's attack, spell or feature and its damage or healing, through dnd5e's cards or Midi-QOL's workflow; a spell an item casts at the level chosen; check activities, and forwards used through the activity they name; an enchant activity used, by dnd5e's card or Midi-QOL's workflow, with what `command-enchant.mjs` chose and applies; from 0.54.0 a summon activity cast with nothing placed; from 0.58.0 a summoning whose creature isn't found, or a transformation into one set creature, used as it is, its card left for the Gamemaster to finish |
 | `scripts/command-alone.mjs` | An action's damage or healing on its own, dnd5e's card with no targets for the Gamemaster to apply, and a spent recharge rolled, each with the player's dice, outside Midi-QOL's workflow; from 0.41.0, at the level, in the attack mode and with the ammunition chosen, spending what its use would where asked |
 | `scripts/midi-economy.mjs` | Midi-QOL's Bonus Actions and reactions, from 0.41.0: whether Midi makes uses and enforces them for an actor, whether one is used, and marking one used, for uses, damage on its own and Wild Shape; from 0.53.0, which encounter a creature fights in, which a use at its user reads too, and taking off at its next turn there a mark written in an encounter you don't have up; and from 0.56.0 which activities are Midi's, read by the uses and the sheets' marks alike |
 | `scripts/dnd5e-generation.mjs` | Which generation of dnd5e the world runs, 5 or 6, by the first number of the system's version: for damage on its own, a plain roll, the dishes and, from 0.50.0, how hurt a creature is |
 | `scripts/command-enchant.mjs` | Enchant activities (Magic Weapon, Shillelagh, Flame Tongue…) on the character's own items: the profile and item a use is made with, as the player chose them, the enchantment applied as the card's tray would, and enchantments ended; sending a character's sheet ahead of what a command changed |
-| `scripts/command-summon.mjs` | Summoning from the app, from 0.54.0: the creature, type and size a use names, checked at the level it's cast at; written on its card where dnd5e would ask; and chosen beforehand in dnd5e's dialog when that card's Summon button is clicked |
+| `scripts/command-summon.mjs` | Summoning from the app, from 0.54.0: the creature, type and size a use names, checked at the level it's cast at; written on its card where dnd5e would ask; and chosen beforehand in dnd5e's dialog when that card's Summon button is clicked; from 0.58.0 the creatures a summoning by Challenge Rating may summon, listed from the campaign's Summoned creatures come from, the one a use names checked and noted on its card, and placed from its Summon button without dnd5e's compendium browser |
 | `scripts/command-concentration.mjs` | Ending a character's concentration from the app, through dnd5e |
 | `scripts/command-turn.mjs` | Ending the current turn from the app, the character's or one of its companions', where it's still the turn the app was shown, by Foundry's own Next Turn; and taking back the turn one just ended, with Foundry's turn events off |
-| `scripts/command-charges.mjs` | Spending a character's charges and using or gaining Heroic Inspiration from the app, each with its line in chat; from 0.42.1, a spell slot spent or restored; from 0.49.0, a line whispered to the users named, never posted for no one |
+| `scripts/command-charges.mjs` | Spending a character's charges and using or gaining Heroic Inspiration from the app, each with its line in chat; from 0.42.1, a spell slot spent or restored; from 0.49.0, a line whispered to the users named, never posted for no one; from 0.58.0, charges spent restored, from the count the app showed |
 | `scripts/journals.mjs` | Journal notes in Foundry: each character's and party's journal for a campaign, found by its flag and made the first time it's written to, with its folder; who may see it and own each note, kept in step with the actors' ownership; reading a journal for the app, only what's shared as the journal is and never a secret its readers couldn't read in Foundry, and sending it in `journal.updated` after a hello, a change heard of in Foundry, or a note command, with who last deleted or reordered a page the app is sent; and what a note command from the app must look like, which `command-rolls.mjs` asks before `command-notes.mjs` makes it |
 | `scripts/tidy-journal.mjs` | From 0.44.0, Tidy 5e Sheets' journal on a campaign's characters, read only: its current sheet's entries and its Classic sheet's boxes, read straight off the character's flags whether Tidy is active or not, in Tidy's order, without secrets where no player owns the character; what the hello says of it; sending each character's in `journal.tidy` after a hello's books and 500 ms after its Tidy flags or ownership change, never twice the same, withheld when too large |
 | `scripts/command-notes.mjs` | A note or chapter added, changed or deleted, or a group's notes put in order, from the app: checked whole, the page's revision against what the change was made from, and the rights, before anything is written; made once in effect, one at a time, in Foundry's order, new and moved notes last, its Markdown converted and cleaned; the journal sent before the result |
@@ -1432,9 +1470,10 @@ between releases; check the published manifest, not this file, to see what actua
 | `scripts/command-effects.mjs` | A player's own effects turned off, on and deleted from the app, from 0.39.0, by the campaign's switch under dnd5e: fetching them from an app that takes them; each checked against what `sheet-effects.mjs` says its player may do, written with the mark of the app's own Turn off, and read again; the hook that clears the mark on any other change; nothing posted |
 | `scripts/command-hit-points.mjs` | Hit points and temporary hit points set from the app, from 0.44.0, by the campaign's switch, on by default, under dnd5e: fetching them from an app that takes them; the character's, its form's or a companion's, each field only from the number the app showed, within the maximum the sheet shows, one plain update read again; nothing posted |
 | `scripts/command-plain.mjs` | A plain roll of the app's dice tray, from 0.44.0, wherever players' rolls are made: its formula from the dice and the number added, made by dnd5e's basic roll with the player's dice, its card dnd5e 5's generic roll or dnd5e 6's generic message |
-| `scripts/wild-shape-effects.mjs` | Which of a Wild Shape form's effects come back with the druid, from 0.49.0: those gained in form, told from the creature's own and the form's own doing, and those of the druid's taken off it |
+| `scripts/pack-creatures.mjs` | The creatures an Actor compendium's index lists, never loading one, from 0.58.0 a script of its own: the fields they're judged and shown by, their size, armor class and speeds as the sheet labels them, and the folders whose creatures are a spell's, an item's or a summon's; read alike by Wild Shape's Beasts and a summoning's creatures |
+| `scripts/wild-shape-effects.mjs` | Which of a Wild Shape form's effects come back with the druid, from 0.49.0: those gained in form, told from the creature's own and the form's own doing, and those of the druid's taken off it; from 0.58.0 a concentration begun in form and what it keeps up, an effect of the druid's changed on the form, and the status effects that come back as conditions do |
 | `scripts/wild-shape.mjs` | Wild Shape, from 0.40.0, by the 2024 rules: the campaign's switch, under dnd5e, and which apps take it; a druid's Wild Shape and what the rules allow the druid now; the campaign's compendiums, the Beasts the druid may learn and the known forms' summaries; from 0.54.0, whether a known form from anywhere else is used from the app, by the gates Foundry sets each of the druid's players; the record written on every form as dnd5e makes it; the character's tokens switched and put back on every scene; what comes back on every return, as sums, and the character's hit points; ending a form, and why one is due; a form deleted by hand, and a player's leftover form |
-| `scripts/wild-shape-hooks.mjs` | Wild Shape's hooks, from 0.40.0, and the watch that ends each form when it's due, on the bridge: as world time moves, as a form or its effects change, when a character's queue of commands settles, and when a browser becomes the one that sends; from 0.54.0, also on the bridge, a known form's source and the settings that decide whether one from anywhere is used from the app |
+| `scripts/wild-shape-hooks.mjs` | Wild Shape's hooks, from 0.40.0, and the watch that ends each form when it's due, on the bridge: as world time moves, as a form or its effects change, when a character's queue of commands settles, and when a browser becomes the one that sends; from 0.54.0, also on the bridge, a known form's source and the settings that decide whether one from anywhere is used from the app; from 0.58.0, on the bridge, a concentration of the druid's ended on her or her form ended on the other, and on the client that made it, a change to one of her effects on the form noted |
 | `scripts/sheet-wild-shape.mjs` | A 2024 druid's `wildShape` block and a transformed character's `form` on the sheet, from 0.40.0 |
 | `scripts/command-wildshape.mjs` | Wild Shape from the app, from 0.40.0, by the campaign's switch under dnd5e: what its hello says of it; `transform`, `revert`, `learn` and `forms`, every check before any write; the use spent on the character's own feature and refunded where the change doesn't happen; dnd5e's own change with the module's numbers; the chat lines |
 | `scripts/command-dishes.mjs` | Dishes from the Magical Recipe Book, from 0.38.0: whether a campaign takes them, by its own switch under dnd5e 5, and what its hello says of them; each dish command posted once as its card, answered again from its card or its tombstone |
