@@ -21,11 +21,13 @@ import { DND5E_ACTIVITIES, eligibleSlots, ownDamageConfig, previewDamage, slotCh
 import { effectsOf, enchantInPlay, originOf } from "./sheet-enchant.mjs";
 import { availableProfiles, summonInPlay } from "./sheet-summon.mjs";
 import {
-  castSpellOf, checkUsable, followUpCheck, forwardTarget, FORWARDED, freeCheck, offeredLevels, usedAsIs, USES
+  castSpellOf, checkUsable, followUpCheck, forwardTarget, FORWARDED, freeCheck, offeredLevels, slotSteps, spentSlotOf,
+  usedAsIs, USES
 } from "./sheet-rolls.mjs";
 import { castCopy, finite } from "./sheet-values.mjs";
 import { midiRequiresTargets, midiScalesCount, moreTargetReader } from "./target-counts.mjs";
 import { inFoundryReader } from "./in-foundry.mjs";
+import { featureSlotReader } from "./feature-slots.mjs";
 
 /**
  * Making a player's attack, spell or feature from the Sending Stone app: using the item as in
@@ -159,7 +161,8 @@ export async function runUseCommand(command, campaign, { signal }={}) {
   if ( !found ) return failedResult(command, "unknown");
   const { actor } = found;
   const use = await prepareUse(command, actor, {
-    pastCount: moreTargetReader(campaign.id), inFoundry: inFoundryReader(campaign.id), campaign
+    pastCount: moreTargetReader(campaign.id), inFoundry: inFoundryReader(campaign.id),
+    featureSlots: featureSlotReader(campaign.id), campaign
   });
   if ( use.refusal ) return failedResult(command, use.refusal, use.error ?? null);
   use.character = found.character;
@@ -185,7 +188,9 @@ export async function runUseCommand(command, campaign, { signal }={}) {
  * them. Since 0.56.0, for an app that says it sends them, at more targets than it takes. Since
  * 0.58.0, for an app that reads them, one the app may use only as it is, as `usedAsIs` has it, never
  * through a forward: at no one, with no creature or enchantment chosen, its summon placing nothing,
- * a transformation into the one creature offered at the level it's cast at.
+ * a transformation into the one creature offered at the level it's cast at. Since 0.59.0, for an app
+ * that reads it, an activity of anything but a spell that spends a spell slot, used directly, as
+ * it is too, is used at the level of the slot the player chose, as `featureScaling` has it.
  * @param {object} command
  * @param {Actor} actor
  * @param {object} [options]
@@ -193,12 +198,14 @@ export async function runUseCommand(command, campaign, { signal }={}) {
  *                                        app that says it sends them.
  * @param {boolean} [options.inFoundry]   Since 0.58.0: one the app may use only as it is is taken,
  *                                        for an app that reads them.
+ * @param {boolean} [options.featureSlots]   Since 0.59.0: the slot chosen for an activity of
+ *                                        anything but a spell is taken, for an app that reads it.
  * @param {Campaign|null} [options.campaign]   Since 0.58.0: the campaign, whose compendiums a
  *                                        summoning's creature the player chose is checked against.
  * @returns {Promise<object>}   `{refusal, error}`, or what the use is made with: since 0.56.0 with
  *                              `most`, how many it takes at the level it's cast at.
  */
-async function prepareUse(command, actor, { pastCount=false, inFoundry=false, campaign=null }={}) {
+async function prepareUse(command, actor, { pastCount=false, inFoundry=false, featureSlots=false, campaign=null }={}) {
   const attack = command.kind === "attack";
   const named = actor.items.get(command.item);
   if ( !named || (named.system?.identified === false) || (named.system?.quantity === 0) ) return { refusal: "item" };
@@ -254,6 +261,9 @@ async function prepareUse(command, actor, { pastCount=false, inFoundry=false, ca
     : unslotted ? followUpSlot(command, activity)
     : castBy ? (usage.spell?.slot ?? defaultSlot(activity)) : slotFor(command, activity);
   if ( slot === false ) return { refusal: "slot" };
+  // Since 0.59.0 an activity of anything but a spell, used directly, at the level of the slot chosen.
+  const scaled = (featureSlots && !attack && !forward && !linked) ? featureScaling(command, item, activity) : null;
+  if ( scaled === false ) return { refusal: "slot" };
   // A transformation used as it is turns into the one creature dnd5e offers at the level it's cast
   // at, named for it, as dnd5e would otherwise take the first it offers at the spell's own level;
   // one that offers more there is refused, as dnd5e would ask which in its window (since 0.58.0).
@@ -302,6 +312,7 @@ async function prepareUse(command, actor, { pastCount=false, inFoundry=false, ca
     ...(forms && { transform: { ...usage.transform, profile: forms[0]._id } }),
     subsequentActions: false,
     ...((slot && !forward) ? { spell: { ...usage.spell, slot } } : {}),
+    ...(Number.isInteger(scaled) && { scaling: scaled }),
     ...(unslotted ? { consume: { ...usage.consume, spellSlot: false } } : {}),
     // Since 0.44.0 dnd5e's spending for it names the roll it's made for: a typed roll's run's
     // dice costs are told by it (later-dice.mjs).
@@ -454,6 +465,26 @@ function slotFor(command, activity) {
   if ( !command.slot || !slots ) return defaultSlot(activity);
   const chosen = slots.find(slot => slot.key === command.slot);
   return chosen?.available ? chosen.key : false;
+}
+
+/**
+ * The scaling an activity of anything but a spell that spends a spell slot is used at, since 0.59.0,
+ * for an app that reads it, as dnd5e's usage dialog's "Scaling Value" would have it: none for a use
+ * that names no slot, or null, which dnd5e uses at its own level; for one of the levels the sheet
+ * names (`spentSlotOf`), as `spell` and the level, the step that spends it (`slotSteps`); false for
+ * any other, which is refused. Null too for an activity whose sheet names no slot, of which a slot
+ * is ignored, as before.
+ * @param {object} command
+ * @param {Item} item
+ * @param {Activity} activity
+ * @returns {number|null|false}
+ */
+function featureScaling(command, item, activity) {
+  if ( !spentSlotOf(item, activity) ) return null;
+  if ( !command.slot ) return null;
+  const level = /^spell([1-9])$/.exec(String(command.slot))?.[1];
+  const step = level ? slotSteps(item, activity).find(each => each.level === Number(level)) : null;
+  return step ? step.scaling : false;
 }
 
 /**
