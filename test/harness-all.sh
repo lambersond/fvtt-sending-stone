@@ -147,4 +147,9 @@ for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "M
 # activities on), dnd5e's own marked with it off; resent as a heartbeat's answer turns them on or
 # off (dnd5e 5.3.3 and 6.0.5 stand-ins, with and without Midi-QOL's).
 for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "MIDI=1 DND5E6=1"; do run in-foundry $v; done
+# Module 0.59.0: the spell slot a feature's activity spends, named to an app that reads it with the
+# levels dnd5e's usage dialog lets it spend, and none to an older app; resent as a heartbeat's answer
+# turns it on or off; used from the app at the level chosen, its card scaled to it, or refused, and a
+# slot given back never named (dnd5e 5.3.3 and 6.0.5 stand-ins, with and without Midi-QOL's).
+for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "MIDI=1 DND5E6=1"; do run feature-slots $v; done
 exit $fail
