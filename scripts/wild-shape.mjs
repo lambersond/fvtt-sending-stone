@@ -10,6 +10,7 @@ import {
   begunInForm, chainedBaseline, changedInForm, dependentChanges, expiredOf, formEffectsOf, gainedOf, heldOf, isConcentration,
   isStatusEffect, keptStatusOf, ridersOf, tieOf, timingChanges
 } from "./wild-shape-effects.mjs";
+import { pointCards } from "./wild-shape-cards.mjs";
 
 /**
  * Wild Shape from the Sending Stone app, since module 0.40.0, by the 2024 rules: a druid of level 2
@@ -1683,7 +1684,11 @@ export function rested(actor, result) {
  * whatever its kind; and for a Wild Shape the rules time, once FORM_GONE_SETTLE has passed, unless
  * a return made it (this client's own, or one noted on her Wild Shape by the client that returned
  * her), what dnd5e's return would have done and the ending noted, as Foundry's. Only for a form
- * dnd5e made of her (`madeForm`).
+ * dnd5e made of her (`madeForm`). Since module 0.59.0, for a Wild Shape's form, its chat cards of
+ * her own items pointed at her own copy (`pointCards`), not awaited: every ending deletes the form
+ * here, the app's return, time, 0 hit points and Incapacitated (`endWildShape`), the Gamemaster's
+ * return from the sidebar, her player's own through `leftover`, a deletion by hand, a change (the
+ * active form ended first), and each form of a chain dnd5e deletes together.
  * @param {Actor} form
  * @returns {void}
  */
@@ -1696,6 +1701,7 @@ export function formDeleted(form) {
   gone.set(form.id, { previous: Array.from(form.getFlag("dnd5e", "previousActorIds") ?? []), kind: record.kind ?? null, slots: copiesSlots(form) });
   setTimeout(() => gone.delete(form.id), 2 * FORM_GONE_SETTLE);
   if ( !ending.has(original.id) ) void restoreTokens([form.id], original);
+  if ( record.kind === "wildShape" ) void pointCards(form, original);
   if ( !Number.isFinite(record.hours) ) return;
   const kept = snapshot(form, original);
   setTimeout(() => void byHand(form, original, kept, ours), FORM_GONE_SETTLE);

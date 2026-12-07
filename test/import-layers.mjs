@@ -133,6 +133,7 @@ const LAYERS = [
       'sheet.mjs',
       'pack-creatures.mjs',         // the creatures a compendium's index lists, for Wild Shape and summonings
       'wild-shape-effects.mjs',     // which of a form's effects come back; wild-shape.mjs writes them
+      'wild-shape-cards.mjs',       // a form's chat cards of the druid's own items, pointed at hers as the form goes; wild-shape.mjs calls it
       'wild-shape.mjs',             // a druid's forms, built on sheet-rolls.mjs; sheet-wild-shape.mjs reads it
       'sheet-wild-shape.mjs',
       'creatures.mjs',              // a character's companions, which creature-sync.mjs tells the app of
