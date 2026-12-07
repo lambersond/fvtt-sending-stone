@@ -105,6 +105,7 @@ for v in X=1 "X=1 DND5E6=1"; do run effects $v SLIM_CHECK=1; done
 # all three; under MIDI=1 with Midi-QOL's own hook on a caster's concentration.
 # Module 0.58.0: section 11f, what she began in form, an effect of hers changed on it, and the status
 # effects kept as conditions.
+# Module 0.59.0: section 11g, a spell's card from Wild Shape pointed at her own copy.
 for v in "X=1 SLIM_CHECK=1" MIDI=1 "X=1 DND5E6=1"; do run wildshape $v; done
 # Module 0.44.0: hit points and temporary hit points set from the app, the character's and a
 # companion's, by the campaign's own switch, on by default, fetched with every other switch off, and

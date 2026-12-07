@@ -15,10 +15,12 @@
 // prompts, charges, the cook, concentration and combats follow the form, for the character's seat,
 // and favorites, effects, moves and removals wait); Manage Campaigns and the settings row; since
 // 0.54.0 known forms from anywhere, another compendium or a world actor, by Foundry's own gates
-// (15b, under both releases); and with DND5E6=1, dnd5e 6.0.5's condition effects and a token's
-// `level`. The real module and its language file; dnd5e 5.3.3's real dice classes for the
-// self-test; a stand-in Foundry core and app; dnd5e's transformation ported in transform5e.mjs,
-// with dnd5e 5.3.3's own Beasts. MIDI=1 adds the Midi-QOL stand-ins, midi-fake.mjs's workflow with
+// (15b, under both releases); since 0.59.0 a form's chat cards of her own items pointed at her own
+// copy as the form goes, their buttons and the app's Damage working after the return (11g, in all
+// three runs); and with DND5E6=1, dnd5e 6.0.5's condition effects and a token's `level`. The real
+// module and its language file; dnd5e 5.3.3's real dice classes for the self-test; a stand-in
+// Foundry core and app; dnd5e's transformation ported in transform5e.mjs, with dnd5e 5.3.3's own
+// Beasts. MIDI=1 adds the Midi-QOL stand-ins, midi-fake.mjs's workflow with
 // midi-saves.mjs's saves, and with them case 10's Midi save and concentration card asked of a form,
 // the seat's (round 0.40.0 §4.2). Timers of a second or more run a hundred times faster.
 // Run with SLIM_CHECK=1 and --import ./unref-timers.mjs --import ./dnd5e-register.mjs.
@@ -1283,42 +1285,45 @@ async function effectsCarriedBack(formId) {
       bearId = BEAR_ADDED
     }
 
+    // Every ending, for 11f's row 1 and 11g's: each given the Wolf she is, each ends it. Her player's
+    // own return notes what her player's client wrote of an effect in `writtenByHer`.
+    let writtenByHer = null
+    const everyEnding = {
+      "the app's return": async () => { await back() },
+      time: async wolf => {
+        await setWorldTime(game.time.worldTime + 7200)
+        await until(() => !game.actors.get(wolf.id), 'the time ending')
+      },
+      "the Gamemaster's sidebar return": async wolf => { await wolf.revertOriginalForm() },
+      "the Gamemaster's sidebar return with the canvas not ready, a use spent in form": async wolf => {
+        await wolf.items.get(LUCKY_ID).update({ 'system.uses.spent': 1 })
+        port.faults.noCanvas = true
+        await wolf.revertOriginalForm()
+        port.faults.noCanvas = false
+      },
+      "her player's own return": async wolf => {
+        as('alice')
+        const fromHers = fxWrites.length
+        await wolf.revertOriginalForm()
+        await settle(40)
+        // What her player's client wrote of an effect: never one on another creature, which only a
+        // Gamemaster may write, and which the bridge ties to her copy in its place.
+        writtenByHer = fxWrites.slice(fromHers).filter(write => write.op === 'update').map(write => write.id)
+        as('gm')
+        await Hooks.callAll('updateActor', wolf, LEFTOVER_UPDATE, {}, 'alice')
+        await until(() => !game.actors.get(wolf.id), 'the leftover deleted by the bridge')
+        // Its fetching stopped while this client was her player's: the next hello starts it again.
+        await hello()
+      },
+      'deleted by hand': async wolf => { await wolf.delete() },
+      'a change': async () => { assert.equal((await made(transform(bearId))).result.status, 'done') },
+    }
+
     // 11f. What she began in form (module 0.58.0, items 76, 77 and 78), in all three runs.
     {
       // Row 1, 76a: every ending moves it to her.
-      let writtenByHer = null
-      const endings11f = {
-        "the app's return": async () => { await back() },
-        time: async wolf => {
-          await setWorldTime(game.time.worldTime + 7200)
-          await until(() => !game.actors.get(wolf.id), 'the time ending')
-        },
-        "the Gamemaster's sidebar return": async wolf => { await wolf.revertOriginalForm() },
-        "the Gamemaster's sidebar return with the canvas not ready, a use spent in form": async wolf => {
-          await wolf.items.get(LUCKY_ID).update({ 'system.uses.spent': 1 })
-          port.faults.noCanvas = true
-          await wolf.revertOriginalForm()
-          port.faults.noCanvas = false
-        },
-        "her player's own return": async wolf => {
-          as('alice')
-          const fromHers = fxWrites.length
-          await wolf.revertOriginalForm()
-          await settle(40)
-          // What her player's client wrote of an effect: never one on another creature, which only a
-          // Gamemaster may write, and which the bridge ties to her copy in its place.
-          writtenByHer = fxWrites.slice(fromHers).filter(write => write.op === 'update').map(write => write.id)
-          as('gm')
-          await Hooks.callAll('updateActor', wolf, LEFTOVER_UPDATE, {}, 'alice')
-          await until(() => !game.actors.get(wolf.id), 'the leftover deleted by the bridge')
-          // Its fetching stopped while this client was her player's: the next hello starts it again.
-          await hello()
-        },
-        'deleted by hand': async wolf => { await wolf.delete() },
-        'a change': async () => { assert.equal((await made(transform(bearId))).result.status, 'done') },
-      }
       let tag11f = 0
-      for (const [how, end] of Object.entries(endings11f)) {
+      for (const [how, end] of Object.entries(everyEnding)) {
         await elowen.items.get(LUCKY_ID).update({ 'system.uses.spent': 0 })
         const wolf = await shapeAs()
         const b = await begunOn(wolf, `a${++tag11f}`)
@@ -1977,9 +1982,329 @@ async function effectsCarriedBack(formId) {
         for (const id of [LS, GUARD, CONC, SELF]) if (hers(id)) await hers(id).delete()
       }
       ok("0.58.0, item 77: one of her own effects the Wolf carried comes back as the Wolf left it: applied again with a new time and flags, turned off, a change edited; one changed on her own actor meanwhile is left as it is, and one the Wolf's making started afresh noted nowhere, nothing written; one re-pointed on the Wolf to the Wolf's copy of her concentration comes back tied to her own and ends with it; along a chain, the Black Bear's record keeps what the Wolf's noted; one whose write throws is logged by its name and the rest written; one changed and then taken off the Wolf, or run out on it, is taken off her, never written first; one turned off and on again on the Wolf is left as it is, nothing written; and neither the module's own write on the Wolf nor a change to a status effect's own there is noted")
-
-      if (bearId === BEAR_ADDED) await shapeItem().update({ [`system.activities.${ACTIVITY}.profiles`]: profilesOf().filter(profile => profile._id !== BEAR_ADDED) })
     }
+
+    // 11g. A spell's card from Wild Shape (module 0.59.0, item 133), in all three runs: as a form is
+    // deleted, the bridge points its chat cards of her own items at her own copy. Her Moonbeam is
+    // given a save activity with its damage here alone, taking no concentration of its own (11f's
+    // rows begin hers), and dnd5e's getAssociatedItem is on every message (`associateItems`), so that
+    // the app is sent the item's name; chat sent to the app, and the campaign's rolls and attacks on
+    // for the app's use and its damage. All as they were after.
+    {
+      const { associateItems, messageWrites } = await import('./dice-core.mjs')
+      const { Item5e } = await import('./activity5e.mjs')
+      const { endedForms, speakerCharacterId } = await import(`${MODULE}/scripts/characters.mjs`)
+      const ACT = 'moonbeamSave0000'
+      const ROWAN_MOONBEAM = 'Actor.rowan.Item.rowanMoonbeam000'
+      const formMoonbeam = form => `${form.uuid}.Item.${MOONBEAM}`
+      /**
+       * Her Moonbeam's copy on a form, with its id, as a Circle of the Moon druid's form keeps it by its
+       * spell list (dnd5e's Wild Shape preset); Elowen isn't one, so her form is given it here, for a
+       * card's buttons to find before the return and for the app's use.
+       */
+      const withMoonbeam = form => {
+        form.items.set(MOONBEAM, new Item5e(form, foundry.utils.deepClone(elowen.items.get(MOONBEAM)._source)))
+        return form
+      }
+      const herMoonbeam = elowen.items.get(MOONBEAM)
+      const campaignWas = (({ rolls, attacks }) => ({ rolls, attacks }))(getCampaigns()[0])
+      const chatWas = settings.get('chatEvents')
+      elowen.items.set(MOONBEAM, new Item5e(elowen, {
+        ...foundry.utils.deepClone(herMoonbeam._source),
+        activities: [{ id: ACT, type: 'save', name: 'Save', save: ['con'], dc: 13, concentration: false, damage: [{ number: 2, denomination: 10, types: ['radiant'], scaling: 1 }] }],
+      }))
+      associateItems()
+      settings.set('chatEvents', true)
+      await campaignAs({ rolls: true, attacks: true })
+      /** Foundry's ChatMessage#speakerActor, read each time, as `foundryLike` reads it in case 10. */
+      const readsSpeaker = message => Object.defineProperty(message, 'speakerActor', { configurable: true, get() {
+        const { scene: sceneId, token: tokenId, actor: actorId } = this.speaker ?? {}
+        const placed = (sceneId && tokenId) ? game.scenes.get(sceneId)?.tokens?.get(tokenId) : null
+        return placed?.actor ?? game.actors.get(actorId) ?? null
+      } })
+      /**
+       * A card of an item, by an actor, as dnd5e makes one: a use's, or with `rolledFrom` a damage roll
+       * from that use's card; dnd5e 5.3.3's flags, or under DND5E6=1 6.0.5's `system` alone (D6
+       * mixin.mjs:171-182, :776, :884), its `concentration` the one given; spoken by the token given,
+       * or by the actor alone, as a use from the app while the Gamemaster views another scene is, or
+       * by the `speaker` given whole; with `usage`, the app's use's (`flags["sending-stone"].usage`).
+       */
+      const cardOf = async (by, itemUuid, { token = null, concentration = null, rolledFrom = null, kind = 'save', activity = ACT, type = 'spell', speaker: given = null, usage = null } = {}) => {
+        const item = { type, id: itemUuid.split('.').at(-1), uuid: itemUuid }
+        const act = { type: kind, id: activity, uuid: `${itemUuid}.Activity.${activity}` }
+        const speaker = given ?? { actor: by.id, ...(token && { token: token.id, scene: token.parent.id }), alias: by.name }
+        const data = DND5E6
+          ? (rolledFrom ? { type: 'damage', system: { item, activity: act, origin: rolledFrom.id } } : { type: 'usage', system: { item, activity: act, concentration, scaling: 0, effects: [] } })
+          : { type: rolledFrom ? 'base' : 'usage', flags: { dnd5e: rolledFrom ? { messageType: 'roll', roll: { type: 'damage' }, item, activity: act, originatingMessage: rolledFrom.id } : { messageType: 'usage', item, activity: act, targets: [] } } }
+        if (usage) data.flags = { ...data.flags, 'sending-stone': { usage } }
+        return readsSpeaker(await ChatMessage.create({ speaker, ...data }))
+      }
+      /** dnd5e's item and activity uuids on a card, where its release keeps them; `otherHalf`, where the other release would. */
+      const flagsOf = message => [message.flags?.dnd5e?.item?.uuid, message.flags?.dnd5e?.activity?.uuid]
+      const refsOf = message => (DND5E6 ? [message.system?.item?.uuid, message.system?.activity?.uuid] : flagsOf(message))
+      const otherHalf = message => (DND5E6 ? flagsOf(message) : [message.system?.item?.uuid, message.system?.activity?.uuid])
+      const asStored = message => JSON.stringify([message.speaker, message.flags, message.system])
+      const updatedOf = (from, message) => sent('chat.message.updated').filter(e => (app.events.indexOf(e) >= from) && (e.data.message.id === message.id)).at(-1)?.data.message
+      /**
+       * dnd5e's lookup of a card's item and activity (5.3.3 documents/chat-message.mjs:960-964 and
+       * :987-994; 6.0.5 :690-699 and :719-728), `system`'s uuid first under DND5E6=1: the item by
+       * fromUuidSync, its activity by the id that ends the activity's uuid, with no other way to it, as
+       * these cards store no item data. Not the stand-in's getAssociatedActivity, which finds hers by id
+       * on the speaker's actor whatever the uuid says.
+       */
+      const asDnd5eFinds = message => {
+        const itemUuid = (DND5E6 ? message.system?.item?.uuid : undefined) ?? message.flags?.dnd5e?.item?.uuid
+        const activityUuid = (DND5E6 ? message.system?.activity?.uuid : undefined) ?? message.flags?.dnd5e?.activity?.uuid
+        const item = fromUuidSync(itemUuid, { strict: false }) ?? null
+        return { item, activity: item?.system.activities.get(String(activityUuid).split('.').at(-1)) ?? null }
+      }
+      const use = () => made({ id: `use-${++ids}`, actorId: 'elowen', kind: 'use', item: MOONBEAM, activity: ACT, targets: [], slot: null })
+      const damage = used => made({ id: `dmg-${++ids}`, actorId: 'elowen', kind: 'damage', use: used.command.id,
+        dice: (used.result.damage?.rolls ?? []).flatMap(roll => roll.dice).map(({ faces, number }) => ({ faces, results: Array.from({ length: number }, () => 3) })) })
+      const rolledOf = it => messages.get(it.result.messageId)
+      const unknown = ['failed', 'unknown', null]
+      let tag11g = 0
+      try {
+        // Row 1: every ending. Two cards of her Moonbeam by the Wolf, one by its token and one with no
+        // token, and a damage roll from the second; a card of the Wolf's Bite; and Rowan's of his own.
+        for (const [how, end] of Object.entries(everyEnding)) {
+          await elowen.items.get(LUCKY_ID).update({ 'system.uses.spent': 0 })
+          const wolf = await shapeAs()
+          const b = await begunOn(wolf, `q${++tag11g}`)
+          const byToken = await cardOf(wolf, formMoonbeam(wolf), { token: elowenHall, concentration: b.concId })
+          const bare = await cardOf(wolf, formMoonbeam(wolf), { concentration: b.concId })
+          const rolled = await cardOf(wolf, formMoonbeam(wolf), { rolledFrom: bare })
+          const bite = await cardOf(wolf, `${wolf.uuid}.Item.mmBite0000000000`, { kind: 'attack', activity: 'xWlMeXFjELfSUWX9', type: 'weapon' })
+          const rowans = await cardOf(rowan, ROWAN_MOONBEAM)
+          const left = [bite, rowans].map(asStored)
+          const [mark, from] = [messageWrites.batches.length, app.events.length]
+          await end(wolf)
+          await settle(160)
+          if (how === 'a change') await back()
+          assert.deepEqual([byToken, bare, rolled].map(refsOf), Array(3).fill([HER_MOONBEAM, HER_ACTIVITY]), `${how}: both cards and the damage roll name her own Moonbeam and its activity`)
+          assert.deepEqual([byToken, bare, rolled].map(otherHalf), Array(3).fill([undefined, undefined]), `${how}: no uuid written where its release keeps none, ${DND5E6 ? "dnd5e 5's flags" : 'a system'}`)
+          assert.deepEqual([byToken.speaker, bare.speaker, rolled.speaker],
+            [{ actor: 'elowen', token: elowenHall.id, scene: 'hall', alias: wolf.name }, { actor: 'elowen', alias: wolf.name }, { actor: 'elowen', alias: wolf.name }],
+            `${how}: their speaker's actor hers, its alias and token kept`)
+          assert.deepEqual([bare.system?.concentration ?? null, Boolean(hers(b.concId))], [DND5E6 ? b.concId : null, true], `${how}: the concentration a card names, by its id, hers`)
+          assert.deepEqual([bite, rowans].map(asStored), left, `${how}: the Wolf's Bite's card and Rowan's untouched`)
+          assert.deepEqual(messageWrites.batches.slice(mark), [{ user: 'gm', ids: [byToken.id, bare.id, rolled.id] }], `${how}: in one write, from the bridge`)
+          for (const card of [byToken, bare]) {
+            const told = updatedOf(from, card)
+            assert.deepEqual([told?.dnd5e?.item?.uuid, told?.dnd5e?.item?.name, told?.character], [HER_MOONBEAM, 'Moonbeam', 'elowen'], `${how}: the app sent it updated, Moonbeam, hers`)
+          }
+          endedForms.delete(wolf.id)
+          assert.deepEqual([speakerCharacterId(bare, getCampaigns()[0]), speakerCharacterId({ speaker: { actor: wolf.id }, speakerActor: null }, getCampaigns()[0])], ['elowen', null],
+            `${how}: the one with no token hers with the Wolf's id forgotten, as a reload leaves it, where one naming the Wolf would be no one's`)
+          endedForms.set(wolf.id, 'elowen')
+          await b.gone()
+        }
+        await elowen.items.get(LUCKY_ID).update({ 'system.uses.spent': luckyWas })
+        // Row 1, what isn't the form's, on the app's return: a card of the Wolf's copy of her Moonbeam
+        // spoken by Rowan, and one by an alias alone, keep their speaker; a use's card whose usage.actor
+        // names Rowan keeps it, where the Wolf's is made hers; each one's uuids hers. Under dnd5e 5.3.3,
+        // a usage card whose system.item and system.activity are dnd5e's getters (5.3.3
+        // usage-message-data.mjs:48-50, :68-70), here once the Wolf is gone the item rebuilt on her from
+        // the data a card stores where its use deleted the item, as its getAssociatedItem gives it
+        // (chat-message.mjs:987-994): pointed by its flags all the same.
+        {
+          const wolf = await shapeAs()
+          const byRowan = await cardOf(rowan, formMoonbeam(wolf))
+          const byAlias = await cardOf(null, formMoonbeam(wolf), { speaker: { alias: 'A voice in the wood' } })
+          const rowansUse = await cardOf(wolf, formMoonbeam(wolf), { usage: { actor: rowan.uuid, path: 'dnd5e' } })
+          const wolfsUse = await cardOf(wolf, formMoonbeam(wolf), { usage: { actor: wolf.uuid, path: 'dnd5e' } })
+          const spoken = [byRowan, byAlias].map(card => foundry.utils.deepClone(card.speaker))
+          const rebuilt = DND5E6 ? null : await cardOf(wolf, formMoonbeam(wolf), { token: elowenHall })
+          const live = () => Boolean(game.actors.get(wolf.id))
+          if (rebuilt) Object.defineProperty(rebuilt, 'system', { configurable: true, value: {
+            get item() { return { uuid: live() ? formMoonbeam(wolf) : HER_MOONBEAM } },
+            get activity() { return { uuid: live() ? `${formMoonbeam(wolf)}.Activity.${ACT}` : HER_ACTIVITY } },
+          } })
+          await back()
+          await settle(160)
+          assert.deepEqual([byRowan, byAlias, rowansUse, wolfsUse].map(refsOf), Array(4).fill([HER_MOONBEAM, HER_ACTIVITY]), 'what isn\'t the form\'s: each card names her own Moonbeam and its activity')
+          assert.deepEqual([byRowan, byAlias].map(card => card.speaker), spoken, 'one spoken by Rowan, and one by an alias alone, keep their speaker')
+          assert.deepEqual([rowansUse, wolfsUse].map(card => card.flags['sending-stone'].usage.actor), [rowan.uuid, elowen.uuid], "a use's naming Rowan keeps its usage.actor, the Wolf's made hers")
+          if (rebuilt) assert.deepEqual([...flagsOf(rebuilt), rebuilt.speaker.actor], [HER_MOONBEAM, HER_ACTIVITY, 'elowen'], "dnd5e 5.3.3's card whose system.item is dnd5e's getter, naming an item rebuilt on her: pointed by its flags")
+        }
+        // Row 1, a Wild Shape with no hours: Fern's, a 2014 druid's, made in Foundry, whose form's record
+        // has `hours` null (no 2024 rules): its card of her own Moonbeam pointed at hers as it goes.
+        fern.items.set(MOONBEAM, new Item5e(fern, foundry.utils.deepClone(elowen.items.get(MOONBEAM)._source)))
+        try {
+          await fern.transformInto(await fromUuid(uuidOf('Wolf')), wildshapeSetting())
+          const fernWolf = formOf(fern)
+          assert.deepEqual([recordOf(fernWolf)?.kind, recordOf(fernWolf)?.hours], ['wildShape', null], "Fern's Wild Shape, with no hours")
+          const card = await cardOf(fernWolf, `${fernWolf.uuid}.Item.${MOONBEAM}`)
+          await fernWolf.revertOriginalForm()
+          await settle(160)
+          assert.deepEqual([game.actors.get(fernWolf.id), ...refsOf(card), card.speaker.actor], [undefined, `${fern.uuid}.Item.${MOONBEAM}`, `${fern.uuid}.Item.${MOONBEAM}.Activity.${ACT}`, 'fern'],
+            "a Wild Shape with no hours: Fern's card of her Moonbeam hers as the form goes")
+        } finally {
+          fern.items.delete(MOONBEAM)
+        }
+        ok(`0.59.0, item 133: as the Wolf goes, its cards of her own Moonbeam${DND5E6 ? " (dnd5e 6.0.5's system)" : ''}, one spoken by its token and one with no token, and a damage roll from one, name her own Moonbeam and its activity, no uuid written where its release keeps none, their speaker's actor hers, alias and token kept, in one write from the bridge, sent to the app updated as Moonbeam and hers; the one with no token hers with the Wolf forgotten; the Bite's card and Rowan's untouched; on the app's return, time, the Gamemaster's sidebar return, that return with the canvas not ready, her player's own return, a deletion by hand and a change; one of the Wolf's copy spoken by Rowan or by an alias alone keeps its speaker, and a use's naming Rowan its usage.actor, their uuids hers${DND5E6 ? '' : "; dnd5e 5.3.3's card whose system.item is dnd5e's getter, naming an item rebuilt on her, pointed by its flags"}; and Fern's 2014 Wild Shape, with no hours, has its card pointed at hers too`)
+
+        // Row 2: its buttons as dnd5e finds them: none where the write is stopped, as module 0.58.0
+        // leaves it; hers once written, its Save hers and its Damage rolled from hers.
+        {
+          const wolf = withMoonbeam(await shapeAs())
+          const [stopped, pointed] = [await cardOf(wolf, formMoonbeam(wolf)), await cardOf(wolf, formMoonbeam(wolf))]
+          const before = asDnd5eFinds(pointed)
+          assert.equal(before.item?.actor, wolf, "before the return, the Wolf's copy")
+          messageWrites.throwOn.add(stopped.id)
+          errors.length = 0
+          try {
+            await back()
+            await settle(160)
+          } finally {
+            messageWrites.throwOn.delete(stopped.id)
+          }
+          assert.equal(errors.length, 1, 'the stopped one logged')
+          errors.length = 0
+          assert.deepEqual(asDnd5eFinds(stopped), { item: null, activity: null }, 'not written: dnd5e finds no item and no activity, as module 0.58.0 leaves every card')
+          const found = asDnd5eFinds(pointed)
+          assert.deepEqual([found.item === elowen.items.get(MOONBEAM), found.activity?.id, found.activity?.item.actor === elowen, [...(found.activity?.save.ability ?? [])], found.activity?.save.dc.value],
+            [true, ACT, true, ['con'], 13], 'written: her own Moonbeam and its save activity, its Save her DC and ability')
+          const mark = messages.size
+          await found.activity.rollDamage({}, { configure: false }, { data: { flags: { dnd5e: { originatingMessage: pointed.id } } } })
+          const roll = messages.contents.at(-1)
+          assert.deepEqual([messages.size - mark, roll.speaker.actor, roll.flags.dnd5e.item.uuid, roll.rolls[0]?.formula], [1, 'elowen', HER_MOONBEAM, '2d10'], 'its Damage rolled from hers, spoken by her')
+        }
+        ok("0.59.0, item 133: as dnd5e finds a card's item and activity, by their uuids: none where the bridge's write is stopped, as module 0.58.0 leaves it; written, her own Moonbeam's, its Save her ability and DC, its Damage rolled from hers")
+
+        // Row 3: the app's Damage of its use as the Wolf, after the app's return: rolled from her
+        // Moonbeam; under Midi-QOL refused "unknown" as before, its workflow the form's, while dnd5e's
+        // uuids are hers. The stand-in's use card carries dnd5e 5.3.3's flags under both releases.
+        {
+          const wolf = withMoonbeam(await shapeAs())
+          const used = await use()
+          assert.equal(used.result.status, 'done', JSON.stringify(used.result))
+          const card = messages.get(used.result.messageId)
+          assert.deepEqual([card.flags['sending-stone'].usage.actor, card.flags['sending-stone'].usage.path, card.flags.dnd5e.item.uuid], [wolf.uuid, MIDI ? 'midi' : 'dnd5e', formMoonbeam(wolf)], "the use's card, the Wolf's")
+          await back()
+          await settle(160)
+          assert.deepEqual([card.flags['sending-stone'].usage.actor, ...flagsOf(card), card.speaker.actor],
+            [MIDI ? wolf.uuid : elowen.uuid, HER_MOONBEAM, HER_ACTIVITY, 'elowen'], MIDI ? "under Midi-QOL its usage.actor the form's, as its workflow was, dnd5e's uuids hers" : 'its usage.actor, dnd5e\'s uuids and its speaker hers')
+          const rolled = await damage(used)
+          if (MIDI) assert.deepEqual(refusal(rolled), unknown, 'under Midi-QOL the Damage refused "unknown", as before')
+          else {
+            assert.deepEqual([rolled.result.status, rolledOf(rolled)?.speaker.actor, rolledOf(rolled)?.flags.dnd5e.item.uuid, rolledOf(rolled)?.flags.dnd5e.originatingMessage],
+              ['done', 'elowen', HER_MOONBEAM, card.id], `the Damage rolled from her own Moonbeam on its card: ${JSON.stringify(rolled.result)}`)
+          }
+        }
+        ok(MIDI ? "0.59.0, item 133: under Midi-QOL, the app's use of her Moonbeam as the Wolf keeps its usage.actor the form's after the return, dnd5e's uuids hers, and its Damage is refused \"unknown\" as before"
+          : "0.59.0, item 133: the app's Damage of its use of her Moonbeam as the Wolf rolls after the app's return, from her own Moonbeam, where module 0.58.0 refused it \"unknown\"")
+
+        // Row 4: a write that fails. The batch throws, then one of its two cards alone: logged once by
+        // its item's name, the other written, the return made. And a batch that throws whole, each
+        // written alone then, nothing logged.
+        for (const named of [true, false]) {
+          const wolf = await shapeAs()
+          const [one, other] = [await cardOf(wolf, formMoonbeam(wolf)), await cardOf(wolf, formMoonbeam(wolf))]
+          const mark = messageWrites.batches.length
+          if (named) messageWrites.throwOn.add(one.id)
+          else messageWrites.batchThrows = true
+          errors.length = 0
+          try {
+            await back()
+            await settle(160)
+          } finally {
+            messageWrites.throwOn.delete(one.id)
+            messageWrites.batchThrows = false
+          }
+          assert.deepEqual(messageWrites.batches.slice(mark).map(batch => batch.ids), [[one.id, other.id], [one.id], [other.id]], 'the batch, then each alone')
+          assert.deepEqual([refsOf(one), refsOf(other)], [named ? [formMoonbeam(wolf), `${formMoonbeam(wolf)}.Activity.${ACT}`] : [HER_MOONBEAM, HER_ACTIVITY], [HER_MOONBEAM, HER_ACTIVITY]],
+            named ? 'the one that throws left as it was, the other written' : 'each written alone')
+          assert.deepEqual(errors.map(args => [String(args[0]), String(args[1]?.message)]), named ? [['sending-stone | Could not point the card of Moonbeam at Elowen', `The message ${one.id} cannot be written`]] : [],
+            named ? 'logged once, by its name' : 'nothing logged')
+          assert.deepEqual([game.actors.get(wolf.id), formOf(), lastSheet().form], [undefined, undefined, undefined], 'the return made')
+          errors.length = 0
+        }
+        ok('0.59.0, item 133: where the one write throws, each card is written alone; one that throws alone is logged once by its item\'s name, the other written, the return made; a batch that throws whole has each written alone, nothing logged')
+
+        // Row 5: a chain. The Black Bear made in Foundry from the Wolf, a card from each, then the app's
+        // return: both pointed at her as dnd5e deletes both. And the app's change from the Wolf into the
+        // Black Bear: the Wolf's card pointed at her as the Wolf goes; the tray's Damage of its use
+        // refused "unknown" while she is the Bear, then rolled after the return (under Midi-QOL refused
+        // still).
+        {
+          const wolf = await shapeAs()
+          const fromWolf = await cardOf(wolf, formMoonbeam(wolf))
+          await wolf.transformInto(await fromUuid(uuidOf('Black Bear')), wildshapeSetting())
+          const bear = formOf()
+          assert.ok(bear && (bear.id !== wolf.id), 'the Black Bear made from the Wolf')
+          const fromBear = await cardOf(bear, formMoonbeam(bear))
+          const mark = messageWrites.batches.length
+          await back()
+          await settle(160)
+          assert.deepEqual([game.actors.get(wolf.id), game.actors.get(bear.id)], [undefined, undefined], 'both forms gone')
+          assert.deepEqual([fromWolf, fromBear].map(card => [...refsOf(card), card.speaker.actor]), Array(2).fill([HER_MOONBEAM, HER_ACTIVITY, 'elowen']), "the Wolf's card and the Bear's both hers")
+          assert.deepEqual(messageWrites.batches.slice(mark).map(batch => batch.ids).sort(), [[fromBear.id], [fromWolf.id]].sort(), 'each as its own form is deleted')
+        }
+        {
+          const wolf = withMoonbeam(await shapeAs())
+          const used = await use()
+          assert.equal(used.result.status, 'done', JSON.stringify(used.result))
+          const card = messages.get(used.result.messageId)
+          assert.equal((await made(transform(bearId))).result.status, 'done')
+          await settle(160)
+          assert.deepEqual([game.actors.get(wolf.id), formOf()?.name, flagsOf(card), card.speaker.actor], [undefined, 'Elowen (Black Bear)', [HER_MOONBEAM, HER_ACTIVITY], 'elowen'], "a change: the Wolf's card hers as the Wolf goes")
+          assert.deepEqual(refusal(await damage(used)), unknown, "while she is the Black Bear, the Wolf's use's Damage refused \"unknown\", the command the Bear's")
+          await back()
+          await settle(160)
+          const rolled = await damage(used)
+          assert.deepEqual(MIDI ? refusal(rolled) : [rolled.result.status, rolledOf(rolled)?.flags.dnd5e.item.uuid], MIDI ? unknown : ['done', HER_MOONBEAM],
+            MIDI ? 'after the return, under Midi-QOL, refused still' : 'after the return, rolled from her own Moonbeam')
+        }
+        ok(`0.59.0, item 133: along a chain, the Black Bear made in Foundry from the Wolf, each form's card pointed at her as dnd5e deletes it; after the app's change from the Wolf into the Black Bear, the Wolf's card hers as the Wolf goes, the Damage of its use refused "unknown" while she is the Bear and ${MIDI ? 'under Midi-QOL refused still after the return' : 'rolled from her own Moonbeam after the return'}`)
+
+        // Row 6: nothing pointed: under a Polymorph (its leftover deleted by the bridge); a card she
+        // made as herself before; with no Moonbeam of hers, deleted meanwhile; and no write at all where
+        // nothing changed.
+        {
+          await elowen.transformInto(await fromUuid(uuidOf('Giant Ape')), polymorphSetting())
+          const ape = formOf()
+          const fromApe = await cardOf(ape, formMoonbeam(ape))
+          const mine = await cardOf(elowen, HER_MOONBEAM)
+          const left = [fromApe, mine].map(asStored)
+          const mark = messageWrites.batches.length
+          as('alice')
+          await ape.revertOriginalForm()
+          await settle(40)
+          as('gm')
+          await Hooks.callAll('updateActor', ape, LEFTOVER_UPDATE, {}, 'alice')
+          await until(() => !game.actors.get(ape.id), 'the leftover ape deleted by the bridge')
+          await hello()
+          assert.deepEqual([recordOf(ape).kind, [fromApe, mine].map(asStored), messageWrites.batches.length], ['other', left, mark], "a Polymorph's card, and one she made as herself before: untouched, nothing written")
+        }
+        {
+          const wolf = await shapeAs()
+          const fromWolf = await cardOf(wolf, formMoonbeam(wolf))
+          const bite = await cardOf(wolf, `${wolf.uuid}.Item.mmBite0000000000`, { kind: 'attack', activity: 'xWlMeXFjELfSUWX9', type: 'weapon' })
+          const left = [fromWolf, bite].map(asStored)
+          const ours = elowen.items.get(MOONBEAM)
+          elowen.items.delete(MOONBEAM)
+          const mark = messageWrites.batches.length
+          try {
+            await back()
+            await settle(160)
+          } finally {
+            elowen.items.set(MOONBEAM, ours)
+          }
+          assert.deepEqual([[fromWolf, bite].map(asStored), messageWrites.batches.length], [left, mark], 'with no Moonbeam of hers, deleted meanwhile, and the Bite\'s: untouched, nothing written')
+        }
+        ok("0.59.0, item 133: nothing pointed and nothing written for a Polymorph's card, one she made as herself before, one of a Moonbeam she no longer holds, or one of the Wolf's Bite")
+      } finally {
+        elowen.items.set(MOONBEAM, herMoonbeam)
+        associateItems(false)
+        settings.set('chatEvents', chatWas)
+        Object.assign(messageWrites, { batchThrows: false })
+        messageWrites.throwOn.clear()
+      }
+      await campaignAs(campaignWas)
+    }
+
+    if (bearId === BEAR_ADDED) await shapeItem().update({ [`system.activities.${ACTIVITY}.profiles`]: profilesOf().filter(profile => profile._id !== BEAR_ADDED) })
 
     // 14. Midi-QOL at its defaults: it deletes a caster's concentration once the last effect it keeps up
     // is deleted (its src/module/Hooks.ts:236-252, settings.ts:226), and a form's effects are deleted
