@@ -7,7 +7,9 @@
 // have the min modifier do nothing, or roll rerolls and explosions as first throws; and since module
 // 0.42.0 have a die keep applying modifiers it was given and has had taken off, a parser make a
 // lone negative die after `+` a die within parentheses, or a roll throw copies of the dice it adds;
-// and since module 0.44.0 have a die not wait for a value its fulfillment promises.
+// and since module 0.44.0 have a die not wait for a value its fulfillment promises. Since module
+// 0.59.0 chat messages are written in a batch too (`ChatMessage.updateDocuments`), each batch noted
+// with who wrote it, and a write made to throw (`messageWrites`).
 
 export const core = {
   /** Leave `_root` off a roll's own dice, as Foundry might. */
@@ -696,6 +698,16 @@ export const messages = new Collection()
 game.messages = messages
 let messageIds = 0
 
+/**
+ * Since module 0.59.0, the chat messages written in a batch, as Foundry's `ChatMessage.updateDocuments`
+ * writes them: each batch noted in `batches`, `{ user, ids }`, the user whose client wrote it and the
+ * ids it named, those that threw among them; and two faults. `throwOn`, the ids of messages a batch
+ * naming any of them throws whole for, nothing of it written, as Foundry refuses an operation one of
+ * whose documents can't be written [core, unverified]; and `batchThrows`, while set, a batch of more
+ * than one message throws whole, as one that fails on its way might, each written alone all the same.
+ */
+export const messageWrites = { batches: [], throwOn: new Set(), batchThrows: false }
+
 /** A message's visibility, by roll or message mode. */
 function applyMode(data, mode) {
   const gms = game.users.filter(user => user.isGM).map(user => user.id)
@@ -742,13 +754,31 @@ const messageMethods = {
     foundry.utils.mergeObject(this, changed)
     return changed
   },
-  /** As Foundry's: changes, flat or nested, merged into the message, then the update hook. */
-  async update(changes = {}) {
+  /**
+   * As Foundry's: changes, flat or nested, merged into the message, then the update hook, with the
+   * operation's options. Since module 0.59.0 its `speakerActor` read again where its `speaker` changes,
+   * as Foundry's getter reads it each time (`respeak`).
+   */
+  async update(changes = {}, options = {}) {
     const changed = foundry.utils.expandObject(changes)
     foundry.utils.mergeObject(this, changed)
-    Hooks.callAll('updateChatMessage', this, changed, {}, game.user.id)
+    if (changed.speaker) respeak(this)
+    Hooks.callAll('updateChatMessage', this, changed, options, game.user.id)
     return this
   },
+}
+
+/**
+ * Since module 0.59.0: a message's `speakerActor` again, as Foundry's ChatMessage#speakerActor reads
+ * it each time, by its speaker's token on its scene and else the world actor of its id: the stand-in
+ * sets it once as the message is made, so it's set again as its speaker changes. One a harness made
+ * a getter of, read each time already, is left as it is.
+ * @param {object} message
+ */
+function respeak(message) {
+  const own = Object.getOwnPropertyDescriptor(message, 'speakerActor')
+  if (own && !('value' in own)) return
+  message.speakerActor = speakerTokenActor(message.speaker) ?? game.actors.get(message.speaker?.actor) ?? null
 }
 
 /**
@@ -820,6 +850,29 @@ class ChatMessage {
     return { actor: actor?.id ?? null, ...(tokenId && { token: tokenId }), ...(sceneId && { scene: sceneId }), alias: actor?.name ?? null }
   }
   static applyRollMode(data, mode) { applyMode(data, mode) }
+  /**
+   * Since module 0.59.0, as Foundry's: several messages written in one operation, each by its `_id`,
+   * its changes flat or nested, merged in and its `updateChatMessage` hook fired, as `update` does;
+   * the batch noted in `messageWrites.batches`, and thrown whole by its faults before anything is
+   * written. An id no message has is passed over.
+   * @param {object[]} updates
+   * @param {object} [operation]
+   * @returns {Promise<object[]>}   The messages written.
+   */
+  static async updateDocuments(updates = [], operation = {}) {
+    const ids = updates.map(update => update._id)
+    messageWrites.batches.push({ user: game.user?.id ?? null, ids })
+    const refused = ids.find(id => messageWrites.throwOn.has(id))
+    if (refused) throw new Error(`The message ${refused} cannot be written`)
+    if (messageWrites.batchThrows && (ids.length > 1)) throw new Error('This batch cannot be written')
+    const written = []
+    for (const { _id, ...changes } of updates) {
+      const message = messages.get(_id)
+      if (!message) continue
+      written.push(await message.update(changes, operation))
+    }
+    return written
+  }
   static async create(data, options = {}) {
     const source = { author: game.user.id, whisper: [], blind: false, ...data }
     applyMode(source, options.rollMode ?? options.messageMode ?? source.rollMode ?? 'public')
