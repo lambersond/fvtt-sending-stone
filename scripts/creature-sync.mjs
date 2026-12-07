@@ -4,6 +4,7 @@ import { anyAbilityReader } from "./check-abilities.mjs";
 import { summonFormat } from "./sheet-summon.mjs";
 import { moreTargetReader } from "./target-counts.mjs";
 import { inFoundryReader } from "./in-foundry.mjs";
+import { featureSlotReader } from "./feature-slots.mjs";
 import { recheckCombats } from "./campaign-combats.mjs";
 import { getCampaigns } from "./campaigns.mjs";
 import { combatEnabled } from "./config.mjs";
@@ -336,11 +337,15 @@ export function sendCompanion(campaign, entry, actor) {
       const capped = moreTargetReader(campaign.id);
       // Since 0.58.0 the uses it may use as they are marked, to an app that reads them.
       const inFoundry = inFoundryReader(campaign.id);
+      // Since 0.59.0 the spell slot a feature of its spends named, to an app that reads it.
+      const featureSlots = featureSlotReader(campaign.id);
       return {
         texts,
         data: {
           companion: { ...entry },
-          sheet: sheet ? characterSheet(actor, texts, { secrets, ops: false, aloneChoices, anyAbility, summons, capped, inFoundry }) : null
+          sheet: sheet ? characterSheet(actor, texts, {
+            secrets, ops: false, aloneChoices, anyAbility, summons, capped, inFoundry, featureSlots
+          }) : null
         }
       };
     }

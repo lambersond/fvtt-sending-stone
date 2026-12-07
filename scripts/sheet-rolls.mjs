@@ -197,12 +197,20 @@ let tablingCapped = false;
 let tablingInFoundry = false;
 
 /**
+ * Does the sheet being built name, since 0.59.0, the spell slot an activity of anything but a spell
+ * spends (`spellSlot`), with the levels it may spend, for an app that reads it?
+ * @type {boolean}
+ */
+let tablingFeatureSlots = false;
+
+/**
  * Build a sheet, working out each activity's damage on its own once; since 0.41.0 with its choices
  * where asked, since 0.52.0 its check activities on any ability where asked, since 0.54.0 its
  * summon activities where asked, and since 0.56.0 each use the game holds to its count marked where
- * asked, and since 0.58.0 the activities the app may use as they are marked where asked. A sheet
- * built within another on other terms works out its own damage; its checks, summons and marks,
- * which aren't kept, need not.
+ * asked, and since 0.58.0 the activities the app may use as they are marked where asked, and since
+ * 0.59.0 the spell slot a feature spends named where asked. A sheet built within another on other
+ * terms works out its own damage; its checks, summons, marks and slots, which aren't kept, need
+ * not.
  * @template T
  * @param {() => T} build
  * @param {object} [options]
@@ -213,21 +221,27 @@ let tablingInFoundry = false;
  *                                         summoning's creature.
  * @param {boolean} [options.capped]       With each use the game holds to its count marked?
  * @param {boolean} [options.inFoundry]    With the activities the app may use as they are marked?
+ * @param {boolean} [options.featureSlots] With the spell slot an activity of anything but a spell
+ *                                         spends named, and the levels it may spend?
  * @returns {T}
  */
-export function tablingSheet(build, { choices=false, anyAbility=false, summons=0, capped=false, inFoundry=false }={}) {
+export function tablingSheet(build, {
+  choices=false, anyAbility=false, summons=0, capped=false, inFoundry=false, featureSlots=false
+}={}) {
   const outer = tabled;
   const outerChoices = tablingChoices;
   const outerAbilities = tablingAbilities;
   const outerSummons = tablingSummons;
   const outerCapped = tablingCapped;
   const outerInFoundry = tablingInFoundry;
+  const outerFeatureSlots = tablingFeatureSlots;
   tabled = (outer && (outerChoices === choices)) ? outer : new Map();
   tablingChoices = choices;
   tablingAbilities = anyAbility;
   tablingSummons = Number(summons) || 0;
   tablingCapped = capped;
   tablingInFoundry = inFoundry;
+  tablingFeatureSlots = featureSlots;
   try {
     return build();
   } finally {
@@ -237,6 +251,7 @@ export function tablingSheet(build, { choices=false, anyAbility=false, summons=0
     tablingSummons = outerSummons;
     tablingCapped = outerCapped;
     tablingInFoundry = outerInFoundry;
+    tablingFeatureSlots = outerFeatureSlots;
   }
 }
 
@@ -850,6 +865,75 @@ export function offeredLevels(cast, found) {
 }
 
 /**
+ * The highest spell level, as dnd5e keeps a spell-slot target's level within its spell levels.
+ * @type {number}
+ */
+const HIGHEST_SLOT = 9;
+
+/**
+ * The spell levels an activity of anything but a spell spends a slot at, since 0.59.0, as dnd5e's
+ * usage dialog reaches them (activity-usage-dialog.mjs's "Scaling Value"), each with the use's
+ * `scaling` that spends it: its one spell-slot target's level at no scaling; and where its activity
+ * allows scaling, the target scales by the slot's level ("Slot Level") and the item isn't a scroll
+ * at a fixed level, each step on up to its most, `consumption.scaling.max` worked out from the
+ * item's numbers, or on to the 9th, as `consumeSpellSlots` works out the level (`resolveLevel`),
+ * held to the 1st to the 9th. The first step of each level is kept, lowest first. Null for a spell,
+ * a Cast or a forward, for an activity with no spell-slot target or more than one, and where a
+ * level can't be worked out, as of a formula that throws dice.
+ * @param {Item} item
+ * @param {Activity} activity
+ * @returns {{level: number, scaling: number}[]|null}
+ */
+export function slotSteps(item, activity) {
+  if ( (item?.type === "spell") || !activity || ["cast", "forward"].includes(activity.type) ) return null;
+  const targets = Array.from(activity.consumption?.targets ?? []).filter(target => target.type === "spellSlots");
+  if ( targets.length !== 1 ) return null;
+  const [target] = targets;
+  const scaling = activity.consumption?.scaling;
+  const scales = (scaling?.allowed === true) && (target.scaling?.mode === "level") && !item.getFlag?.("dnd5e", "spellLevel");
+  // As the dialog offers it: steps to its most, none above the first where that's 1 or less; past
+  // the 9th, every step holds there, so the 9th's is the last kept.
+  const most = scales ? (scaling.max ? simplifyBonus(scaling.max, activity.getRollData?.({ deterministic: true }) ?? {}) : Infinity) : 1;
+  const last = (most > 1) ? Math.min(most - 1, HIGHEST_SLOT - 1) : 0;
+  const steps = new Map();
+  try {
+    for ( let step = 0; step <= last; step++ ) {
+      const level = target.resolveLevel({ config: { scaling: step } });
+      if ( !Number.isInteger(level) ) return null;
+      const held = Math.clamp(level, 1, HIGHEST_SLOT);
+      if ( !steps.has(held) ) steps.set(held, step);
+    }
+  } catch {
+    return null;
+  }
+  return [...steps].map(([level, step]) => ({ level, scaling: step })).sort((a, b) => a.level - b.level);
+}
+
+/**
+ * The spell slot an activity of anything but a spell spends, as the sheet names it since 0.59.0
+ * (`spellSlot`), for an app that reads it: the level it spends at with no scaling, how many, a whole
+ * number, 1 or more, and where it may spend more than one level, as `slotSteps` has them, those
+ * levels. Null where `slotSteps` has none, and for a cost that's a formula, or below 1, as a slot
+ * given back is, such as Font of Magic's Regain Spell Slot.
+ * @param {Item} item
+ * @param {Activity} activity
+ * @returns {{level: number, amount: number, levels?: number[]}|null}
+ */
+export function spentSlotOf(item, activity) {
+  const steps = slotSteps(item, activity);
+  if ( !steps ) return null;
+  const target = Array.from(activity.consumption.targets).find(each => each.type === "spellSlots");
+  const amount = scaledCost(target, 0);
+  if ( (amount === null) || (amount < 1) ) return null;
+  const own = steps.find(step => step.scaling === 0);
+  return {
+    level: own.level,
+    amount,
+    ...((steps.length > 1) && { levels: steps.map(step => step.level) })
+  };
+}
+
+/**
  * A formula of the item's numbers as a number, as dnd5e's `simplifyBonus` works it out: 0 for one
  * that throws dice, can't be read, or comes to anything but a finite number.
  * @param {string|number} bonus
@@ -1198,8 +1282,13 @@ function forwardRolls(item, forward, texts) {
   const count = forwardCount(item, forward, target);
   const atLevel = targets => (targets && { ...targets, count: (count ?? targets.count), perLevel: null });
   const cost = forwardCost(item, forward, target);
-  // What it spends is the forward's, in place of the activity's, as dnd5e spends it.
+  // What it spends is the forward's, in place of the activity's, as dnd5e spends it: since 0.59.0
+  // never the spell slot the activity spends.
   const spends = forwardSpendsNothing(item, forward, target) ? [] : spendsOf(item, forward);
+  if ( rolls.activity?.spellSlot ) {
+    const { spellSlot, ...used } = rolls.activity;
+    rolls.activity = used;
+  }
   return {
     ...rolls,
     attackId: rolls.attackId && forward.id,
@@ -1297,16 +1386,19 @@ function forwardCount(item, forward, target) {
  * 0.56.0, to an app that sends more targets than a count, `capped` where Midi-QOL holds it to its
  * count (`midiHoldsCount`), left out otherwise, never false. Since 0.58.0, one the app may use only
  * as it is, as `usedAsIs` has it, says so, `inFoundry`, with no `enchant` or `summon`: nothing is
- * chosen of it.
+ * chosen of it. Since 0.59.0, to an app that reads it, the spell slot an activity of anything but a
+ * spell spends, `spellSlot`, as `spentSlotOf` has it, never among `spends`.
  * @param {Item} item
  * @param {Activity} activity
  * @param {object} [options]
  * @param {boolean} [options.asIs]   Used as it is, its card finished in Foundry?
  * @returns {{id: string, type: string, targets: {self: boolean, area: boolean, count: number|null,
  *   perLevel: number|null, affects: string|null, fromSelf: boolean, capped?: true},
- *   inFoundry?: true, enchant?: object, summon?: object, spends?: {counter: object, amount: number|null}[]}}
+ *   inFoundry?: true, spellSlot?: {level: number, amount: number, levels?: number[]}, enchant?: object,
+ *   summon?: object, spends?: {counter: object, amount: number|null}[]}}
  */
 export function describeUse(item, activity, { asIs=false }={}) {
+  const slotSpent = tablingFeatureSlots ? spentSlotOf(item, activity) : null;
   const target = activity.target ?? {};
   const affects = target.affects?.type || null;
   const area = Boolean(target.template?.type);
@@ -1325,6 +1417,7 @@ export function describeUse(item, activity, { asIs=false }={}) {
       ...((tablingCapped && !self && (count > 0) && midiHoldsCount(activity)) && { capped: true })
     },
     ...(asIs && { inFoundry: true }),
+    ...(slotSpent && { spellSlot: slotSpent }),
     ...((activity.type === "enchant") && !asIs && { enchant: describeEnchant(item, activity) }),
     ...((activity.type === "summon") && !asIs && { summon: describeSummon(activity, { choosable: tablingSummons >= CHOOSE_FORMAT }) }),
     ...withSpends({}, spendsOf(item, activity))

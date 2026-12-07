@@ -4,6 +4,7 @@ import { anyAbilityReader, noteAnyAbilityFormat } from "./check-abilities.mjs";
 import { noteSummonFormat, summonFormat } from "./sheet-summon.mjs";
 import { moreTargetReader, noteMoreTargetFormat } from "./target-counts.mjs";
 import { inFoundryReader, noteInFoundryFormat } from "./in-foundry.mjs";
+import { featureSlotReader, noteFeatureSlotFormat } from "./feature-slots.mjs";
 import { getCampaigns } from "./campaigns.mjs";
 import { activeForm, campaignActors, noteFormDeleted, originalOf, rosterEntry, transformed } from "./characters.mjs";
 import {
@@ -266,6 +267,23 @@ export function noteMoreTargetReader(campaignId, features, type) {
 export function noteInFoundryReader(campaignId, features, type) {
   const was = noteInFoundryFormat(campaignId, features);
   if ( (was !== inFoundryReader(campaignId)) && (type !== EVENTS.HELLO) ) sendSheetsAgain(campaignId);
+}
+
+/**
+ * Note whether a campaign's app reads the spell slot a feature spends, since 0.59.0:
+ * `features.featureSlots`, 1 or later, kept by feature-slots.mjs, whose sheets then name it on an
+ * activity of anything but a spell that spends one (`spellSlot`), with the levels it may spend, and
+ * whose uses then take the level chosen. One that says nothing of it, as an older app, is sent none.
+ * An answer to a heartbeat that changes it sends the campaign's sheets and its companions' again; a
+ * hello's are sent after it anyway.
+ * @param {string} campaignId
+ * @param {object|null} features
+ * @param {string} [type]   The event answered.
+ * @returns {void}
+ */
+export function noteFeatureSlotReader(campaignId, features, type) {
+  const was = noteFeatureSlotFormat(campaignId, features);
+  if ( (was !== featureSlotReader(campaignId)) && (type !== EVENTS.HELLO) ) sendSheetsAgain(campaignId);
 }
 
 /* -------------------------------------------- */
@@ -555,22 +573,25 @@ function sendSheet(campaign, actor) {
  * that reads checks on any ability the game has, with its check activities on any; since 0.54.0,
  * to one that reads summon activities, with those it may cast, her form's too; and since 0.56.0, to
  * one that sends more targets than a count, with the uses the game holds to theirs marked; and
- * since 0.58.0, to one that reads uses finished in Foundry, with those it may use as they are marked.
+ * since 0.58.0, to one that reads uses finished in Foundry, with those it may use as they are marked;
+ * and since 0.59.0, to one that reads the spell slot a feature spends, with it named, her form's too.
  * @param {Campaign} campaign
  * @param {Actor} actor
  * @param {SheetTexts} texts
  * @returns {object|null}
  */
 function seatSheet(campaign, actor, texts) {
-  const aloneChoices = aloneReader(campaign.id);
-  const anyAbility = anyAbilityReader(campaign.id);
-  const summons = summonFormat(campaign.id);
-  const capped = moreTargetReader(campaign.id);
-  const inFoundry = inFoundryReader(campaign.id);
-  if ( !wildShapeReader(campaign.id) ) return characterSheet(actor, texts, { aloneChoices, anyAbility, summons, capped, inFoundry });
+  const terms = {
+    aloneChoices: aloneReader(campaign.id),
+    anyAbility: anyAbilityReader(campaign.id),
+    summons: summonFormat(campaign.id),
+    capped: moreTargetReader(campaign.id),
+    inFoundry: inFoundryReader(campaign.id),
+    featureSlots: featureSlotReader(campaign.id)
+  };
+  if ( !wildShapeReader(campaign.id) ) return characterSheet(actor, texts, terms);
   const form = activeForm(actor);
-  const sheet = form ? characterSheet(form, texts, { ops: false, aloneChoices, anyAbility, summons, capped, inFoundry })
-    : characterSheet(actor, texts, { aloneChoices, anyAbility, summons, capped, inFoundry });
+  const sheet = form ? characterSheet(form, texts, { ops: false, ...terms }) : characterSheet(actor, texts, terms);
   if ( !sheet ) return sheet;
   const shape = form ? formBlock(form, actor, campaign) : undefined;
   const block = wildShapeBlock(actor, form ?? actor, campaign);
