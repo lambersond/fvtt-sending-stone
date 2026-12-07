@@ -1123,7 +1123,7 @@ companions enter initiative, `features.companions.initiative`:
 | `timestamp` | When it was created, in milliseconds since the epoch. |
 | `author` | `{ id, name }` of the user who created it. |
 | `speaker` | `{ alias, actorId, tokenId, sceneId }`. The ids are `null` when not spoken by an actor. |
-| `character` | The campaign character's actor id if one spoke it, else `null`. Since module 0.40.0 a transformed actor stands for its character: a form's messages carry its character's id, and keep it once the form is deleted, though Foundry then finds no speaker for one whose speaker names no token. |
+| `character` | The campaign character's actor id if one spoke it, else `null`. Since module 0.40.0 a transformed actor stands for its character: a form's messages carry its character's id, and keep it once the form is deleted, though Foundry then finds no speaker for one whose speaker names no token. Since module 0.59.0 a Wild Shape form's card of one of the character's own items, spoken by the form, names the character's own actor as its speaker once the form is deleted, so Foundry finds it ([Wild Shape](#wild-shape)). |
 | `companion` | Since module 0.36.0, and only to a listener that [reads companions](#companionslisted): the [companion](#companions) it's the campaign's, by its key in the list the campaign was last told: the module's own mark where it made the message for a companion's command (`flags["sending-stone"].companion`), else the listed companion whose live actor spoke it (`speakerActor`), else `null`. Absent for any other listener. A message a companion spoke counts as spoken by the campaign's characters, under chat scope `"connected"` too. |
 | `alone` | Since module 0.36.0, to every listener: `true` on a damage or healing card the app's [`itemDamage`](#damage-on-its-own-and-recharges) made, by the module's own flag on it (`flags["sending-stone"].alone`); left out on any other message, an attack's or a use's damage and a recharge's among them. Like `gmRoll`, it's a claim, as the message's author may change its flags: a listener may say the card was made on its own, but should do nothing more on its word. |
 | `title` | The pop-out title, or `null`. |
@@ -2918,6 +2918,11 @@ An ask:
   without dnd5e's compendium browser (Shift-click to browse). A listener before 0.58.0 answers
   `"summons": 1`, is sent no `choosable` and keeps only the kinds it knows; a module before 0.58.0
   lists no `"summonCreatures"` and refuses `creature` (`"invalid"`, `"summon"`).
+- Module 0.59.0 points a [Wild Shape](#wild-shape) form's chat cards of the character's own items
+  at the character's copy as the form is deleted, so their buttons work after the return, and a
+  use's damage from the app is rolled then, but under Midi-QOL; each card is sent again in
+  `chat.message.updated`, its `dnd5e.item` the character's copy. Nothing new is sent or accepted. A
+  module before 0.59.0 leaves them naming the form, and refuses that damage `"unknown"`.
 
 ## Changes from protocol 1
 
@@ -3396,7 +3401,9 @@ damage roll. It's rolled without dnd5e's damage dialog, even where Midi would op
 of damage types. The use's card is flagged `flags["sending-stone"].use` with the attack's `id`,
 and keeps what its damage needs, so that it can be rolled after the game is reloaded, except into
 a Midi workflow, which lives only in the Gamemaster's browser. Dice the game adds, such as Midi's
-bonus damage, are Foundry's.
+bonus damage, are Foundry's. Since module 0.59.0 the damage of a use made in
+[Wild Shape](#wild-shape) with one of the character's own items is rolled after the return too,
+from the character's copy: never into a Midi workflow, nor while the character is another form.
 
 **Changed damage.** Where the hello says `modifiers`, a player may change their damage as dnd5e's
 damage dialog would let them: more of its first roll's first die, as a spell cast higher has; that
@@ -6028,6 +6035,15 @@ the form left them, any reference to the form or an earlier form of its chain na
 own copy, and only where they differ from the character's: one applied again on the form for longer,
 turned off, or edited there. One that can't be written is logged by its name; the rest of the return
 goes on.
+
+Since module 0.59.0, on the bridge, as a Wild Shape form is deleted, by any return or by hand, each
+chat message naming one of the form's items the character holds by its id is pointed at the
+character's own copy, so that its buttons work after the return: dnd5e's item and activity uuids, in
+`flags.dnd5e` and in dnd5e 6's `system`, its speaker's actor where it is the form's, and the use's
+`flags["sending-stone"].usage.actor`, but a Midi-QOL workflow's. In one write; where that can't be
+made, each alone, and one that can't be written is logged by its item's name. Each is sent again as
+`chat.message.updated`, while Chat messages is ticked. A message of the form's own items, or of
+another kind of transformation's form, is left as it is.
 
 **Made in Foundry.** A return made in Foundry, by the character's player or the Gamemaster, is
 carried back by the client that made it and noted `"foundry"`. A form deleted by hand from the
