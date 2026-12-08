@@ -31,7 +31,7 @@ import { attacksUnavailable, failedResult, HIT_DICE_KINDS, runRollCommand } from
 import { runAskCommand, runTextDamageCommand, runTextRollCommand, textKinds } from "./command-texts.mjs";
 import {
   noteAloneReader, noteAnyAbilityReader, noteFeatureSlotReader, noteInFoundryReader, noteMoreTargetReader,
-  noteSummonReader
+  noteSummonReader, noteTransformReader
 } from "./character-sync.mjs";
 import { gmRollOf } from "./chat-data.mjs";
 import { healthReader, noteHealthReader } from "./creature-health.mjs";
@@ -257,14 +257,16 @@ const made = new Map();
  * would refuse them, and that app's sheets mark the uses Midi holds to their count. And since 0.58.0,
  * right after `"endEnchantment"` and wherever it is, `"summonCreatures"`: the creatures a summoning by
  * Challenge Rating may summon listed, for an app that answers `summons` 2 or later, whose sheets mark
- * such a summoning `choosable`.
+ * such a summoning `choosable`. And since 0.59.0 `transforms`, always true, as `summons` is: a
+ * transformation with a choice is cast from the app, its creature listed by `"summonCreatures"`, for
+ * an app that answers `transforms` 1 or later.
  * @param {Campaign} campaign
  * @returns {{enabled: boolean, kinds: string[], reason: string|null, modifiers: boolean,
  *   areaAttacks: boolean, prompts: boolean, activityChecks: boolean, signedDice: boolean,
  *   selfTargets: boolean, gmRolls: boolean, gmRollMessages: boolean, manualDice: boolean,
  *   midiPrompts: boolean, aloneChoices: boolean, companionPrompts: boolean, effectDice: boolean,
  *   keptRerolls: boolean, diceAsks: boolean, diceAsksReason: string|null, anyAbility: boolean,
- *   summons: boolean, moreTargets: boolean}}
+ *   summons: boolean, moreTargets: boolean, transforms: boolean}}
  */
 export function rollFeatures(campaign) {
   const asks = diceAskFeatures(campaign);
@@ -272,7 +274,8 @@ export function rollFeatures(campaign) {
     enabled: false, kinds: [], modifiers: false, areaAttacks: false, prompts: false, activityChecks: false,
     signedDice: false, selfTargets: false, gmRolls: false, gmRollMessages: false, manualDice: false,
     midiPrompts: false, aloneChoices: false, companionPrompts: false, effectDice: false, keptRerolls: false,
-    diceAsks: false, diceAsksReason: asks.diceAsksReason, anyAbility: true, summons: true, moreTargets: false
+    diceAsks: false, diceAsksReason: asks.diceAsksReason, anyAbility: true, summons: true, moreTargets: false,
+    transforms: true
   };
   if ( !campaign.rolls ) return { ...off, reason: "off" };
   if ( !diceStatus.ready ) return { ...off, reason: diceStatus.reason };
@@ -310,7 +313,8 @@ export function rollFeatures(campaign) {
     diceAsksReason: asks.diceAsksReason,
     anyAbility: true,
     summons: true,
-    moreTargets: attacks
+    moreTargets: attacks,
+    transforms: true
   };
 }
 
@@ -388,7 +392,8 @@ export function registerCommandHooks() {
  * than its count and reads which counts the game holds, `moreTargets` (target-counts.mjs), to which
  * the campaign's sheets, its companions' too, are sent again where it starts or stops in a
  * heartbeat's answer; and since 0.59.0 whether it reads the spell slot a feature spends and sends a
- * higher one, `featureSlots` (feature-slots.mjs), to which they're sent again alike. A hello's
+ * higher one, `featureSlots` (feature-slots.mjs), and whether it reads transformations with a choice,
+ * `transforms` (sheet-transform.mjs), to which they're sent again alike. A hello's
  * answer wakes the campaign's fetching, which may be waiting as an answer given before the hello
  * was taken asked; since 0.50.0 it fetches in full at its usual pace again, for two minutes at
  * least.
@@ -417,6 +422,7 @@ export function noteListenerFeatures(campaignId, features, type) {
   noteMoreTargetReader(campaignId, features, type);
   noteInFoundryReader(campaignId, features, type);
   noteFeatureSlotReader(campaignId, features, type);
+  noteTransformReader(campaignId, features, type);
   noteNotesReader(campaignId, features, type);
   noteTidyReader(campaignId, features, type);
   noteCompanionReader(campaignId, features, type);

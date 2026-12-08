@@ -5,6 +5,7 @@ import { summonFormat } from "./sheet-summon.mjs";
 import { moreTargetReader } from "./target-counts.mjs";
 import { inFoundryReader } from "./in-foundry.mjs";
 import { featureSlotReader } from "./feature-slots.mjs";
+import { transformReader } from "./sheet-transform.mjs";
 import { recheckCombats } from "./campaign-combats.mjs";
 import { getCampaigns } from "./campaigns.mjs";
 import { combatEnabled } from "./config.mjs";
@@ -339,12 +340,15 @@ export function sendCompanion(campaign, entry, actor) {
       const inFoundry = inFoundryReader(campaign.id);
       // Since 0.59.0 the spell slot a feature of its spends named, to an app that reads it.
       const featureSlots = featureSlotReader(campaign.id);
+      // Since 0.59.0 the transformations with a choice it may cast, to an app that reads them, never
+      // marked `choosable`: a companion's transformation asks its profile only.
+      const transforms = transformReader(campaign.id) ? 1 : 0;
       return {
         texts,
         data: {
           companion: { ...entry },
           sheet: sheet ? characterSheet(actor, texts, {
-            secrets, ops: false, aloneChoices, anyAbility, summons, capped, inFoundry, featureSlots
+            secrets, ops: false, aloneChoices, anyAbility, summons, capped, inFoundry, featureSlots, transforms
           }) : null
         }
       };

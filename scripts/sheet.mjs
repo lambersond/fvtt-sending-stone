@@ -41,7 +41,8 @@ import { combinedMode, finite, localize, rollMode } from "./sheet-values.mjs";
  * reads them (`summons`), the summon activities it may cast. Since 0.56.0, for an app that sends
  * more targets than a count (`capped`), each use the game holds to its count says so. Since 0.58.0,
  * for an app that reads them (`inFoundry`), the uses it may use as they are are marked; and since
- * 0.59.0, for an app that reads it (`featureSlots`), the spell slot a feature spends is named.
+ * 0.59.0, for an app that reads it (`featureSlots`), the spell slot a feature spends is named, and
+ * for an app that reads them (`transforms`), the transformations with a choice it may cast.
  * @param {Actor} actor
  * @param {SheetTexts} [texts]  Collects the descriptions the sheet refers to.
  * @param {object} [options]
@@ -55,13 +56,17 @@ import { combinedMode, finite, localize, rollMode } from "./sheet-values.mjs";
  * @param {boolean} [options.capped]        Does each use the game holds to its count say so?
  * @param {boolean} [options.inFoundry]     Since 0.58.0, are the uses the app may use as they are marked?
  * @param {boolean} [options.featureSlots]  Since 0.59.0, is the spell slot a feature spends named?
+ * @param {number} [options.transforms]     Since 0.59.0, the format of the transformations with a
+ *                                          choice the app may cast: 0 for none, 1, or 2, its player
+ *                                          choosing a transformation's creature.
  * @returns {object|null}
  */
 export function characterSheet(actor, texts=new SheetTexts(), {
-  secrets=true, ops=true, aloneChoices=false, anyAbility=false, summons=0, capped=false, inFoundry=false, featureSlots=false
+  secrets=true, ops=true, aloneChoices=false, anyAbility=false, summons=0, capped=false, inFoundry=false, featureSlots=false,
+  transforms=0
 }={}) {
   return enchantingSheet(() => tablingSheet(() => sheetOf(actor, texts, { secrets, ops }),
-    { choices: aloneChoices, anyAbility, summons, capped, inFoundry, featureSlots }));
+    { choices: aloneChoices, anyAbility, summons, capped, inFoundry, featureSlots, transforms }));
 }
 
 /**

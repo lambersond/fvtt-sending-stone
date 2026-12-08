@@ -5,6 +5,7 @@ import { noteSummonFormat, summonFormat } from "./sheet-summon.mjs";
 import { moreTargetReader, noteMoreTargetFormat } from "./target-counts.mjs";
 import { inFoundryReader, noteInFoundryFormat } from "./in-foundry.mjs";
 import { featureSlotReader, noteFeatureSlotFormat } from "./feature-slots.mjs";
+import { CHOOSE_TRANSFORM, noteTransformFormat, transformReader } from "./sheet-transform.mjs";
 import { getCampaigns } from "./campaigns.mjs";
 import { activeForm, campaignActors, noteFormDeleted, originalOf, rosterEntry, transformed } from "./characters.mjs";
 import {
@@ -284,6 +285,24 @@ export function noteInFoundryReader(campaignId, features, type) {
 export function noteFeatureSlotReader(campaignId, features, type) {
   const was = noteFeatureSlotFormat(campaignId, features);
   if ( (was !== featureSlotReader(campaignId)) && (type !== EVENTS.HELLO) ) sendSheetsAgain(campaignId);
+}
+
+/**
+ * Note whether a campaign's app reads transformations with a choice, since 0.59.0:
+ * `features.transforms`, 1 or later, kept by sheet-transform.mjs, whose sheets then offer a
+ * transformation by Challenge Rating or into one of several creatures, and under Midi-QOL its own,
+ * to be cast from the app (`transform`), and whose uses then take the profile and creature chosen.
+ * One that says nothing of it, as an older app, is sent none, as before. An answer to a heartbeat
+ * that changes it sends the campaign's sheets and its companions' again; a hello's are sent after
+ * it anyway.
+ * @param {string} campaignId
+ * @param {object|null} features
+ * @param {string} [type]   The event answered.
+ * @returns {void}
+ */
+export function noteTransformReader(campaignId, features, type) {
+  const was = noteTransformFormat(campaignId, features);
+  if ( (was !== transformReader(campaignId)) && (type !== EVENTS.HELLO) ) sendSheetsAgain(campaignId);
 }
 
 /* -------------------------------------------- */
@@ -574,7 +593,9 @@ function sendSheet(campaign, actor) {
  * to one that reads summon activities, with those it may cast, her form's too; and since 0.56.0, to
  * one that sends more targets than a count, with the uses the game holds to theirs marked; and
  * since 0.58.0, to one that reads uses finished in Foundry, with those it may use as they are marked;
- * and since 0.59.0, to one that reads the spell slot a feature spends, with it named, her form's too.
+ * and since 0.59.0, to one that reads the spell slot a feature spends, with it named, her form's too,
+ * and to one that reads transformations with a choice, with those it may cast, its player choosing
+ * the creature of one by Challenge Rating.
  * @param {Campaign} campaign
  * @param {Actor} actor
  * @param {SheetTexts} texts
@@ -587,7 +608,8 @@ function seatSheet(campaign, actor, texts) {
     summons: summonFormat(campaign.id),
     capped: moreTargetReader(campaign.id),
     inFoundry: inFoundryReader(campaign.id),
-    featureSlots: featureSlotReader(campaign.id)
+    featureSlots: featureSlotReader(campaign.id),
+    transforms: transformReader(campaign.id) ? CHOOSE_TRANSFORM : 0
   };
   if ( !wildShapeReader(campaign.id) ) return characterSheet(actor, texts, terms);
   const form = activeForm(actor);

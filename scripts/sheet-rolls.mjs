@@ -1,6 +1,7 @@
 import { MOST_ALONE_CHOICES } from "./constants.mjs";
 import { describeEnchant, enchantInPlay } from "./sheet-enchant.mjs";
 import { availableProfiles, castAt, CHOOSE_FORMAT, describeSummon, summonInPlay } from "./sheet-summon.mjs";
+import { CHOOSE_TRANSFORM, describeTransform, transformInPlay } from "./sheet-transform.mjs";
 import { formulaRoll } from "./dice-plan.mjs";
 import {
   aloneSubject, challenge, checkOptions, criticalAdditions, DND5E_ACTIVITIES, eligibleSlots, ownDamageConfig,
@@ -23,7 +24,8 @@ import { midiHoldsCount } from "./target-counts.mjs";
  * them besides, so that the app can roll or use each. A forward, such as a spell's free casting, is
  * used as the activity it names, for what the forward spends. An enchant activity says what it may
  * enchant, and with what; and since 0.54.0, to an app that reads them, a summon activity what it
- * may summon, as sheet-summon.mjs has it.
+ * may summon, as sheet-summon.mjs has it; and since 0.59.0, to an app that reads them, a
+ * transformation with a choice what it may transform into, as sheet-transform.mjs has it.
  */
 
 /**
@@ -204,13 +206,21 @@ let tablingInFoundry = false;
 let tablingFeatureSlots = false;
 
 /**
+ * Does the sheet being built carry, since 0.59.0, the transformations with a choice the app may cast
+ * (`transform`), for an app that reads them? The format it reads them in: 0 for none, 1, or 2 or more,
+ * where its player chooses a transformation's creature, as a character's own sheet is built.
+ * @type {number}
+ */
+let tablingTransforms = 0;
+
+/**
  * Build a sheet, working out each activity's damage on its own once; since 0.41.0 with its choices
  * where asked, since 0.52.0 its check activities on any ability where asked, since 0.54.0 its
  * summon activities where asked, and since 0.56.0 each use the game holds to its count marked where
  * asked, and since 0.58.0 the activities the app may use as they are marked where asked, and since
- * 0.59.0 the spell slot a feature spends named where asked. A sheet built within another on other
- * terms works out its own damage; its checks, summons, marks and slots, which aren't kept, need
- * not.
+ * 0.59.0 the spell slot a feature spends named where asked, and its transformations with a choice
+ * where asked. A sheet built within another on other terms works out its own damage; its checks,
+ * summons, marks, slots and transformations, which aren't kept, need not.
  * @template T
  * @param {() => T} build
  * @param {object} [options]
@@ -223,10 +233,13 @@ let tablingFeatureSlots = false;
  * @param {boolean} [options.inFoundry]    With the activities the app may use as they are marked?
  * @param {boolean} [options.featureSlots] With the spell slot an activity of anything but a spell
  *                                         spends named, and the levels it may spend?
+ * @param {number} [options.transforms]    Since 0.59.0, the format of the transformations with a
+ *                                         choice the app may cast: 0 for none, 1, or 2 or more, its
+ *                                         player choosing a transformation's creature.
  * @returns {T}
  */
 export function tablingSheet(build, {
-  choices=false, anyAbility=false, summons=0, capped=false, inFoundry=false, featureSlots=false
+  choices=false, anyAbility=false, summons=0, capped=false, inFoundry=false, featureSlots=false, transforms=0
 }={}) {
   const outer = tabled;
   const outerChoices = tablingChoices;
@@ -235,6 +248,7 @@ export function tablingSheet(build, {
   const outerCapped = tablingCapped;
   const outerInFoundry = tablingInFoundry;
   const outerFeatureSlots = tablingFeatureSlots;
+  const outerTransforms = tablingTransforms;
   tabled = (outer && (outerChoices === choices)) ? outer : new Map();
   tablingChoices = choices;
   tablingAbilities = anyAbility;
@@ -242,6 +256,7 @@ export function tablingSheet(build, {
   tablingCapped = capped;
   tablingInFoundry = inFoundry;
   tablingFeatureSlots = featureSlots;
+  tablingTransforms = Number(transforms) || 0;
   try {
     return build();
   } finally {
@@ -252,6 +267,7 @@ export function tablingSheet(build, {
     tablingCapped = outerCapped;
     tablingInFoundry = outerInFoundry;
     tablingFeatureSlots = outerFeatureSlots;
+    tablingTransforms = outerTransforms;
   }
 }
 
@@ -585,7 +601,9 @@ function useOf(item, activity) {
  * while dnd5e offers a profile at its level; or a transformation into a set creature, one offered,
  * not by Challenge Rating, not of Wild Shape's preset, and not Midi-QOL's own, which transforms the
  * targets it's used at as it's used (dnd5e's own where Midi's Replace dnd5e activities is off). It
- * reads none of the sheet being built: the Commands ask it the same of a use.
+ * reads none of the sheet being built: the Commands ask it the same of a use. Since 0.59.0, to an app
+ * that reads them, a transformation with a choice is used from the app (`usedHere`), asked first, and
+ * so is never marked.
  * @param {Item} item
  * @param {Activity} activity
  * @returns {boolean}
@@ -601,13 +619,17 @@ export function usedAsIs(item, activity) {
  * Is this an activity a player can use from the app, other than an attack: a saving throw, damage,
  * healing, an effect, a check that's made here, as `checkUsable` has it, or an enchantment that
  * is, as `enchantInPlay` has it; or since 0.54.0, to an app that reads them, a summoning, as
- * `summonInPlay` has it?
+ * `summonInPlay` has it; or since 0.59.0, to an app that reads them, a transformation with a choice,
+ * as `transformInPlay` has it, its player choosing the creature on a character's own sheet?
  * @param {Item} item
  * @param {Activity} activity
  * @returns {boolean}
  */
 function usedHere(item, activity) {
   if ( activity?.type === "summon" ) return (tablingSummons >= 1) && summonInPlay(activity);
+  if ( activity?.type === "transform" ) {
+    return (tablingTransforms >= 1) && transformInPlay(activity, { choosable: tablingTransforms >= CHOOSE_TRANSFORM });
+  }
   if ( !USES.has(activity?.type) ) return false;
   if ( activity.type === "enchant" ) return enchantInPlay(activity);
   return (activity.type !== "check") || checkUsable(item, activity);
@@ -775,8 +797,11 @@ function castRolls(item, cast, texts) {
   const found = castSpellOf(cast);
   if ( !found ) return { ...NO_ROLLS, damage: [], ...copy };
   const { spell, lead } = found;
-  // Cast from the item, a spell's activity spends the item's uses, not a slot.
+  // Cast from the item, a spell's activity spends the item's uses, not a slot. Since 0.59.0 one that
+  // needs its player's creature, Midi-QOL's own transformation by Challenge Rating, stays Foundry's:
+  // a Cast's player chooses none.
   const { consumesSlot, ...rolls } = activityRolls(spell, lead);
+  if ( needsCreature(rolls.activity) ) rolls.activity = null;
   if ( !rollsAnything(rolls) ) return { ...NO_ROLLS, damage: [], ...copy };
   const cost = castCost(item, cast);
   const levels = castLevels(item, cast, found);
@@ -786,7 +811,8 @@ function castRolls(item, cast, texts) {
     // Its damage on its own would be the copy's: cast it from the item, as its slot and charges are.
     tableDamage: null,
     // What it spends is the Cast activity's, of the item, never the spell's copy's. Since 0.58.0 a
-    // summoning cast from an item asks how many only: its player chooses no creature.
+    // summoning cast from an item asks how many only, and since 0.59.0 a transformation its profile
+    // only: its player chooses no creature.
     activity: rolls.activity && withSpends({ ...rolls.activity, id: cast.id, ...unchosen(rolls.activity) },
       (lead.consumption?.spellSlot === false) ? [] : spendsOf(item, cast)),
     ...copy,
@@ -805,14 +831,32 @@ function castRolls(item, cast, texts) {
 
 /**
  * A use's summon block without `choosable`, since 0.58.0, for a use made through another activity, as
- * a Cast is: its player chooses no creature there. Nothing for a use with no summon block.
+ * a Cast is: its player chooses no creature there; and since 0.59.0 its transform block so too.
+ * Nothing for a use with neither.
  * @param {object} use   As `describeUse` has it.
- * @returns {{summon?: object}}
+ * @returns {{summon?: object, transform?: object}}
  */
 function unchosen(use) {
-  if ( !use?.summon?.choosable ) return {};
-  const { choosable, ...summon } = use.summon;
-  return { summon };
+  const without = block => {
+    const { choosable, ...rest } = block;
+    return rest;
+  };
+  return {
+    ...(use?.summon?.choosable && { summon: without(use.summon) }),
+    ...(use?.transform?.choosable && { transform: without(use.transform) })
+  };
+}
+
+/**
+ * Does a use need its player's creature to be made, since 0.59.0: Midi-QOL's own transformation by
+ * Challenge Rating, which Midi transforms its targets into as it's cast, its player choosing it
+ * (`choosable` and `atOnce`)? Made through another activity, as a Cast is, it can't be: no creature
+ * is chosen there.
+ * @param {object|null} use   As `describeUse` has it.
+ * @returns {boolean}
+ */
+function needsCreature(use) {
+  return Boolean(use?.transform?.atOnce && use.transform.choosable);
 }
 
 /**
@@ -1387,7 +1431,9 @@ function forwardCount(item, forward, target) {
  * count (`midiHoldsCount`), left out otherwise, never false. Since 0.58.0, one the app may use only
  * as it is, as `usedAsIs` has it, says so, `inFoundry`, with no `enchant` or `summon`: nothing is
  * chosen of it. Since 0.59.0, to an app that reads it, the spell slot an activity of anything but a
- * spell spends, `spellSlot`, as `spentSlotOf` has it, never among `spends`.
+ * spell spends, `spellSlot`, as `spentSlotOf` has it, never among `spends`; and to an app that reads
+ * them, a transformation with a choice what it may transform into, `transform`, as
+ * `describeTransform` has it, with `choosable` on a character's own sheet.
  * @param {Item} item
  * @param {Activity} activity
  * @param {object} [options]
@@ -1395,7 +1441,7 @@ function forwardCount(item, forward, target) {
  * @returns {{id: string, type: string, targets: {self: boolean, area: boolean, count: number|null,
  *   perLevel: number|null, affects: string|null, fromSelf: boolean, capped?: true},
  *   inFoundry?: true, spellSlot?: {level: number, amount: number, levels?: number[]}, enchant?: object,
- *   summon?: object, spends?: {counter: object, amount: number|null}[]}}
+ *   summon?: object, transform?: object, spends?: {counter: object, amount: number|null}[]}}
  */
 export function describeUse(item, activity, { asIs=false }={}) {
   const slotSpent = tablingFeatureSlots ? spentSlotOf(item, activity) : null;
@@ -1420,6 +1466,8 @@ export function describeUse(item, activity, { asIs=false }={}) {
     ...(slotSpent && { spellSlot: slotSpent }),
     ...((activity.type === "enchant") && !asIs && { enchant: describeEnchant(item, activity) }),
     ...((activity.type === "summon") && !asIs && { summon: describeSummon(activity, { choosable: tablingSummons >= CHOOSE_FORMAT }) }),
+    ...((activity.type === "transform") && !asIs
+      && { transform: describeTransform(activity, { choosable: tablingTransforms >= CHOOSE_TRANSFORM }) }),
     ...withSpends({}, spendsOf(item, activity))
   };
 }

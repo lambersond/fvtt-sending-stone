@@ -122,6 +122,7 @@ const LAYERS = [
       'sheet-effect-dice.mjs',
       'sheet-enchant.mjs',
       'sheet-summon.mjs',
+      'sheet-transform.mjs',        // a transformation's choices, as sheet-summon.mjs is a summoning's; sheet-rolls.mjs reads it
       'sheet-links.mjs',
       'sheet-rolls.mjs',
       'sheet-features.mjs',

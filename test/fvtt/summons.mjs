@@ -512,8 +512,9 @@ const activityOf = (sheet, id) => rowOf(sheet, id)?.activity ?? null
   assert.deepEqual(characterSheet(thorin, undefined, { summons: false }), plain, 'nor one built without summons')
   // The hello's rolls end with summons, true whatever the rolls.
   // Changed on purpose (module 0.56.0, item 121): `moreTargets` after it, last.
+  // Changed on purpose (module 0.59.0, item 132): `transforms` after that, last.
   const hello = app.events.filter(e => (e.type === 'bridge.hello') && (e.campaign.id === 'camp-a')).at(-1)
-  assert.deepEqual(Object.keys(hello.data.features.rolls).slice(-3), ['anyAbility', 'summons', 'moreTargets'], 'summons, then moreTargets last')
+  assert.deepEqual(Object.keys(hello.data.features.rolls).slice(-4), ['anyAbility', 'summons', 'moreTargets', 'transforms'], 'summons, then moreTargets, then transforms last')
   assert.equal(hello.data.features.rolls.summons, true)
   // Rolls off: still summons, true.
   const { rollFeatures } = await import(`${MODULE}/scripts/commands.mjs`)
