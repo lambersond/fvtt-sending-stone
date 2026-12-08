@@ -582,8 +582,9 @@ export class Activity {
     this.consumption = {
       targets: (data.consumption ?? []).map(target => new ConsumptionTarget(this, target)),
       spellSlot: data.spellSlot !== false,
-      // An item's activity used at a level chosen, such as the Hat of Many Spells' check.
-      scaling: { allowed: data.scaling?.allowed === true },
+      // An item's activity used at a level chosen, such as the Hat of Many Spells' check; since
+      // module 0.59.0 with its most, as dnd5e keeps it (consumption-field.mjs), "" for none.
+      scaling: { allowed: data.scaling?.allowed === true, max: data.scaling?.max ?? '' },
     }
     // base-activity.mjs:81 and uses-field.mjs:43-45: its own uses, such as a forward's once a day,
     // with how many are left; none where it's given none.
@@ -601,8 +602,15 @@ export class Activity {
   get relativeUUID() { return `.Item.${this.item.id}.Activity.${this.id}` }
   get canUse() { return this._data.canUse !== false }
   get isSpell() { return this.item.type === 'spell' }
-  /** spell.mjs:193-195: a leveled spell of a method with slots. */
-  get canScale() { return this.isSpell && (this.item.system.level > 0) && (this.item.system.method !== 'innate') }
+  /**
+   * base-activity.mjs:158-160 (6.0.5's :187-189): its consumption's scaling allowed, or its item's
+   * own, as spell.mjs:193-195 has a leveled spell of a method with slots; since module 0.59.0 as
+   * dnd5e's, where it was a spell's alone.
+   */
+  get canScale() {
+    return (this.consumption.scaling.allowed === true)
+      || (this.isSpell && (this.item.system.level > 0) && (this.item.system.method !== 'innate'))
+  }
   /** base-activity.mjs:231-234 */
   get requiresSpellSlot() { return this.isSpell && this.canScale }
   /** base-activity.mjs:221-223 */
@@ -1821,6 +1829,22 @@ const listened = new WeakMap()
  * @returns {Promise<void>}
  */
 export function clickSummon(message, html, { shiftKey = false } = {}) {
+  return clickCardButton(message, html, 'placeSummons', { shiftKey })
+}
+
+/**
+ * Since module 0.59.0, a click on any of a card's buttons by its action, as `clickSummon` clicks
+ * Summon: dnd5e's listener on the message's element attached once, then the button clicked, a
+ * Shift-click where asked. Resolves once dnd5e's action has run; at once where a listener on the
+ * button stopped the click from reaching dnd5e's.
+ * @param {object} message
+ * @param {HTMLElement} html
+ * @param {string} action       The button's `data-action`, such as `transformActor`.
+ * @param {object} [options]
+ * @param {boolean} [options.shiftKey]
+ * @returns {Promise<void>}
+ */
+export function clickCardButton(message, html, action, { shiftKey = false } = {}) {
   if (!listened.has(html)) {
     const state = { running: null }
     listened.set(html, state)
@@ -1831,8 +1855,8 @@ export function clickSummon(message, html, { shiftKey = false } = {}) {
       if (target && activity) state.running = onChatAction(activity, event, target, message)
     })
   }
-  const button = html.querySelector('[data-action="placeSummons"]')
-  if (!button) throw new Error('the card has no Summon button')
+  const button = html.querySelector(`[data-action="${action}"]`)
+  if (!button) throw new Error(`the card has no ${action} button`)
   const state = listened.get(html)
   state.running = null
   const View = html.ownerDocument.defaultView

@@ -105,6 +105,7 @@ for v in X=1 "X=1 DND5E6=1"; do run effects $v SLIM_CHECK=1; done
 # all three; under MIDI=1 with Midi-QOL's own hook on a caster's concentration.
 # Module 0.58.0: section 11f, what she began in form, an effect of hers changed on it, and the status
 # effects kept as conditions.
+# Module 0.59.0: section 11g, a spell's card from Wild Shape pointed at her own copy.
 for v in "X=1 SLIM_CHECK=1" MIDI=1 "X=1 DND5E6=1"; do run wildshape $v; done
 # Module 0.44.0: hit points and temporary hit points set from the app, the character's and a
 # companion's, by the campaign's own switch, on by default, fetched with every other switch off, and
@@ -146,4 +147,15 @@ for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "M
 # activities on), dnd5e's own marked with it off; resent as a heartbeat's answer turns them on or
 # off (dnd5e 5.3.3 and 6.0.5 stand-ins, with and without Midi-QOL's).
 for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "MIDI=1 DND5E6=1"; do run in-foundry $v; done
+# Module 0.59.0: the spell slot a feature's activity spends, named to an app that reads it with the
+# levels dnd5e's usage dialog lets it spend, and none to an older app; resent as a heartbeat's answer
+# turns it on or off; used from the app at the level chosen, its card scaled to it, or refused, and a
+# slot given back never named (dnd5e 5.3.3 and 6.0.5 stand-ins, with and without Midi-QOL's).
+for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "MIDI=1 DND5E6=1"; do run feature-slots $v; done
+# Module 0.59.0: transformations with a choice, to an app that reads them and none to an older one:
+# Polymorph by Challenge Rating, its creature chosen on the character's own sheet and listed from the
+# Gamemaster's compendiums, and Shapes of the Pack's profiles by level; the card's flags and line, its
+# Transform into the creature chosen and Shift-click's browser; refusals; under Midi-QOL transformed
+# as it's cast (dnd5e 5.3.3 and 6.0.5 stand-ins, with and without Midi-QOL's).
+for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "MIDI=1 DND5E6=1"; do run transforms $v; done
 exit $fail

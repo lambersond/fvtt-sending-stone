@@ -22,7 +22,7 @@
 // the dnd5e dice classes, then call installTransformCore() before the module's scripts start.
 import { actors } from './stub.mjs'
 import { Character } from './dnd5e-cards.mjs'
-import { Activity, Collection, Item5e, SummonActivity, activityTypes, itemPreparers } from './activity5e.mjs'
+import { Activity, Collection, Item5e, SummonActivity, activityTypes, clickCardButton, itemPreparers, screen } from './activity5e.mjs'
 import { MidiActivity } from './midi-fake.mjs'
 import { DependentsRegistry, PlainEffect, fromUuidSync as worldUuidSync, installEffectsCore, stillThere, untrackDeleted } from './effects-core.mjs'
 import { installDishCore, setWorldTime } from './dish-core.mjs'
@@ -64,6 +64,8 @@ const sixth = () => String(game.system?.version ?? '').startsWith('6')
  * dnd5e's does on the active Gamemaster's client alone (D5 documents/active-effect.mjs:667-673
  * `_onDelete`, D6 :836-866 `_onDeleteOperation`), however it was deleted; under `cascadeEffects`
  * each of a deleted actor's effects too, as each is told of.
+ * Since module 0.59.0 `browserPick`, the creature dnd5e's compendium browser picks for a
+ * transformation (`queryActor`), a case's to set: null, as when it's closed.
  * And `noCanvas` makes the canvas not ready, as dnd5e's return reads it: that return then writes no
  * token, and goes from its hook to its deletion of the forms with nothing awaited between
  * (D5 documents/actor/actor.mjs:3155, :3213-3237; D6 :3233, :3291-3316), the least it ever leaves
@@ -72,6 +74,7 @@ const sixth = () => String(game.system?.version ?? '').startsWith('6')
  */
 export const port = {
   transforms: [], reverts: [], settings: [], fromUuid: [], indexes: [], tokenWrites: [], created: [], deleted: [], effectWrites: [], browsers: [], prompts: [],
+  browserPick: null,
   faults: {
     throwOnTransform: false, throwOnTokens: false, refuseRevert: false, throwOnRevert: false, moonSpellList: true, storedActorId: false,
     cascadeEffects: false, refuseEffect: null, resetEffectStart: false, slowEffects: 0, noCanvas: false,
@@ -365,10 +368,12 @@ function viewedScene() {
  * to be written): for mode "" the profile's own, by Challenge Rating the compendium browser's
  * choice, which `queryActor` (127-140) notes in `port.browsers` and answers with none, as a browser
  * closed. 6.0.5's mode "form", which transforms the actor itself in `_triggerSubsequentActions`
- * (152-163), is the base class's no-op, as the module turns subsequent actions off. The card's
- * Transform button's own action, and Midi-QOL's transformation as it's used
- * (TransformActivity.ts:42-56), aren't ported: the module presses the one and never makes the
- * other.
+ * (152-163), is the base class's no-op, as the module turns subsequent actions off. Since module
+ * 0.59.0 the browser answers `port.browserPick`, a case's to set, and the card's Transform button's
+ * own action is ported (`#transformActor`, 153-175 [6.0.5 186-206, its mode "form" not ported]),
+ * run as dnd5e's card runs it (activity5e.mjs's `onChatAction`, `clickTransform` below): the
+ * clicker's controlled tokens, else their character's on the scene (`getSceneTargets`), else that
+ * character, transformed into the creature the card flags, else the browser's.
  */
 export class TransformActivity extends Activity {
   static type = 'transform'
@@ -384,6 +389,8 @@ export class TransformActivity extends Activity {
     this.visibility = { identifier: data.visibility?.identifier ?? data.transform?.identifier ?? '' }
     this.settings = new TransformationSetting({ ...(TRANSFORMATION.presets[this.transform.preset]?.settings ?? {}), preset: this.transform.preset })
     port.settings.pop()
+    // transform.mjs:27-37: its card's action.
+    this.metadata.usage.actions = { ...this.metadata.usage.actions, transformActor: TransformActivity.#transformActor }
   }
 
   /**
@@ -486,23 +493,109 @@ export class TransformActivity extends Activity {
 
   /**
    * transform.mjs:127-140: dnd5e's compendium browser, opened on the client that uses it, to pick a
-   * creature by Challenge Rating; noted, with the profile it was asked for, and closed with none.
+   * creature by Challenge Rating; noted, with the profile it was asked for and, since module 0.59.0,
+   * the item's level its filter reads (`@item.level`, a spell's as it's cast), and closed with none.
    * @param {object} profile
    * @returns {Promise<string|null>}
    */
   async queryActor(profile) {
-    port.browsers.push({ activity: this.id, profile: profile._id, user: userId() })
-    return null
+    port.browsers.push({ activity: this.id, profile: profile._id, user: userId(), level: this.getRollData().item?.level ?? null })
+    return port.browserPick ?? null
+  }
+
+  /**
+   * Since module 0.59.0, transform.mjs:153-175 [6.0.5 186-206]: the card's Transform, on the
+   * activity as the card was cast. dnd5e's warnings are noted in activity5e.mjs's
+   * `screen.notifications`.
+   */
+  static async #transformActor(event, target, message) {
+    const targets = getSceneTargets()
+    if (!targets.length && game.user.character) targets.push(game.user.character)
+    if (!targets.length) {
+      screen.notifications.push('DND5E.ActionWarningNoToken')
+      return
+    }
+    const profileId = message.getFlag('dnd5e', 'transform.profile')
+    const profile = this.profiles.find(p => p._id === profileId) || this.profiles[0]
+    const uuid = message.getFlag('dnd5e', 'transform.uuid') ?? await this.queryActor(profile)
+    const source = await fromUuid(uuid)
+    if (!source) {
+      screen.notifications.push('DND5E.TRANSFORM.Warning.SourceActor')
+      return
+    }
+    for (const token of targets) {
+      // `token instanceof Actor`, by what an actor alone has.
+      const actor = (typeof token.transformInto === 'function') ? token : token.actor
+      await actor.transformInto(source, this.settings)
+    }
   }
 }
 
 /**
- * Since module 0.58.0, Midi-QOL's Transform activity (TransformActivity.ts:10-20, 27-56):
- * midi-fake.mjs's mixin over this port, with Midi's mark (`setupTargets`) and titles. Midi
- * transforms the targets it's used at as it's used (42-56), which isn't ported: the module never
- * uses one from the app.
+ * Since module 0.59.0, utils.mjs:659-664 [6.0.5 alike]: the clicker's controlled tokens with an
+ * actor, else their character's tokens on the scene.
+ * @returns {object[]}
  */
-export class MidiTransformActivity extends MidiActivity(TransformActivity) {}
+export function getSceneTargets() {
+  const targets = (globalThis.canvas?.tokens?.controlled ?? []).filter(token => token.actor)
+  if (!targets.length && game.user?.character) return game.user.character.getActiveTokens?.() ?? []
+  return targets
+}
+
+/**
+ * Since module 0.59.0, the clicker presses a card's Transform, drawn in `html`, as activity5e.mjs's
+ * `clickSummon` presses Summon: resolves once dnd5e's action has run, or at once where a listener on
+ * the button kept the click from dnd5e's.
+ * @param {object} message
+ * @param {HTMLElement} html
+ * @param {object} [options]
+ * @param {boolean} [options.shiftKey]
+ * @returns {Promise<void>}
+ */
+export function clickTransform(message, html, options = {}) {
+  return clickCardButton(message, html, 'transformActor', options)
+}
+
+/**
+ * Since module 0.58.0, Midi-QOL's Transform activity (TransformActivity.ts:10-20, 27-56):
+ * midi-fake.mjs's mixin over this port, with Midi's mark (`setupTargets`) and titles. Since module
+ * 0.59.0 its use as Midi makes it, as read in Midi's source (not tried): dnd5e's own `_finalizeUsage`,
+ * the creature flagged through the same `queryActor`, then the targets transformed at once
+ * (`transformActor`, 61-113): the workflow's, which midi-fake.mjs's `use` has made those it was
+ * given (`targetsToUse`), or with none a warning noted (`screen.notifications`) and nothing
+ * transformed; a creature already transformed reverted first; with no creature flagged, `queryActor`
+ * asked again. Under dnd5e 5.3.3 the flag isn't yet written as Midi reads it (5.3.3's
+ * `_finalizeUsage` doesn't await it), so Midi always asks again there; under 6.0.5 it reads it.
+ * dnd5e 6's mode "form" is left to dnd5e, as Midi leaves it.
+ */
+export class MidiTransformActivity extends MidiActivity(TransformActivity) {
+  /** TransformActivity.ts:42-56 */
+  async _finalizeUsage(config, results) {
+    await super._finalizeUsage(config, results)
+    if (sixth() && (this.transform.mode === 'form')) return
+    await this.transformActor(config, results)
+  }
+
+  /** TransformActivity.ts:61-113 */
+  async transformActor(config, results) {
+    const targets = [...(config.workflow?.targets ?? [])]
+    if (!targets.length) {
+      screen.notifications.push('midi-qol.transformNoToken')
+      return
+    }
+    const profile = this.profiles.find(p => p._id === config.transform?.profile) ?? this.profiles[0]
+    if (!profile) return
+    const flagged = sixth() ? results.message?.flags?.dnd5e?.transform?.uuid : null
+    const uuid = !this.transform.mode ? profile.uuid : (flagged ?? await this.queryActor(profile))
+    const source = uuid ? await fromUuid(uuid) : null
+    if (!source) return
+    for (const token of targets) {
+      let actor = token.actor
+      if (actor?.isPolymorphed) actor = (await actor.revertOriginalForm()) ?? actor
+      await actor?.transformInto(source, this.settings)
+    }
+  }
+}
 
 /**
  * Since module 0.58.0, the Transform activity registered as dnd5e registers its kinds, and Midi-QOL
@@ -1745,6 +1838,55 @@ export function oneFormItem({ id = 'shapeOfTheWolf0', forms = 1, max = 1 } = {})
  */
 export function twoFormsItem(options = {}) {
   return oneFormItem({ id: 'beastShapes00000', ...options, forms: 2 })
+}
+
+/**
+ * Since module 0.59.0, a 4th-level spell by Challenge Rating, as Polymorph stands in this stand-in
+ * (dnd5e's own data isn't on disk: its activities, the profile's formula, types, sizes and movement
+ * are the stand-in's, a table check of the plan's): one transformation, `polymorph`'s preset, into a
+ * Beast of a Challenge Rating up to the level it's cast at (`@item.level`), at one creature, with
+ * concentration. Its activity's id `polymorphForm000`, its profile's `polymorphCr00000`.
+ * @param {object} [options]
+ * @param {string} [options.id]       Its item's id.
+ * @param {string} [options.cr]       Its profile's formula.
+ * @param {string[]} [options.types]  Its profile's creature types.
+ * @param {string[]} [options.sizes]  Its profile's sizes.
+ * @param {string[]} [options.movement]  The movement types it leaves out.
+ * @returns {object}
+ */
+export function polymorphItem({ id = 'polymorph000000', cr = '@item.level', types = ['beast'], sizes = [], movement = [] } = {}) {
+  return {
+    id, name: 'Polymorph', type: 'spell', sort: 350000,
+    system: { level: 4, school: 'trs', method: 'spell', properties: ['vocal', 'somatic', 'material', 'concentration'] },
+    activities: [{
+      id: 'polymorphForm000', type: 'transform', activation: { type: 'action', value: 1 }, consumption: [],
+      duration: { override: false }, affects: 'creature', count: 1,
+      profiles: [{ _id: 'polymorphCr00000', name: '', uuid: '', cr, sizes, types, movement, level: { min: null, max: null } }],
+      transform: { customize: false, mode: 'cr', preset: 'polymorph' },
+    }],
+  }
+}
+
+/**
+ * Since module 0.59.0, a 2nd-level spell into one of two set creatures by the level it's cast at, as
+ * a stand-in's Shapes of the Pack: the Wolf to the 3rd, the Riding Horse from the 3rd, so one at the
+ * 2nd and the 4th, both at the 3rd. Its activity's id `packShapesForm00`.
+ * @param {object} [options]
+ * @param {string} [options.id]   Its item's id.
+ * @returns {object}
+ */
+export function packShapesItem({ id = 'packShapes00000' } = {}) {
+  const profile = (_id, beastId, name, level) => ({ _id, name, uuid: `Compendium.dnd5e.actors24.Actor.${beastId}`, cr: '', sizes: [], types: [], movement: [], level })
+  return {
+    id, name: 'Shapes of the Pack', type: 'spell', sort: 360000,
+    system: { level: 2, method: 'spell', properties: [] },
+    activities: [{
+      id: 'packShapesForm00', type: 'transform', activation: { type: 'action', value: 1 }, consumption: [], affects: 'creature', count: 1,
+      profiles: [profile('wolfProfile00000', 'mmWolf0000000000', 'Wolf', { min: null, max: 3 }),
+        profile('horseProfile0000', 'mmRidingHorse000', 'Riding Horse', { min: 3, max: null })],
+      transform: { customize: false, mode: '', preset: '' },
+    }],
+  }
 }
 
 /** An actor's ownership: Owner for each user given. */

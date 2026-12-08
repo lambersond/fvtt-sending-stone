@@ -13,10 +13,11 @@
 // Since module 0.58.0 (item 130), U20-U27, in Riverlands, a campaign whose app answers summons: 2:
 // a character's own summoning by Challenge Rating marked choosable, never a companion's or a Cast
 // row's; the hello's summonCreatures; the creatures such a summoning may summon at a level listed from
-// the campaign's Summoned creatures come from (transform5e.mjs's Actor compendium stand-in), and every
-// listing refused; on a queue of its own; a use naming its creature, checked again as it's cast, its
-// card naming it; and U26, the card's Summon button placing that creature without dnd5e's compendium
-// browser, which a Shift-click, another band, or a creature no longer found opens as before.
+// the campaign's Summoned and transformed creatures come from (transform5e.mjs's Actor compendium
+// stand-in), and every listing refused; on a queue of its own; a use naming its creature, checked
+// again as it's cast, its card naming it; and U26, the card's Summon button placing that creature
+// without dnd5e's compendium browser, which a Shift-click, another band, or a creature no longer
+// found opens as before.
 import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
 import { settings, user, users, actors } from './stub.mjs'
@@ -324,12 +325,15 @@ equip(thorin, {
       profiles: Array.from({ length: 21 }, (_, i) => profile(`swarm${String(i).padStart(2, '0')}`.padEnd(16, '0'), { name: `Bat ${i + 1}`, uuid: MONSTER('Bat') })) }] },
     // Since module 0.58.0: a feature with uses of its own, as a druid's Wild Shape; and Wild Companion
     // (dnd5e's classes24 wild-companion.yml), two summonings of a Beast of Challenge Rating 0, made
-    // Fey, with a 1st-level slot or one of those uses.
+    // Fey, with a 1st-level slot or one of those uses. Since module 0.59.0 as dnd5e has it: its slot
+    // way's target scales by the slot's level, and its activity allows scaling, with no most.
     { id: 'shapeUses', name: 'Wild Shape', type: 'feat', system: { uses: { max: 2, spent: 0, recovery: [{ period: 'lr' }] } }, activities: [] },
     { id: 'wildCompanion', name: 'Wild Companion', type: 'feat', system: {},
-      activities: [['wcSlot', 'Summon with Spell Slot', { type: 'spellSlots', target: '1', value: '1' }], ['wcShape', 'Summon with Wild Shape', { type: 'itemUses', target: 'shapeUses', value: '1' }]]
-        .map(([id, name, consumption]) => ({ id, name, type: 'summon', affects: '', summon: { mode: 'cr', prompt: true }, consumption: [consumption],
-          creatureTypes: ['fey'], profiles: [profile('wcProfile0000000', { cr: '0', types: ['beast'] })] })) },
+      activities: [
+        ['wcSlot', 'Summon with Spell Slot', { type: 'spellSlots', target: '1', value: '1', scaling: { mode: 'level' } }, { allowed: true, max: '' }],
+        ['wcShape', 'Summon with Wild Shape', { type: 'itemUses', target: 'shapeUses', value: '1' }],
+      ].map(([id, name, consumption, scaling]) => ({ id, name, type: 'summon', affects: '', summon: { mode: 'cr', prompt: true }, consumption: [consumption],
+        ...(scaling && { scaling }), creatureTypes: ['fey'], profiles: [profile('wcProfile0000000', { cr: '0', types: ['beast'] })] })) },
     // And a staff that casts Conjure Animals at the 3rd from its charges, through the copy dnd5e keeps.
     { id: 'staffAnimals', name: 'Staff of the Herd', type: 'consumable', system: { properties: [], quantity: 1, uses: { max: 3, spent: 0 } },
       activities: [{ id: 'saCast', type: 'cast', spell: { level: 3 }, consumption: [{ type: 'itemUses', value: '1' }] }] },
@@ -509,8 +513,9 @@ const activityOf = (sheet, id) => rowOf(sheet, id)?.activity ?? null
   assert.deepEqual(characterSheet(thorin, undefined, { summons: false }), plain, 'nor one built without summons')
   // The hello's rolls end with summons, true whatever the rolls.
   // Changed on purpose (module 0.56.0, item 121): `moreTargets` after it, last.
+  // Changed on purpose (module 0.59.0, item 132): `transforms` after that, last.
   const hello = app.events.filter(e => (e.type === 'bridge.hello') && (e.campaign.id === 'camp-a')).at(-1)
-  assert.deepEqual(Object.keys(hello.data.features.rolls).slice(-3), ['anyAbility', 'summons', 'moreTargets'], 'summons, then moreTargets last')
+  assert.deepEqual(Object.keys(hello.data.features.rolls).slice(-4), ['anyAbility', 'summons', 'moreTargets', 'transforms'], 'summons, then moreTargets, then transforms last')
   assert.equal(hello.data.features.rolls.summons, true)
   // Rolls off: still summons, true.
   const { rollFeatures } = await import(`${MODULE}/scripts/commands.mjs`)
@@ -1241,7 +1246,8 @@ if (DND5E6) {
 /* -------------------------------------------- */
 
 // Riverlands, a third campaign of Thorin's, whose app answers summons: 2, its players choosing the
-// creature of a summoning by Challenge Rating from its Summoned creatures come from, Pool Beasts.
+// creature of a summoning by Challenge Rating from its Summoned and transformed creatures come
+// from, Pool Beasts.
 const { summonFormat } = await import(`${MODULE}/scripts/sheet-summon.mjs`)
 const CHOOSES = { ...READS, summons: 2 }
 const RIVERLANDS = { id: 'camp-c', title: 'Riverlands', characters: ['thorin'], rolls: true, attacks: true, summonPacks: ['pool.beasts'] }

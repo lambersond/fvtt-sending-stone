@@ -970,8 +970,9 @@ const foes = [target('cb-gob'), target('cb-ogre'), target('cb-hob'), target('cb-
 
 // L1: the hello says the module takes more targets, last of its rolls; the item-114 block above, its
 // app older, was refused more, as before.
+// Changed on purpose (module 0.59.0, item 132): `transforms` after it, last.
 const rollsSaid = app.events.filter(e => (e.type === 'bridge.hello') && (e.campaign.id === 'camp-a')).at(-1).data.features.rolls
-assert.deepEqual([rollsSaid.moreTargets, Object.keys(rollsSaid).at(-1)], [true, 'moreTargets'], 'the hello says moreTargets, last')
+assert.deepEqual([rollsSaid.moreTargets, Object.keys(rollsSaid).slice(-2)], [true, ['moreTargets', 'transforms']], 'the hello says moreTargets, then transforms last')
 // L7, an older app: an area attack past its count refused.
 if (MIDI) fresh()
 refused(await attack('spray', 'spray-attack', { targets: foes.slice(0, 3), slot: 'spell1' }), 'an area attack at three, its count 2, from an older app')

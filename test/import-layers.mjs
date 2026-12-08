@@ -88,6 +88,7 @@ const LAYERS = [
       'check-abilities.mjs',        // imports nothing: which abilities checks are sent on, read from Sheets up
       'target-counts.mjs',          // imports only midi-economy.mjs: more targets than a count, read from Sheets up
       'in-foundry.mjs',             // imports nothing: which apps read uses finished in Foundry, read from Sheets up
+      'feature-slots.mjs',          // imports nothing: which apps read the spell slot a feature spends, read from Sheets up
     ],
   },
   {
@@ -121,6 +122,7 @@ const LAYERS = [
       'sheet-effect-dice.mjs',
       'sheet-enchant.mjs',
       'sheet-summon.mjs',
+      'sheet-transform.mjs',        // a transformation's choices, as sheet-summon.mjs is a summoning's; sheet-rolls.mjs reads it
       'sheet-links.mjs',
       'sheet-rolls.mjs',
       'sheet-features.mjs',
@@ -133,6 +135,7 @@ const LAYERS = [
       'sheet.mjs',
       'pack-creatures.mjs',         // the creatures a compendium's index lists, for Wild Shape and summonings
       'wild-shape-effects.mjs',     // which of a form's effects come back; wild-shape.mjs writes them
+      'wild-shape-cards.mjs',       // a form's chat cards of the druid's own items, pointed at hers as the form goes; wild-shape.mjs calls it
       'wild-shape.mjs',             // a druid's forms, built on sheet-rolls.mjs; sheet-wild-shape.mjs reads it
       'sheet-wild-shape.mjs',
       'creatures.mjs',              // a character's companions, which creature-sync.mjs tells the app of
@@ -166,6 +169,7 @@ const LAYERS = [
       'command-dishes.mjs',
       'command-enchant.mjs',
       'command-summon.mjs',
+      'command-transform.mjs',      // a transformation's choice, as command-summon.mjs is a summoning's, which lists its creatures
       'command-notes.mjs',
       'command-plain.mjs',
       'command-texts.mjs',

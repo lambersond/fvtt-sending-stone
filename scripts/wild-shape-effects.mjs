@@ -201,14 +201,15 @@ export function heldOf(original, moved=[]) {
  * druid's own, since module 0.58.0: in every string of it, each `Actor.<id of the chain>.Item.<id>`
  * or `….ActiveEffect.<id>` whose last id she holds becomes `<her uuid>.Item.<id>` or
  * `<her uuid>.ActiveEffect.<id>`, what follows it kept, as an activity's. A string, an array or a
- * plain object, copied; anything else as it is.
+ * plain object, copied; anything else as it is. Since module 0.59.0 wild-shape-cards.mjs reads it
+ * too, for a form's chat cards of her own items.
  * @param {unknown} value
  * @param {string[]} chain      The form's id, and each earlier form's of its chain.
  * @param {string} uuid         The druid's own.
  * @param {Set<string>} held    `heldOf`'s.
  * @returns {unknown}
  */
-function hersIn(value, chain, uuid, held) {
+export function hersIn(value, chain, uuid, held) {
   if ( typeof value === "string" ) {
     return value.replace(FORM_REFERENCE, (whole, actor, type, id) => (chain.includes(actor) && held.has(id)) ? `${uuid}.${type}.${id}` : whole);
   }

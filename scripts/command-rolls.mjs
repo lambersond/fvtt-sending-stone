@@ -113,8 +113,9 @@ export const HIT_DICE_KINDS = Object.freeze(["hitDie", "hitDice"]);
  *                                      calls for against a DC, or a check a check activity calls for
  *                                      against its own: "success" or "failure", where its player may
  *                                      know.
- * @property {{creatures: object[], more: boolean, cr: number}} [summonCreatures]   Since 0.58.0, for a
- *                                      summoning's creatures listed: those it may summon.
+ * @property {{creatures: object[], more: boolean, cr: number|null}} [summonCreatures]   Since 0.58.0,
+ *                                      for a summoning's creatures listed: those it may summon; since
+ *                                      0.59.0 a transformation's, `cr` null for no limit.
  */
 
 /**
@@ -293,7 +294,8 @@ export function commandRefusal(command, campaign) {
  * And since 0.54.0 a use, the creature it summons, which no other kind names, and since 0.58.0 the
  * compendium Actor it summons by Challenge Rating. And since 0.58.0
  * charges restored: which counter, how many and the count it was made from; and a summoning's
- * creatures listed, which summoning, profile and level, and nothing else.
+ * creatures listed, which summoning, profile and level, and nothing else. And since 0.59.0 a use's
+ * transformation, its profile and creature, which no other kind names.
  * @param {object} command
  * @returns {string|null}
  */
@@ -326,6 +328,7 @@ export function checkCommand(command) {
   if ( command.kind === "plainRoll" ) return checkPlainRollCommand(command);
   if ( (command.kind !== "use") && (command.enchant !== undefined) && (command.enchant !== null) ) return "enchant";
   if ( (command.kind !== "use") && (command.summon !== undefined) && (command.summon !== null) ) return "summon";
+  if ( (command.kind !== "use") && given(command.transform) ) return "transform";
   if ( command.kind === "ask" ) return checkAskCommand(command);
   if ( ["textRoll", "textDamage"].includes(command.kind) ) return checkTextCommand(command);
   if ( command.kind === "itemDamage" ) return checkItemDamageCommand(command);
@@ -564,6 +567,7 @@ function checkAttackCommand(command) {
     if ( !isOptional(command.self, self => typeof self === "boolean") ) return "self";
     if ( !isOptional(command.enchant, isEnchant) ) return "enchant";
     if ( !isOptional(command.summon, isSummon) ) return "summon";
+    if ( !isOptional(command.transform, isTransform) ) return "transform";
     return null;
   }
   if ( !isOptional(command.self, self => self === false) ) return "self";
@@ -1147,11 +1151,12 @@ export function checkPrepareCommand(command) {
 
 /**
  * What a roll names that damage on its own never does: a use, its targets, a description's link,
- * an enchantment, since 0.54.0 a summoning's creature, a key, a combat or a prompt. Since 0.41.0 it
+ * an enchantment, since 0.54.0 a summoning's creature, since 0.59.0 a transformation's choice, a
+ * key, a combat or a prompt. Since 0.41.0 it
  * may name a spell slot, an attack mode and ammunition, and ask to spend what it uses.
  * @type {string[]}
  */
-const NOT_ALONE = ["use", "targets", "target", "text", "link", "enchant", "summon", "key", "combatId", "prompt"];
+const NOT_ALONE = ["use", "targets", "target", "text", "link", "enchant", "summon", "transform", "key", "combatId", "prompt"];
 
 /**
  * Why a fetched action's damage on its own isn't one to make, if it isn't: it names the item and
@@ -1185,7 +1190,7 @@ export function checkItemDamageCommand(command) {
  */
 const NOT_RECHARGE = [
   "key", "combatId", "use", "targets", "target", "types", "modifiers", "critical", "text", "link", "prompt", "slot",
-  "enchant", "summon"
+  "enchant", "summon", "transform"
 ];
 
 /**
@@ -1256,6 +1261,18 @@ function isSummon(value) {
   if ( Object.keys(value).some(key => !["profile", "type", "size", "creature"].includes(key)) ) return false;
   return isId(value.profile) && isOptional(value.type, isKey) && isOptional(value.size, isKey)
     && isOptional(value.creature, creature => (typeof creature === "string") && FORM_UUID.test(creature));
+}
+
+/**
+ * Is this a transformation's choice, as a use names it, since 0.59.0: `{profile, creature?}`, the
+ * profile's id, and the creature a compendium Actor's uuid?
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+function isTransform(value) {
+  if ( !isObject(value) ) return false;
+  if ( Object.keys(value).some(key => !["profile", "creature"].includes(key)) ) return false;
+  return isId(value.profile) && isOptional(value.creature, creature => (typeof creature === "string") && FORM_UUID.test(creature));
 }
 
 /**
