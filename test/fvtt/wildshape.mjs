@@ -4762,17 +4762,19 @@ tick(win, 'campaign.wildShape', false)
 tick(win, 'campaign.wildShapePacks.world.secret-beasts', false)
 await save(win)
 assert.deepEqual([settings.get('campaigns')[0].wildShape, settings.get('campaigns')[0].wildShapePacks], [false, ['dnd5e.actors24']], 'saved off, the pack unticked')
-// Since module 0.58.0 (item 130), U28: Summoning's Summoned creatures come from, a box for each of the
-// world's Actor compendiums, the system's first, dnd5e's Monsters (SRD) and Actors ticked by default,
-// a campaign saved before having none; saved by its own prefix, the Beasts' as they were; a pack it
-// names that isn't an Actor compendium, so shown no box, kept where it was.
+// Since module 0.58.0 (item 130), U28: Summoning's Summoned creatures come from (since 0.59.0, Summoned
+// and transformed creatures come from), a box for each of the world's Actor compendiums, the system's
+// first, dnd5e's Monsters (SRD) and Actors ticked by default, a campaign saved before having none;
+// saved by its own prefix, the Beasts' as they were; a pack it names that isn't an Actor compendium,
+// so shown no box, kept where it was.
 {
   const summoning = () => find(win, 'fieldset.sending-stone-summoning')
   const summonBoxes = () => [...summoning().querySelectorAll('.sending-stone-summon-packs input[type="checkbox"]')].map(box => [box.name, box.checked])
   win = await openSettings()
   await view(win, 'campaign', { campaignId: 'camp-a', tab: 'actions' })
+  // Changed on purpose (module 0.59.0, item 132): the setting names a transformation's creatures too.
   assert.deepEqual([summoning().querySelector('legend').textContent.trim(), summoning().querySelector('#sending-stone-summon-packs').textContent.trim()],
-    ['Summoning', 'Summoned creatures come from'])
+    ['Summoning', 'Summoned and transformed creatures come from'])
   assert.equal(summoning().querySelector('.hint').textContent.trim(), words['SENDINGSTONE.Config.Actions.SummonPacksHint'])
   assert.deepEqual(summonBoxes(), [
     ['campaign.summonPacks.dnd5e.actors24', true], ['campaign.summonPacks.dnd5e.monsters', true], ['campaign.summonPacks.world.secret-beasts', false],
@@ -4798,7 +4800,7 @@ assert.deepEqual([settings.get('campaigns')[0].wildShape, settings.get('campaign
     const { summonPacks, ...rest } = campaign
     return rest
   }))
-  ok('U28 (module 0.58.0): Summoning in Manage Campaigns, after Wild Shape: Summoned creatures come from, every Actor compendium a box, Monsters (SRD) and Actors ticked by default; saved by its own prefix, the Beasts\' untouched; a pack it names with no box kept')
+  ok('U28 (module 0.58.0): Summoning in Manage Campaigns, after Wild Shape: Summoned and transformed creatures come from, every Actor compendium a box, Monsters (SRD) and Actors ticked by default; saved by its own prefix, the Beasts\' untouched; a pack it names with no box kept')
 }
 win = await openSettings()
 await view(win, 'campaign', { campaignId: 'camp-a', tab: 'actions' })

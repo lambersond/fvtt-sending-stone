@@ -169,6 +169,7 @@ const LAYERS = [
       'command-dishes.mjs',
       'command-enchant.mjs',
       'command-summon.mjs',
+      'command-transform.mjs',      // a transformation's choice, as command-summon.mjs is a summoning's, which lists its creatures
       'command-notes.mjs',
       'command-plain.mjs',
       'command-texts.mjs',

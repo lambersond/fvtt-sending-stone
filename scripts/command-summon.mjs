@@ -4,7 +4,9 @@ import { isId, isObject } from "./command-checks.mjs";
 import { commandRefusal, failedResult, given, isKey } from "./command-rolls.mjs";
 import { commandActor } from "./creatures.mjs";
 import { CREATURE_INDEX_FIELDS, creaturesIn, isMadeCreature, packEntryOf, summonPoolOf } from "./pack-creatures.mjs";
+import { listTransformCreatures } from "./command-transform.mjs";
 import { asksOnCard, bandOf, castAt, offeredProfiles, summonInPlay, summonLabel } from "./sheet-summon.mjs";
+import { offeredTransforms, transformInPlay, transformMode, transformReader } from "./sheet-transform.mjs";
 import { finite, leveled } from "./sheet-values.mjs";
 
 /**
@@ -17,7 +19,9 @@ import { finite, leveled } from "./sheet-values.mjs";
  * And since 0.58.0, for a summoning by Challenge Rating, the creatures it may summon, listed from the
  * campaign's compendiums (`summonCreatures`), for its player to choose one before it's cast; and the
  * one chosen placed from its card: the card's Summon button has dnd5e place that creature, as many
- * as the profile summons, without its compendium browser, which a Shift-click opens as before.
+ * as the profile summons, without its compendium browser, which a Shift-click opens as before. Since
+ * 0.59.0 the same listing serves a transformation by Challenge Rating, as command-transform.mjs lists
+ * its creatures.
  *
  * A script of its own beside command-uses.mjs, which casts the activity, for what a summoning alone
  * asks: its check, the flag its card carries, dnd5e's hooks, and the notes kept between a click on
@@ -160,7 +164,9 @@ async function creaturesFor(campaign, band, types) {
  * refused as a use is, then where the item's activity isn't such a summoning the app may cast
  * (`"activity"`), where `level` isn't the level a leveled spell may be cast at, its own to the 9th, or
  * null for anything else (`"invalid"`), and where the profile isn't one offered there (`"creature"`).
- * Writes nothing and posts nothing.
+ * Since 0.59.0, for an app that reads them, a transformation by Challenge Rating's too, as
+ * `listTransformCreatures` lists them, `cr` null for one with no limit; an older app's is refused
+ * `"activity"`. Writes nothing and posts nothing.
  * @param {object} command      `{summonCreatures: {item, activity, profile, level}}`, as fetched.
  * @param {Campaign} passed     The campaign as it was when fetched.
  * @returns {Promise<CommandResult>}
@@ -174,22 +180,52 @@ export async function runSummonCreaturesCommand(command, passed) {
   const found = commandActor(command, campaign);
   if ( !found ) return failed("unknown");
   const { item: itemId, activity: activityId, profile: profileId, level } = command.summonCreatures;
-  const summon = found.actor.items?.get?.(itemId)?.system?.activities?.get?.(activityId) ?? null;
-  if ( !summonInPlay(summon) || (summon.summon?.mode !== "cr") ) return failed("activity");
-  const spell = leveled(summon.item);
-  const own = finite(summon.item.system?.level) ?? 0;
+  const activity = found.actor.items?.get?.(itemId)?.system?.activities?.get?.(activityId) ?? null;
+  const transforms = (activity?.type === "transform") && transformReader(campaign.id);
+  const listable = transforms ? (transformInPlay(activity, { choosable: true }) && (transformMode(activity) === "cr"))
+    : (summonInPlay(activity) && (activity.summon?.mode === "cr"));
+  if ( !listable ) return failed("activity");
+  const spell = leveled(activity.item);
+  const own = finite(activity.item.system?.level) ?? 0;
   if ( spell ? !(Number.isInteger(level) && (level >= own) && (level <= 9)) : (level !== null) ) {
     return failed("invalid", "summonCreatures");
   }
-  const scaled = spell ? castAt(summon, level) : summon;
-  const profile = offeredProfiles(scaled).find(each => each._id === profileId);
-  const band = profile ? bandOf(scaled, profile) : null;
-  if ( band === null ) return failed("creature");
-  const listed = await creaturesFor(campaign, band, Array.from(profile.types ?? []));
+  const scaled = spell ? castAt(activity, level) : activity;
+  const listed = transforms ? await transformCreaturesOf(campaign, scaled, profileId)
+    : await summonCreaturesOf(campaign, scaled, profileId);
+  if ( !listed ) return failed("creature");
   return {
     id: command.id, status: "done", reason: null, error: null, messageId: null, visible: true, rolls: [],
     summonCreatures: listed
   };
+}
+
+/**
+ * The creatures a summoning's profile offered at the level it's cast at may summon, with the most
+ * Challenge Rating; null for a profile not offered there.
+ * @param {Campaign} campaign
+ * @param {Activity} scaled      The summoning as it's cast.
+ * @param {string} profileId
+ * @returns {Promise<{creatures: object[], more: boolean, cr: number}|null>}
+ */
+async function summonCreaturesOf(campaign, scaled, profileId) {
+  const profile = offeredProfiles(scaled).find(each => each._id === profileId);
+  const band = profile ? bandOf(scaled, profile) : null;
+  if ( band === null ) return null;
+  return creaturesFor(campaign, band, Array.from(profile.types ?? []));
+}
+
+/**
+ * The creatures a transformation's profile offered at the level it's cast at may become, since
+ * 0.59.0, with the most Challenge Rating, null for no limit; null for a profile not offered there.
+ * @param {Campaign} campaign
+ * @param {Activity} scaled      The transformation as it's cast.
+ * @param {string} profileId
+ * @returns {Promise<{creatures: object[], more: boolean, cr: number|null}|null>}
+ */
+async function transformCreaturesOf(campaign, scaled, profileId) {
+  const profile = offeredTransforms(scaled).find(each => each._id === profileId);
+  return profile ? listTransformCreatures(campaign, scaled, profile) : null;
 }
 
 /* -------------------------------------------- */

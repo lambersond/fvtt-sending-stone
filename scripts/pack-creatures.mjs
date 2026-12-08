@@ -5,10 +5,11 @@ import { finite, localize } from "./sheet-values.mjs";
 /**
  * The creatures an Actor compendium's index lists, never loading one: the fields they're judged and
  * shown by, their size, armor class and speeds as the sheet labels them, and the folders whose
- * creatures are a spell's, an item's or a summon's; and the campaign's compendiums its players choose
- * a summoning's creature from, and the creatures listed from them for the app.
+ * creatures are a spell's, an item's or a summon's; and since 0.59.0 the campaign's compendiums its
+ * players choose a summoning's or a transformation's creature from, and the creatures listed from
+ * them for the app.
  *
- * Its own script: Wild Shape's Beasts and a summoning's creatures read them alike.
+ * Its own script: Wild Shape's Beasts, a summoning's creatures and a transformation's read them alike.
  */
 
 /**
@@ -113,7 +114,8 @@ function defaultLength() {
 
 /**
  * The campaign's compendiums its players choose summoned creatures from, since 0.58.0, those of Actors
- * the world has.
+ * the world has; since 0.59.0 a transformation's creatures too, its setting "Summoned and transformed
+ * creatures come from".
  * @param {Campaign} campaign
  * @returns {CompendiumCollection[]}
  */
@@ -146,8 +148,9 @@ function creatureOf(entry, pack) {
 }
 
 /**
- * The creatures of some compendiums that fit, for the app's list, since 0.58.0: the strongest first,
- * then by name, at most MOST_FORMS, with whether there were more. Nothing is loaded but the indexes.
+ * The creatures of some compendiums that fit, for the app's list, since 0.58.0 (a summoning's) and
+ * 0.59.0 (a transformation's): the strongest first, then by name, at most MOST_FORMS, with whether
+ * there were more. Nothing is loaded but the indexes.
  * @param {CompendiumCollection[]} packs
  * @param {(entry: object, pack: CompendiumCollection) => boolean} fits   Is an entry one to list?
  * @returns {Promise<{creatures: object[], more: boolean}>}

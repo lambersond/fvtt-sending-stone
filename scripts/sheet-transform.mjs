@@ -138,7 +138,9 @@ function offeredCounts(activity) {
  * does at the 3rd. Midi-QOL's own, which transforms its targets as it's cast (transform-Q1), into a
  * set creature, one or several; and by Challenge Rating only where its player chooses the creature
  * (`choosable`), as Midi would otherwise stop the use to open dnd5e's compendium browser on the
- * Gamemaster's client. Any other stays as it was: one into one set creature dnd5e's own `usedAsIs`.
+ * Gamemaster's client; one on its user alone, its target Self, is cast at the user's own token
+ * (command-uses.mjs). Any other stays as it was: one into one set creature dnd5e's own
+ * `usedAsIs`.
  * @param {Activity} activity
  * @param {object} [options]
  * @param {boolean} [options.choosable]   May its player choose the creature: a character's own use,

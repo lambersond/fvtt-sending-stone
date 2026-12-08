@@ -8,6 +8,7 @@ import {
 } from "./dice-plan.mjs";
 import { applyChosen, enchantChoice, enchantedOf, enchantResult, endAll, notApplied } from "./command-enchant.mjs";
 import { summonChoice, summonFlag } from "./command-summon.mjs";
+import { answerCreature, transformChoice, transformFlag } from "./command-transform.mjs";
 import { midiIntegration, resultsAlways } from "./config.mjs";
 import { commandActor } from "./creatures.mjs";
 import { bindWorkflow } from "./later-dice.mjs";
@@ -20,6 +21,7 @@ import { outcomeOf } from "./results.mjs";
 import { DND5E_ACTIVITIES, eligibleSlots, ownDamageConfig, previewDamage, slotChoice } from "./sheet-links.mjs";
 import { effectsOf, enchantInPlay, originOf } from "./sheet-enchant.mjs";
 import { availableProfiles, summonInPlay } from "./sheet-summon.mjs";
+import { transformInPlay, transformReader } from "./sheet-transform.mjs";
 import {
   castSpellOf, checkUsable, followUpCheck, forwardTarget, FORWARDED, freeCheck, offeredLevels, slotSteps, spentSlotOf,
   usedAsIs, USES
@@ -162,7 +164,7 @@ export async function runUseCommand(command, campaign, { signal }={}) {
   const { actor } = found;
   const use = await prepareUse(command, actor, {
     pastCount: moreTargetReader(campaign.id), inFoundry: inFoundryReader(campaign.id),
-    featureSlots: featureSlotReader(campaign.id), campaign
+    featureSlots: featureSlotReader(campaign.id), transforms: transformReader(campaign.id), campaign
   });
   if ( use.refusal ) return failedResult(command, use.refusal, use.error ?? null);
   use.character = found.character;
@@ -190,7 +192,10 @@ export async function runUseCommand(command, campaign, { signal }={}) {
  * through a forward: at no one, with no creature or enchantment chosen, its summon placing nothing,
  * a transformation into the one creature offered at the level it's cast at. Since 0.59.0, for an app
  * that reads it, an activity of anything but a spell that spends a spell slot, used directly, as
- * it is too, is used at the level of the slot the player chose, as `featureScaling` has it.
+ * it is too, is used at the level of the slot the player chose, as `featureScaling` has it. Since
+ * 0.59.0, for an app that reads them, a transformation with a choice, as `transformInPlay` has it, at
+ * the targets picked, with the profile and creature the player chose, as `transformChoice` has them;
+ * under Midi-QOL one on its user alone at their token, as Midi transforms only those it's given.
  * @param {object} command
  * @param {Actor} actor
  * @param {object} [options]
@@ -200,12 +205,17 @@ export async function runUseCommand(command, campaign, { signal }={}) {
  *                                        for an app that reads them.
  * @param {boolean} [options.featureSlots]   Since 0.59.0: the slot chosen for an activity of
  *                                        anything but a spell is taken, for an app that reads it.
+ * @param {boolean} [options.transforms]  Since 0.59.0: a transformation with a choice is taken, for
+ *                                        an app that reads them.
  * @param {Campaign|null} [options.campaign]   Since 0.58.0: the campaign, whose compendiums a
- *                                        summoning's creature the player chose is checked against.
+ *                                        summoning's creature the player chose is checked against,
+ *                                        and since 0.59.0 a transformation's.
  * @returns {Promise<object>}   `{refusal, error}`, or what the use is made with: since 0.56.0 with
  *                              `most`, how many it takes at the level it's cast at.
  */
-async function prepareUse(command, actor, { pastCount=false, inFoundry=false, featureSlots=false, campaign=null }={}) {
+async function prepareUse(command, actor, {
+  pastCount=false, inFoundry=false, featureSlots=false, transforms=false, campaign=null
+}={}) {
   const attack = command.kind === "attack";
   const named = actor.items.get(command.item);
   if ( !named || (named.system?.identified === false) || (named.system?.quantity === 0) ) return { refusal: "item" };
@@ -219,9 +229,13 @@ async function prepareUse(command, actor, { pastCount=false, inFoundry=false, fe
   const item = linked?.spell ?? named;
   const activity = linked?.lead ?? cast;
   if ( !castable(item) ) return { refusal: "item" };
+  // Since 0.59.0 a transformation with a choice, for an app that reads them, never a forward's: its
+  // player chooses the creature for their own use alone, not a companion's or a Cast's.
+  const transformable = transforms && !attack && !forward && (activity?.type === "transform")
+    && transformInPlay(activity, { choosable: !linked && !given(command.of) });
   // Since 0.58.0 one the app may use only as it is, for an app that reads them, never a forward's.
-  const asIs = !attack && !forward && inFoundry && usedAsIs(item, activity);
-  const usable = attack ? (activity?.type === "attack") : (USES.has(activity?.type) || asIs);
+  const asIs = !attack && !forward && !transformable && inFoundry && usedAsIs(item, activity);
+  const usable = attack ? (activity?.type === "attack") : (USES.has(activity?.type) || asIs || transformable);
   if ( !usable || !activity.canUse ) return { refusal: "activity" };
   // It's used at no one: its card is finished in Foundry.
   if ( asIs && ((command.self === true) || given(command.target) || (command.targets?.length > 0)) ) {
@@ -293,8 +307,18 @@ async function prepareUse(command, actor, { pastCount=false, inFoundry=false, fe
     campaign, through: Boolean(forward || linked)
   }) : null;
   if ( summoning?.refusal ) return summoning;
+  // Since 0.59.0 a transformation with a choice is cast at the targets picked, the profile and
+  // creature the player chose taken at the level it's cast at; nothing else is used with one.
+  if ( !transformable && given(command.transform) ) return { refusal: "invalid", error: "transform" };
+  const transforming = transformable ? await transformChoice(command, activity, scaledActivity(activity, slot), {
+    campaign, through: Boolean(linked)
+  }) : null;
+  if ( transforming?.refusal ) return transforming;
 
-  const targets = self ? [{ ...selfTarget(actor), picked: { self: true } }] : [];
+  // Since 0.59.0 Midi-QOL's own transformation on its user alone is cast at them, by their token: Midi
+  // transforms only the targets it's given. They aren't counted among those it takes, none.
+  const atUser = Boolean(transforming) && isMidiActivity(activity) && (mostTargets(activity) === 0);
+  const targets = (self || atUser) ? [{ ...selfTarget(actor), picked: { self: true } }] : [];
   for ( const picked of ((attack && !command.targets) ? [command.target] : (command.targets ?? [])) ) {
     if ( !picked ) continue;
     const target = targetOf(picked);
@@ -305,11 +329,12 @@ async function prepareUse(command, actor, { pastCount=false, inFoundry=false, fe
   // its user among them; since 0.56.0 more, for an app that says it sends them, as Foundry takes
   // any number; never any for one used on its user alone. An attack at one target isn't counted.
   const most = (!attack || area) ? mostTargets(scaledActivity(activity, slot)) : Infinity;
-  if ( (targets.length > most) && (!pastCount || (most === 0)) ) return { refusal: "target" };
+  if ( ((targets.length - Number(atUser)) > most) && (!pastCount || (most === 0)) ) return { refusal: "target" };
 
   Object.assign(usage, {
     create: { ...usage.create, measuredTemplate: false, ...((activity.type === "summon") && { summons: false }) },
     ...(forms && { transform: { ...usage.transform, profile: forms[0]._id } }),
+    ...(transforming && { transform: { ...usage.transform, profile: transforming.profile } }),
     subsequentActions: false,
     ...((slot && !forward) ? { spell: { ...usage.spell, slot } } : {}),
     ...(Number.isInteger(scaled) && { scaling: scaled }),
@@ -335,7 +360,7 @@ async function prepareUse(command, actor, { pastCount=false, inFoundry=false, fe
 
   return {
     attack, area, item, activity, targets, most, usage, prepared, attackMode: weapon.attackMode,
-    ammunition: weapon.ammunition, cast: linked ? cast : null, forward, enchanting, summoning
+    ammunition: weapon.ammunition, cast: linked ? cast : null, forward, enchanting, summoning, transforming
   };
 }
 
@@ -759,11 +784,16 @@ async function dnd5eUse(command, campaign, actor, use) {
   const author = authorFor(actor, use.character);
   const targets = cardTargets(use, actor);
   // A forward has the activity it names used, as dnd5e's forward does: the card is that activity's.
-  // Since 0.54.0 a summoning's carries the player's choice, where dnd5e's would ask.
+  // Since 0.54.0 a summoning's carries the player's choice, where dnd5e's would ask; since 0.59.0 a
+  // transformation's too, its creature answered as it's cast in place of dnd5e's browser.
+  const unanswer = answerCreature(command, use);
   const results = await (use.forward ?? activity).use(usage, { configure: false }, {
     rollMode: PUBLIC,
-    data: { author: author.id, flags: { dnd5e: { targets }, [MODULE_ID]: { ...appFlags(command, "use"), ...summonFlag(use) } } }
-  });
+    data: {
+      author: author.id,
+      flags: { dnd5e: { targets }, [MODULE_ID]: { ...appFlags(command, "use"), ...summonFlag(use), ...transformFlag(use) } }
+    }
+  }).finally(unanswer);
   castFromItem(use, results);
   const card = results?.message;
   if ( !card ) return failedResult(command, "cancelled");
@@ -1121,13 +1151,17 @@ function midiPicksTargets(activity, settings) {
 
 /**
  * Would Midi-QOL refuse to use this activity at no one, as its *Requires Targets* setting has it:
- * one with targets of its own to pick, not its user or an area, that does something to them?
+ * one with targets of its own to pick, not its user or an area, that does something to them? Since
+ * 0.59.0 a transformation, whatever that setting says: Midi transforms only the targets it's given,
+ * and at none would spend it for nothing.
  * @param {Activity} activity
  * @param {Actor} actor
  * @param {object} settings   Midi's settings.
  * @returns {boolean}
  */
 function midiNeedsTargets(activity, actor, settings) {
+  // Since 0.59.0 a transformation, whatever Requires Targets says: Midi transforms only its targets.
+  if ( activity.type === "transform" ) return true;
   const needed = midiRequiresTargets(actor, settings);
   const affects = activity.target?.affects?.type ?? "";
   if ( !needed || !affects || (affects === "self") || activity.target?.template?.type ) return false;
@@ -1251,11 +1285,15 @@ async function midiUseNow(command, campaign, actor, use) {
     if ( offCanvas || (around === "range") ) Hooks.on("dnd5e.preCreateUsageMessage", ownCard);
     if ( templateRetargets ) Hooks.on("dnd5e.preCreateUsageMessage", noPlaceTemplate);
     if ( around ) Hooks.on("midi-qol.preAoETargetConfirmation", putBack);
+    // Since 0.59.0 a transformation's creature, answered as Midi asks it, which transforms the
+    // targets as it's cast.
+    const unanswer = answerCreature(command, use);
     const state = await withPlan(command, async () => {
       const using = activity.use(midiCall, { configure: false }, {
         rollMode: PUBLIC,
-        data: { flags: { [MODULE_ID]: { ...appFlags(command, "use"), ...summonFlag(use) } } }
+        data: { flags: { [MODULE_ID]: { ...appFlags(command, "use"), ...summonFlag(use), ...transformFlag(use) } } }
       }).finally(() => {
+        unanswer();
         Hooks.off("dnd5e.preCreateUsageMessage", ownCard);
         Hooks.off("dnd5e.preCreateUsageMessage", noPlaceTemplate);
         Hooks.off("midi-qol.preAoETargetConfirmation", putBack);
