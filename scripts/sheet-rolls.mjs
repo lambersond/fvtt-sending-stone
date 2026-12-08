@@ -921,9 +921,12 @@ const HIGHEST_SLOT = 9;
  * allows scaling, the target scales by the slot's level ("Slot Level") and the item isn't a scroll
  * at a fixed level, each step on up to its most, `consumption.scaling.max` worked out from the
  * item's numbers, or on to the 9th, as `consumeSpellSlots` works out the level (`resolveLevel`),
- * held to the 1st to the 9th. The first step of each level is kept, lowest first. Null for a spell,
- * a Cast or a forward, for an activity with no spell-slot target or more than one, and where a
- * level can't be worked out, as of a formula that throws dice.
+ * held to the 1st to the 9th. The first step of each level is kept, lowest first. An item at a fixed
+ * level, as a scroll written above its spell's own, has its one step at the level dnd5e spends: the
+ * target's level raised as dnd5e raises it once it's used (`fixedScaling`), whatever its activity
+ * allows, its `scaling` still 0, as no other is chosen for it. Null for a spell, a Cast or a forward,
+ * for an activity with no spell-slot target or more than one, and where a level can't be worked
+ * out, as of a formula that throws dice.
  * @param {Item} item
  * @param {Activity} activity
  * @returns {{level: number, scaling: number}[]|null}
@@ -939,10 +942,11 @@ export function slotSteps(item, activity) {
   // the 9th, every step holds there, so the 9th's is the last kept.
   const most = scales ? (scaling.max ? simplifyBonus(scaling.max, activity.getRollData?.({ deterministic: true }) ?? {}) : Infinity) : 1;
   const last = (most > 1) ? Math.min(most - 1, HIGHEST_SLOT - 1) : 0;
+  const fixed = fixedScaling(item);
   const steps = new Map();
   try {
     for ( let step = 0; step <= last; step++ ) {
-      const level = target.resolveLevel({ config: { scaling: step } });
+      const level = target.resolveLevel({ config: { scaling: step + fixed } });
       if ( !Number.isInteger(level) ) return null;
       const held = Math.clamp(level, 1, HIGHEST_SLOT);
       if ( !steps.has(held) ) steps.set(held, step);
@@ -954,11 +958,27 @@ export function slotSteps(item, activity) {
 }
 
 /**
+ * How far dnd5e scales the use of an item at a fixed spell level, as a scroll written above its
+ * spell's own (`flags.dnd5e.spellLevel`, its `value` and its spell's `base`), once it's used and
+ * before it spends anything, as `_prepareUsageScaling` scales it: by its level above its spell's,
+ * none below; 0 for any other item, and for a flag whose levels aren't numbers, which dnd5e scales
+ * by nothing. Since 0.59.0.
+ * @param {Item} item
+ * @returns {number}
+ */
+function fixedScaling(item) {
+  const fixed = item.getFlag?.("dnd5e", "spellLevel");
+  return fixed ? Math.max(0, finite(fixed.value - fixed.base) ?? 0) : 0;
+}
+
+/**
  * The spell slot an activity of anything but a spell spends, as the sheet names it since 0.59.0
- * (`spellSlot`), for an app that reads it: the level it spends at with no scaling, how many, a whole
- * number, 1 or more, and where it may spend more than one level, as `slotSteps` has them, those
- * levels. Null where `slotSteps` has none, and for a cost that's a formula, or below 1, as a slot
- * given back is, such as Font of Magic's Regain Spell Slot.
+ * (`spellSlot`), for an app that reads it: the level it spends at with no scaling chosen, how many,
+ * a whole number, 1 or more, and where it may spend more than one level, as `slotSteps` has them,
+ * those levels. Of an item at a fixed level, as a scroll's, the level and how many dnd5e spends once
+ * it raises its use (`fixedScaling`): its target's level raised where that scales by the slot's
+ * level, or how many where by amount. Null where `slotSteps` has none, and for a cost that's a
+ * formula, or below 1, as a slot given back is, such as Font of Magic's Regain Spell Slot.
  * @param {Item} item
  * @param {Activity} activity
  * @returns {{level: number, amount: number, levels?: number[]}|null}
@@ -967,7 +987,7 @@ export function spentSlotOf(item, activity) {
   const steps = slotSteps(item, activity);
   if ( !steps ) return null;
   const target = Array.from(activity.consumption.targets).find(each => each.type === "spellSlots");
-  const amount = scaledCost(target, 0);
+  const amount = scaledCost(target, fixedScaling(item));
   if ( (amount === null) || (amount < 1) ) return null;
   const own = steps.find(step => step.scaling === 0);
   return {

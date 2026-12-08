@@ -4,11 +4,13 @@
 // scales by the slot's level; none to an app that doesn't, byte for byte as before; and the use from
 // the app at the level chosen, spent as dnd5e's dialog spends it, its card scaled to it, or refused
 // "slot" for one it can't spend, nothing spent. A slot given back, as Font of Magic's Regain Spell
-// Slot gives one, is never named, and one sent for it is ignored. The real module; dnd5e 5.3.3's real
-// dice classes, or 6.0.5's with DND5E6=1; dnd5e's actors, items and activities ported (actor5e.mjs,
-// activity5e.mjs); scenes and tokens as v14 has them (token-core.mjs); with MIDI=1, midi-fake.mjs's
-// workflow; a stand-in Foundry core and app. Run with --import ./unref-timers.mjs --import
-// ./dnd5e-register.mjs, and SLIM_CHECK=1 (every full sheet posted slims and expands back).
+// Slot gives one, is never named, and one sent for it is ignored. An item at a fixed spell level, as
+// a scroll written above its spell's own, is named the slot dnd5e spends once it raises its use, and
+// spends it (item 145). The real module; dnd5e 5.3.3's real dice classes, or 6.0.5's with
+// DND5E6=1; dnd5e's actors, items and activities ported (actor5e.mjs, activity5e.mjs); scenes and
+// tokens as v14 has them (token-core.mjs); with MIDI=1, midi-fake.mjs's workflow; a stand-in Foundry
+// core and app. Run with --import ./unref-timers.mjs --import ./dnd5e-register.mjs, and SLIM_CHECK=1
+// (every full sheet posted slims and expands back).
 import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
 import { settings, user, users, actors } from './stub.mjs'
@@ -153,6 +155,19 @@ const fontOfMagic = {
       consumption: [slotTarget(), { type: 'itemUses', value: '-1', scaling: { mode: 'amount' } }] },
   ],
 }
+/**
+ * A scroll of the suite's own (since module 0.59.0's item 145; no dnd5e item is one), written at its
+ * `value` from a spell of its `base` (the 3rd from the 1st unless given), flagged as dnd5e's
+ * `createScrollFromSpell` flags one, its way given the spell-slot target after it was made, as dnd5e
+ * gives a spell's activity none, its activity's scaling `scaling` (allowed unless given; where null,
+ * none, as a spell's activity copied to a scroll has it): dnd5e uses it scaled by its level above
+ * its spell's, none below, whatever that allows (`_prepareUsageScaling`).
+ */
+const fixedScroll = (id, name, activity, target, { value = 3, base = 1, scaling = ANY } = {}) => ({
+  id, name, type: 'consumable', flags: { dnd5e: { scaling: Math.max(0, value - base), spellLevel: { value, base } } },
+  system: { properties: [], quantity: 1, type: { value: 'scroll' } },
+  activities: [{ id: activity, name: 'Ward', type: 'utility', affects: '', consumption: [target], ...(scaling && { scaling }) }],
+})
 
 // ---- Thorin ----
 const thorin = add(new Actor5e({ id: 'thorin', name: 'Thorin', owners: ['alice'], mods: { wis: 3 } }))
@@ -170,6 +185,13 @@ equip(thorin, {
     slotFeature('wardOfPairs', 'Ward of Pairs', 'wpWard', [slotTarget({ value: '2' })], ANY),
     slotFeature('twinWard', 'Twin Ward', 'twWard', [slotTarget(), slotTarget({ target: '2' })], ANY),
     fontOfMagic,
+    // A scroll at a fixed 3rd whose way spends a 1st-level slot raised by the slot's level, which
+    // dnd5e spends a 3rd, its activity not scaling, as a spell's copied to a scroll; one whose slot is
+    // raised by amount, which dnd5e spends three 1sts; and one written at the 1st from a spell of the
+    // 2nd, its way spending a 2nd-level slot, which dnd5e never lowers.
+    fixedScroll('wardScroll', 'Scroll of Warding', 'wsWard', slotTarget(), { scaling: null }),
+    fixedScroll('thriceScroll', 'Scroll of Thrice Warding', 'tsWard', slotTarget({ scaling: { mode: 'amount' } })),
+    fixedScroll('lowScroll', 'Scroll of Low Warding', 'lsWard', slotTarget({ target: '2' }), { value: 1, base: 2 }),
     // A damage feature whose slot way scales its damage, the suite's own (no dnd5e feature is one),
     // a die more a level; and a forward to it, free once a day.
     { id: 'stormStrike', name: 'Storm Strike', type: 'feat', system: {},
@@ -349,6 +371,9 @@ const namedSheet = characterSheet(thorin, undefined, { ...TERMS, featureSlots: t
   assert.deepEqual(slotOf(sheet, 'wardOfPairs', 'wpWard'), { level: 1, amount: 2, levels: LEVELS }, 'spending 2')
   assert.deepEqual(slotOf(sheet, 'fontOfMagic', 'fmRegainPoints00'), { level: 1, amount: 1, levels: LEVELS }, 'Regain Sorcery Points')
   assert.equal(slotOf(sheet, 'fontOfMagic', 'fmRegainSlot0000'), null, 'Regain Spell Slot, which gives one back, none')
+  assert.deepEqual(slotOf(sheet, 'wardScroll', 'wsWard'), { level: 3, amount: 1 }, 'a scroll at a fixed 3rd, the 3rd alone')
+  assert.deepEqual(slotOf(sheet, 'thriceScroll', 'tsWard'), { level: 1, amount: 3 }, 'one raised by amount, three 1sts')
+  assert.deepEqual(slotOf(sheet, 'lowScroll', 'lsWard'), { level: 2, amount: 1 }, 'one written below its spell, never lowered')
   assert.deepEqual(slotOf(sheet, 'stormStrike', 'ssStrike'), { level: 1, amount: 1, levels: LEVELS }, 'Storm Strike')
   assert.deepEqual(slotOf(sheet, 'lostCall', 'lcSlotCall'), { level: 1, amount: 1, levels: LEVELS }, 'a summoning used as it is')
   assert.equal(wayOf(sheet, 'lostCall', 'lcSlotCall')?.inFoundry, true, 'marked as used as it is')
@@ -364,7 +389,7 @@ const namedSheet = characterSheet(thorin, undefined, { ...TERMS, featureSlots: t
   assert.deepEqual([slotOf(sheetOf('elowen'), 'elowenCompanion', 'ecSlot'), slotOf(sheetOf('elowen'), 'elowenCompanion', 'ecShape')],
     [{ level: 1, amount: 1, levels: LEVELS }, null], "the form's Wild Companion")
   assert.deepEqual(slotOf(companionSheet('brakka'), 'brakkaWard', 'pwWard'), { level: 1, amount: 1, levels: LEVELS }, "Brakka's ward")
-  ok('S2: a reader\'s sheet names Wild Companion\'s slot way {level 1, amount 1, levels 1-9}, its Wild Shape way none; the unscaled copy {1, 1}; a most of 2 [1, 2]; raised 2 a step [1, 3, 5, 7, 9]; spending 2, amount 2; Regain Sorcery Points 1-9, Regain Spell Slot none; Storm Strike and a summoning used as it is 1-9; none for two targets, a forward, a spell, a Cast or item uses; a form\'s and a companion\'s alike')
+  ok('S2: a reader\'s sheet names Wild Companion\'s slot way {level 1, amount 1, levels 1-9}, its Wild Shape way none; the unscaled copy {1, 1}; a most of 2 [1, 2]; raised 2 a step [1, 3, 5, 7, 9]; spending 2, amount 2; Regain Sorcery Points 1-9, Regain Spell Slot none; a scroll at a fixed 3rd, its activity not scaling, {3, 1}, one raised by amount {1, 3}, one written below its spell {2, 1}; Storm Strike and a summoning used as it is 1-9; none for two targets, a forward, a spell, a Cast or item uses; a form\'s and a companion\'s alike')
 }
 
 /* -------------------------------------------- */
@@ -422,7 +447,7 @@ const namedSheet = characterSheet(thorin, undefined, { ...TERMS, featureSlots: t
 }
 
 /* -------------------------------------------- */
-/*  S4-S11: the use                              */
+/*  S4-S12: the use                              */
 /* -------------------------------------------- */
 
 let ids = 0
@@ -565,6 +590,29 @@ async function refused(item, activity, fields = {}, campaign = 'camp-a') {
   assert.deepEqual([lost.spent, lost.card?.system?.scaling, lost.result.use?.type], [{ spell2: 1 }, 1, 'summon'], 'Call of the Lost, a 2nd')
   setSlots()
   ok("S11: Font of Magic's Regain Sorcery Points at \"spell3\" spends a 3rd; Call of the Lost, used as it is, at \"spell2\" a 2nd, its card scaled 1")
+}
+{
+  // S12: a scroll at a fixed 3rd spends the 3rd its sheet names, with no slot sent or with that one,
+  // its card scaled 2; its 1st, which dnd5e never spends, refused "slot"; with 1sts left but no 3rd,
+  // refused as dnd5e refuses it. One raised by amount spends three 1sts, and with two left is refused.
+  setSlots()
+  for (const fields of [{}, { slot: 'spell3' }]) {
+    const { spent, card } = await made('wardScroll', 'wsWard', fields)
+    assert.deepEqual([spent, card?.system?.scaling], [{ spell3: 1 }, 2], `the scroll ${JSON.stringify(fields)}: a 3rd, its card scaled 2`)
+  }
+  assert.deepEqual(await refused('wardScroll', 'wsWard', { slot: 'spell1' }), ['failed', 'slot', null], 'the scroll at its 1st')
+  setSlots({ 3: 0 })
+  const [status, reason, error] = await refused('wardScroll', 'wsWard')
+  assert.deepEqual([status, reason], ['failed', 'consume'], 'no 3rd left')
+  assert.match(String(error), /Warning\.None/, "dnd5e's message")
+  setSlots()
+  assert.deepEqual((await made('thriceScroll', 'tsWard')).spent, { spell1: 3 }, 'three 1sts')
+  setSlots({ 1: 2 })
+  const [thinStatus, thinReason, thinError] = await refused('thriceScroll', 'tsWard')
+  assert.deepEqual([thinStatus, thinReason], ['failed', 'consume'], 'two 1sts left')
+  assert.match(String(thinError), /Warning\.NotEnough/, "dnd5e's message")
+  setSlots()
+  ok('S12: a scroll at a fixed 3rd, with no slot or at "spell3", spends a 3rd, its card scaled 2; at "spell1" it\'s refused "slot"; with 1sts left but no 3rd, "consume", nothing spent; one raised by amount spends three 1sts, and with two left is refused "consume"')
 }
 console.log(`feature-slots${MIDI ? ' (Midi)' : ''}${DND5E6 ? ' (dnd5e 6)' : ''}: done, ${oks} ok`)
 process.exit(0)
