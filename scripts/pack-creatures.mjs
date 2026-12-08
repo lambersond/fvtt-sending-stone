@@ -1,11 +1,12 @@
-import { NOT_FORM_FOLDERS } from "./constants.mjs";
+import { MOST_FORMS, NOT_FORM_FOLDERS } from "./constants.mjs";
 import { traitsOf } from "./sheet-details.mjs";
 import { finite, localize } from "./sheet-values.mjs";
 
 /**
  * The creatures an Actor compendium's index lists, never loading one: the fields they're judged and
  * shown by, their size, armor class and speeds as the sheet labels them, and the folders whose
- * creatures are a spell's, an item's or a summon's.
+ * creatures are a spell's, an item's or a summon's; and the campaign's compendiums its players choose
+ * a summoning's creature from, and the creatures listed from them for the app.
  *
  * Its own script: Wild Shape's Beasts and a summoning's creatures read them alike.
  */
@@ -108,4 +109,57 @@ function defaultLength() {
   } catch {
     return null;
   }
+}
+
+/**
+ * The campaign's compendiums its players choose summoned creatures from, since 0.58.0, those of Actors
+ * the world has.
+ * @param {Campaign} campaign
+ * @returns {CompendiumCollection[]}
+ */
+export function summonPoolOf(campaign) {
+  return (campaign?.summonPacks ?? []).map(id => game.packs?.get(id)).filter(pack => pack?.documentName === "Actor");
+}
+
+/**
+ * A compendium's creature, as the app lists it, since 0.58.0: its uuid, name and image; its size and
+ * creature type as dnd5e labels them, each null where it can't; its Challenge Rating, armor class and
+ * speeds as its index has them; and its compendium's title.
+ * @param {object} entry
+ * @param {CompendiumCollection} pack
+ * @returns {{uuid: string, name: string, img: string|null, size: string|null, type: string|null,
+ *   cr: number, ac: number|null, speeds: string[], source: string}}
+ */
+function creatureOf(entry, pack) {
+  const type = CONFIG.DND5E?.creatureTypes?.[entry.system?.details?.type?.value];
+  return {
+    uuid: entry.uuid ?? `Compendium.${pack.collection}.Actor.${entry._id}`,
+    name: String(entry.name ?? ""),
+    img: entry.img ?? null,
+    size: sizeLabel(entry),
+    type: type ? (localize(type.label ?? type) || null) : null,
+    cr: entry.system.details.cr,
+    ac: indexAc(entry),
+    speeds: speedsOf(entry.system?.attributes?.movement),
+    source: String(pack.title ?? pack.metadata?.label ?? pack.collection)
+  };
+}
+
+/**
+ * The creatures of some compendiums that fit, for the app's list, since 0.58.0: the strongest first,
+ * then by name, at most MOST_FORMS, with whether there were more. Nothing is loaded but the indexes.
+ * @param {CompendiumCollection[]} packs
+ * @param {(entry: object, pack: CompendiumCollection) => boolean} fits   Is an entry one to list?
+ * @returns {Promise<{creatures: object[], more: boolean}>}
+ */
+export async function creaturesIn(packs, fits) {
+  const found = [];
+  for ( const pack of packs ) {
+    const index = await pack.getIndex({ fields: CREATURE_INDEX_FIELDS });
+    for ( const entry of index ?? [] ) {
+      if ( fits(entry, pack) ) found.push(creatureOf(entry, pack));
+    }
+  }
+  found.sort((a, b) => (b.cr - a.cr) || a.name.localeCompare(b.name, game.i18n.lang));
+  return { creatures: found.slice(0, MOST_FORMS), more: found.length > MOST_FORMS };
 }

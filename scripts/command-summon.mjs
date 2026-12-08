@@ -1,11 +1,11 @@
-import { FORM_UUID, MODULE_ID, MOST_FORMS } from "./constants.mjs";
+import { FORM_UUID, MODULE_ID } from "./constants.mjs";
 import { getCampaigns } from "./campaigns.mjs";
 import { isId, isObject } from "./command-checks.mjs";
 import { commandRefusal, failedResult, given, isKey } from "./command-rolls.mjs";
 import { commandActor } from "./creatures.mjs";
-import { CREATURE_INDEX_FIELDS, indexAc, isMadeCreature, packEntryOf, sizeLabel, speedsOf } from "./pack-creatures.mjs";
+import { CREATURE_INDEX_FIELDS, creaturesIn, isMadeCreature, packEntryOf, summonPoolOf } from "./pack-creatures.mjs";
 import { asksOnCard, bandOf, castAt, offeredProfiles, summonInPlay, summonLabel } from "./sheet-summon.mjs";
-import { finite, leveled, localize } from "./sheet-values.mjs";
+import { finite, leveled } from "./sheet-values.mjs";
 
 /**
  * Summoning from the app, since 0.54.0: the creature, creature type and size a use names, checked
@@ -122,16 +122,6 @@ export function summonFlag(use) {
 /* -------------------------------------------- */
 
 /**
- * The campaign's compendiums its players choose summoned creatures from, since 0.58.0, those of Actors
- * the world has.
- * @param {Campaign} campaign
- * @returns {CompendiumCollection[]}
- */
-export function summonPoolOf(campaign) {
-  return (campaign?.summonPacks ?? []).map(id => game.packs?.get(id)).filter(pack => pack?.documentName === "Actor");
-}
-
-/**
  * May a compendium's creature be summoned by a profile at its Challenge Rating, since 0.58.0, as
  * dnd5e's compendium browser offers it for a summoning (summon.mjs's `queryActor`): an NPC of a
  * Challenge Rating up to the profile's, of one of its creature types where it names any; and not a
@@ -152,48 +142,16 @@ export function fitsBand(entry, pack, band, types) {
 }
 
 /**
- * A compendium's creature, as the app lists it, since 0.58.0: its uuid, name and image; its size and
- * creature type as dnd5e labels them, each null where it can't; its Challenge Rating, armor class and
- * speeds as its index has them; and its compendium's title.
- * @param {object} entry
- * @param {CompendiumCollection} pack
- * @returns {{uuid: string, name: string, img: string|null, size: string|null, type: string|null,
- *   cr: number, ac: number|null, speeds: string[], source: string}}
- */
-function creatureOf(entry, pack) {
-  const type = CONFIG.DND5E?.creatureTypes?.[entry.system?.details?.type?.value];
-  return {
-    uuid: entry.uuid ?? `Compendium.${pack.collection}.Actor.${entry._id}`,
-    name: String(entry.name ?? ""),
-    img: entry.img ?? null,
-    size: sizeLabel(entry),
-    type: type ? (localize(type.label ?? type) || null) : null,
-    cr: entry.system.details.cr,
-    ac: indexAc(entry),
-    speeds: speedsOf(entry.system?.attributes?.movement),
-    source: String(pack.title ?? pack.metadata?.label ?? pack.collection)
-  };
-}
-
-/**
  * The creatures a profile may summon at a Challenge Rating, since 0.58.0, from the campaign's
- * compendiums, for the app's list: the strongest first, then by name, at most MOST_FORMS, with
- * whether there were more, and the Challenge Rating. Nothing is loaded but the indexes.
+ * compendiums, for the app's list, as `creaturesIn` lists them, with the Challenge Rating.
  * @param {Campaign} campaign
  * @param {number} band
  * @param {string[]} types
  * @returns {Promise<{creatures: object[], more: boolean, cr: number}>}
  */
 async function creaturesFor(campaign, band, types) {
-  const found = [];
-  for ( const pack of summonPoolOf(campaign) ) {
-    const index = await pack.getIndex({ fields: CREATURE_INDEX_FIELDS });
-    for ( const entry of index ?? [] ) {
-      if ( fitsBand(entry, pack, band, types) ) found.push(creatureOf(entry, pack));
-    }
-  }
-  found.sort((a, b) => (b.cr - a.cr) || a.name.localeCompare(b.name, game.i18n.lang));
-  return { creatures: found.slice(0, MOST_FORMS), more: found.length > MOST_FORMS, cr: band };
+  const listed = await creaturesIn(summonPoolOf(campaign), (entry, pack) => fitsBand(entry, pack, band, types));
+  return { ...listed, cr: band };
 }
 
 /**
