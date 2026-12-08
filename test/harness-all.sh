@@ -152,4 +152,10 @@ for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "M
 # turns it on or off; used from the app at the level chosen, its card scaled to it, or refused, and a
 # slot given back never named (dnd5e 5.3.3 and 6.0.5 stand-ins, with and without Midi-QOL's).
 for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "MIDI=1 DND5E6=1"; do run feature-slots $v; done
+# Module 0.59.0: transformations with a choice, to an app that reads them and none to an older one:
+# Polymorph by Challenge Rating, its creature chosen on the character's own sheet and listed from the
+# Gamemaster's compendiums, and Shapes of the Pack's profiles by level; the card's flags and line, its
+# Transform into the creature chosen and Shift-click's browser; refusals; under Midi-QOL transformed
+# as it's cast (dnd5e 5.3.3 and 6.0.5 stand-ins, with and without Midi-QOL's).
+for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "MIDI=1 DND5E6=1"; do run transforms $v; done
 exit $fail

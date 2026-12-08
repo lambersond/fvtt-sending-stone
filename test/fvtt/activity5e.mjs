@@ -1829,6 +1829,22 @@ const listened = new WeakMap()
  * @returns {Promise<void>}
  */
 export function clickSummon(message, html, { shiftKey = false } = {}) {
+  return clickCardButton(message, html, 'placeSummons', { shiftKey })
+}
+
+/**
+ * Since module 0.59.0, a click on any of a card's buttons by its action, as `clickSummon` clicks
+ * Summon: dnd5e's listener on the message's element attached once, then the button clicked, a
+ * Shift-click where asked. Resolves once dnd5e's action has run; at once where a listener on the
+ * button stopped the click from reaching dnd5e's.
+ * @param {object} message
+ * @param {HTMLElement} html
+ * @param {string} action       The button's `data-action`, such as `transformActor`.
+ * @param {object} [options]
+ * @param {boolean} [options.shiftKey]
+ * @returns {Promise<void>}
+ */
+export function clickCardButton(message, html, action, { shiftKey = false } = {}) {
   if (!listened.has(html)) {
     const state = { running: null }
     listened.set(html, state)
@@ -1839,8 +1855,8 @@ export function clickSummon(message, html, { shiftKey = false } = {}) {
       if (target && activity) state.running = onChatAction(activity, event, target, message)
     })
   }
-  const button = html.querySelector('[data-action="placeSummons"]')
-  if (!button) throw new Error('the card has no Summon button')
+  const button = html.querySelector(`[data-action="${action}"]`)
+  if (!button) throw new Error(`the card has no ${action} button`)
   const state = listened.get(html)
   state.running = null
   const View = html.ownerDocument.defaultView
