@@ -18,16 +18,19 @@ The scripts stand in seven layers, bottom to top:
 1. **Ground.** What the rest reads: constants and settings, the campaigns, the dice a roll is given,
    which abilities checks are sent on, which dnd5e runs and which other modules (the author's own,
    Midi-QOL's Bonus Actions and reactions, and how many targets it holds a use to), which apps send
-   a use more targets than its count, which apps read uses finished in Foundry, which client sends,
-   the issue forms' links, and what the commands' checks ask in common.
+   a use more targets than its count, which apps read uses finished in Foundry and which read the
+   spell slot a feature spends, which client sends, the issue forms' links, and what the commands'
+   checks ask in common.
 2. **The post.** The queue that posts events, and what became of each post.
 3. **The game.** Which characters and parties are a campaign's, who may type a character's dice, its
    combats as it is told them and how hurt a creature in them is, the rules of what players are
    shown of results, a dish's effects, and the rule of paying in coins.
 4. **Sheets.** A character's or a party's sheet as plain data, with its descriptions and their
-   links, and the creatures its summonings offer; the creatures a compendium's index lists, read
-   alike for Wild Shape's Beasts and a summoning's; a druid's Wild Shape and its forms; and which
-   creatures are a character's companions.
+   links, and the creatures its summonings and transformations offer; the creatures a compendium's
+   index lists, read alike for Wild Shape's Beasts, a summoning's and a transformation's, and the
+   compendiums a campaign's players choose them from; a druid's Wild Shape and its forms, and the
+   cards a form leaves of her own items, pointed at hers as it goes; and which creatures are a
+   character's companions.
 5. **What each app was told.** Keeping every campaign's copy current: characters and parties,
    companions, journals, dishes' cards, chat, combat and its creatures' health, the saves the game
    asks, and heartbeats; and, posting nothing itself, companions set right after their characters in
@@ -36,8 +39,10 @@ The scripts stand in seven layers, bottom to top:
    dice the game rolls later, whose answer is a command, and the fetcher with its queues; the
    player's choice of creature, written on a summoning's card and chosen beforehand in dnd5e's
    dialog, the creatures a summoning by Challenge Rating may summon, listed, and the one chosen
-   placed from its card; and a campaign's Foundry settings for its Gamemaster, which say why
-   attacks can't be made.
+   placed from its card; a transformation's profile and creature, chosen as it's cast, named on its
+   card and taken as it transforms, its creatures listed too, and a Shift-click on its card's
+   Transform, which opens dnd5e's browser for another; and a campaign's Foundry settings for its
+   Gamemaster, which say why attacks can't be made.
 7. **The bridge and the entry.** The hello, the settings' registration and their windows, Wild
    Shape's hooks, which wait on the command queue, and `module.mjs`.
 
@@ -117,7 +122,7 @@ those too. The module's only two, `findLink`'s in `command-links.mjs`, point dow
   it by `command.kind`, with the tables it alone reads. Give those names of their own: `FIELDS`,
   `OTHERS` and `ID` are taken there, and a script holds one of a name. (So a note's check is in
   `journals.mjs` and hit points' in `command-checks.mjs`, with what the checks ask in common.)
-- **Its run, `run<Kind>Command`, goes in a `command-<kind>.mjs`,** its own or its kin's (three share
+- **Its run, `run<Kind>Command`, goes in a `command-<kind>.mjs`,** its own or its kin's (four share
   `command-charges.mjs`), which `commands.mjs` calls, with whether a campaign takes the kind and
   what its hello says of it, as `command-effects.mjs` has `effectsOn` and `effectFeatures`.
 - **A dice ask's answer, kind `dice`, is the one kind that follows neither:** checked and run in
@@ -132,7 +137,7 @@ those too. The module's only two, `findLink`'s in `command-links.mjs`, point dow
   `test/fvtt/<area>.mjs`, under both releases where they differ. A change that only moves code
   changes no assertion: only the import lines that name what moved. The app's e2e imports
   `test/fvtt/`'s stand-ins too: a change to one can break it.
-- **test/README.md's counts stay true:** "55 harnesses, 135 runs" changes with `harness-all.sh`.
+- **test/README.md's counts stay true:** "57 harnesses, 143 runs" changes with `harness-all.sh`.
 - **The dnd5e checkouts are read-only:** `test:setup` fetches them at pinned SHAs into
   `.cache/dnd5e/` (or set `DND5E5_DIR` and `DND5E6_DIR`). Never edit or commit them; a pin moves in
   `test/pins.env` alone.
@@ -146,7 +151,8 @@ those too. The module's only two, `findLink`'s in `command-links.mjs`, point dow
   `PROTOCOL_VERSION` changes only for what a listener must adapt to.
 - **An older app is never sent, or fetched from for, what it doesn't know.** An app says what it
   reads in the `features` of its answer to a hello or heartbeat, noted by `noteListenerFeatures`
-  (`commands.mjs`); the hello's own `features` say what the module makes. Something new waits on
-  both.
+  (`commands.mjs`); the hello's own `features`, or a field the module sends only to an app that
+  reads it, as a sheet's `inFoundry` and `spellSlot`, say what the module makes. Something new waits
+  on both.
 - **No console output but a failure's:** `console.warn` or `console.error`, begun `${MODULE_ID} |`.
   No `console.log`, and nothing left in from debugging.

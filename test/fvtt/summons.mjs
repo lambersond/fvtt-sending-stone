@@ -13,10 +13,11 @@
 // Since module 0.58.0 (item 130), U20-U27, in Riverlands, a campaign whose app answers summons: 2:
 // a character's own summoning by Challenge Rating marked choosable, never a companion's or a Cast
 // row's; the hello's summonCreatures; the creatures such a summoning may summon at a level listed from
-// the campaign's Summoned creatures come from (transform5e.mjs's Actor compendium stand-in), and every
-// listing refused; on a queue of its own; a use naming its creature, checked again as it's cast, its
-// card naming it; and U26, the card's Summon button placing that creature without dnd5e's compendium
-// browser, which a Shift-click, another band, or a creature no longer found opens as before.
+// the campaign's Summoned and transformed creatures come from (transform5e.mjs's Actor compendium
+// stand-in), and every listing refused; on a queue of its own; a use naming its creature, checked
+// again as it's cast, its card naming it; and U26, the card's Summon button placing that creature
+// without dnd5e's compendium browser, which a Shift-click, another band, or a creature no longer
+// found opens as before.
 import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
 import { settings, user, users, actors } from './stub.mjs'
@@ -1245,7 +1246,8 @@ if (DND5E6) {
 /* -------------------------------------------- */
 
 // Riverlands, a third campaign of Thorin's, whose app answers summons: 2, its players choosing the
-// creature of a summoning by Challenge Rating from its Summoned creatures come from, Pool Beasts.
+// creature of a summoning by Challenge Rating from its Summoned and transformed creatures come
+// from, Pool Beasts.
 const { summonFormat } = await import(`${MODULE}/scripts/sheet-summon.mjs`)
 const CHOOSES = { ...READS, summons: 2 }
 const RIVERLANDS = { id: 'camp-c', title: 'Riverlands', characters: ['thorin'], rolls: true, attacks: true, summonPacks: ['pool.beasts'] }

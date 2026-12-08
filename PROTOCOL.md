@@ -21,7 +21,7 @@ Authorization: Bearer <the campaign's secret>     (only when one is configured)
 
 | Your answer | What the module does |
 | --- | --- |
-| Any `2xx` | Delivered. `204 No Content` is fine. A JSON body of `{"resend": "hello"}` asks for the campaign's full state again; see [Keeping in step](#keeping-in-step). In answer to a `bridge.hello` or `bridge.heartbeat`, `{"features": {"commands": true}}` says the listener has players' rolls for the module to fetch; see [Rolls from the app](#rolls-from-the-app). Since module 0.22.0, in answer to those and to a `character.updated`, `features`' `slimSheets` and `maxBytes` say what the listener takes of sheets and posts; see [below](#post-size-and-slim-sheets). Since module 0.27.0, in answer to a `bridge.hello` or `bridge.heartbeat`, `features`' `midiPrompts` says the listener reads [Midi-QOL's prompts](#midi-qols-own-saves). Since module 0.30.0, in answer to those, `features`' `groups` says it reads [groups](#group), and `settings` that it reads [`bridge.settings`](#bridgesettings); and a `group.updated`'s answer says what it takes of sheets, as a `character.updated`'s does. Since module 0.38.0, in answer to a `bridge.hello` or `bridge.heartbeat`, `features`' `dishes` says the listener takes [dishes from the Magical Recipe Book](#dishes-from-the-magical-recipe-book). Since module 0.41.0, in answer to those, `features`' `companions` at 2 or more says it reads the [saves the game asks](#saves-the-game-asks-for) of companions, as well as companions. Since module 0.44.0, in answer to those, `features`' `hitPoints` says it takes [hit points set](#hit-points) from the app, and `diceAsks` that it reads [dice asks](#dice-the-game-rolls-later), the dice the game rolls later asked of a player typing theirs. Since module 0.50.0, in answer to those, `features`' `health` says it reads how hurt [other creatures](#combatant) in a fight are, and `quiet` that it answers [fetches](#fetching-rolls) quietly while nobody is in it. Since module 0.51.0, in answer to those, `features`' `companions` at 3 or more says it reads companions on every scene, each with `away` ([Companions](#companions)). Since module 0.52.0, in answer to those, `features`' `anyAbility` says it reads checks on any ability the game has ([Links in descriptions](#links-in-descriptions)); a heartbeat's answer that starts or stops saying so has the campaign's sheets, and its companions', sent again. Since module 0.53.0, in answer to those, `features`' `gmRollMessages` says it reads every chat message one of the Gamemaster's commands makes, up to 21, in a [`command.result`](#commandresult)'s `messages`. Since module 0.54.0, in answer to those, `features`' `companions` at 4 or more says it reads the Gamemaster's constant companions ([Companions](#companions), rule 9), `wildShape` at 2 or more says it takes known forms from anywhere a character's players could use in Foundry ([Wild Shape](#wild-shape)), and `summons` says it reads [summon activities](#summons); a heartbeat's answer that starts or stops saying `summons` has the campaign's sheets, and its companions', sent again. Since module 0.56.0, in answer to those, `features`' `moreTargets` says the listener may send a use, or an area attack, more targets than its `count`, and reads `capped` ([Spells and features](#spells-and-features)); a heartbeat's answer that starts or stops saying so has the campaign's sheets, and its companions', sent again. Since module 0.58.0, in answer to those, `features`' `inFoundry` says the listener reads activities [used as they are](#uses-finished-in-foundry), their cards finished in Foundry; a heartbeat's answer that starts or stops saying so has the campaign's sheets, and its companions', sent again. Since module 0.58.0 too, `features`' `summons` at 2 or more says it has its players choose the creature of a summoning by Challenge Rating ([Choosing the creature](#choosing-the-creature)); a heartbeat's answer that changes the number has the campaign's sheets, and its companions', sent again. Since module 0.59.0, in answer to those, `features`' `featureSlots` says the listener reads the spell slot a feature's activity spends, `spellSlot` ([Spells and features](#spells-and-features)), and sends a higher one where it may; a heartbeat's answer that starts or stops saying so has the campaign's sheets, and its companions', sent again. Since module 0.59.0 too, `features`' `transforms` says the listener reads [transformations with a choice](#transformations), cast from the app; a heartbeat's answer that starts or stops saying so has the campaign's sheets, and its companions', sent again. All may be in one body. Anything else is ignored. |
+| Any `2xx` | Delivered. `204 No Content` is fine. A JSON body of `{"resend": "hello"}` asks for the campaign's full state again; see [Keeping in step](#keeping-in-step). In answer to a `bridge.hello` or `bridge.heartbeat`, `{"features": {"commands": true}}` says the listener has players' rolls for the module to fetch; see [Rolls from the app](#rolls-from-the-app). Since module 0.22.0, in answer to those and to a `character.updated`, `features`' `slimSheets` and `maxBytes` say what the listener takes of sheets and posts; see [below](#post-size-and-slim-sheets). Since module 0.27.0, in answer to a `bridge.hello` or `bridge.heartbeat`, `features`' `midiPrompts` says the listener reads [Midi-QOL's prompts](#midi-qols-own-saves). Since module 0.30.0, in answer to those, `features`' `groups` says it reads [groups](#group), and `settings` that it reads [`bridge.settings`](#bridgesettings); and a `group.updated`'s answer says what it takes of sheets, as a `character.updated`'s does. Since module 0.38.0, in answer to a `bridge.hello` or `bridge.heartbeat`, `features`' `dishes` says the listener takes [dishes from the Magical Recipe Book](#dishes-from-the-magical-recipe-book). Since module 0.41.0, in answer to those, `features`' `companions` at 2 or more says it reads the [saves the game asks](#saves-the-game-asks-for) of companions, as well as companions. Since module 0.44.0, in answer to those, `features`' `hitPoints` says it takes [hit points set](#hit-points) from the app, and `diceAsks` that it reads [dice asks](#dice-the-game-rolls-later), the dice the game rolls later asked of a player typing theirs. Since module 0.50.0, in answer to those, `features`' `health` says it reads how hurt [other creatures](#combatant) in a fight are, and `quiet` that it answers [fetches](#fetching-rolls) quietly while nobody is in it. Since module 0.51.0, in answer to those, `features`' `companions` at 3 or more says it reads companions on every scene, each with `away` ([Companions](#companions)). Since module 0.52.0, in answer to those, `features`' `anyAbility` says it reads checks on any ability the game has ([Links in descriptions](#links-in-descriptions)); a heartbeat's answer that starts or stops saying so has the campaign's sheets, and its companions', sent again. Since module 0.53.0, in answer to those, `features`' `gmRollMessages` says it reads every chat message one of the Gamemaster's commands makes, up to 21, in a [`command.result`](#commandresult)'s `messages`. Since module 0.54.0, in answer to those, `features`' `companions` at 4 or more says it reads the Gamemaster's constant companions ([Companions](#companions), rule 9), `wildShape` at 2 or more says it takes known forms from anywhere a character's players could use in Foundry ([Wild Shape](#wild-shape)), and `summons` says it reads [summon activities](#summons); a heartbeat's answer that starts or stops saying `summons` has the campaign's sheets, and its companions', sent again. Since module 0.56.0, in answer to those, `features`' `moreTargets` says the listener may send a use, or an area attack, more targets than its `count`, and reads `capped` ([Spells and features](#spells-and-features)); a heartbeat's answer that starts or stops saying so has the campaign's sheets, and its companions', sent again. Since module 0.58.0, in answer to those, `features`' `inFoundry` says the listener reads activities [used as they are](#uses-finished-in-foundry), their cards finished in Foundry; a heartbeat's answer that starts or stops saying so has the campaign's sheets, and its companions', sent again. Since module 0.58.0 too, `features`' `summons` at 2 or more says it has its players choose the creature of a summoning by Challenge Rating ([Choosing the creature](#choosing-the-creature)); a heartbeat's answer that changes the number has the campaign's sheets, and its companions', sent again. Since module 0.59.0, in answer to those, `features`' `featureSlots` says the listener reads the spell slot a feature's activity spends, `spellSlot` ([What an item rolls](#what-an-item-rolls)), and sends a higher one where it may ([Spells and features](#spells-and-features)); a heartbeat's answer that starts or stops saying so has the campaign's sheets, and its companions', sent again. Since module 0.59.0 too, `features`' `transforms` says the listener reads [transformations with a choice](#transformations), cast from the app; a heartbeat's answer that starts or stops saying so has the campaign's sheets, and its companions', sent again. All may be in one body. Anything else is ignored. |
 | `408`, `425`, `429`, any `5xx`, no answer, or no answer within 10 s | Retried after 1 s, then again after 3 s, with the same envelope. Dropped after the third failure. |
 | Any other status, such as `400` or `401` | Dropped immediately. |
 
@@ -681,14 +681,14 @@ Since module 0.59.0, to a listener whose latest answer says `"transforms": 1` or
 activity with a choice is [cast from the app](#transformations): its `activity`'s `type` is
 `"transform"`, and the `activity` has `transform`, `{ profiles, choosable?, atOnce? }`, never with
 `inFoundry`. It's dnd5e's own by Challenge Rating, such as Polymorph, or into set creatures where it
-offers more than one at some level it's cast at, such as Shapes of the Pack at the 3rd; or Midi-QOL's
-own, which takes dnd5e's place while Midi's Replace dnd5e activities is on, into set creatures, one or
-several, and by Challenge Rating only where it's `choosable`, one on its user alone (its target Self)
-too. Never Wild Shape's preset, dnd5e 6's forms, nor one offering no profile at any level it's cast
-at, a set creature that can't be found not offered. A Cast row and a companion's are sent alike,
-never `choosable`, Midi-QOL's own by Challenge Rating not at all; a forward to one has no
-`transform`. Any other is as before: dnd5e's own into one set creature at every level is
-[used as it is](#uses-finished-in-foundry).
+offers more than one at some level it's cast at, such as the harness's Shapes of the Pack at
+the 3rd; or Midi-QOL's own, which takes dnd5e's place while Midi's Replace dnd5e activities is on,
+into set creatures, one or several, and by Challenge Rating only where it's `choosable`, one on its
+user alone (its target Self) too. Never Wild Shape's preset, dnd5e 6's forms, nor one offering no
+profile at any level it's cast at, a set creature that can't be found not offered. A Cast row and a
+companion's are sent alike, never `choosable`, Midi-QOL's own by Challenge Rating not at all; a
+forward to one is sent no `activity`, as before. Any other is as before: dnd5e's own into one set
+creature at every level is [used as it is](#uses-finished-in-foundry).
 
 | Field | Meaning |
 | --- | --- |
@@ -3773,11 +3773,11 @@ activity, profile, level }`: the summoning's item and activity ids, one of its p
 `level`, the level it would be cast at, a whole number from the spell's own to the 9th, or `null`
 for anything but a leveled spell. It casts nothing, writes nothing and posts nothing; only
 compendium indexes are read, and it waits on no other command of the character's. It lists the
-creatures of the campaign's **Summoned creatures come from** (dnd5e's Monsters (SRD) and Actors
-until its Gamemaster chooses others) that the profile may summon at that level, as dnd5e's
-compendium browser would offer them: NPCs of a Challenge Rating up to the profile's there, of one of
-its creature types where it names any, and none in a compendium folder named Conjurations, Magic
-Items or Summons, or within one. Its `command.result`, on `"done"`, has `summonCreatures`, `{
+creatures of the campaign's **Summoned and transformed creatures come from** (dnd5e's Monsters (SRD)
+and Actors until its Gamemaster chooses others) that the profile may summon at that level, as
+dnd5e's compendium browser would offer them: NPCs of a Challenge Rating up to the profile's there,
+of one of its creature types where it names any, and none in a compendium folder named Conjurations,
+Magic Items or Summons, or within one. Its `command.result`, on `"done"`, has `summonCreatures`, `{
 creatures, more, cr }`: each creature `{ uuid, name, img, size, type, cr, ac, speeds, source }`,
 `type` dnd5e's label of its creature type or `null`, `source` its compendium's title, the rest as
 **The Beasts to learn**' are ([Wild Shape](#wild-shape)); highest Challenge Rating first, then by
@@ -3834,7 +3834,8 @@ the Gamemaster to finish, is sent on the [sheet](#what-an-item-rolls) with `acti
   Challenge Rating, one profile offered at its own level (another may be offered at a higher one),
   and its preset not Wild Shape's. Since module 0.59.0, to a listener that also answers
   `"transforms": 1`, one offering more than one at some level it's cast at is instead a
-  [transformation with a choice](#transformations), never marked so, as Shapes of the Pack is.
+  [transformation with a choice](#transformations), never marked so, as the harness's Shapes of
+  the Pack is.
 
 A Cast activity whose spell leads with one is marked so too; a forward to one never is. An item
 whose only activity is marked so is listed and rolled as any other. A character's, a form's and a
@@ -3876,11 +3877,12 @@ permissions don't matter.
   compendium browser; with none chosen, the browser opens as before. Where a creature was chosen,
   or the activity offers more than one profile at the level cast, the card carries it in its flags
   (`flags["sending-stone"].transform`, `{ item, activity, profile, label, creature? }`, `creature`
-  `{ uuid, name }`) and says it before its buttons: "Chosen on Sending Stone: Wolf for Challenge
-  Rating of 4 or lower", or "Chosen on Sending Stone: Riding Horse", with, on the browser of
-  whoever may press Transform, "Shift-click Transform to pick another." A Shift-click on that
-  Transform opens dnd5e's compendium browser and transforms the tokens selected, else the
-  clicker's own character, into the one picked.
+  `{ uuid, name }`) and says it before its buttons, or, under dnd5e 6, at its end for a viewer not
+  shown its Transform: "Chosen on Sending Stone: Wolf for Challenge Rating of 4 or lower", or
+  "Chosen on Sending Stone: Riding Horse". Where it names the creature, the card of whoever may
+  press Transform adds "Shift-click Transform to pick another." A Shift-click on that Transform
+  opens dnd5e's compendium browser and transforms the tokens selected, else the clicker's own
+  character, into the one picked.
 - **Midi-QOL's own** (`atOnce`): Midi transforms the targets as it's cast, on the Gamemaster's
   client, as when a player casts it in Foundry, each returned first where already transformed,
   into the profile's set creature, or by Challenge Rating the creature chosen, which it needs. One
@@ -3891,13 +3893,13 @@ offered at the level it's cast at, through a forward, or, from a listener whose 
 doesn't say `"transforms": 1`, any use of one it can't use there at all, such as Polymorph, with a
 `transform` or without); `"creature"` (a creature that doesn't fit, as for a summoning, or one not
 `choosable`, through a Cast or for a companion); under Midi-QOL, `"creature"` for one by Challenge
-Rating with none, `"target"` for no target and no `self` with a token, or for any target of one on
-its user alone, and `"scene"` for one off the Gamemaster's canvas, or for one on its user alone
-whose token the Gamemaster's canvas doesn't draw, or who has none, whatever Midi's *Requires
-Targets* says; and `"invalid"`, `error` `"transform"` (a malformed `transform`, one on anything
-else, or, from such a listener, one on a transformation it
-[uses as it is](#uses-finished-in-foundry)). A spell an item casts is cast alike, its profile
-chosen, never its creature; a companion's too. `command.result` is a use's:
+Rating with none, `"target"` for no target and no `self`, or any target of one on its user alone,
+and `"scene"` for a target the Gamemaster's canvas doesn't draw, as for any use, or where it draws
+none of those it's cast at, as for a `self` or one on its user alone where it doesn't draw the
+user's token, or the user has none, whatever Midi's _Requires Targets_ says; and `"invalid"`,
+`error` `"transform"` (a malformed `transform`, one on anything else, or, from such a listener, one
+on a transformation it [uses as it is](#uses-finished-in-foundry)). A spell an item casts is cast
+alike, its profile chosen, never its creature; a companion's too. `command.result` is a use's:
 `use` `{ type: "transform" }` and `damage` `null`.
 
 A listener before 0.59.0 never answers `"transforms"`: it's sent no `transform`, and such a
@@ -6207,10 +6209,11 @@ dnd5e's card or Midi-QOL, is asked of the character, answered from the character
 the form ([Saves the game asks for](#saves-the-game-asks-for)); a combat with only the form in it
 stays the campaign's after the return, and the form's combatant the character's, with the
 character's hit points and turn, even one with no token, which still names the deleted form; a chat
-message the form spoke stays the character's after the
-form is deleted, though Foundry finds no speaker for one with no token; a concentration ended while
-transformed is ended on the form and on the character both, and the prompt its card asked closes once
-whoever spoke it no longer concentrates; a companion summoned by the form's copy of an item is the
+message the form spoke stays the character's after the form is deleted, though Foundry finds no
+speaker for one with no token, but for a Wild Shape form's card of one of the character's own items,
+whose speaker is the character since module 0.59.0 (above); a concentration ended while transformed
+is ended on the form and on the character both, and the prompt its card asked closes once whoever
+spoke it no longer concentrates; a companion summoned by the form's copy of an item is the
 character's while the form exists, and one set to act right after its character follows a combatant
 made from the form's token; and a dish cooked while transformed has the character as its cook.
 
