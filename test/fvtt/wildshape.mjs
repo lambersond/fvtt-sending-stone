@@ -4387,10 +4387,11 @@ ok('refusals: "invalid" for the Gamemaster\'s (by), a companion\'s (of), an extr
 // its own table (its src/utils/articles.test.ts): before 0.60.0, "an" before any vowel.
 for (const [said, names] of [
   ['a', ['Wolf', 'Grey Wolf', 'Hound', 'Hawk', 'Honey Badger', 'Utility', 'Use Magic Device', 'Usual', 'Unicorn', 'Uniform', 'Unique',
-    'Utensil', 'Utopia', 'Utahraptor', 'Uranium', 'Ureter', 'Urine', 'Uvula', 'European', 'Eurypterid', 'One', 'One-Eyed', '1st', '3', '110', '180']],
+    'Utensil', 'Utopia', 'Utahraptor', 'Uranium', 'Ureter', 'Urine', 'Uvula', 'European', 'Eurypterid', 'One', 'One-Eyed', '1st',
+    '1st-level spell slot', '3', '3rd', '110', '180', 'DC 12 Honor check']],
   ['an', ['Ape', 'Owl', 'elk', 'Onyx', 'Unarmed Strike', 'Umber Hulk', 'Undead', 'Unidentified', 'Uninvited', 'Unimpressed', 'Unironic',
     'Urchin', 'Urban', 'Usher', 'Utter', 'Utmost', 'Onerous', 'Oneiric', 'Ioun Stone', 'Ammunition', 'Honor', 'Honour', 'Honest Fool', 'hour',
-    'Heir', '8', '80', '11', '18']],
+    'Honor (Etiquette) check', 'Heir', '8', '8th-level spell slot', '80', '11', '11th', '18', '18th']],
 ]) {
   for (const name of names) assert.equal(articled(name), `${said} ${name}`, name)
 }
