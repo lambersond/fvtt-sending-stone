@@ -1,10 +1,10 @@
-import { FORM_UUID, MODULE_ID } from "./constants.mjs";
+import { MODULE_ID } from "./constants.mjs";
 import { getCampaigns } from "./campaigns.mjs";
 import { isId, isObject } from "./command-checks.mjs";
 import { commandRefusal, failedResult, given, isKey } from "./command-rolls.mjs";
 import { commandActor } from "./creatures.mjs";
 import { CREATURE_INDEX_FIELDS, creaturesIn, isMadeCreature, packEntryOf, summonPoolOf } from "./pack-creatures.mjs";
-import { listTransformCreatures } from "./command-transform.mjs";
+import { isCreature, listTransformCreatures } from "./command-transform.mjs";
 import { asksOnCard, bandOf, castAt, offeredProfiles, summonInPlay, summonLabel } from "./sheet-summon.mjs";
 import { offeredTransforms, transformInPlay, transformMode, transformReader } from "./sheet-transform.mjs";
 import { finite, leveled } from "./sheet-values.mjs";
@@ -269,7 +269,7 @@ const answering = new Set();
  *   size?: string, creature?: {uuid: string, name: string}}|null}
  */
 function cardChoice(flag) {
-  if ( !flag || (typeof flag !== "object") ) return null;
+  if ( !isObject(flag) ) return null;
   const { item, activity, profile, label, type, size, creature } = flag;
   if ( !isId(item) || !isId(activity) || !isId(profile) || (typeof label !== "string") || !label ) return null;
   if ( (given(type) && !isKey(type)) || (given(size) && !isKey(size)) ) return null;
@@ -278,17 +278,6 @@ function cardChoice(flag) {
     item, activity, profile, label, ...(given(type) && { type }), ...(given(size) && { size }),
     ...(given(creature) && { creature: { uuid: creature.uuid, name: creature.name } })
   };
-}
-
-/**
- * Is this a card's creature, as `chosenCreature` noted it, since 0.58.0: a compendium Actor's uuid
- * and a name of 1 to 200 characters?
- * @param {unknown} creature
- * @returns {boolean}
- */
-function isCreature(creature) {
-  return isObject(creature) && (typeof creature.uuid === "string") && FORM_UUID.test(creature.uuid)
-    && (typeof creature.name === "string") && (creature.name.length >= 1) && (creature.name.length <= 200);
 }
 
 /**

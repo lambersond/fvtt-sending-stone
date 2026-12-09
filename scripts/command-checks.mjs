@@ -15,10 +15,8 @@ import { HIT_POINT_OPS, MOST_HIT_POINTS } from "./constants.mjs";
  * Both of those files are below command-rolls.mjs, which asks them their checks. So what those two
  * checks ask in their turn, as other kinds' do, is here as well, in a file importing only
  * constants.mjs: asked of command-rolls.mjs, each of the two would import the file that imports
- * it. (Whether a value is a plain object, a note's check asks journals.mjs's own `isObject`, the
- * same test as the one here.) So is each kind's own list of fields, which later-dice.mjs's check of
- * a dice answer asks too: one table, so that a kind added later has its fields refused on every
- * other kind at once.
+ * it. So is each kind's own list of fields, which later-dice.mjs's check of a dice answer asks too:
+ * one table, so that a kind added later has its fields refused on every other kind at once.
  *
  * Hit points' `FIELDS` says where each of them is kept, which command-hit-points.mjs writes them
  * by: it leaves this file under a name that says what it is, `HIT_POINT_FIELDS`.
@@ -107,7 +105,8 @@ export function throwsNoDice(command) {
 }
 
 /**
- * Is this a plain object, rather than null or an array?
+ * Is this a plain object, rather than null or an array? sheet-slim.mjs keeps a copy of its own, as it
+ * imports nothing.
  * @param {unknown} value
  * @returns {boolean}
  */

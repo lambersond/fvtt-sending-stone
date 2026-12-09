@@ -5,7 +5,7 @@ import {
 import { canSend } from "./bridge-role.mjs";
 import { getCampaigns } from "./campaigns.mjs";
 import { campaignActors, playerOwners } from "./characters.mjs";
-import { isId, namesOtherKinds, throwsNoDice } from "./command-checks.mjs";
+import { isId, isObject, namesOtherKinds, throwsNoDice } from "./command-checks.mjs";
 import { inMegabytes } from "./delivery-status.mjs";
 import { campaignGroups, groupEntry, groupReader } from "./groups.mjs";
 import { textHash } from "./sheet-texts.mjs";
@@ -1322,13 +1322,4 @@ function isActorId(value) {
  */
 export function isNoteId(value) {
   return (typeof value === "string") && NOTE_ID.test(value);
-}
-
-/**
- * Is this a plain object?
- * @param {unknown} value
- * @returns {boolean}
- */
-function isObject(value) {
-  return Boolean(value) && (typeof value === "object") && !Array.isArray(value);
 }

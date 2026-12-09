@@ -1,7 +1,7 @@
 import { MODULE_ID, ROLL_TAG, SETTINGS } from "./constants.mjs";
 import { cardTargetAcs } from "./chat-data.mjs";
 import {
-  appFlags, authorFor, commandRefusal, describeResult, failedResult, findMessage, given, PUBLIC
+  appFlags, authorFor, commandRefusal, describeResult, errorText, failedResult, findMessage, given, PUBLIC
 } from "./command-rolls.mjs";
 import {
   checkedUntilSpent, costCheck, matchesDice, modifiedDice, readModifiers, takesAway, unmaximizable, withPlan
@@ -11,7 +11,7 @@ import { summonChoice, summonFlag } from "./command-summon.mjs";
 import { answerCreature, transformChoice, transformFlag } from "./command-transform.mjs";
 import { midiIntegration, resultsAlways } from "./config.mjs";
 import { commandActor } from "./creatures.mjs";
-import { bindWorkflow } from "./later-dice.mjs";
+import { bindWorkflow, midiAverages } from "./later-dice.mjs";
 import {
   fightOf, isMidiActivity, markMidiBonusAction, markMidiReaction, midiActivities, midiBonusActionUsed,
   midiReactionUsed
@@ -355,7 +355,7 @@ async function prepareUse(command, actor, {
     const updates = await costCheck(prepared, () => activity._prepareUsageUpdates(prepared, { returnErrors: true }));
     if ( Array.isArray(updates) && updates.length ) return { refusal: "consume", error: updates[0]?.message ?? null };
   } catch (err) {
-    return { refusal: "consume", error: err instanceof Error ? err.message : String(err) };
+    return { refusal: "consume", error: errorText(err) };
   }
 
   return {
@@ -1467,18 +1467,6 @@ async function fireAmmunition(activity, ammunition) {
  */
 function rollsFormula(activity) {
   return (activity.type === "utility") && Boolean(activity.roll?.formula);
-}
-
-/**
- * Does Midi-QOL roll this actor's damage itself, at its average, as its Average Damage setting has
- * it for every actor, or for actors of its type, such as NPCs, every companion among them? It reads
- * that before what a use asks of its workflow.
- * @param {Actor} actor
- * @returns {boolean}
- */
-function midiAverages(actor) {
-  const average = globalThis.MidiQOL?.configSettings?.()?.averageDamage;
-  return (average === "all") || ((typeof average === "string") && (average === actor?.type));
 }
 
 /**

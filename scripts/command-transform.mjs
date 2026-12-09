@@ -16,7 +16,8 @@ import { fitsTransform, offeredTransforms, transformBandOf, transformLabel, tran
  *
  * A script of its own beside command-uses.mjs, which casts the activity, as command-summon.mjs is
  * for summonings: what a transformation alone asks, its check, the flag its card carries, its hooks
- * and the creatures it may become, listed for the app through command-summon.mjs's listing.
+ * and the creatures it may become, listed for the app through command-summon.mjs's listing; and
+ * whether a card names a creature, which a summoning's card asks too.
  */
 
 /**
@@ -164,12 +165,13 @@ function cardChoice(flag) {
 }
 
 /**
- * Is this a card's creature, as `chosenTransform` noted it: a compendium Actor's uuid and a name of 1
- * to 200 characters?
+ * Is this a card's creature, a compendium Actor's uuid and a name of 1 to 200 characters: a
+ * summoning's card's, as `chosenCreature` noted it since 0.58.0, or a transformation's, as
+ * `chosenTransform` did?
  * @param {unknown} creature
  * @returns {boolean}
  */
-function isCreature(creature) {
+export function isCreature(creature) {
   return isObject(creature) && (typeof creature.uuid === "string") && FORM_UUID.test(creature.uuid)
     && (typeof creature.name === "string") && (creature.name.length >= 1) && (creature.name.length <= 200);
 }

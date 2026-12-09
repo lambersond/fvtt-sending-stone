@@ -1,5 +1,6 @@
 import { DIE_FACES, MOST_EFFECT_DICE } from "./constants.mjs";
 import { diceStatus } from "./dice-plan.mjs";
+import { dnd5eGeneration } from "./dnd5e-generation.mjs";
 import { effectIdOf, fromTheParty, hiddenFromPlayer } from "./sheet-effects.mjs";
 
 /**
@@ -123,7 +124,7 @@ const KEYED_FIELDS = [
  */
 export function effectDiceSystem() {
   if ( game.system?.id !== "dnd5e" ) return false;
-  return Number.parseInt(String(game.system.version ?? "")) < 6;
+  return dnd5eGeneration() < 6;
 }
 
 /**

@@ -1,7 +1,7 @@
 import { getCampaigns } from "./campaigns.mjs";
 import { activeForm } from "./characters.mjs";
 import { sheetFirst } from "./command-enchant.mjs";
-import { checkCommand, failedResult } from "./command-rolls.mjs";
+import { checkCommand, errorText, failedResult } from "./command-rolls.mjs";
 import { diceStatus } from "./dice-plan.mjs";
 import { campaignGroups } from "./groups.mjs";
 import { hiddenCopy, preparedOf } from "./sheet-spells.mjs";
@@ -57,7 +57,7 @@ export async function runPrepareCommand(command, passed) {
   try {
     await spell.update({ "system.prepared": wanted });
   } catch (err) {
-    return failed("error", (err instanceof Error) ? err.message : String(err));
+    return failed("error", errorText(err));
   }
   // Read again: a hook may have stopped the write, which then resolves with nothing changed.
   if ( preparedOf(spell) !== wanted ) return failed("cancelled");

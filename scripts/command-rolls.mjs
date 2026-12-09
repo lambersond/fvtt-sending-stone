@@ -130,6 +130,16 @@ export function failedResult(command, reason, error=null) {
 }
 
 /**
+ * An error's text, as a result's `error` carries it: its message, or what was thrown, as a string.
+ * Below the commands, dice-plan.mjs and transport.mjs spell the same test out where they need it.
+ * @param {unknown} err
+ * @returns {string}
+ */
+export function errorText(err) {
+  return (err instanceof Error) ? err.message : String(err);
+}
+
+/**
  * The flags this module puts on a message a command makes: the command's id, under the key that
  * says what the message is, and from 0.23.0, where the campaign's Gamemaster made the roll in the
  * app as the character, `by: "gm"`. The message's author is the player's all the same, as the
@@ -231,7 +241,7 @@ export async function runRollCommand(command, campaign, { signal }={}) {
     });
   } catch (err) {
     console.error(`${MODULE_ID} | Could not make ${actor.name}'s roll from Sending Stone`, err);
-    return failed("error", err instanceof Error ? err.message : String(err));
+    return failed("error", errorText(err));
   }
   const message = (prompt || link) ? made?.message : made;
   // A roll a module called off, as dnd5e's hooks allow, made nothing; so did one called off here.
@@ -1690,7 +1700,7 @@ async function spendHitDice(command, actor, campaign, signal, character=actor) {
     } catch (err) {
       console.error(`${MODULE_ID} | Could not spend ${actor.name}'s hit dice from Sending Stone`, err);
       reason = "error";
-      error = err instanceof Error ? err.message : String(err);
+      error = errorText(err);
       break;
     }
     // A die a module called off, as dnd5e's hooks allow, made nothing; so did one called off here.
@@ -1799,7 +1809,7 @@ async function answerMidiPrompt(command, entry) {
   } catch (err) {
     console.error(`${MODULE_ID} | Could not make ${entry.actor.name}'s save for Midi-QOL from Sending Stone`, err);
     midiAnswerFailed(entry, claim);
-    return failedResult(command, "error", err instanceof Error ? err.message : String(err));
+    return failedResult(command, "error", errorText(err));
   }
   const made = (Array.isArray(rolls) ? rolls : [rolls]).filter(Boolean);
   if ( !made.length ) {

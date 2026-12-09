@@ -8,6 +8,7 @@ import {
   changesDamage, damageRollsFor, diceStatus, matchesDice, modifiedDice, plannedDamage, plannedDice, readModifiers,
   takesAway, unmaximizable, withPlan
 } from "./dice-plan.mjs";
+import { dnd5eGeneration } from "./dnd5e-generation.mjs";
 import { linkCritical } from "./sheet-links.mjs";
 
 /**
@@ -72,7 +73,7 @@ export function textKinds(campaign) {
  */
 function textsOffered() {
   if ( game.system.id !== "dnd5e" ) return false;
-  return Number.parseInt(String(game.system.version ?? "")) < 6;
+  return dnd5eGeneration() < 6;
 }
 
 /**

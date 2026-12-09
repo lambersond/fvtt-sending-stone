@@ -3,6 +3,7 @@ import { anyAbilityReader, CHECK_KEY, isAbilitySent } from "./check-abilities.mj
 import { includeGmContent } from "./config.mjs";
 import { campaignActors, charactersSeenBy, speakerCharacterId } from "./characters.mjs";
 import { messageCompanion } from "./creature-sync.mjs";
+import { dnd5eGeneration } from "./dnd5e-generation.mjs";
 import {
   attacksShown, challengeAudience, gmRollTrim, midiCard, midiHighlightShown, midiHitsShown, midiSaveSeen,
   midiTotalShown, outcomeOf as attackOutcome, readSetting, resultRules, resultsTold
@@ -825,7 +826,7 @@ export function cardTargetAcs(message) {
  * @returns {boolean}
  */
 function systemTyped(message) {
-  if ( !(Number.parseInt(game.system?.version) >= 6) ) return false;
+  if ( !(dnd5eGeneration() >= 6) ) return false;
   return SYSTEM_TYPES.has(message.type) && Boolean(message.system) && (typeof message.system === "object");
 }
 

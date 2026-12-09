@@ -2,7 +2,7 @@ import { ENDING_STATUSES, MODULE_ID, WILD_SHAPE_KINDS } from "./constants.mjs";
 import { getCampaigns } from "./campaigns.mjs";
 import { activeForm } from "./characters.mjs";
 import { sheetFirst } from "./command-enchant.mjs";
-import { appFlags, authorFor, checkCommand, failedResult, visibleTo } from "./command-rolls.mjs";
+import { appFlags, authorFor, checkCommand, errorText, failedResult, visibleTo } from "./command-rolls.mjs";
 import { campaignGroups } from "./groups.mjs";
 import { fightOf, markMidiBonusAction, midiActivities, midiBonusActionUsed } from "./midi-economy.mjs";
 import { finite } from "./sheet-values.mjs";
@@ -192,7 +192,7 @@ async function transform(command, campaign, character, rules) {
   try {
     await item.update({ "system.uses.spent": spent + 1, [`flags.${MODULE_ID}.wildShape.ended`]: null }, { sendingStone: OWN });
   } catch (err) {
-    return failed("error", messageOf(err));
+    return failed("error", errorText(err));
   }
   if ( (finite(item.system?.uses?.spent) ?? 0) !== (spent + 1) ) return failed("cancelled");
   const refund = async () => {
@@ -220,7 +220,7 @@ async function transform(command, campaign, character, rules) {
     });
   } catch (err) {
     await refund();
-    return failed("error", messageOf(err));
+    return failed("error", errorText(err));
   }
   const form = game.actors.find(actor => actor.getFlag(MODULE_ID, "form")?.request === command.id) ?? activeForm(character);
   if ( !form || (form.id === active?.id) ) {
@@ -342,7 +342,7 @@ async function learn(command, campaign, character, rules) {
   try {
     await rules.item.update(changes, { sendingStone: OWN });
   } catch (err) {
-    return failed("error", messageOf(err));
+    return failed("error", errorText(err));
   }
   // Read again: a hook may have stopped the write.
   const after = knownProfiles(wildShapeItemOf(character)?.activity);
@@ -449,15 +449,4 @@ export function postEnding(character, record, why) {
       : postLine(character, "EndedTime", { name, hours: record.hours }, flag);
   }
   return postLine(character, (why === "hp") ? "EndedHp" : "EndedIncapacitated", { name }, flag);
-}
-
-/* -------------------------------------------- */
-
-/**
- * What went wrong, in words.
- * @param {unknown} err
- * @returns {string}
- */
-function messageOf(err) {
-  return (err instanceof Error) ? err.message : String(err);
 }

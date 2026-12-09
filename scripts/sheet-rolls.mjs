@@ -3,6 +3,7 @@ import { describeEnchant, enchantInPlay } from "./sheet-enchant.mjs";
 import { availableProfiles, castAt, CHOOSE_FORMAT, describeSummon, summonInPlay } from "./sheet-summon.mjs";
 import { CHOOSE_TRANSFORM, describeTransform, transformInPlay } from "./sheet-transform.mjs";
 import { formulaRoll } from "./dice-plan.mjs";
+import { dnd5eGeneration } from "./dnd5e-generation.mjs";
 import {
   aloneSubject, challenge, checkOptions, criticalAdditions, DND5E_ACTIVITIES, eligibleSlots, ownDamageConfig,
   previewDamage, slotChoice
@@ -1206,7 +1207,7 @@ export function freeCheck(item, activity) {
  */
 export function checksOffered() {
   if ( game.system?.id !== "dnd5e" ) return false;
-  return Number.parseInt(String(game.system.version ?? "")) < 6;
+  return dnd5eGeneration() < 6;
 }
 
 /**

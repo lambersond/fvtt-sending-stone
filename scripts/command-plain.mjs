@@ -1,5 +1,5 @@
 import { MODULE_ID, ROLL_TAG } from "./constants.mjs";
-import { appFlags, authorFor, checkCommand, describeResult, failedResult, findMessage, PUBLIC } from "./command-rolls.mjs";
+import { appFlags, authorFor, checkCommand, describeResult, errorText, failedResult, findMessage, PUBLIC } from "./command-rolls.mjs";
 import { commandActor } from "./creatures.mjs";
 import { diceStatus, withPlan } from "./dice-plan.mjs";
 import { dnd5eGeneration } from "./dnd5e-generation.mjs";
@@ -42,7 +42,7 @@ export async function runPlainRollCommand(command, campaign) {
       );
     });
   } catch (err) {
-    return failed("error", (err instanceof Error) ? err.message : String(err));
+    return failed("error", errorText(err));
   }
   const message = rolls?.[0]?.parent ?? (rolls?.length ? findMessage(command.id) : null);
   // A roll a module called off, as dnd5e's hooks allow, made nothing; so did one called off here.

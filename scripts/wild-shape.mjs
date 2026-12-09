@@ -3,6 +3,7 @@ import { canSend } from "./bridge-role.mjs";
 import { getCampaigns } from "./campaigns.mjs";
 import { recheckCombats } from "./campaign-combats.mjs";
 import { characterPlayers, endedForms, madeForm, originalOf, playerOwners, transformed } from "./characters.mjs";
+import { dnd5eGeneration } from "./dnd5e-generation.mjs";
 import { damageOf, toHitOf } from "./sheet-rolls.mjs";
 import { CREATURE_INDEX_FIELDS, indexAc, isMadeCreature, packEntryOf, sizeLabel, speedsOf } from "./pack-creatures.mjs";
 import { finite, localize } from "./sheet-values.mjs";
@@ -809,7 +810,7 @@ function selfKeys() {
  */
 function standingKeys() {
   const keys = ["rotation", "elevation", "hidden"];
-  return String(game.system?.version ?? "").startsWith("6") ? [...keys, "level"] : keys;
+  return (dnd5eGeneration() === 6) ? [...keys, "level"] : keys;
 }
 
 /** The token's own props dnd5e keeps on a change and puts back on a return. */

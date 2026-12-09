@@ -27,7 +27,7 @@ import {
 import { noteInFlight, runNoteCommand } from "./command-notes.mjs";
 import { runDamageCommand, runUseCommand } from "./command-uses.mjs";
 import { isId } from "./command-checks.mjs";
-import { attacksUnavailable, failedResult, HIT_DICE_KINDS, runRollCommand } from "./command-rolls.mjs";
+import { attacksUnavailable, errorText, failedResult, HIT_DICE_KINDS, runRollCommand } from "./command-rolls.mjs";
 import { runAskCommand, runTextDamageCommand, runTextRollCommand, textKinds } from "./command-texts.mjs";
 import {
   noteAloneReader, noteAnyAbilityReader, noteFeatureSlotReader, noteInFoundryReader, noteMoreTargetReader,
@@ -965,7 +965,7 @@ async function make(command, campaign) {
   const run = beginRun(command, campaign);
   const running = runCommand(command, campaign, watchdog.signal).catch(err => {
     console.error(`${MODULE_ID} | Could not make a roll from Sending Stone`, err);
-    return failedResult(command, "error", err instanceof Error ? err.message : String(err));
+    return failedResult(command, "error", errorText(err));
   });
   void running.finally(() => endRun(run));
   try {

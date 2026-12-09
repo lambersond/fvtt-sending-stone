@@ -3,9 +3,10 @@ import { canSend } from "./bridge-role.mjs";
 import { getCampaigns, manualDiceOn } from "./campaigns.mjs";
 import { summarizeRoll } from "./chat-data.mjs";
 import { isId, namesOtherKinds } from "./command-checks.mjs";
-import { activityNamed, failedResult } from "./command-rolls.mjs";
+import { activityNamed, errorText, failedResult } from "./command-rolls.mjs";
 import { commandActor } from "./creatures.mjs";
 import { costTargetClass, isOwnRoll, planAlive, registerLaterDice, withPlan, wrap } from "./dice-plan.mjs";
+import { dnd5eGeneration } from "./dnd5e-generation.mjs";
 import { isOpen } from "./midi-prompts.mjs";
 import { activityName } from "./sheet-rolls.mjs";
 import { send } from "./transport.mjs";
@@ -283,7 +284,7 @@ let testAnswers = null;
  */
 function dnd5e5() {
   if ( game.system?.id !== "dnd5e" ) return false;
-  return Number.parseInt(String(game.system.version ?? "")) === 5;
+  return dnd5eGeneration() === 5;
 }
 
 /**
@@ -644,11 +645,12 @@ function runOfStep(rolls, process) {
 
 /**
  * Does Midi-QOL roll this actor's damage itself, at its average, as its Average Damage setting has
- * it for every actor, or for actors of its type?
+ * it for every actor, or for actors of its type, such as NPCs, every companion among them? Never
+ * where Midi-QOL isn't active. A use asks it before what it asks of its workflow (command-uses.mjs).
  * @param {Actor|undefined} actor
  * @returns {boolean}
  */
-function midiAverages(actor) {
+export function midiAverages(actor) {
   if ( game.modules.get("midi-qol")?.active !== true ) return false;
   const average = globalThis.MidiQOL?.configSettings?.()?.averageDamage;
   return (average === "all") || ((typeof average === "string") && (average === actor?.type));
@@ -1697,7 +1699,7 @@ async function laterSelfTest() {
     check(testAnswers.length === 0, "a later roll's die thrown again wasn't asked for");
     Object.assign(laterDiceStatus, { ready: true, reason: null, error: null });
   } catch (err) {
-    Object.assign(laterDiceStatus, { ready: false, reason: "self-test", error: err instanceof Error ? err.message : String(err) });
+    Object.assign(laterDiceStatus, { ready: false, reason: "self-test", error: errorText(err) });
   } finally {
     testAnswers = null;
     runs.delete(id);
