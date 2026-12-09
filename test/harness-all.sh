@@ -1,13 +1,15 @@
 #!/bin/sh
 # Every module harness and variant: "name variant oks status". From the module's checkout: npm test.
-# dnd5e comes from DND5E5_DIR and DND5E6_DIR when they are set, else from the pinned copies that
-# npm run test:setup fetched into .cache/dnd5e (fvtt/paths.mjs); the module's own 0.29.0 and 0.30.0 are
-# extracted from its history into .cache when missing (old-module.sh). MODULE_DIR is the module under
-# test: this checkout unless set. test/run.sh runs one line of these with this file's own run().
+# dnd5e comes from DND5E5_DIR and DND5E6_DIR when they are set, else from the pinned copies (their tags
+# in pins.env) that npm run test:setup fetched into .cache/dnd5e (fvtt/paths.mjs); the module's own
+# 0.29.0 and 0.30.0 are extracted from its history into .cache when missing (old-module.sh). MODULE_DIR
+# is the module under test: this checkout unless set. test/run.sh runs one line of these with this
+# file's own run().
 T=$(cd "$(dirname "$0")" && pwd)
 R=$(dirname "$T")
+. "$T/pins.env"
 MODULE_DIR=${MODULE_DIR:-$R}
-for dir in "${DND5E5_DIR:-$R/.cache/dnd5e/release-5.3.3}" "${DND5E6_DIR:-$R/.cache/dnd5e/release-6.0.5}"; do
+for dir in "${DND5E5_DIR:-$R/.cache/dnd5e/$DND5E5_TAG}" "${DND5E6_DIR:-$R/.cache/dnd5e/$DND5E6_TAG}"; do
   [ -f "$dir/module/dice/d20-roll.mjs" ] || { echo "no dnd5e at $dir: run npm run test:setup, or set DND5E5_DIR and DND5E6_DIR" >&2; exit 2; }
 done
 sh "$T/old-module.sh" > /dev/null || exit 2
