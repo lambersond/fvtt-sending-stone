@@ -261,15 +261,6 @@ export function noteSheetSent(campaignId, actorId) {
   if ( withheld.delete(`${campaignId}.${actorId}`) ) changed();
 }
 
-/**
- * Forget the sheets withheld from a campaign, whose every sheet is sent afresh.
- * @param {string} campaignId
- * @returns {void}
- */
-export function forgetWithheld(campaignId) {
-  if ( dropWithheld(campaignId) ) changed();
-}
-
 /* -------------------------------------------- */
 
 /**

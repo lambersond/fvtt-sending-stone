@@ -371,15 +371,6 @@ export function noteSettingsReader(campaignId, features, type) {
 }
 
 /**
- * Does a campaign's app read `bridge.settings`?
- * @param {string} campaignId
- * @returns {boolean}
- */
-export function settingsReader(campaignId) {
-  return readers.has(campaignId);
-}
-
-/**
  * Tell each campaign whose app reads them what the settings now are, once one that changes them
  * changes, as each client sees: only the bridge, and only once a burst of changes settles. A
  * campaign's groups are among them by name, so a group it lists renamed or deleted counts too. And

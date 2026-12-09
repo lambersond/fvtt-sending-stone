@@ -5,7 +5,7 @@ import { summarizeRoll } from "./chat-data.mjs";
 import { isId, namesOtherKinds } from "./command-checks.mjs";
 import { activityNamed, failedResult } from "./command-rolls.mjs";
 import { commandActor } from "./creatures.mjs";
-import { costTargetClass, isOwnRoll, planAlive, registerDiceAsks, registerLaterDice, withPlan, wrap } from "./dice-plan.mjs";
+import { costTargetClass, isOwnRoll, planAlive, registerLaterDice, withPlan, wrap } from "./dice-plan.mjs";
 import { isOpen } from "./midi-prompts.mjs";
 import { activityName } from "./sheet-rolls.mjs";
 import { send } from "./transport.mjs";
@@ -288,10 +288,9 @@ function dnd5e5() {
 
 /**
  * Set up asking for later dice, on a Gamemaster's client, once, after the dice plans: dnd5e's roll
- * and consumption hooks; the hello's list of open asks (dice-plan.mjs, which never imports this
- * file); and where Midi-QOL is active and has them, its bonus damage's macros and rolls, and its
- * check of a workflow's other activity's consumption, wrapped through libWrapper where it's active.
- * Under any system but dnd5e 5 nothing is set up, and the hello says why.
+ * and consumption hooks; and where Midi-QOL is active and has them, its bonus damage's macros and
+ * rolls, and its check of a workflow's other activity's consumption, wrapped through libWrapper
+ * where it's active. Under any system but dnd5e 5 nothing is set up, and the hello says why.
  * @returns {void}
  */
 export function installLaterDice() {
@@ -302,7 +301,6 @@ export function installLaterDice() {
   }
   installed = true;
   registerLaterDice({ stepOf, again, thrown, costOf, checking: midiCheck, selfTest: laterSelfTest });
-  registerDiceAsks(openDiceAsks);
   Hooks.on("dnd5e.postRollConfiguration", onRollConfiguration);
   Hooks.on("dnd5e.preActivityConsumption", openCost);
   Hooks.on("dnd5e.activityConsumption", closeCost);
@@ -1602,8 +1600,8 @@ async function thrownOrLater(ask) {
 /* -------------------------------------------- */
 
 /**
- * The asks waiting in a campaign, for its hello, in the order asked: none while its app doesn't read
- * them.
+ * The asks waiting in a campaign, for its hello (bridge.mjs), in the order asked: none while its app
+ * doesn't read them, nor before asking is set up, as under dnd5e 6, where none is ever asked.
  * @param {Campaign} campaign
  * @returns {object[]}
  */

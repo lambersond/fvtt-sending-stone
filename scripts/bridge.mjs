@@ -17,11 +17,11 @@ import { healthFeatures } from "./creature-health.mjs";
 import { followAll } from "./creature-initiative.mjs";
 import { awayReader, companionList, constantReader } from "./creatures.mjs";
 import { noteListed } from "./creature-sync.mjs";
-import { diceAsksOf } from "./dice-plan.mjs";
 import { expireDishEffects } from "./dish-effects.mjs";
 import { foundrySettings, noteSettingsSent } from "./foundry-settings.mjs";
 import { campaignGroups, groupEntry } from "./groups.mjs";
 import { noteFeatures } from "./journals.mjs";
+import { openDiceAsks } from "./later-dice.mjs";
 import { releaseHeldCards } from "./midi-prompts.mjs";
 import { openPrompts } from "./prompts.mjs";
 import { forgetSent } from "./sheet-texts.mjs";
@@ -155,7 +155,7 @@ export function announce({ campaignId }={}) {
       settings,
       combats: combats.map(combat => snapshotCombat(combat, campaign)),
       prompts: openPrompts(campaign),
-      diceAsks: diceAsksOf(campaign)
+      diceAsks: openDiceAsks(campaign)
     }, campaign);
   }
   syncPollers({ retry: true });

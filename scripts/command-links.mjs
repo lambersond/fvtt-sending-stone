@@ -1,15 +1,14 @@
 import { MODULE_ID } from "./constants.mjs";
 import { originOf, readLink } from "./sheet-links.mjs";
+import { hiddenDCsOf, linkActivitiesOf, SheetTexts, textOf } from "./sheet-texts.mjs";
+import { characterSheet } from "./sheet.mjs";
 
 /**
  * The link a command from the Sending Stone app names, found in its character's descriptions.
  *
  * sheet-links.mjs says what a link is, and reads one from a description by its number. Finding the
  * description takes the character's sheet and its texts (sheet.mjs, sheet-texts.mjs), both built on
- * sheet-links.mjs. So `findLink` is in a file of its own, above all three: in sheet-links.mjs it
- * had that file load the files that import it. It loads those two as it's called, by the two
- * dynamic imports it had there, the module's only two, unchanged: from here they point down, as
- * nothing they load imports this file.
+ * sheet-links.mjs. So `findLink` is in a file of its own, above all three, which it imports.
  *
  * It's in no file that calls it either: the harness wraps this file to answer for descriptions it
  * makes up (test/fvtt/texts-hooks.mjs), and a caller in the same file would go round the wrapper.
@@ -42,8 +41,6 @@ import { originOf, readLink } from "./sheet-links.mjs";
  *   numbered and hashed apart.
  */
 export async function findLink(actor, hash, n, { secrets=true, anyAbility=false }={}) {
-  const { characterSheet } = await import("./sheet.mjs");
-  const { SheetTexts, hiddenDCsOf, linkActivitiesOf, textOf } = await import("./sheet-texts.mjs");
   const texts = new SheetTexts({ secrets, anyAbility });
   try {
     if ( !characterSheet(actor, texts, { secrets }) ) return { refusal: "gone" };

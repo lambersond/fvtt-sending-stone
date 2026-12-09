@@ -18,7 +18,7 @@ import {
 } from "./midi-economy.mjs";
 import { midiPromptWaits } from "./midi-prompts.mjs";
 import { outcomeOf } from "./results.mjs";
-import { DND5E_ACTIVITIES, eligibleSlots, ownDamageConfig, previewDamage, slotChoice } from "./sheet-links.mjs";
+import { eligibleSlots, previewDamage, slotChoice } from "./sheet-links.mjs";
 import { effectsOf, enchantInPlay, originOf } from "./sheet-enchant.mjs";
 import { availableProfiles, summonInPlay } from "./sheet-summon.mjs";
 import { transformInPlay, transformReader } from "./sheet-transform.mjs";
