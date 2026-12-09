@@ -4,7 +4,8 @@
 # in pins.env) that npm run test:setup fetched into .cache/dnd5e (fvtt/paths.mjs); the module's own
 # 0.29.0 and 0.30.0 are extracted from its history into .cache when missing (old-module.sh). MODULE_DIR
 # is the module under test: this checkout unless set. test/run.sh runs one line of these with this
-# file's own run().
+# file's own run(). Since module 0.60.0 (item 157) pins-check.sh first checks that this file's set-up
+# and fvtt/paths.mjs follow a tag moved in pins.env: silent when they do, a failure otherwise.
 T=$(cd "$(dirname "$0")" && pwd)
 R=$(dirname "$T")
 . "$T/pins.env"
@@ -24,6 +25,7 @@ run() {
   echo "$h ${*:-plain} oks=$(echo "$out" | grep -c '^ok') exit=$code"
   [ $code -ne 0 ] && { fail=1; echo "$out" | grep -v '^ok' | head -15; }
 }
+sh "$T/pins-check.sh" || fail=1
 for h in favorites sheet step2 step3; do run $h X=1 SLIM_CHECK=1; done
 for h in features links scenario resend heartbeat dialog sync; do run $h X=1; done
 run rolls X=1; run rolls LIBWRAPPER=1; run rolls OMIT_ROOT=1; run rolls LIBWRAPPER=1 OMIT_ROOT=1; run rolls BREAK_ROLL=1; run rolls BREAK_MIN=1; run rolls BREAK_REROLL=1
