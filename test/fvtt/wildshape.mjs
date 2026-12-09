@@ -22,7 +22,9 @@
 // Foundry core and app; dnd5e's transformation ported in transform5e.mjs, with dnd5e 5.3.3's own
 // Beasts. MIDI=1 adds the Midi-QOL stand-ins, midi-fake.mjs's workflow with
 // midi-saves.mjs's saves, and with them case 10's Midi save and concentration card asked of a form,
-// the seat's (round 0.40.0 §4.2). Timers of a second or more run a hundred times faster.
+// the seat's (round 0.40.0 §4.2). Timers of a second or more run a hundred times faster; since module
+// 0.60.0 a case may hold the bridge's settle after a form's deletion until what it waits on has
+// happened, as it happens within the settle's two seconds at the table (`holdSettle`, item 94).
 // Run with SLIM_CHECK=1 and --import ./unref-timers.mjs --import ./dnd5e-register.mjs.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -53,7 +55,34 @@ globalThis.Hooks = {
   callAll(name, ...args) { return Promise.all((registry.get(name) ?? []).map(fn => fn(...args))).then(() => true) },
 }
 const realSetTimeout = globalThis.setTimeout
-globalThis.setTimeout = (fn, ms = 0, ...args) => realSetTimeout(fn, ms >= 1000 ? ms / 100 : ms, ...args)
+// While `settling` holds a list, a timer set for the bridge's settle after a form's deletion
+// (FORM_GONE_SETTLE, or twice it) is kept there, unset, until `letSettleGo`.
+let settling = null
+globalThis.setTimeout = (fn, ms = 0, ...args) => {
+  if (settling && [FORM_GONE_SETTLE, 2 * FORM_GONE_SETTLE].includes(ms)) {
+    const kept = { fn, ms, args }
+    settling.push(kept)
+    return kept
+  }
+  return realSetTimeout(fn, ms >= 1000 ? ms / 100 : ms, ...args)
+}
+/**
+ * Hold the bridge's settle after a form's deletion from now on: `formDeleted`'s three timers are
+ * kept, not set, so that a case can let what the settle waits on happen first, however slow the
+ * machine, as the settle's two seconds let it at the table. The module keeps no handle of them, so
+ * nothing clears one.
+ */
+const holdSettle = () => { settling = [] }
+/**
+ * Stop holding, and set each kept timer in the order it was set, for its own length as every timer
+ * here (a hundredth): resolved once each has run.
+ * @returns {Promise<void>}
+ */
+const letSettleGo = () => {
+  const kept = settling ?? []
+  settling = null
+  return Promise.all(kept.map(({ fn, ms, args }) => new Promise(resolve => realSetTimeout(() => { fn(...args); resolve() }, ms / 100))))
+}
 const realSetInterval = globalThis.setInterval
 globalThis.setInterval = (fn, ...args) => ((fn?.name === 'heartbeat') ? { unref() {}, ref() {} } : realSetInterval(fn, ...args))
 foundry.utils.debounce = (fn, ms) => {
@@ -234,6 +263,7 @@ const { campaignCharacterId, candidateActors, activeForm } = await import(`${MOD
 const { characterSheet } = await import(`${MODULE}/scripts/sheet.mjs`)
 const { eligible, wildShapeRules } = await import(`${MODULE}/scripts/wild-shape.mjs`)
 const { formBlock } = await import(`${MODULE}/scripts/sheet-wild-shape.mjs`)
+const { FORM_GONE_SETTLE } = await import(`${MODULE}/scripts/constants.mjs`)
 assert.equal(diceStatus.ready, true, `self-test: ${diceStatus.error}`)
 
 /** Change the campaign, as Manage Campaigns saves it, and wait for the hello that follows. */
@@ -1163,11 +1193,15 @@ async function effectsCarriedBack(formId) {
         if (deleted) game.actors.get = function (id) { return (id === 'elowen') ? undefined : worldGet.call(this, id) }
       })
       mark = port.effectWrites.length
+      // The settle held until her copy is made, as it is well within the two seconds at the table;
+      // let go, the sweep has read the world by the time it resolves, while the deleted row's hides her.
+      holdSettle()
       await wolf.revertOriginalForm()
-      await settle(60)
+      await until(() => count(swept.id) === 1, 'her copy made')
+      await letSettleGo()
       Hooks.off('deleteActor', asTold)
       if (deleted) delete game.actors.get
-      await settle(100)
+      else await until(() => count(swept.id) === 0, 'the sweep taking her copy off')
       assert.deepEqual([game.actors.get('elowen') === elowen, count(swept.id), elowenWrites(mark).filter(write => write.op === 'delete').map(write => write.data)],
         [true, ...(deleted ? [1, []] : [0, [[swept.id]]])],
         deleted ? 'she deleted from the world by the time the deletion settled: her copy never swept, nothing deleted' : "its concentration gone by the time the deletion settled: her copy swept off her, in one delete")
@@ -2385,20 +2419,29 @@ async function effectsCarriedBack(formId) {
         await elowen.items.get(LUCKY_ID).update({ 'system.uses.spent': luckyWas })
         // The sidebar return again, her copy's creation slow: the caster's concentration goes with the
         // form's copy, and the bridge sweeps hers once the deletion has settled.
+        // Since module 0.60.0 (item 94) the settle is held until her copy is made after Rowan's
+        // concentration went, as it is within its two seconds at the table, however slow the machine.
         wolf = await shapeAs()
         const slow = await gainedOn(wolf, 'm8')
         port.faults.slowEffects = 8
+        holdSettle()
         await wolf.revertOriginalForm()
-        await settle(160)
+        await until(() => (count(slow.id) === 1) && !rowan.effects.includes(slow.conc), "her copy made after Rowan's concentration went")
         port.faults.slowEffects = 0
+        await letSettleGo()
+        await until(() => count(slow.id) === 0, 'the sweep taking her copy off')
         assert.deepEqual([rowan.effects.includes(slow.conc), count(slow.id)], [false, 0], "her copy made too late: Rowan's concentration gone, and nothing of it left on her")
         await slow.gone()
-        // Deleted by hand: always too late.
+        // Deleted by hand: always too late. The settle held until Midi-QOL's hook has deleted Rowan's
+        // concentration, then waited out to the ending it notes, after its carry-back.
         wolf = await shapeAs()
         const byHand = await gainedOn(wolf, 'm9')
         mark = port.effectWrites.length
+        holdSettle()
         await wolf.delete()
-        await settle(160)
+        await until(() => !rowan.effects.includes(byHand.conc), "Rowan's concentration gone with the form")
+        await letSettleGo()
+        await until(() => endedOf()?.formId === wolf.id, 'the deletion by hand noted as it settled')
         assert.deepEqual([rowan.effects.includes(byHand.conc), count(byHand.id), elowenWrites(mark)], [false, 0, []], 'deleted by hand: its concentration went with the form, so it is never put on her')
         await byHand.gone()
         // Midi-QOL's Bonus Action marker, a status effect of its own with the form as its origin
