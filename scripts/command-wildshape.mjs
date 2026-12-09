@@ -418,7 +418,7 @@ export function articled(name) {
  * @param {object|null} [command]
  * @returns {Promise<ChatMessage|null>}
  */
-export async function postLine(character, key, data, flag, command=null) {
+async function postLine(character, key, data, flag, command=null) {
   const words = Object.fromEntries(Object.entries(data).map(([name, value]) => [name, foundry.utils.escapeHTML(String(value))]));
   try {
     return await ChatMessage.implementation.create({

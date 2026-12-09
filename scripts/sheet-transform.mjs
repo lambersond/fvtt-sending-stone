@@ -90,7 +90,7 @@ export function transformMode(activity) {
  * @param {Activity} activity
  * @returns {object[]}
  */
-export function usableTransforms(activity) {
+function usableTransforms(activity) {
   try {
     const profiles = Array.from(activity?.profiles ?? []).filter(profile => typeof profile?._id === "string");
     if ( transformMode(activity) === "cr" ) return profiles;
@@ -263,7 +263,7 @@ function challengeLabel(activity, formula) {
  * @returns {{id: string, name: string, min: number|null, max: number|null,
  *   higher: {level: number, name: string}[]}[]}
  */
-export function transformProfiles(activity) {
+function transformProfiles(activity) {
   const spell = leveled(activity.item);
   const usable = new Set(usableTransforms(activity).map(profile => profile._id));
   const profiles = (spell ? Array.from(activity.profiles ?? []) : availableProfiles(activity))

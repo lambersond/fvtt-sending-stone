@@ -927,7 +927,7 @@ function takesAllDice(rolls, dice) {
  * @param {object} data   The roll's data, with the character's Constitution modifier.
  * @returns {string|null}
  */
-export function hitDieFormula(part, data) {
+function hitDieFormula(part, data) {
   const match = /^max\(\s*(\d+)\s*,\s*1d(\d+)\s*\+\s*@abilities\.con\.mod\s*\)$/.exec(String(part ?? "").trim());
   const mod = Number(data?.abilities?.con?.mod);
   if ( !match || !Number.isInteger(mod) ) return null;
@@ -947,7 +947,7 @@ export function hitDieFormula(part, data) {
  * @param {object[]} [extras]   Each `{sign, count, sides}` or `{sign, flat}`.
  * @returns {string}
  */
-export function extrasFormula(extras=[]) {
+function extrasFormula(extras=[]) {
   return extras.map((term, index) => {
     const text = ("flat" in term) ? String(term.flat) : `${term.count}d${term.sides}`;
     if ( index === 0 ) return (term.sign < 0) ? `-${text}` : text;
@@ -1790,7 +1790,7 @@ function copyTerm(term) {
  * @param {Roll} roll
  * @returns {RollTerm[]}
  */
-export function uncriticalTerms(roll) {
+function uncriticalTerms(roll) {
   return uncritical.get(roll) ?? roll.terms;
 }
 

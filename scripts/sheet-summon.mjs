@@ -99,7 +99,7 @@ export function availableProfiles(activity) {
  * @param {Activity} activity
  * @returns {object[]}
  */
-export function usableProfiles(activity) {
+function usableProfiles(activity) {
   try {
     const profiles = Array.from(activity?.profiles ?? []).filter(profile => typeof profile?._id === "string");
     if ( activity.summon?.mode === "cr" ) return profiles;
@@ -180,7 +180,7 @@ export function bandOf(activity, profile) {
  * @param {object} profile
  * @returns {{name: string, count: string|null}}
  */
-export function labelOf(activity, profile) {
+function labelOf(activity, profile) {
   let rollData = {};
   try {
     rollData = activity.getRollData?.() ?? {};
@@ -282,7 +282,7 @@ function varies(activity, profiles) {
  * @returns {{id: string, name: string, count: string|null, min: number|null, max: number|null,
  *   higher: {level: number, name: string, count: string|null}[]}[]}
  */
-export function summonProfiles(activity, { fixed=false }={}) {
+function summonProfiles(activity, { fixed=false }={}) {
   const spell = leveled(activity.item) && !fixed;
   const usable = new Set(usableProfiles(activity).map(profile => profile._id));
   const profiles = (spell ? Array.from(activity.profiles ?? []) : availableProfiles(activity))
@@ -310,7 +310,7 @@ export function summonProfiles(activity, { fixed=false }={}) {
  * @param {Activity} activity
  * @returns {{types: {key: string, label: string}[], sizes: {key: string, label: string}[]}}
  */
-export function summonOptions(activity) {
+function summonOptions(activity) {
   const options = (keys, table) => {
     const valid = Array.from(keys ?? []).filter(key => (typeof key === "string") && /^[A-Za-z][\w-]{0,31}$/.test(key));
     if ( valid.length < 2 ) return [];

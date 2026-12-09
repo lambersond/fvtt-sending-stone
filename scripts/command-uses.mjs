@@ -425,7 +425,7 @@ function castable(item) {
  * @param {object} use          What `prepareUse` found.
  * @param {object} [results]    What using the spell's activity came to.
  */
-export function castFromItem(use, results) {
+function castFromItem(use, results) {
   if ( use.cast && results ) Hooks.callAll("dnd5e.postUseLinkedSpell", use.cast, use.usage, results);
 }
 
@@ -575,7 +575,7 @@ function weaponChoices(command, item, activity) {
  * @param {Activity} activity
  * @returns {string|undefined}
  */
-export function defaultAttackMode(item, activity) {
+function defaultAttackMode(item, activity) {
   const modes = (item.system.attackModes ?? []).filter(mode => mode.value);
   const last = item.getFlag("dnd5e", `last.${activity.id}.attackMode`);
   return (modes.find(mode => mode.value === last) ?? modes[0])?.value;
@@ -588,7 +588,7 @@ export function defaultAttackMode(item, activity) {
  * @param {Activity} activity
  * @returns {string|undefined}   The ammunition item's id.
  */
-export function defaultAmmunition(item, activity) {
+function defaultAmmunition(item, activity) {
   const options = (item.system.ammunitionOptions ?? []).filter(option => !option.disabled);
   const last = item.getFlag("dnd5e", `last.${activity.id}.ammunition`);
   return (options.find(option => option.value === last) ?? options[0])?.value;
@@ -628,7 +628,7 @@ function mostTargets(activity) {
  * @param {{combatId: string, combatantId: string}} target
  * @returns {{combatant: Combatant, token: TokenDocument, actor: Actor}|null}
  */
-export function targetOf({ combatId, combatantId }) {
+function targetOf({ combatId, combatantId }) {
   const combatant = game.combats?.get(combatId)?.combatants.get(combatantId);
   const token = combatant?.token;
   if ( !token?.actor || combatant.hidden ) return null;
@@ -670,7 +670,7 @@ function selfTarget(actor) {
  * @param {Actor} actor
  * @returns {"legendary"|null}
  */
-export function legendaryRefusal(activity, actor) {
+function legendaryRefusal(activity, actor) {
   const consume = CONFIG.DND5E?.activityActivationTypes?.[activity.activation?.type]?.consume;
   const property = consume?.property;
   if ( !property || (consume.canConsume?.(activity) === false) ) return null;
@@ -818,7 +818,7 @@ async function dnd5eUse(command, campaign, actor, use) {
  * @param {object} use   What `prepareUse` found.
  * @returns {Promise<CommandResult>}
  */
-export async function dnd5eEnchant(command, campaign, actor, use) {
+async function dnd5eEnchant(command, campaign, actor, use) {
   const { activity, usage } = use;
   const author = authorFor(actor, use.character);
   const results = await activity.use(usage, { configure: false }, {
@@ -875,7 +875,7 @@ function ammunitionOf(message, actor) {
  * @param {ChatMessage} card   The use's card.
  * @returns {Activity|null}
  */
-export function cardActivity(card) {
+function cardActivity(card) {
   const activity = card.getAssociatedActivity?.();
   if ( !activity ) return null;
   const consumed = activity.createConsumedFlag?.(card.getAssociatedActor?.(), card.system?.deltas);
@@ -1377,7 +1377,7 @@ async function midiUseNow(command, campaign, actor, use) {
  * @param {object} use   What `prepareUse` found.
  * @returns {Promise<CommandResult>}
  */
-export async function midiEnchantNow(command, campaign, actor, use) {
+async function midiEnchantNow(command, campaign, actor, use) {
   const { activity, usage, prepared, enchanting } = use;
   // Since 0.53.0 its Bonus Action or reaction, as a use's, marked once it has its card.
   const economy = midiEconomyOf(use, actor, globalThis.MidiQOL?.configSettings?.() ?? {});
@@ -1488,7 +1488,7 @@ function midiAverages(actor) {
  * @param {Workflow} workflow
  * @returns {Promise<"waiting"|"ended"|"aborted"|"late">}
  */
-export async function workflowSettled(workflow) {
+async function workflowSettled(workflow) {
   const until = Date.now() + USE_WITHIN;
   let released = false;
   for ( ;; ) {
@@ -1529,7 +1529,7 @@ async function askingSaves(using, usage) {
  * The Gamemaster's targets.
  * @returns {string[]}   Tokens' ids.
  */
-export function currentTargets() {
+function currentTargets() {
   return Array.from(game.user.targets ?? []).map(token => token.id);
 }
 
@@ -1537,7 +1537,7 @@ export function currentTargets() {
  * Set the Gamemaster's targets, as Midi-QOL does.
  * @param {string[]} ids   Tokens' ids, on the scene the Gamemaster is viewing.
  */
-export function setTargets(ids) {
+function setTargets(ids) {
   if ( typeof canvas?.tokens?.setTargets === "function" ) canvas.tokens.setTargets(ids);
   else game.user?.updateTokenTargets?.(ids);
 }

@@ -387,7 +387,7 @@ export async function refusalError(response, { secret, size=null, limit=null }={
  * @returns {Promise<{reason?: string, message?: string, detail?: string, limit?: number,
  *   protocol?: number}>}
  */
-export async function readRefusal(response) {
+async function readRefusal(response) {
   const line = value => String(value).trim().slice(0, 300);
   try {
     if ( String(response?.headers?.get?.("content-type") ?? "").includes("application/json") ) {
@@ -423,7 +423,7 @@ export async function readRefusal(response) {
  * @param {string} [options.secret]   The secret sent, if any.
  * @returns {{reason: string, detail: string|null}}
  */
-export function reasonFor(status, refusal={}, { secret }={}) {
+function reasonFor(status, refusal={}, { secret }={}) {
   const { reason, message, detail } = refusal;
   if ( reason !== undefined ) {
     return Object.hasOwn(REASONS, reason) ? { reason, detail: detail ?? null }

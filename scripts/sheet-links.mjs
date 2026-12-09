@@ -46,7 +46,7 @@ export const MOST_LINKS = 200;
  * cut short, by `cutShort`.
  * @type {number}
  */
-export const LONGEST = 100_000;
+const LONGEST = 100_000;
 
 /**
  * The longest source normalised, in characters: ten times the longest description sent, which is

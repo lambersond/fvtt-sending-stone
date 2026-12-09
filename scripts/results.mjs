@@ -43,7 +43,7 @@ export const OUTCOME_SHOWN = new Set(["all", "allNoRoll", "allShow"]);
  * (`midi-qol.<prefix>.<value>`).
  * @type {Record<string, string>}
  */
-export const MIDI_OPTIONS = Object.freeze({
+const MIDI_OPTIONS = Object.freeze({
   autoCheckHit: "autoCheckHitOptions",
   autoCheckSaves: "autoCheckSavesOptions",
   gmAttackDisplay: "gmAttackDisplayOptions",
@@ -246,7 +246,7 @@ export function midiTotalShown(rules) {
  * @param {ResultRules} rules
  * @returns {boolean}
  */
-export function midiMarked(rules) {
+function midiMarked(rules) {
   return MIDI_MARKS.has(rules.midi?.autoCheckHit) && ATTACKS_SHOWN.has(rules.attackRollVisibility)
     && (rules.midi?.highlightSuccess === true);
 }
@@ -464,7 +464,7 @@ function verdictText(what, state, why, where) {
  * @param {unknown} value
  * @returns {string}
  */
-export function dnd5eReason(key, value) {
+function dnd5eReason(key, value) {
   const { label, text } = dnd5eChoice(key, value);
   return reason(label, text);
 }
@@ -489,7 +489,7 @@ export function dnd5eChoice(key, value) {
  * @param {unknown} value
  * @returns {string}
  */
-export function midiReason(key, value) {
+function midiReason(key, value) {
   return reason(localize(`SENDINGSTONE.Settings.Midi.${key}`), midiValueText(key, value));
 }
 

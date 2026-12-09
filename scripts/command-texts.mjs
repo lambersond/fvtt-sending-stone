@@ -81,7 +81,7 @@ function textsOffered() {
  * of their own kind.
  * @returns {boolean}
  */
-export function asksOffered() {
+function asksOffered() {
   return textsOffered() && (typeof globalThis.dnd5e?.enrichers?.createRollLabel === "function");
 }
 

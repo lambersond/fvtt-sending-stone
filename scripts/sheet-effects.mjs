@@ -257,7 +257,7 @@ export function fromTheParty(effect) {
  * @param {ActiveEffect} effect
  * @returns {boolean}
  */
-export function offByPlayer(effect) {
+function offByPlayer(effect) {
   return effect.flags?.[MODULE_ID]?.offByPlayer === true;
 }
 

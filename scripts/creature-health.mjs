@@ -11,7 +11,7 @@ import { readSetting } from "./results.mjs";
  * How hurt a creature is, least first, as the app reads it, since 0.50.0.
  * @type {Readonly<{UNHURT: "unhurt", HURT: "hurt", BLOODIED: "bloodied", DOWN: "down"}>}
  */
-export const HEALTH = Object.freeze({ UNHURT: "unhurt", HURT: "hurt", BLOODIED: "bloodied", DOWN: "down" });
+const HEALTH = Object.freeze({ UNHURT: "unhurt", HURT: "hurt", BLOODIED: "bloodied", DOWN: "down" });
 
 /**
  * The campaigns whose app reads how hurt other creatures are, by id, as their latest answer to a hello

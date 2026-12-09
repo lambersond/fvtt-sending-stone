@@ -376,7 +376,7 @@ function checkItemCommand(command) {
  * @param {object} command
  * @returns {string|null}
  */
-export function checkAskCommand(command) {
+function checkAskCommand(command) {
   if ( namesOtherKinds(command) || !isTextHash(command.text) ) return "text";
   if ( !isLinkIndex(command.link) ) return "link";
   return null;
@@ -392,7 +392,7 @@ export function checkAskCommand(command) {
  * @param {object} command
  * @returns {string|null}
  */
-export function checkTextCommand(command) {
+function checkTextCommand(command) {
   if ( !isTextHash(command.text) ) return "text";
   if ( !isLinkIndex(command.link) ) return "link";
   if ( !isOptional(command.mode, mode => mode === 0) || !isOptional(command.explicit, explicit => explicit === false) ) {
@@ -698,7 +698,7 @@ const REQUEST_ID = /^[\w-]{1,64}$/;
  * @param {object} command
  * @returns {string|null}
  */
-export function checkEndTurnCommand(command) {
+function checkEndTurnCommand(command) {
   if ( command.by === "gm" ) return "by";
   if ( namesOtherKinds(command) || !namesTurn(command) ) return "turn";
   return throwsNoDice(command) ? null : "dice";
@@ -712,7 +712,7 @@ export function checkEndTurnCommand(command) {
  * @param {object} command
  * @returns {string|null}
  */
-export function checkUndoTurnCommand(command) {
+function checkUndoTurnCommand(command) {
   if ( command.by === "gm" ) return "by";
   if ( namesOtherKinds(command) ) return "turn";
   if ( (typeof command.undo !== "string") || !REQUEST_ID.test(command.undo) ) return "undo";
@@ -752,7 +752,7 @@ const FIELDS = Object.freeze(new Set(["from", "to", "items", "currency", "among"
  * @param {object} command
  * @returns {string|null}
  */
-export function checkTransferCommand(command) {
+function checkTransferCommand(command) {
   const transfer = command.transfer;
   const given = value => (value !== undefined) && (value !== null);
   if ( namesOtherKinds(command) || !isObject(transfer) ) return "transfer";
@@ -837,7 +837,7 @@ function isMoved(value) {
  * @param {object} command
  * @returns {string|null}
  */
-export function checkCoinsCommand(command) {
+function checkCoinsCommand(command) {
   const coins = command.coins;
   if ( namesOtherKinds(command) ) return "coins";
   if ( !isObject(coins) || (Object.keys(coins).sort().join() !== "currency,op") || !COIN_OPS.includes(coins.op) ) return "coins";
@@ -860,7 +860,7 @@ const REMOVE_FIELDS = Object.freeze(["held", "item", "quantity"]);
  * @param {object} command
  * @returns {string|null}
  */
-export function checkRemoveCommand(command) {
+function checkRemoveCommand(command) {
   const remove = command.remove;
   if ( namesOtherKinds(command) || !isObject(remove) ) return "remove";
   if ( (Object.keys(remove).sort().join() !== REMOVE_FIELDS.join()) || !isId(remove.item) ) return "remove";
@@ -885,7 +885,7 @@ const ID = /^[A-Za-z0-9]{1,64}$/;
  * @param {object} command
  * @returns {string|null}
  */
-export function checkFavoriteCommand(command) {
+function checkFavoriteCommand(command) {
   if ( command.by === "gm" ) return "by";
   const favorite = command.favorite;
   if ( namesOtherKinds(command) || !isObject(favorite) ) return "favorite";
@@ -974,7 +974,7 @@ function isText(pattern, value) {
  * @param {object} command
  * @returns {string|null}
  */
-export function checkDishCommand(command) {
+function checkDishCommand(command) {
   const given = value => (value !== undefined) && (value !== null);
   const text = (value, most) => (typeof value === "string") && (value.length >= 1) && (value.length <= most);
   if ( namesOtherKinds(command) ) return "dish";
@@ -1009,7 +1009,7 @@ export function checkDishCommand(command) {
  * @param {object} command
  * @returns {string|null}
  */
-export function checkEffectCommand(command) {
+function checkEffectCommand(command) {
   if ( command.by === "gm" ) return "by";
   const effect = command.effect;
   if ( namesOtherKinds(command) || !isObject(effect) ) return "effect";
@@ -1026,7 +1026,7 @@ export function checkEffectCommand(command) {
  * @param {object} command
  * @returns {string|null}
  */
-export function checkWildShapeCommand(command) {
+function checkWildShapeCommand(command) {
   if ( command.by === "gm" ) return "by";
   const shape = command.wildShape;
   if ( namesOtherKinds(command) || !isObject(shape) ) return "wildShape";
@@ -1054,7 +1054,7 @@ export function checkWildShapeCommand(command) {
  * @param {object} command
  * @returns {string|null}
  */
-export function checkSummonCreaturesCommand(command) {
+function checkSummonCreaturesCommand(command) {
   if ( command.by === "gm" ) return "by";
   const listing = command.summonCreatures;
   if ( namesOtherKinds(command) || !isObject(listing) ) return "summonCreatures";
@@ -1079,7 +1079,7 @@ const SPELL_ID = /^[A-Za-z0-9]{1,64}$/;
  * @param {object} command
  * @returns {string|null}
  */
-export function checkPrepareCommand(command) {
+function checkPrepareCommand(command) {
   if ( command.by === "gm" ) return "by";
   const prepare = command.prepare;
   if ( namesOtherKinds(command) || !isObject(prepare) ) return "prepare";
@@ -1238,7 +1238,7 @@ export function given(value) {
  * @param {(value: unknown) => boolean} valid
  * @returns {boolean}
  */
-export function isOptional(value, valid) {
+function isOptional(value, valid) {
   return (value === undefined) || (value === null) || valid(value);
 }
 
@@ -1267,7 +1267,7 @@ function isExtra(term) {
  * @param {object} rolled
  * @returns {boolean}
  */
-export function isRolled(rolled) {
+function isRolled(rolled) {
   const { faces, results } = rolled ?? {};
   return DIE_FACES.has(faces) && Array.isArray(results) && (results.length >= 1) && (results.length <= 40)
     && results.every(value => Number.isInteger(value) && (value >= 1) && (value <= faces));

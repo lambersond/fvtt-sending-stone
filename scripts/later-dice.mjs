@@ -38,7 +38,7 @@ import { send } from "./transport.mjs";
  * How long an ask waits, in milliseconds, unless the hidden setting shortens it.
  * @type {number}
  */
-export const DICE_ASK_WAIT = 60_000;
+const DICE_ASK_WAIT = 60_000;
 
 /**
  * The shortest wait the hidden setting may set, in milliseconds.
@@ -1453,7 +1453,7 @@ function hideWaiting(ask) {
  * @param {string} id
  * @returns {boolean}   Was it waiting?
  */
-export function rollNow(id) {
+function rollNow(id) {
   const ask = asks.get(id);
   return Boolean(ask) && closeAsk(ask, "rolled");
 }

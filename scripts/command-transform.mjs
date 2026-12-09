@@ -193,7 +193,7 @@ const listening = new WeakSet();
  * @param {HTMLElement} html
  * @returns {void}
  */
-export function drawTransformChoice(message, html) {
+function drawTransformChoice(message, html) {
   if ( typeof html?.querySelectorAll !== "function" ) return;
   const current = game.messages?.get?.(message?.id) ?? message;
   const choice = cardChoice(current?.flags?.[MODULE_ID]?.transform);

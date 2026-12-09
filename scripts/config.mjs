@@ -37,7 +37,7 @@ export function getSecret(campaignId) {
  * Every campaign's own secret stored in this browser, by campaign id.
  * @returns {Record<string, string>}
  */
-export function getCampaignSecrets() {
+function getCampaignSecrets() {
   return { ...(game.settings.get(MODULE_ID, SETTINGS.CAMPAIGN_SECRETS) ?? {}) };
 }
 

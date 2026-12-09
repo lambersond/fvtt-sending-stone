@@ -80,7 +80,7 @@ export function fightOf(actor) {
  * @param {Actor} actor
  * @returns {boolean}
  */
-export function midiEnforces(setting, actor) {
+function midiEnforces(setting, actor) {
   const value = globalThis.MidiQOL?.configSettings?.()?.[setting];
   return (value === "all") || (value === actor?.type);
 }

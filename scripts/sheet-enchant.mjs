@@ -58,7 +58,7 @@ export function enchantingSheet(build) {
  * @param {{_id: string, uuid?: string}} profile
  * @returns {ActiveEffect|object|null}
  */
-export function profileEffect(activity, profile) {
+function profileEffect(activity, profile) {
   if ( !profile ) return null;
   try {
     if ( profile.uuid ) return fromUuidSync(profile.uuid, { strict: false }) ?? null;
@@ -103,7 +103,7 @@ export function originOf(effect) {
  * @param {ActiveEffect} effect
  * @returns {boolean}
  */
-export function isEnchantEnchantment(effect) {
+function isEnchantEnchantment(effect) {
   if ( (effect?.type !== "enchantment") || !effect.isAppliedEnchantment ) return false;
   if ( !effect.getFlag?.("dnd5e", "enchantmentProfile") ) return false;
   if ( effect.id === castEnchantmentId() ) return false;
@@ -145,7 +145,7 @@ export function ownPrior(activity, item) {
  * @param {Activity} activity
  * @returns {string|null}   The concentration's id on the character.
  */
-export function endingConcentration(activity) {
+function endingConcentration(activity) {
   try {
     return activity._prepareUsageConfig({})?.concentration?.end ?? null;
   } catch {
@@ -222,7 +222,7 @@ export function canTake(activity, item, actor, without=[]) {
  * @param {boolean} [options.leveled]
  * @returns {{id: string, name: string, min: number|null, max: number|null}[]}
  */
-export function enchantProfiles(activity, { leveled=false }={}) {
+function enchantProfiles(activity, { leveled=false }={}) {
   const profiles = leveled ? Array.from(activity.effects ?? []) : availableProfiles(activity);
   return profiles.flatMap(profile => {
     const effect = profileEffect(activity, profile);

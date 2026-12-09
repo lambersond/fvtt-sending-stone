@@ -425,7 +425,7 @@ export function companionList(campaign, options) {
  * @param {string} characterId
  * @returns {{entry: CompanionEntry, actor: Actor}|null}
  */
-export function findCompanion(campaign, key, characterId) {
+function findCompanion(campaign, key, characterId) {
   if ( typeof key !== "string" ) return null;
   return companionsOf(campaign).find(({ entry }) => (entry.key === key) && entry.of.includes(characterId)) ?? null;
 }

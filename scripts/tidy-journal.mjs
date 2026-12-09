@@ -262,7 +262,7 @@ export function noteTidyReader(campaignId, features, type) {
  * @param {string} campaignId
  * @returns {boolean}
  */
-export function tidyReader(campaignId) {
+function tidyReader(campaignId) {
   return readers.has(campaignId);
 }
 
@@ -289,7 +289,7 @@ function tidyKey(campaignId, actorId) {
  * @param {Campaign} campaign
  * @returns {void}
  */
-export function sendTidy(actorId, campaign) {
+function sendTidy(actorId, campaign) {
   if ( !canSend() || !tidyOn() || !tidyReader(campaign.id) || helloPending(campaign.id) ) return;
   const actor = bookActor("personal", actorId, campaign);
   if ( !actor ) return;
@@ -383,7 +383,7 @@ export function tidyAfresh(campaignId) {
  * @param {string} campaignId
  * @returns {void}
  */
-export function forgetTidy(campaignId) {
+function forgetTidy(campaignId) {
   const prefix = tidyKey(campaignId, "");
   for ( const key of told.keys() ) {
     if ( key.startsWith(prefix) ) told.delete(key);

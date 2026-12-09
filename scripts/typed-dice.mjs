@@ -31,7 +31,7 @@ export function primaryPlayers(actor) {
  * @param {User} user
  * @returns {boolean}
  */
-export function mayEnterDice(user) {
+function mayEnterDice(user) {
   try {
     return user?.hasPermission?.(MANUAL_ROLLS) === true;
   } catch {

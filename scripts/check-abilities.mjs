@@ -9,7 +9,7 @@
  * dnd5e's six abilities, the only ones an app before 0.52.0 takes a check on.
  * @type {string[]}
  */
-export const SIX_ABILITIES = ["str", "dex", "con", "int", "wis", "cha"];
+const SIX_ABILITIES = ["str", "dex", "con", "int", "wis", "cha"];
 
 /**
  * A key dnd5e names a skill or tool by, and since 0.52.0 an ability past the six, as the app

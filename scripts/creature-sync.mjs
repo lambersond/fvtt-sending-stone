@@ -194,7 +194,7 @@ export function noteCompanionReader(campaignId, features, type) {
  * @param {string} campaignId
  * @returns {boolean}
  */
-export function companionReader(campaignId) {
+function companionReader(campaignId) {
   return companionFormat(campaignId) >= 1;
 }
 
@@ -315,7 +315,7 @@ export function combatantCompanion(combatant, campaign) {
  * @param {Actor} actor   Its live actor.
  * @returns {void}
  */
-export function sendCompanion(campaign, entry, actor) {
+function sendCompanion(campaign, entry, actor) {
   if ( !canSend() || !companionReader(campaign.id) || helloPending(campaign.id) ) return;
   if ( !toldList(campaign.id).some(listed => listed.key === entry.key) ) return;
   const secrets = ownedByPlayers(actor, entry.of);
@@ -379,7 +379,7 @@ export function companionFirst(actor, companion) {
  * @param {string} campaignId
  * @returns {void}
  */
-export function companionsWanted(campaignId) {
+function companionsWanted(campaignId) {
   const campaign = getCampaigns().find(c => c.id === campaignId);
   if ( !campaign || !canSend() || helloPending(campaign.id) ) return;
   for ( const { key } of toldList(campaign.id) ) forgetActorKey(campaign.id, `c:${key}`);

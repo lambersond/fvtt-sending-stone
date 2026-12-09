@@ -137,7 +137,7 @@ export function summonFlag(use) {
  * @param {string[]} types       Its creature types, as the profile names them; none for any.
  * @returns {boolean}
  */
-export function fitsBand(entry, pack, band, types) {
+function fitsBand(entry, pack, band, types) {
   if ( !entry || (entry.type !== "npc") ) return false;
   const details = entry.system?.details ?? {};
   if ( !Number.isFinite(details.cr) || (details.cr > band) ) return false;
@@ -325,7 +325,7 @@ function choiceWords(choice) {
  * @param {HTMLElement} html
  * @returns {void}
  */
-export function drawSummonChoice(message, html) {
+function drawSummonChoice(message, html) {
   if ( typeof html?.querySelectorAll !== "function" ) return;
   const buttons = Array.from(html.querySelectorAll('[data-action="placeSummons"]'));
   for ( const button of buttons ) {
@@ -375,7 +375,7 @@ const listening = new WeakSet();
  * @param {object} options
  * @returns {void}
  */
-export function preselectSummon(app, context, options) {
+function preselectSummon(app, context, options) {
   if ( !options?.isFirstRender || !clicked ) return;
   const choice = clicked;
   clicked = null;
@@ -409,7 +409,7 @@ export function preselectSummon(app, context, options) {
  * @param {object} options   dnd5e's summoning options, its profile chosen among them.
  * @returns {void}
  */
-export function placeChosenCreature(activity, profile, options) {
+function placeChosenCreature(activity, profile, options) {
   for ( const answered of answering ) delete answered.queryActor;
   answering.clear();
   const chosen = placing;
@@ -442,7 +442,7 @@ export function placeChosenCreature(activity, profile, options) {
  * @param {object} dialog
  * @returns {void}
  */
-export function forgetSummonUse(activity, usage, dialog) {
+function forgetSummonUse(activity, usage, dialog) {
   const same = noted => Boolean(noted) && (activity?.item?.id === noted.item) && (activity?.id === noted.activity);
   if ( same(placing) ) placing = null;
   if ( !clicked || (dialog?.configure === false) ) return;

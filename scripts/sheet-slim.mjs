@@ -67,7 +67,7 @@ const ROLL_GROUPS = {
  * its own goes once, not again with each action.
  * @type {string[]}
  */
-export const ACTION_KEYS = [
+const ACTION_KEYS = [
   "name", "img", "type", "activityName", "activation", "activationType", "range", "target", ...ROLLS, "damage",
   "tableDamage", "attackArea", "rollFormula", "check", "consumesSlot", "cast", "spellId", "forward", "activities",
   "uses", "level", "castFrom", "concentration", "identified", "consumable", "enchantments", "text"

@@ -17,7 +17,7 @@ import { send, sinceLastSent } from "./transport.mjs";
  * How long a campaign goes without an event before it is sent a heartbeat, in milliseconds.
  * @type {number}
  */
-export const HEARTBEAT_AFTER = 30_000;
+const HEARTBEAT_AFTER = 30_000;
 
 /**
  * How often to check for campaigns due a heartbeat, in milliseconds.

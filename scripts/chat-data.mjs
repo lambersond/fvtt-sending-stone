@@ -784,7 +784,7 @@ function systemData(message, rules) {
  * @param {ChatMessage} message
  * @returns {Dnd5eSource|null}
  */
-export function dnd5eSource(message) {
+function dnd5eSource(message) {
   const flags = message.flags?.dnd5e;
   const own = (flags && (typeof flags === "object")) ? flags : null;
   const said = own && ["roll", "messageType", "targets"].some(key => own[key] !== undefined);

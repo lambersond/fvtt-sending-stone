@@ -668,7 +668,7 @@ export function pageRole(page) {
  * @param {JournalEntryPage} page
  * @returns {1|2}
  */
-export function pageFormat(page) {
+function pageFormat(page) {
   const text = page?.text ?? {};
   const markdown = CONST.JOURNAL_ENTRY_PAGE_FORMATS?.MARKDOWN ?? 2;
   if ( (Number(text.format) !== markdown) || (typeof text.markdown !== "string") ) return 1;
@@ -835,7 +835,7 @@ export function withoutSecrets(html) {
  * @param {Campaign} campaign
  * @returns {{notes: object[]}|{withheld: {reason: "private"}}}
  */
-export function readJournal(entry, campaign) {
+function readJournal(entry, campaign) {
   const flag = journalFlag(entry);
   if ( (flag?.kind === "party") && partyPrivate(flag.actor, campaign) ) return { withheld: { reason: "private" } };
   const chapters = chaptersAsSent(entry);

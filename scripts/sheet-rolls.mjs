@@ -1045,7 +1045,7 @@ function durationOf(activity) {
  * @returns {{amount: number, uses: {value: number, max: number, recovery: string|null},
  *   short: boolean, never: boolean}|null}
  */
-export function castCost(item, cast, level) {
+function castCost(item, cast, level) {
   const found = castSpellOf(cast);
   if ( !found || (found.lead.consumption?.spellSlot === false) ) return null;
   const base = finite(found.spell.system?.level) ?? 0;
@@ -1377,7 +1377,7 @@ function forwardRolls(item, forward, texts) {
  * @param {Activity|null} [target]   The activity it's used through.
  * @returns {{amount: number, uses: object, short: boolean, never: boolean}|null}
  */
-export function forwardCost(item, forward, target=forwardTarget(forward)) {
+function forwardCost(item, forward, target=forwardTarget(forward)) {
   if ( !target || forwardSpendsNothing(item, forward, target) ) return null;
   return usesCost(item, forward);
 }
@@ -1463,7 +1463,7 @@ function forwardCount(item, forward, target) {
  *   inFoundry?: true, spellSlot?: {level: number, amount: number, levels?: number[]}, enchant?: object,
  *   summon?: object, transform?: object, spends?: {counter: object, amount: number|null}[]}}
  */
-export function describeUse(item, activity, { asIs=false }={}) {
+function describeUse(item, activity, { asIs=false }={}) {
   const slotSpent = tablingFeatureSlots ? spentSlotOf(item, activity) : null;
   const target = activity.target ?? {};
   const affects = target.affects?.type || null;
@@ -1554,7 +1554,7 @@ export function attackModesOf(item) {
  * @param {Item} item
  * @returns {{id: string, name: string, quantity: number}[]|null}
  */
-export function ammunitionOf(item) {
+function ammunitionOf(item) {
   if ( !item.system?.properties?.has?.("amm") ) return null;
   return Array.from(item.system.ammunitionOptions ?? []).map(option => ({
     id: option.value,
@@ -1598,7 +1598,7 @@ export function toHitOf(attack) {
  * @param {Activity} [activity]
  * @returns {{ability: string, dc: number|null}|null}
  */
-export function saveOf(activity) {
+function saveOf(activity) {
   if ( !activity?.save ) return null;
   const abilities = Array.from(activity.save.ability ?? []);
   if ( !abilities.length ) return null;

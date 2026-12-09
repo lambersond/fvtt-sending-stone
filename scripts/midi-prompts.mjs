@@ -39,7 +39,7 @@ import { send } from "./transport.mjs";
  * How long a save waits on the app, in milliseconds, unless the hidden setting shortens it.
  * @type {number}
  */
-export const MIDI_PROMPT_WAIT = 60_000;
+const MIDI_PROMPT_WAIT = 60_000;
 
 /**
  * The shortest wait the hidden setting may set, in milliseconds.
@@ -623,7 +623,7 @@ function midiFlag(actor, name, data) {
  * @param {Actor|null|undefined} actor   The workflow's.
  * @returns {boolean}
  */
-export function midiChallengeShown(actor) {
+function midiChallengeShown(actor) {
   let visibility;
   try {
     visibility = game.settings.get("dnd5e", "challengeVisibility");
