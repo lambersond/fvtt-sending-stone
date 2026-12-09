@@ -1006,6 +1006,7 @@ async function effectsCarriedBack(formId) {
     wolf = await shapeAs()
     await wolf.items.get(LUCKY_ID).update({ 'system.uses.spent': 1 })
     unreadable(wolf)
+    assert.equal(endedOf(), null, 'nothing ended before the deletion')
     await wolf.delete()
     await until(() => endedOf()?.formId === wolf.id, 'the deletion by hand noted as it settled')
     assert.deepEqual([formOf(), luckySpent(elowen), endedOf()?.why, count(ODD)], [undefined, 1, 'foundry', 0],
@@ -1351,6 +1352,7 @@ async function effectsCarriedBack(formId) {
         await hello()
       },
       'deleted by hand': async wolf => {
+        assert.equal(endedOf(), null, 'nothing ended before the deletion')
         await wolf.delete()
         await until(() => endedOf()?.formId === wolf.id, 'the deletion by hand noted as it settled')
       },
@@ -1534,6 +1536,7 @@ async function effectsCarriedBack(formId) {
         }
         const wolf = await shapeAs()
         const b = await begunOn(wolf, `c${++tag11f}`)
+        assert.equal(endedOf(), null, 'nothing ended before the deletion')
         await wolf.delete()
         await until(() => endedOf()?.formId === wolf.id, 'the deletion by hand noted as it settled')
         assert.deepEqual([count(b.concId), b.glow(), count(b.selfId)], [1, null, 1],
