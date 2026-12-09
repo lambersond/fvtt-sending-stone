@@ -5,7 +5,7 @@ import {
 import { canSend } from "./bridge-role.mjs";
 import { getCampaigns } from "./campaigns.mjs";
 import { campaignActors, playerOwners } from "./characters.mjs";
-import { isId, namesRollFields, throwsNoDice } from "./command-checks.mjs";
+import { isId, namesOtherKinds, throwsNoDice } from "./command-checks.mjs";
 import { inMegabytes } from "./delivery-status.mjs";
 import { campaignGroups, groupEntry, groupReader } from "./groups.mjs";
 import { textHash } from "./sheet-texts.mjs";
@@ -207,19 +207,17 @@ export function notesFormat(campaignId) {
  * Why a fetched note command isn't one to make, if it isn't (round §3.4): it names a book, what's
  * done, a note by id, a chapter or a note, the revision it was made from, who wrote it and when,
  * and for a new or changed one its title and, for a note, its Markdown and chapter; exactly those,
- * nothing a roll names, no move, removal or typed dice, and it throws no dice. A chapter is never
- * deleted from the app. A player writes only as their own character in its own journal; the
- * Gamemaster as no character. Since 0.35.0 an order of a group's notes: the book, the group, its
- * notes' ids in the new order and in the order it was made from, who and when; nothing else.
+ * nothing another kind names, as command-checks.mjs's OWN_FIELDS has them, and it throws no dice.
+ * A chapter is never deleted from the app. A player writes only as their own character in its own
+ * journal; the Gamemaster as no character. Since 0.35.0 an order of a group's notes: the book,
+ * the group, its notes' ids in the new order and in the order it was made from, who and when;
+ * nothing else.
  * @param {object} command
  * @returns {string|null}
  */
 export function checkNoteCommand(command) {
   const note = command.note;
-  const given = value => (value !== undefined) && (value !== null);
-  if ( namesRollFields(command) || given(command.transfer) || given(command.remove) || given(command.typed) || !isObject(note) ) {
-    return "note";
-  }
+  if ( namesOtherKinds(command) || !isObject(note) ) return "note";
   if ( note.op === "order" ) return checkOrder(command, note);
   if ( !NOTE_BOOKS.includes(note.book) || !Object.hasOwn(FIELDS, note.op) || !["chapter", "entry"].includes(note.role) ) return "note";
   if ( Object.keys(note).sort().join() !== FIELDS[note.op][note.role] ) return "note";

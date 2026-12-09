@@ -2,7 +2,7 @@ import { COST_CHECK, COST_SPENDING, DIE_FACES, EVENTS, MODULE_ID, ROLL_TAG, RUN_
 import { canSend } from "./bridge-role.mjs";
 import { getCampaigns, manualDiceOn } from "./campaigns.mjs";
 import { summarizeRoll } from "./chat-data.mjs";
-import { isId } from "./command-checks.mjs";
+import { isId, namesOtherKinds } from "./command-checks.mjs";
 import { activityNamed, failedResult } from "./command-rolls.mjs";
 import { commandActor } from "./creatures.mjs";
 import { costTargetClass, isOwnRoll, planAlive, registerDiceAsks, registerLaterDice, withPlan, wrap } from "./dice-plan.mjs";
@@ -1547,7 +1547,10 @@ function closedError(reason) {
 
 /**
  * Is an answer shaped as one: an ask's id, its dice a list of `{roll, term, results}`, at most 100,
- * typed, thrown with no mode, choice or extras, and no dice for effects nor rerolls?
+ * typed, thrown with no mode, choice or extras, and no dice for effects; and since 0.60.0 nothing
+ * another kind names, as command-checks.mjs's OWN_FIELDS has them, rerolls among them, where before
+ * it refused only those? An answer never passes `checkCommand`, which refuses `effectDice` on the
+ * rest, so this does.
  * @param {object} command
  * @returns {boolean}
  */
@@ -1555,9 +1558,8 @@ function answerShaped(command) {
   if ( (typeof command.diceAsk !== "string") || !ID.test(command.diceAsk) ) return false;
   if ( (command.typed !== true) || (command.mode !== 0) || (command.explicit !== false) ) return false;
   if ( !Array.isArray(command.extras) || command.extras.length ) return false;
-  for ( const key of ["effectDice", "rerolls"] ) {
-    if ( (command[key] !== undefined) && (command[key] !== null) ) return false;
-  }
+  if ( (command.effectDice !== undefined) && (command.effectDice !== null) ) return false;
+  if ( namesOtherKinds(command) ) return false;
   const { dice } = command;
   if ( !Array.isArray(dice) || (dice.length > MOST.entries) ) return false;
   return dice.every(entry => entry && (typeof entry === "object") && Number.isInteger(entry.roll)

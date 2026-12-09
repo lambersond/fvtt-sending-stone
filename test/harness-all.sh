@@ -37,6 +37,9 @@ for v in X=1 MIDI=1; do run chat-rolls $v; done
 run activities X=1 SLIM_CHECK=1; run activities MIDI=1 SLIM_CHECK=1; run activities LIBWRAPPER=1; run activities OMIT_ROOT=1
 for v in X=1 MIDI=1; do run enchant $v SLIM_CHECK=1; done
 run errors X=1
+# Module 0.60.0: each kind that isn't a roll, the plain roll and a dice answer refused for any field a
+# roll or another kind names. dnd5e 5.3.3 alone: the checks read nothing of dnd5e but its coins.
+run checks X=1
 # Module 0.50.0: quiet looks while nobody is in the app, its usual pace for two minutes after a hello,
 # while a command is made or after an answer without quiet, a full fetch after a failed one, and the
 # settings window's line. dnd5e 5.3.3 alone: the fetcher reads nothing of dnd5e.

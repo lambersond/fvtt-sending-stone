@@ -1311,6 +1311,9 @@ for (const [why, fields, expected] of [
   ['extras', { extras: [{ sign: 1, count: 1, sides: 4 }] }, ['invalid', 'diceAsk']],
   ['effect dice', { effectDice: [] }, ['invalid', 'diceAsk']],
   ['rerolls', { rerolls: 'kept' }, ['invalid', 'diceAsk']],
+  // Since module 0.60.0, any field a roll or another kind names (checks.mjs has each).
+  ['a removal named', { remove: { item: 'rope', quantity: 1, held: 1 } }, ['invalid', 'diceAsk']],
+  ['a plain roll named', { plainRoll: { terms: [{ faces: 4, count: 1 }] } }, ['invalid', 'diceAsk']],
   ['no such ask', { diceAsk: 'nothing' }, ['diceAsk', 'gone']],
   ['another character', { actorId: 'goblin' }, ['diceAsk', 'character']],
   ['a companion of his', { of: 'thorin' }, ['diceAsk', 'character']],
@@ -1321,8 +1324,9 @@ for (const [why, fields, expected] of [
 const elsewhere = await make(answerOf(ask, one), 'camp-b')
 assert.deepEqual(refusal(elsewhere), ['failed', 'diceAsk', 'character'], 'fetched for another campaign')
 assert.equal(closeOf(ask.id), undefined, 'still waiting')
-// The first answer is taken; another, as from a second device, refused.
-const [first, again] = await Promise.all([make(answerOf(ask, one)), make(answerOf(ask, [{ roll: 0, term: 0, results: [4] }]))])
+// The first answer is taken, a label beside it, as no kind names one; another, as from a second
+// device, refused.
+const [first, again] = await Promise.all([make(answerOf(ask, one, { label: 'Charm, its zap' })), make(answerOf(ask, [{ roll: 0, term: 0, results: [4] }]))])
 assert.deepEqual([first.status, refusal(again)], ['done', ['failed', 'diceAsk', 'answered']])
 used = await using
 assert.equal(used.status, 'done')
@@ -1333,7 +1337,7 @@ used = await make(typed({ id: `use-${++ids}`, kind: 'use', item: 'charm', activi
 settings.set('diceAskWait', 60_000)
 const expired = await make(answerOf(asked()[count], one))
 assert.deepEqual(refusal(expired), ['failed', 'diceAsk', 'expired'])
-ok('answers refused, nothing taken: by (invalid by); not an id, dice not a list, a roll or term not listed, a term twice, too many values, a value its die lacks, not whole, not typed, a mode, extras, effect dice, rerolls (invalid diceAsk); no such ask (diceAsk gone); another character, a companion of his, or fetched for another campaign (diceAsk character); a second answer (answered); one past its wait (expired)')
+ok('answers refused, nothing taken: by (invalid by); not an id, dice not a list, a roll or term not listed, a term twice, too many values, a value its die lacks, not whole, not typed, a mode, extras, effect dice, rerolls, and since module 0.60.0 a removal or a plain roll named (invalid diceAsk); no such ask (diceAsk gone); another character, a companion of his, or fetched for another campaign (diceAsk character); the first answer taken, a label beside it; a second answer (answered); one past its wait (expired)')
 
 // An answer while the character's queue is busy: made at once, before the commands queued after his use.
 count = asked().length

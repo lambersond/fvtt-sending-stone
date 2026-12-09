@@ -8,7 +8,7 @@ import {
 import { characterPlayers, originalOf, seatActor, standingFor } from "./characters.mjs";
 import { chatAudience, summarizeRoll } from "./chat-data.mjs";
 import { anyAbilityReader } from "./check-abilities.mjs";
-import { checkHitPointsCommand, isId, isObject, namesRollFields, throwsNoDice } from "./command-checks.mjs";
+import { checkHitPointsCommand, isId, isObject, namesOtherKinds, throwsNoDice } from "./command-checks.mjs";
 import { findLink } from "./command-links.mjs";
 import { midiIntegration } from "./config.mjs";
 import { commandActor, companionPart, ownedByPlayers } from "./creatures.mjs";
@@ -295,7 +295,10 @@ export function commandRefusal(command, campaign) {
  * compendium Actor it summons by Challenge Rating. And since 0.58.0
  * charges restored: which counter, how many and the count it was made from; and a summoning's
  * creatures listed, which summoning, profile and level, and nothing else. And since 0.59.0 a use's
- * transformation, its profile and creature, which no other kind names.
+ * transformation, its profile and creature, which no other kind names. And since 0.60.0 a command
+ * that isn't a roll, and a plain roll, name no field a roll or another kind names, as
+ * command-checks.mjs's OWN_FIELDS has them, each kind's own check asking `namesOtherKinds`, as a
+ * dice answer's does in later-dice.mjs.
  * @param {object} command
  * @returns {string|null}
  */
@@ -368,12 +371,13 @@ function checkItemCommand(command) {
 
 /**
  * Why a fetched ask of the table isn't one to make, if it isn't: it names a description and a link
- * in it, and rolls nothing.
+ * in it, and rolls nothing; and since 0.60.0 nothing another kind names, as OWN_FIELDS has them
+ * (command-checks.mjs), refused as its first field is.
  * @param {object} command
  * @returns {string|null}
  */
 export function checkAskCommand(command) {
-  if ( !isTextHash(command.text) ) return "text";
+  if ( namesOtherKinds(command) || !isTextHash(command.text) ) return "text";
   if ( !isLinkIndex(command.link) ) return "link";
   return null;
 }
@@ -472,15 +476,10 @@ function checkPlainCommand(command) {
 }
 
 /**
- * What a plain roll names besides its dice, none of which it may: what a check, initiative, hit dice,
- * an end of a turn or damage name.
- * @type {string[]}
- */
-const PLAIN_UNTAKEN = ["combatId", "denomination", "hitDice", "turn", "critical", "modifiers", "types"];
-
-/**
  * Why a fetched plain roll of the dice tray isn't one to make, if it isn't, since 0.44.0. It's rolled
- * with no advantage and nothing added, as a hit die is; names nothing a roll names, nor what a check,
+ * with no advantage and nothing added, as a hit die is; names nothing another kind names, as
+ * OWN_FIELDS has them (command-checks.mjs), a roll's typed dice and kept rerolls being its own too,
+ * which before 0.60.0 was nothing a roll names its item, targets or link by, nor what a check,
  * initiative, hit dice, a turn or damage name; and names its dice, `plainRoll.terms`, one to seven
  * entries `{ faces, count }`, each a die a player rolls, each size once, at most 20 dice in all, and
  * may name a whole number to add or take away, `plainRoll.bonus`, of at most 100; and has the dice
@@ -491,8 +490,7 @@ const PLAIN_UNTAKEN = ["combatId", "denomination", "hitDice", "turn", "critical"
 function checkPlainRollCommand(command) {
   if ( (command.mode !== 0) || (command.explicit !== false) ) return "mode";
   if ( !Array.isArray(command.extras) || command.extras.length ) return "extras";
-  const named = PLAIN_UNTAKEN.some(field => (command[field] !== undefined) && (command[field] !== null));
-  if ( namesRollFields(command) || named || !isPlainRoll(command.plainRoll) ) return "plainRoll";
+  if ( namesOtherKinds(command) || !isPlainRoll(command.plainRoll) ) return "plainRoll";
   const { terms } = command.plainRoll;
   const { dice } = command;
   const each = Array.isArray(dice) && (dice.length === terms.length) && dice.every((rolled, index) =>
@@ -588,7 +586,8 @@ function checkAttackCommand(command) {
 
 /**
  * Why a fetched end of an enchantment isn't one to make, if it isn't: it names the item and the
- * enchantment on it, and throws no dice. Only its player ends one from the app: it's no roll, and
+ * enchantment on it, and since 0.60.0 nothing another kind names, as OWN_FIELDS has them
+ * (command-checks.mjs), and throws no dice. Only its player ends one from the app: it's no roll, and
  * would leave no mark of the Gamemaster's.
  * @param {object} command
  * @returns {string|null}
@@ -596,7 +595,7 @@ function checkAttackCommand(command) {
 function checkEnchantCommand(command) {
   if ( command.by === "gm" ) return "by";
   const { enchantment } = command;
-  if ( !isId(enchantment?.item) || !isId(enchantment?.effect) ) return "enchantment";
+  if ( namesOtherKinds(command) || !isId(enchantment?.item) || !isId(enchantment?.effect) ) return "enchantment";
   if ( (command.mode !== 0) || (command.explicit !== false) ) return "dice";
   const none = list => (list === undefined) || (list === null) || (Array.isArray(list) && !list.length);
   if ( !none(command.extras) || !none(command.dice) ) return "dice";
@@ -605,14 +604,14 @@ function checkEnchantCommand(command) {
 
 /**
  * Why a fetched end of a concentration isn't one to make, if it isn't: it names the concentration's
- * effect, and nothing a roll names, and throws no dice. Only its player ends one from the app: it
- * posts nothing, so would leave no mark of the Gamemaster's.
+ * effect, and nothing another kind names, as OWN_FIELDS has them, and throws no dice. Only its
+ * player ends one from the app: it posts nothing, so would leave no mark of the Gamemaster's.
  * @param {object} command
  * @returns {string|null}
  */
 function checkConcentrationCommand(command) {
   if ( command.by === "gm" ) return "by";
-  if ( namesRollFields(command) || !isObject(command.concentration) || !isId(command.concentration.effect) ) {
+  if ( namesOtherKinds(command) || !isObject(command.concentration) || !isId(command.concentration.effect) ) {
     return "concentration";
   }
   return throwsNoDice(command) ? null : "dice";
@@ -621,12 +620,12 @@ function checkConcentrationCommand(command) {
 /**
  * Why a fetched spend of charges isn't one to make, if it isn't: it names the counter, as the sheet
  * names it, an item's uses, one of its activities' or a resource, and how many, from 1 to
- * MOST_SPENT, and nothing a roll names, and throws no dice.
+ * MOST_SPENT, and nothing another kind names, as OWN_FIELDS has them, and throws no dice.
  * @param {object} command
  * @returns {string|null}
  */
 function checkSpendCommand(command) {
-  if ( namesRollFields(command) || !isCounter(command.counter) ) return "counter";
+  if ( namesOtherKinds(command) || !isCounter(command.counter) ) return "counter";
   const { count } = command;
   if ( !Number.isInteger(count) || (count < 1) || (count > MOST_SPENT) ) return "count";
   return throwsNoDice(command) ? null : "dice";
@@ -635,13 +634,14 @@ function checkSpendCommand(command) {
 /**
  * Why fetched charges restored aren't ones to make, if they aren't, since 0.58.0: they name the
  * counter, as a spend names it, how many, from 1 to MOST_SPENT, and the uses left the app showed,
- * `from`, a whole number from 0; nothing a roll names, and they throw no dice. A counter the
- * character has none of, or that many spent of, is the character's to refuse, not the command's.
+ * `from`, a whole number from 0; nothing another kind names, as OWN_FIELDS has them, and they throw
+ * no dice. A counter the character has none of, or that many spent of, is the character's to
+ * refuse, not the command's.
  * @param {object} command
  * @returns {string|null}
  */
 function checkRestoreCommand(command) {
-  if ( namesRollFields(command) || !isCounter(command.counter) ) return "counter";
+  if ( namesOtherKinds(command) || !isCounter(command.counter) ) return "counter";
   const { count, from } = command;
   if ( !Number.isInteger(count) || (count < 1) || (count > MOST_SPENT) ) return "count";
   if ( !Number.isSafeInteger(from) || (from < 0) ) return "from";
@@ -650,12 +650,12 @@ function checkRestoreCommand(command) {
 
 /**
  * Why a fetched use or gain of Heroic Inspiration isn't one to make, if it isn't: it says which,
- * and names nothing a roll names, and throws no dice.
+ * and names nothing another kind names, as OWN_FIELDS has them, and throws no dice.
  * @param {object} command
  * @returns {string|null}
  */
 function checkInspirationCommand(command) {
-  if ( namesRollFields(command) || !["use", "gain"].includes(command.inspiration) ) return "inspiration";
+  if ( namesOtherKinds(command) || !["use", "gain"].includes(command.inspiration) ) return "inspiration";
   return throwsNoDice(command) ? null : "dice";
 }
 
@@ -663,14 +663,14 @@ function checkInspirationCommand(command) {
  * Why a fetched spell slot spent or restored isn't one to make, if it isn't, since 0.42.1: it names
  * exactly whether it spends or restores one, `op`, the pool by its key, `id`, as the sheet's
  * spellbook section and a slots favorite name it, and the count of that pool the app showed, `from`,
- * a whole number from 0; nothing a roll names, and it throws no dice. A key the character has no such
- * pool under is the character's to refuse, not the command's.
+ * a whole number from 0; nothing another kind names, as OWN_FIELDS has them, and it throws no dice.
+ * A key the character has no such pool under is the character's to refuse, not the command's.
  * @param {object} command
  * @returns {string|null}
  */
 function checkSpellSlotCommand(command) {
   const slot = command.spellSlot;
-  if ( namesRollFields(command) || !isObject(slot) ) return "spellSlot";
+  if ( namesOtherKinds(command) || !isObject(slot) ) return "spellSlot";
   const keys = Object.keys(slot);
   if ( (keys.length !== 3) || !["op", "id", "from"].every(key => keys.includes(key)) ) return "spellSlot";
   if ( !SPELL_SLOT_OPS.includes(slot.op) || !isKey(slot.id) ) return "spellSlot";
@@ -685,13 +685,6 @@ function checkSpellSlotCommand(command) {
 const TURN_FIELDS = ["combatId", "round", "combatantId"];
 
 /**
- * The fields of other commands an end of a turn never names, beside those a roll names its item,
- * targets or link by; and `undo`, the End Turn that taking a turn back names, and nothing else does.
- * @type {string[]}
- */
-const NOT_TURN_FIELDS = ["combatId", "use", "types", "modifiers", "critical", "undo"];
-
-/**
  * An End Turn's request id, as the app makes one: 1 to 64 letters, digits, `_` or `-`.
  * @type {RegExp}
  */
@@ -699,41 +692,32 @@ const REQUEST_ID = /^[\w-]{1,64}$/;
 
 /**
  * Why a fetched end of a turn isn't one to make, if it isn't: it names the turn, as the app was
- * shown it, and nothing a roll names, and throws no dice. Only its player ends one from the app: it
- * posts nothing, so would leave no mark of the Gamemaster's.
+ * shown it, and nothing another kind names, as OWN_FIELDS has them, the End Turn a turn taken back
+ * names among them, and throws no dice. Only its player ends one from the app: it posts nothing, so
+ * would leave no mark of the Gamemaster's.
  * @param {object} command
  * @returns {string|null}
  */
 export function checkEndTurnCommand(command) {
   if ( command.by === "gm" ) return "by";
-  if ( namesOtherFields(command) || !namesTurn(command) ) return "turn";
+  if ( namesOtherKinds(command) || !namesTurn(command) ) return "turn";
   return throwsNoDice(command) ? null : "dice";
 }
 
 /**
  * Why a fetched taking back of a turn isn't one to make, if it isn't: it names the End Turn it takes
  * back, by its id, and the turn as the app shows it now, where that End Turn left the combat, and
- * nothing a roll names, and throws no dice. Only the player who ended the turn takes it back.
+ * nothing another kind names, as OWN_FIELDS has them, and throws no dice. Only the player who ended
+ * the turn takes it back.
  * @param {object} command
  * @returns {string|null}
  */
 export function checkUndoTurnCommand(command) {
   if ( command.by === "gm" ) return "by";
-  if ( namesOtherFields(command, ["undo"]) ) return "turn";
+  if ( namesOtherKinds(command) ) return "turn";
   if ( (typeof command.undo !== "string") || !REQUEST_ID.test(command.undo) ) return "undo";
   if ( !namesTurn(command) ) return "turn";
   return throwsNoDice(command) ? null : "dice";
-}
-
-/**
- * Does a command name anything an end of a turn never names, but the fields its own kind names?
- * @param {object} command
- * @param {string[]} [own]   Those of NOT_TURN_FIELDS its kind names, as `undo` for taking a turn back.
- * @returns {boolean}
- */
-function namesOtherFields(command, own=[]) {
-  const given = field => !own.includes(field) && (command[field] !== undefined) && (command[field] !== null);
-  return namesRollFields(command) || NOT_TURN_FIELDS.some(given);
 }
 
 /**
@@ -758,19 +742,20 @@ const FIELDS = Object.freeze(new Set(["from", "to", "items", "currency", "among"
 /**
  * Why a fetched move isn't one to make, if it isn't: it names its two ends, which differ, and what
  * moves, items by id with how many of each, each once, and coins by their keys with how many; at
- * least one of them, and nothing a roll names, and throws no dice. Since 0.32.0 a distribution names
- * the characters it shares among in place of the end it goes to: from one to MOST_AMONG of them,
- * each once, never the party itself, and coins of one kind alone, no items. Since 0.49.0 a hand-out
- * names those each given the coins, `each`, characters and since 0.51.0 parties too, in place of
- * either: from one to MOST_AMONG of them, each once, never the giver, and coins as a move names them,
- * no items. Exactly one of `to`, `among` and `each` is named.
+ * least one of them, and nothing another kind names, as OWN_FIELDS has them, and throws no dice.
+ * Since 0.32.0 a distribution names the characters it shares among in place of the end it goes
+ * to: from one to MOST_AMONG of them, each once, never the party itself, and coins of one kind
+ * alone, no items. Since 0.49.0 a hand-out names those each given the coins, `each`, characters
+ * and since 0.51.0 parties too, in place of either: from one to MOST_AMONG of them, each once,
+ * never the giver, and coins as a move names them, no items. Exactly one of `to`, `among` and
+ * `each` is named.
  * @param {object} command
  * @returns {string|null}
  */
 export function checkTransferCommand(command) {
   const transfer = command.transfer;
   const given = value => (value !== undefined) && (value !== null);
-  if ( namesRollFields(command) || !isObject(transfer) ) return "transfer";
+  if ( namesOtherKinds(command) || !isObject(transfer) ) return "transfer";
   if ( Object.keys(transfer).some(key => !FIELDS.has(key)) ) return "transfer";
   if ( !isId(transfer.from) ) return "transfer";
   if ( ["to", "among", "each"].filter(key => given(transfer[key])).length !== 1 ) return "transfer";
@@ -844,29 +829,17 @@ function isMoved(value) {
 }
 
 /**
- * What else a command may name, none of which coins added or taken away name: another kind's own
- * fields, as hit points' check has them (command-checks.mjs), and hit points themselves; and since
- * 0.58.0 the count charges restored were made from, and a summoning's creatures listed.
- * @type {string[]}
- */
-const COIN_OTHERS = [
-  "transfer", "remove", "typed", "rerolls", "favorite", "note", "dish", "effect", "wildShape", "spellSlot", "counter",
-  "count", "from", "inspiration", "concentration", "enchantment", "prepare", "turn", "undo", "hitPoints", "summonCreatures"
-];
-
-/**
  * Why fetched coins added or taken away aren't ones to make, if they aren't, since 0.49.0: the
  * command names exactly `{ op, currency }`, `op` to add or to remove, and `currency` the coins as a
  * move names them, by dnd5e's keys, each a whole number from 1 to MOST_MOVED; and nothing else,
- * nothing a roll names nor any other kind's field, and throws no dice. The Gamemaster's is taken, as
- * its line in chat is marked theirs.
+ * nothing another kind names, as OWN_FIELDS has them, and throws no dice. The Gamemaster's is
+ * taken, as its line in chat is marked theirs.
  * @param {object} command
  * @returns {string|null}
  */
 export function checkCoinsCommand(command) {
   const coins = command.coins;
-  const given = value => (value !== undefined) && (value !== null);
-  if ( namesRollFields(command) || COIN_OTHERS.some(key => given(command[key])) ) return "coins";
+  if ( namesOtherKinds(command) ) return "coins";
   if ( !isObject(coins) || (Object.keys(coins).sort().join() !== "currency,op") || !COIN_OPS.includes(coins.op) ) return "coins";
   if ( !isCoins(coins.currency) ) return "currency";
   return throwsNoDice(command) ? null : "dice";
@@ -882,14 +855,14 @@ const REMOVE_FIELDS = Object.freeze(["held", "item", "quantity"]);
 /**
  * Why a fetched removal isn't one to make, if it isn't: it names one item by id, how many of it to
  * remove, and how many the app's sheet showed, from 1 to that many, or none of a stack of none;
- * and nothing else, nothing a roll names, no move, nothing typed in, and throws no dice.
+ * and nothing else, nothing another kind names, as OWN_FIELDS has them, a move and dice typed in
+ * among them, and throws no dice.
  * @param {object} command
  * @returns {string|null}
  */
 export function checkRemoveCommand(command) {
   const remove = command.remove;
-  const given = value => (value !== undefined) && (value !== null);
-  if ( namesRollFields(command) || given(command.transfer) || given(command.typed) || !isObject(remove) ) return "remove";
+  if ( namesOtherKinds(command) || !isObject(remove) ) return "remove";
   if ( (Object.keys(remove).sort().join() !== REMOVE_FIELDS.join()) || !isId(remove.item) ) return "remove";
   const { quantity: n, held } = remove;
   const count = value => Number.isInteger(value) && (value >= 0) && (value <= MOST_MOVED);
@@ -906,18 +879,16 @@ const ID = /^[A-Za-z0-9]{1,64}$/;
 /**
  * Why a fetched favorite isn't one to make, if it isn't: it adds or removes one favorite, of a type
  * dnd5e keeps, named by its id as the sheet names it, and an activity by its item's too, or since
- * 0.47.0 puts them in order (`validOrder`); and names nothing else, nothing a roll names, no move,
- * removal or anything typed in, and throws no dice. Only its player adds or removes one from the
- * app: it posts nothing, so would leave no mark of the Gamemaster's.
+ * 0.47.0 puts them in order (`validOrder`); and names nothing else, nothing another kind names, as
+ * OWN_FIELDS has them, and throws no dice. Only its player adds or removes one from the app: it
+ * posts nothing, so would leave no mark of the Gamemaster's.
  * @param {object} command
  * @returns {string|null}
  */
 export function checkFavoriteCommand(command) {
   if ( command.by === "gm" ) return "by";
   const favorite = command.favorite;
-  const given = value => (value !== undefined) && (value !== null);
-  if ( namesRollFields(command) || given(command.transfer) || given(command.remove) || given(command.typed)
-    || !isObject(favorite) ) return "favorite";
+  if ( namesOtherKinds(command) || !isObject(favorite) ) return "favorite";
   const valid = (favorite.op === FAVORITE_ORDER) ? validOrder(favorite)
     : (FAVORITE_OPS.includes(favorite.op) && namesFavorite(favorite, ["op"]));
   if ( !valid ) return "favorite";
@@ -994,21 +965,19 @@ function isText(pattern, value) {
 }
 
 /**
- * Why a fetched dish isn't one to take, if it isn't: it names nothing a roll names, no move, removal,
- * anything typed in, note or favorite, and isn't the Gamemaster's; its body is a version this reads,
- * of a dish with an id, a recipe and an outcome, a cook and a message; a boon or bane has an effect,
- * with a name for it, at most 20 ingredients, a duration of whole seconds that doesn't stack, and at
- * most 100 changes, each with a kind, whose own fields are checked as each is mapped; a standard dish
- * has none; and it throws no dice.
+ * Why a fetched dish isn't one to take, if it isn't: it names nothing another kind names, as
+ * OWN_FIELDS has them, and isn't the Gamemaster's; its body is a version this reads, of a dish with
+ * an id, a recipe and an outcome, a cook and a message; a boon or bane has an effect, with a name
+ * for it, at most 20 ingredients, a duration of whole seconds that doesn't stack, and at most 100
+ * changes, each with a kind, whose own fields are checked as each is mapped; a standard dish has
+ * none; and it throws no dice.
  * @param {object} command
  * @returns {string|null}
  */
 export function checkDishCommand(command) {
   const given = value => (value !== undefined) && (value !== null);
   const text = (value, most) => (typeof value === "string") && (value.length >= 1) && (value.length <= most);
-  if ( namesRollFields(command) || ["transfer", "remove", "typed", "note", "favorite"].some(key => given(command[key])) ) {
-    return "dish";
-  }
+  if ( namesOtherKinds(command) ) return "dish";
   if ( given(command.by) ) return "by";
   const { dish } = command;
   if ( !isObject(dish) || !(Number.isInteger(dish.queuedAt) && (dish.queuedAt > 0)) || !isObject(dish.body) ) return "dish";
@@ -1034,18 +1003,16 @@ export function checkDishCommand(command) {
 
 /**
  * Why a fetched change to an effect isn't one to make, if it isn't: it names one effect, by its id
- * as the sheet names it, and the state wanted of it, off, on or gone; and nothing else, nothing a
- * roll names, no move, removal, anything typed in, favorite, note or dish, and throws no dice. Only
- * its player changes one from the app: it posts nothing, so would leave no mark of the Gamemaster's.
+ * as the sheet names it, and the state wanted of it, off, on or gone; and nothing else, nothing
+ * another kind names, as OWN_FIELDS has them, and throws no dice. Only its player changes one from
+ * the app: it posts nothing, so would leave no mark of the Gamemaster's.
  * @param {object} command
  * @returns {string|null}
  */
 export function checkEffectCommand(command) {
   if ( command.by === "gm" ) return "by";
-  const given = value => (value !== undefined) && (value !== null);
-  const others = ["transfer", "remove", "typed", "favorite", "note", "dish"];
   const effect = command.effect;
-  if ( namesRollFields(command) || others.some(key => given(command[key])) || !isObject(effect) ) return "effect";
+  if ( namesOtherKinds(command) || !isObject(effect) ) return "effect";
   if ( (Object.keys(effect).sort().join() !== "id,op") || !EFFECT_OPS.includes(effect.op)
     || (typeof effect.id !== "string") || !EFFECT_ID.test(effect.id) ) return "effect";
   return throwsNoDice(command) ? null : "dice";
@@ -1054,18 +1021,15 @@ export function checkEffectCommand(command) {
 /**
  * Why a fetched Wild Shape isn't one to make, if it isn't: exactly one of a change into a known form
  * by its profile's id, a return, a Beast learned by its compendium uuid in an empty place or in place
- * of a known form, or the Beasts to learn listed; nothing else, nothing a roll names, no move,
- * removal, anything typed in, favorite, note, dish or effect; and it throws no dice. Only its player
- * makes one from the app.
+ * of a known form, or the Beasts to learn listed; nothing else, nothing another kind names, as
+ * OWN_FIELDS has them; and it throws no dice. Only its player makes one from the app.
  * @param {object} command
  * @returns {string|null}
  */
 export function checkWildShapeCommand(command) {
   if ( command.by === "gm" ) return "by";
-  const given = value => (value !== undefined) && (value !== null);
-  const others = ["transfer", "remove", "typed", "favorite", "note", "dish", "effect"];
   const shape = command.wildShape;
-  if ( namesRollFields(command) || others.some(key => given(command[key])) || !isObject(shape) ) return "wildShape";
+  if ( namesOtherKinds(command) || !isObject(shape) ) return "wildShape";
   if ( !WILD_SHAPE_OPS.includes(shape.op) ) return "wildShape";
   const keys = Object.keys(shape).sort().join();
   const id = value => (typeof value === "string") && PROFILE_ID.test(value);
@@ -1081,20 +1045,10 @@ export function checkWildShapeCommand(command) {
 }
 
 /**
- * The fields of other kinds a summoning's creatures listed never names, since 0.58.0, beside those a
- * roll names: every other kind's own field.
- * @type {string[]}
- */
-const LISTING_OTHERS = [
-  "transfer", "remove", "typed", "rerolls", "favorite", "note", "dish", "effect", "wildShape", "spellSlot", "counter",
-  "count", "from", "inspiration", "concentration", "enchantment", "prepare", "turn", "undo", "coins", "hitPoints"
-];
-
-/**
  * Why a fetched listing of a summoning's creatures isn't one to make, if it isn't, since 0.58.0: it
  * names exactly `{ item, activity, profile, level }`, the first three by id, and `level` the level it
  * would be cast at, a whole number from 0 to 9, or null for anything but a leveled spell; and nothing
- * else, nothing a roll names nor any other kind's field, and throws no dice. Only its player lists
+ * else, nothing another kind names, as OWN_FIELDS has them, and throws no dice. Only its player lists
  * them from the app, as only they choose the creature: the Gamemaster chooses in Foundry. A
  * companion's is refused before, as one never takes it.
  * @param {object} command
@@ -1103,27 +1057,13 @@ const LISTING_OTHERS = [
 export function checkSummonCreaturesCommand(command) {
   if ( command.by === "gm" ) return "by";
   const listing = command.summonCreatures;
-  if ( namesRollFields(command) || LISTING_OTHERS.some(key => given(command[key])) || !isObject(listing) ) return "summonCreatures";
+  if ( namesOtherKinds(command) || !isObject(listing) ) return "summonCreatures";
   if ( Object.keys(listing).sort().join() !== "activity,item,level,profile" ) return "summonCreatures";
   if ( ![listing.item, listing.activity, listing.profile].every(isId) ) return "summonCreatures";
   const level = listing.level;
   if ( (level !== null) && !(Number.isInteger(level) && (level >= 0) && (level <= 9)) ) return "summonCreatures";
   return throwsNoDice(command) ? null : "dice";
 }
-
-/**
- * The fields of other kinds a spell prepared or unprepared never names, beside those a roll names:
- * a move, a removal, anything typed in, a favorite, a note, a dish, an effect, Wild Shape, a spell
- * slot, charges, Heroic Inspiration, a concentration, a turn and the End Turn a turn taken back names,
- * and since 0.49.0 coins added or taken away; and since 0.53.0 a typed roll's rerolls, an enchantment
- * ended and hit points set, which it let by before; and since 0.58.0 the count charges restored were
- * made from, and a summoning's creatures listed.
- * @type {string[]}
- */
-const OTHERS = [
-  "transfer", "remove", "typed", "rerolls", "favorite", "note", "dish", "effect", "wildShape", "spellSlot", "counter",
-  "count", "from", "inspiration", "concentration", "enchantment", "turn", "undo", "coins", "hitPoints", "summonCreatures"
-];
 
 /**
  * A spell's id as the sheet names it: its item's, 1 to 64 letters and digits.
@@ -1134,16 +1074,15 @@ const SPELL_ID = /^[A-Za-z0-9]{1,64}$/;
 /**
  * Why a fetched spell prepared or unprepared isn't one to make, if it isn't: it names one spell, by
  * its id as the sheet names it, and the state wanted of it, prepared or not; and nothing else,
- * nothing a roll names nor another kind's field, and throws no dice. Only its player prepares one
- * from the app: it posts nothing, so would leave no mark of the Gamemaster's.
+ * nothing another kind names, as OWN_FIELDS has them, and throws no dice. Only its player prepares
+ * one from the app: it posts nothing, so would leave no mark of the Gamemaster's.
  * @param {object} command
  * @returns {string|null}
  */
 export function checkPrepareCommand(command) {
   if ( command.by === "gm" ) return "by";
-  const given = value => (value !== undefined) && (value !== null);
   const prepare = command.prepare;
-  if ( namesRollFields(command) || OTHERS.some(key => given(command[key])) || !isObject(prepare) ) return "prepare";
+  if ( namesOtherKinds(command) || !isObject(prepare) ) return "prepare";
   if ( (Object.keys(prepare).sort().join() !== "id,op") || !PREPARE_OPS.includes(prepare.op)
     || (typeof prepare.id !== "string") || !SPELL_ID.test(prepare.id) ) return "prepare";
   return throwsNoDice(command) ? null : "dice";
