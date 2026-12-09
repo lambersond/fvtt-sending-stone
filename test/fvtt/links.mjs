@@ -59,7 +59,7 @@ CONFIG.DND5E = {
 const window = new JSDOM('').window
 const unescape = globalThis.unescape
 
-const { normaliseLinks, cleanLinks, readLink, originOf, MOST_LINKS } = await import(`${MODULE}/scripts/sheet-links.mjs`)
+const { normaliseLinks, cleanLinks, readLink, originOf, MOST_LINKS, plainTextWords } = await import(`${MODULE}/scripts/sheet-links.mjs`)
 const { findLink } = await import(`${MODULE}/scripts/command-links.mjs`)
 const { SheetTexts, textOf, hiddenDCsOf, textHash } = await import(`${MODULE}/scripts/sheet-texts.mjs`)
 
@@ -856,8 +856,9 @@ ok('enriching: effects with their actor\'s roll data, rules pages without links,
   // Not the hash a description had before 0.17.0, nor in 0.17.0's format, 2, 0.18.0's, 3,
   // 0.19.0's, 4, 0.20.0's, 5, 0.21.0's, 6, or 0.22.0's, 7, whose links may have dice with
   // comparisons, such as 2d6r<=2, or in 0.52.0's, 8, whose checks are linked whole or not at all,
-  // with the game's abilities and skills, but in 0.53.0's, 9, with the game's tools and kinds of
-  // vehicle too, and its damage and healing types.
+  // with the game's abilities and skills, or in 0.53.0's, 9, with the game's tools and kinds of
+  // vehicle too, and its damage and healing types; but in 0.60.0's, 10, with the words plain text is
+  // read by too, hashed: the names of the game's abilities, skills, damage types and conditions.
   assert.notEqual(hashOf(stored), textHash(`${wand.uuid}\n\n${stored.html}`))
   assert.notEqual(hashOf(stored), textHash(`format:2\nrules:\nlang:en\n${wand.uuid}\n\n${stored.html}`))
   assert.notEqual(hashOf(stored), textHash(`format:3\nrules:\nlang:en\n${wand.uuid}\n\n${stored.html}`))
@@ -870,7 +871,10 @@ ok('enriching: effects with their actor\'s roll data, rules pages without links,
   assert.notEqual(hashOf(stored), textHash(`${format8}\n${wand.uuid}\n\n${stored.html}`))
   const tools = keys({ ...CONFIG.DND5E.tools, ...CONFIG.DND5E.vehicleTypes })
   const damage = keys({ ...CONFIG.DND5E.damageTypes, ...CONFIG.DND5E.healingTypes })
-  assert.equal(hashOf(stored), textHash(`format:9\nrules:\nlang:en\nabilities:${keys(CONFIG.DND5E.abilities)}\nskills:${keys(CONFIG.DND5E.skills)}\ntools:${tools}\ndamage:${damage}\n${wand.uuid}\n\n${stored.html}`))
+  const format9 = `format:9\nrules:\nlang:en\nabilities:${keys(CONFIG.DND5E.abilities)}\nskills:${keys(CONFIG.DND5E.skills)}\ntools:${tools}\ndamage:${damage}`
+  assert.notEqual(hashOf(stored), textHash(`${format9}\n${wand.uuid}\n\n${stored.html}`))
+  const format10 = `${format9.replace('format:9', 'format:10')}\nwords:${textHash(plainTextWords())}`
+  assert.equal(hashOf(stored), textHash(`${format10}\n${wand.uuid}\n\n${stored.html}`))
   const changes = (label, change, undo, expected) => {
     change()
     const after = all.map(hashOf)
@@ -896,6 +900,22 @@ ok('enriching: effects with their actor\'s roll data, rules pages without links,
   changes("the game's kinds of vehicle", () => { CONFIG.DND5E.vehicleTypes.air = 'Airship' }, () => { delete CONFIG.DND5E.vehicleTypes.air }, [true, true, true, true, true, true])
   changes("the game's damage types", () => { CONFIG.DND5E.damageTypes.psionic = { label: 'Psionic' } }, () => { delete CONFIG.DND5E.damageTypes.psionic }, [true, true, true, true, true, true])
   changes("the game's healing types", () => { CONFIG.DND5E.healingTypes.vigor = { label: 'Vigor' } }, () => { delete CONFIG.DND5E.healingTypes.vigor }, [true, true, true, true, true, true])
+  // Since 0.60.0: the words plain text is read by, a label renamed in place, its key kept, or a
+  // condition added or renamed, which move which plain text is a link, or a condition, and every
+  // later link's number. dnd5e localizes its labels once, as the game loads: a module or a
+  // translation that renames one does so before the next sheet.
+  const renamed = (list, key, field, name) => {
+    const was = list[key][field]
+    return [() => { list[key][field] = name }, () => { list[key][field] = was }]
+  }
+  changes("an ability's label", ...renamed(CONFIG.DND5E.abilities, 'wis', 'label', 'Wits'), [true, true, true, true, true, true])
+  changes("a skill's label", ...renamed(CONFIG.DND5E.skills, 'prc', 'label', 'Awareness'), [true, true, true, true, true, true])
+  changes("a damage type's label", ...renamed(CONFIG.DND5E.damageTypes, 'fire', 'label', 'Flame'), [true, true, true, true, true, true])
+  changes('a condition added', () => { conditionTypes.dazed = { name: 'Dazed', reference: `${CONTENT24}.dazedDazedDazed1` } }, () => { delete conditionTypes.dazed }, [true, true, true, true, true, true])
+  changes('a condition renamed', ...renamed(conditionTypes, 'restrained', 'name', 'Held'), [true, true, true, true, true, true])
+  // A label plain text never reads moves no hash, its key kept: a kind of vehicle's, a healing type's.
+  changes("a kind of vehicle's name", () => { CONFIG.DND5E.vehicleTypes.water = 'Boat' }, () => { CONFIG.DND5E.vehicleTypes.water = 'Water Vehicle' }, [false, false, false, false, false, false])
+  changes("a healing type's label", ...renamed(CONFIG.DND5E.healingTypes, 'temphp', 'label', 'Temp HP'), [false, false, false, false, false, false])
   changes('the spell save DC', () => { thorin.system.attributes.spell.dc = 15 }, () => { thorin.system.attributes.spell.dc = 14 }, [true, false, false, true, true, false])
   changes('a modifier', () => { thorin.system.abilities.str.mod = 5 }, () => { thorin.system.abilities.str.mod = 4 }, [true, false, false, false, true, false])
   const wisSave = wand.system.activities.getByType('save')[0]
@@ -988,7 +1008,7 @@ ok('enriching: effects with their actor\'s roll data, rules pages without links,
   assert.notEqual(hashOf(onItem), onItemHash)
   thorin.system.details.level = 5
 }
-ok("the hash changes with the format, rules, language, the game's abilities, skills, tools, kinds of vehicle, damage and healing types, spell save DC, modifiers and save and check activities a text shows, and only those; effects find their actor")
+ok("the hash changes with the format, rules, language, the game's abilities, skills, tools, kinds of vehicle, damage and healing types, since 0.60.0 the words plain text is read by (an ability's, a skill's or a damage type's label, a condition added or renamed; never a kind of vehicle's name nor a healing type's label), spell save DC, modifiers and save and check activities a text shows, and only those; effects find their actor")
 
 // ---- finding a link, as a command does ----
 {
@@ -1034,13 +1054,27 @@ ok("the hash changes with the format, rules, language, the game's abilities, ski
   assert.deepEqual((await findLink(vex, hidingHash, 3)).link, { kind: 'check', checks: [{ type: 'check', ability: 'int' }], dc: 12, secret: false })
   assert.ok(!(await textOf(hidingHash, hiding.sources.get(hidingHash))).includes('13'))
   vex.system.details.biography.value = plainBio
+  // Since 0.60.0 (format 10), a link's number never moves under one hash. A description is hashed
+  // as sent while Wisdom is Wisdom; after a reload that renames it, the plain saving throw is no
+  // link and its 1d4 would be link 0, so the hash the app holds is gone, never read as the 1d4.
+  // Its text isn't read here before, as none is read again after a reload.
+  vex.system.details.biography.value = '<p>A DC 12 Wisdom saving throw, or [[/r 1d4]] naps.</p>'
+  const wise = new SheetTexts()
+  sheetModule.characterSheet(vex, wise)
+  const [wiseHash] = [...wise.sources.keys()]
+  CONFIG.DND5E.abilities.wis.label = 'Wits'
+  assert.deepEqual(await findLink(vex, wiseHash, 0), { refusal: 'gone' }, 'Wisdom renamed: its link 0 gone, never the 1d4 read as it')
+  CONFIG.DND5E.abilities.wis.label = 'DND5E.AbilityWis'
+  assert.deepEqual((await findLink(vex, wiseHash, 0)).link, { kind: 'save', abilities: ['wis'], dc: 12, secret: false }, 'its link 0, Wisdom again')
+  assert.deepEqual((await findLink(vex, wiseHash, 1)).link, { kind: 'roll', formula: '1d4' })
+  vex.system.details.biography.value = plainBio
   assert.deepEqual(await findLink(vex, '00000000000000', 0), { refusal: 'gone' })
   vex.system.details.biography.value = '<p>Vex is rested.</p>'
   assert.deepEqual(await findLink(vex, hash, 0), { refusal: 'gone' }, 'a description no longer on the sheet')
   vex.system.abilities = undefined
   assert.deepEqual(await findLink(vex, hash, 0), { refusal: 'gone' }, 'a character with no sheet')
 }
-ok("findLink reads a link from the description on the character's sheet now, with a DC its author hid of a save or a check, and refuses one gone or missing")
+ok("findLink reads a link from the description on the character's sheet now, with a DC its author hid of a save or a check, and refuses one gone or missing, since 0.60.0 one whose words were renamed")
 
 // ---- where a link comes from ----
 {

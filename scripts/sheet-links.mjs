@@ -867,6 +867,18 @@ function plainPatterns() {
 }
 
 /**
+ * The words plain text is read by, since 0.60.0: whether the game is in English, the labels of its
+ * abilities, skills and damage types, and the names of its conditions, each with its key, as
+ * `plainPatterns` keys its patterns by. A description's hash holds them (sheet-texts.mjs's
+ * `textFormat`), so that a world that renames one, or adds a condition, has new hashes after its
+ * reload, and one hash never numbers its links two ways.
+ * @returns {string}
+ */
+export function plainTextWords() {
+  return plainPatterns().key;
+}
+
+/**
  * Labels as a pattern's alternatives, longest first, each matched as written.
  * @param {Iterable<string>} labels
  * @returns {string}

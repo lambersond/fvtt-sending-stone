@@ -834,8 +834,9 @@ But for one known limit, below, the same hash always names the same description,
 the same. Its hash is of everything what's sent depends on: the format descriptions are sent in, the
 rules the world is played by and the game's language, and since module 0.52.0 the game's abilities
 and skills and whether its listener answers `"anyAbility": 1`, and since module 0.53.0 the game's
-tools and kinds of vehicle, and its damage and healing types, where it comes from and its HTML, and
-what it shows of the character's numbers. A description with rolls in it shows the character's
+tools and kinds of vehicle, and its damage and healing types, and since module 0.60.0 the words
+plain text is read by: the names of the game's abilities, skills, damage types and conditions;
+where it comes from and its HTML, and what it shows of the character's numbers. A description with rolls in it shows the character's
 level, proficiency, ability modifiers and spell save DC; one that says "spell save DC", that DC; one
 that names a saving throw, the abilities and DCs of its item's saving throws, which a saving throw
 without a DC of its own takes; one that names a check, or has dnd5e's skill or tool links, the
@@ -846,10 +847,13 @@ critical hits with a melee weapon throw extra dice, as Savage Attacks gives; and
 0.20.0, its activities' damage as dnd5e resolves it, in each of the item's attack modes, so with the
 character's bonuses to damage, such as Rage's, and the scale values they name, and what a critical
 hit adds to it, such as an attack's critical damage. So it gets a new hash when any of them changes,
-with one known limit: of the game's abilities, skills, tools, kinds of vehicle, and damage and
-healing types, the hash holds which the game has, never what each is called, so a module that
-renames an ability, skill or damage type in place can change which plain English text is a link, and
-the numbers of the links after it, under the same hash. Modules 0.17.0 to 0.22.0, 0.52.0 and 0.53.0
+with one known limit: a module that renames a tool, a kind of vehicle or a healing type in place, or
+points a condition at another page, may change a description's words, or which link to a page is a
+condition, under the same hash, though since module 0.60.0 never which text is a roll's link nor
+any link's number. Before module 0.60.0, the hash held which abilities, skills and damage types the
+game has, never what each is called, so a module that renamed one in place could change which plain
+English text is a link, and the numbers of the links after it, under the same hash; and a condition
+added or renamed, which text is a condition. Modules 0.17.0 to 0.22.0, 0.52.0, 0.53.0 and 0.60.0
 each send descriptions in a new format, so each gets a new hash, and is sent again once, with its
 next hello.
 
@@ -2966,6 +2970,11 @@ An ask:
   field a roll or another kind names ([Rolls from the app](#rolls-from-the-app)), `"invalid"` with
   its kind's own `error`: a module before it refused only some, and made the command, ignoring the
   rest. The Sending Stone app sends none; one before its 0.33.0 put `typed` on a move.
+- Module 0.60.0 sends descriptions in format 10 ([Descriptions](#descriptions)): their hash is
+  also of the words plain text is read by, so a world that renames an ability, skill, damage type or
+  condition, or adds a condition, has new hashes after its reload, and a link's number never moves
+  under one hash. Every description gets a new hash and is sent again once, with the next hello. A
+  listener needs no change: it never reads a hash's format.
 
 ## Changes from protocol 1
 
