@@ -361,13 +361,51 @@ async function learn(command, campaign, character, rules) {
 /* -------------------------------------------- */
 
 /**
- * A creature's name with "a" or "an" before it, by its first letter.
+ * Beginnings said with a consonant though a vowel starts them: a "u" or "eu" said "you", as
+ * "Utility", "Unicorn", "European", and "one" said "won". Common English ones, not every one: a
+ * name such as "Euler" (said "oiler") reads "a". The app's rule.
+ * @type {RegExp}
+ */
+const CONSONANT_START =
+  /^(?:eu|uni(?![dmnr])|use|usu|uta|ute|uti|uto|ura|ure|uri|uvu|one(?![a-z]))/i;
+
+/**
+ * Beginnings said with a vowel though an h starts them: a silent h. The app's rule.
+ * @type {RegExp}
+ */
+const SILENT_H = /^(?:hono(?:u)?r|honest|hour|heir)/i;
+
+/**
+ * Numbers said with a vowel: eight and the eighties, eleven, eighteen. The app's rule.
+ * @type {RegExp}
+ */
+const VOWEL_NUMBER = /^(?:8|1[18](?!\d))/;
+
+/**
+ * "a" or "an" before a word, as it's said: "an" before a vowel, in either case, as "an Ape", "an
+ * elk"; but "a" where the vowel is said as a consonant, as "a Utility saving throw", "a Unicorn",
+ * "a European Badger"; and "an" before a silent h, as "an Honor (Etiquette) check", "an hour", and
+ * a number said with a vowel, as "an 8th-level spell slot", "an 11th"; else "a", as "a Wolf", "a
+ * Honey Badger", "a Hound", "a 1st-level spell slot". Since 0.60.0, the Sending Stone app's rule
+ * (its `src/utils/articles.ts`), copied word for word but for its types, with the three above:
+ * keep them the same, as the two are released apart.
+ * @param {string} word
+ * @returns {"a"|"an"}
+ */
+function articleOf(word) {
+  if ( CONSONANT_START.test(word) ) return "a";
+  return /^[aeiou]/i.test(word) || SILENT_H.test(word) || VOWEL_NUMBER.test(word) ? "an" : "a";
+}
+
+/**
+ * A creature's name with "a" or "an" before it, as it's said (`articleOf`): "a Unicorn", "an Owl",
+ * "an Honor Guard". Before 0.60.0, "an" before any vowel and "a" before anything else.
  * @param {string} name
  * @returns {string}
  */
 export function articled(name) {
   const text = String(name ?? "");
-  return `${/^[aeiou]/i.test(text) ? "an" : "a"} ${text}`;
+  return `${articleOf(text)} ${text}`;
 }
 
 /**

@@ -2975,6 +2975,8 @@ An ask:
   condition, or adds a condition, has new hashes after its reload, and a link's number never moves
   under one hash. Every description gets a new hash and is sent again once, with the next hello. A
   listener needs no change: it never reads a hash's format.
+- Module 0.60.0 puts "a" or "an" before a form's name in [Wild Shape's](#wild-shape) chat lines as
+  it's said, as the Sending Stone app does. Nothing sent or accepted changes.
 
 ## Changes from protocol 1
 
@@ -6215,7 +6217,8 @@ carries nothing back for it; an effect gained or taken off under that other kind
 why }`: "{name} uses Wild Shape and becomes a Wolf.", "{name} uses Wild Shape again and becomes a
 Black Bear.", "{name} is no longer a Wolf: Wild Shape ends.", "{name}'s Wild Shape ends: its 2 hours
 ran out." (at levels 2 and 3, "its hour ran out"), "{name}'s Wild Shape ends at 0 hit points." and
-"{name}'s Wild Shape ends: {name} is Incapacitated.".
+"{name}'s Wild Shape ends: {name} is Incapacitated.". With "a" or "an" as the form's name is said,
+since module 0.60.0: "a Unicorn", "an Owl", "an Honor Guard"; before it, by its first letter.
 
 | `reason` | When |
 | --- | --- |

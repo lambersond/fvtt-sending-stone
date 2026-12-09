@@ -4266,7 +4266,7 @@ for (const [command, error, why] of [
   it = await made(command)
   assert.deepEqual(refusal(it), ['failed', 'invalid', error], why)
 }
-const { runWildShapeCommand } = await import(`${MODULE}/scripts/command-wildshape.mjs`)
+const { articled, runWildShapeCommand } = await import(`${MODULE}/scripts/command-wildshape.mjs`)
 const stale = campaign()
 await campaignAs({ wildShape: false })
 let answer = await runWildShapeCommand(transform(wolfId), stale)
@@ -4383,6 +4383,18 @@ assert.deepEqual(it.result.wildShape.replaced, { id: 'dropThorin000000', name: F
 await shapeItem().update({ [`system.activities.${ACTIVITY}.profiles`]: before, 'flags.sending-stone.wildShape.swap': false })
 await rowan.update({ 'ownership.-=alice': null })
 ok('refusals: "invalid" for the Gamemaster\'s (by), a companion\'s (of), an extra key, a bad op, a world actor\'s uuid in learn, anything else beside it (wildShape) and dice (dice); "off" with the switch off after it was fetched and under another system; "unknown" for a group or an actor outside the campaign; "gone" for Thorin and Fern\'s 2014 Wild Shape, and a known form whose pack entry was deleted; "incapacitated" Incapacitated or at 0 hit points; "cancelled" for a hook stopping the use, no form; "error" for transformInto throwing, the use refunded; done for a throw in switchTokens, the use kept; known forms put there in Foundry naming Thorin, the hidden Ogre and a Beast of the Gamemaster\'s own pack listed by name alone and never loaded, the Giant Ape fits false, and a transform into each "form"; known forms with no name, as dnd5e\'s drop adds them, named as her player could see them already (an index entry, an actor or compendium they may observe, never an actor\'s item as the actor) or "Foundry form", a bare name with no article of its own, never blank, never loaded, in learn\'s result too; a throw in switchTokens leaves the line and her sheet sent')
+// "a" or "an" before a form's name in its chat lines as it's said (0.60.0), as the app has it, after
+// its own table (its src/utils/articles.test.ts): before 0.60.0, "an" before any vowel.
+for (const [said, names] of [
+  ['a', ['Wolf', 'Grey Wolf', 'Hound', 'Hawk', 'Honey Badger', 'Utility', 'Use Magic Device', 'Usual', 'Unicorn', 'Uniform', 'Unique',
+    'Utensil', 'Utopia', 'Utahraptor', 'Uranium', 'Ureter', 'Urine', 'Uvula', 'European', 'Eurypterid', 'One', 'One-Eyed', '1st', '3', '110', '180']],
+  ['an', ['Ape', 'Owl', 'elk', 'Onyx', 'Unarmed Strike', 'Umber Hulk', 'Undead', 'Unidentified', 'Uninvited', 'Unimpressed', 'Unironic',
+    'Urchin', 'Urban', 'Usher', 'Utter', 'Utmost', 'Onerous', 'Oneiric', 'Ioun Stone', 'Ammunition', 'Honor', 'Honour', 'Honest Fool', 'hour',
+    'Heir', '8', '80', '11', '18']],
+]) {
+  for (const name of names) assert.equal(articled(name), `${said} ${name}`, name)
+}
+ok('"a" or "an" as a form\'s name is said, as the app says it: "a Wolf", "a Honey Badger", "a Usual", "a Unicorn", "a Utopia", "a Uranium", "a European", "a One-Eyed", "a 110"; "an Ape", "an Umber Hulk", "an Undead", "an Unironic", "an Urchin", "an Usher", "an Utter", "an Oneiric", "an Honor", "an hour", "an Heir", "an 8", "an 80", "an 11", "an 18"')
 
 /* -------------------------------------------- */
 /*  15b. Known forms from anywhere (0.54.0)     */
