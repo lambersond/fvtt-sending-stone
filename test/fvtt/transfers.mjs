@@ -484,7 +484,13 @@ okay("the hello's features.transfers says whether players' moves are made here: 
 /* -------------------------------------------- */
 
 const polling = async () => { const before = app.polls.length; await wait(150); return app.polls.length > before }
-assert.equal(await polling(), true, 'fetched for moves alone, with rolls off')
+// Since module 0.60.0 (item 155): fetched for once a poll comes, waited for up to four seconds; not
+// fetched for, as none comes in 150 ms (`polling`).
+const pollsCome = () => {
+  const before = app.polls.length
+  return until(() => app.polls.length > before, 'fetches of commands').then(() => true, () => false)
+}
+assert.equal(await pollsCome(), true, 'fetched for moves alone, with rolls off')
 for (const [features, why] of [
   [{ commands: true, transfers: true }, 'transfers: true'], [{ commands: true, transfers: '1' }, 'transfers: "1"'],
   [{ commands: true }, 'an answer without transfers'], [{ transfers: 1 }, 'without commands'],
@@ -497,7 +503,7 @@ for (const [features, why] of [
 app.features = { commands: true, transfers: 1, groups: 1 }
 announce({ campaignId: 'camp-a' })
 await settle()
-assert.equal(await polling(), true, 'fetched again once the answer says so')
+assert.equal(await pollsCome(), true, 'fetched again once the answer says so')
 // A roll fetched while only moves are, as the app wouldn't hand over: refused as made while rolls are off.
 const roll = (await fetched({ id: `roll-${++ids}`, actorId: 'thorin', kind: 'skill', key: 'prc', mode: 0, explicit: false, extras: [], dice: [{ faces: 20, results: [12] }] }))[0]
 assert.deepEqual(refusal(roll), ['failed', 'off', null])
@@ -1259,7 +1265,7 @@ assert.deepEqual([resultsOf(ahead.id)[0].status, resultsOf(behind.id)[0].reason]
 campaignAs()
 announce({ campaignId: 'camp-a' })
 await settle()
-assert.equal(await polling(), true)
+assert.equal(await pollsCome(), true)
 okay('a move that waited while its campaign was removed is refused `transfers-off`')
 
 // A give into Vex fetched after Vex spends a charge: made once the spend's result is posted.

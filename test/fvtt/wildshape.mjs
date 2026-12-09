@@ -24,7 +24,8 @@
 // midi-saves.mjs's saves, and with them case 10's Midi save and concentration card asked of a form,
 // the seat's (round 0.40.0 §4.2). Timers of a second or more run a hundred times faster; since module
 // 0.60.0 a case may hold the bridge's settle after a form's deletion until what it waits on has
-// happened, as it happens within the settle's two seconds at the table (`holdSettle`, item 94).
+// happened, as it happens within the settle's two seconds at the table (`holdSettle`, item 94), and
+// since module 0.60.0 (item 155) a deletion by hand waits for the ending the sweep notes.
 // Run with SLIM_CHECK=1 and --import ./unref-timers.mjs --import ./dnd5e-register.mjs.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -1006,7 +1007,7 @@ async function effectsCarriedBack(formId) {
     await wolf.items.get(LUCKY_ID).update({ 'system.uses.spent': 1 })
     unreadable(wolf)
     await wolf.delete()
-    await settle(160)
+    await until(() => endedOf()?.formId === wolf.id, 'the deletion by hand noted as it settled')
     assert.deepEqual([formOf(), luckySpent(elowen), endedOf()?.why, count(ODD)], [undefined, 1, 'foundry', 0],
       'deleted by hand: the use spent in form carried back and the ending noted all the same')
     assert.deepEqual(errors.map(args => String(args[0])), ['sending-stone | Could not keep Odd Module Effect on Elowen'], 'and logged by name, once')
@@ -1349,7 +1350,10 @@ async function effectsCarriedBack(formId) {
         // Its fetching stopped while this client was her player's: the next hello starts it again.
         await hello()
       },
-      'deleted by hand': async wolf => { await wolf.delete() },
+      'deleted by hand': async wolf => {
+        await wolf.delete()
+        await until(() => endedOf()?.formId === wolf.id, 'the deletion by hand noted as it settled')
+      },
       'a change': async () => { assert.equal((await made(transform(bearId))).result.status, 'done') },
     }
 
@@ -1531,7 +1535,7 @@ async function effectsCarriedBack(formId) {
         const wolf = await shapeAs()
         const b = await begunOn(wolf, `c${++tag11f}`)
         await wolf.delete()
-        await settle(160)
+        await until(() => endedOf()?.formId === wolf.id, 'the deletion by hand noted as it settled')
         assert.deepEqual([count(b.concId), b.glow(), count(b.selfId)], [1, null, 1],
           'deleted by hand, a deleted actor\'s effects each told of: the Glow went with the form\'s copy, her concentration comes back keeping up only what was on the form itself')
         await b.gone()
@@ -3000,9 +3004,15 @@ if (DND5E6) {
 const { send } = await import(`${MODULE}/scripts/transport.mjs`)
 const pollsOf = () => app.polls.filter(id => id === 'camp-a').length
 const polling = async () => { const before = pollsOf(); await settle(150); return pollsOf() > before + 1 }
+// Since module 0.60.0 (item 155): fetched for once two polls more come, waited for up to four
+// seconds; not fetched for, as fewer come in 150 ms (`polling`).
+const pollsCome = () => {
+  const before = pollsOf()
+  return until(() => pollsOf() > before + 1, 'fetches of commands').then(() => true, () => false)
+}
 const campaign = () => getCampaigns()[0]
 assert.deepEqual([campaign().rolls, campaign().transfers, campaign().dishes, campaign().effects], [false, false, false, false], 'every other switch off')
-assert.equal(await polling(), true, 'fetched for, the answer {commands: true, wildShape: 1} alone')
+assert.equal(await pollsCome(), true, 'fetched for, the answer {commands: true, wildShape: 1} alone')
 for (const [features, why] of [
   [{ wildShape: 1 }, 'without commands'], [{ commands: true, wildShape: 0 }, 'wildShape: 0'], [{ commands: true, wildShape: '1' }, 'wildShape: "1"'],
   [{ commands: true, wildShape: true }, 'wildShape: true'], [{ commands: true }, 'an answer without wildShape'],
@@ -3023,13 +3033,13 @@ assert.deepEqual(new Set(sent('character.updated').filter(e => app.events.indexO
   new Set(['elowen', 'rowan', 'oak', 'fern', 'thorin']), 'every character')
 assert.equal(sent('bridge.hello').filter(e => app.events.indexOf(e) >= mark).length, 0, 'with no hello')
 assert.ok(lastSheet('elowen').wildShape, 'with her Wild Shape now')
-assert.equal(await polling(), true, 'fetched again')
+assert.equal(await pollsCome(), true, 'fetched again')
 await campaignAs({ wildShape: false })
 await settle(60)
 assert.equal(await polling(), false, 'the switch off: not fetched for, the app taking Wild Shape though it does')
 await campaignAs({ wildShape: true })
 await settle(60)
-assert.equal(await polling(), true)
+assert.equal(await pollsCome(), true)
 ok('with every other switch off, the campaign is fetched for where its switch is on and the answer says wildShape: 1 with commands; 0, "1", true, none or no commands don\'t count, and an answer without it drops the reader; a heartbeat\'s answer gaining it sends every character\'s sheet again with no hello; the switch off, not fetched for')
 
 /* -------------------------------------------- */
