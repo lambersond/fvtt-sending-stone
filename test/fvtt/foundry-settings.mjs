@@ -97,7 +97,18 @@ const six = foundrySettings(campaign())
 assert.deepEqual(six.sections.find(section => section.id === 'dnd5e').rows[2], { id: 'chatCardSummary', label: 'Summary Chat Cards (this browser)', value: true, text: 'On' })
 game.system.version = version
 game.settings.settings.delete('dnd5e.chatCardSummary')
-ok(`each section where it belongs: this campaign's, every campaign's, dnd5e's under it alone, with its summary cards as this browser has them under dnd5e 6${MIDI ? ', and Midi-QOL\'s' : ''}`)
+// Since module 0.60.0 (item 158) the summary row reads the generation from dnd5eGeneration, as every
+// script does, three of them where no system may be set yet: with none, it's NaN, and never throws.
+const { dnd5eGeneration } = await import(`${MODULE}/scripts/dnd5e-generation.mjs`)
+const system = game.system
+game.system = undefined
+try {
+  assert.ok(Number.isNaN(dnd5eGeneration()), 'no system: no generation')
+} finally {
+  game.system = system
+}
+assert.equal(dnd5eGeneration(), 5, 'the stand-in dnd5e: 5')
+ok(`each section where it belongs: this campaign's, every campaign's, dnd5e's under it alone, with its summary cards as this browser has them under dnd5e 6${MIDI ? ', and Midi-QOL\'s' : ''}; dnd5e's generation, with no system at all, none, NaN`)
 
 // ---- In their own words ----
 const row = (value, section, id) => value.sections.find(s => s.id === section).rows.find(r => r.id === id)
