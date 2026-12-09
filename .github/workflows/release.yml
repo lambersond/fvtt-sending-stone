@@ -42,6 +42,13 @@ jobs:
             -x '.git/*' '.github/*' '.gitignore' 'tools/*' 'module.zip' '*.DS_Store' \
                'test/*' 'package.json' 'package-lock.json' '.nvmrc' 'CLAUDE.md' 'node_modules/*' '.cache/*'
           unzip -l module.zip
+          # What ships, checked: module.json at the root, and none of the files left out above.
+          listed=$(unzip -Z1 module.zip)
+          grep -qx 'module.json' <<< "$listed" || { echo "module.zip has no module.json at its root" >&2; exit 1; }
+          if grep -E '^(CLAUDE\.md|package\.json|package-lock\.json|\.nvmrc|\.gitignore)$|^(\.git|\.github|tools|test|node_modules|\.cache)/' <<< "$listed"; then
+            echo "module.zip holds the development files listed above" >&2
+            exit 1
+          fi
 
       # module.json is published as a loose asset so that the manifest URL above resolves.
       #
