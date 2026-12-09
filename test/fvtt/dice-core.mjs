@@ -718,10 +718,12 @@ function applyMode(data, mode) {
 
 /**
  * What a chat message can be asked, as dnd5e's ChatMessage5e has it: its flags, and the actor,
- * activity and rolls a use's card is associated with.
+ * activity, item and rolls a use's card is associated with.
  */
 const messageMethods = {
   getFlag(scope, key) { return foundry.utils.getProperty(this.flags?.[scope] ?? {}, key) },
+  /** Since module 0.60.0 on every message, as dnd5e's (item 118): `associatedItem`. */
+  getAssociatedItem: associatedItem,
   /** As Foundry's: an update of the flag, so the update hook fires with it. */
   async setFlag(scope, key, value) {
     return this.update({ [`flags.${scope}.${key}`]: value })
@@ -787,10 +789,10 @@ function respeak(message) {
  * flags; here, as `getAssociatedActivity` finds one, a token's by `fromUuidSync` and any other as
  * the associated actor's item of the id recorded; else one made of the item's data it or its
  * originating message stored (`flags.dnd5e.item.data`), its actor the parent, where the world has
- * an `Item.implementation`. Put on every message by `associateItems`, not by default: the module's
- * harnesses but `chat-rolls.mjs` read its messages with no item found, its name sent as null; the
- * app's e2e world (`world-030.mjs`'s `foundryWorld()`) finds one by its own patch, by the item's id
- * on the actor.
+ * an `Item.implementation`. Since module 0.60.0 (item 118) on every message by default, as dnd5e's
+ * is, in every harness and in the app's e2e alike; `associateItems(false)` takes it off for a row
+ * that reads a card whose item dnd5e can't find. Not dnd5e 6's look in a card's
+ * `system.deltas.deleted` first (6.0.5 :736-739), which no stand-in card carries.
  * @this {ChatMessage}
  * @returns {Item|undefined}
  */
@@ -809,7 +811,8 @@ function associatedItem() {
 
 /**
  * Since module 0.55.0: dnd5e's getAssociatedItem on every message from now on (`associatedItem`),
- * or, given false, taken off again. Called by a harness or suite before the module is imported.
+ * or, given false, taken off again. Since module 0.60.0 (item 118) it is on by default: a harness
+ * calls this only to take it off for a card whose item can't be found, and to put it back after.
  * @param {boolean} [on=true]
  */
 export function associateItems(on = true) {

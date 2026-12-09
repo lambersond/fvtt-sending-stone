@@ -33,10 +33,15 @@ const attack = await typed('attack', {
   item: { id: 'axe', name: 'Battleaxe', type: 'weapon', uuid: 'Actor.thorin.Item.axe' },
   targets: [target(vex, 14), target(thorin, 20), target(vex, null)],
 }, { author: 'alice', speaker: speakerOf(thorin), rolls: [await d20(12, { attack: true })] })
+// Since module 0.60.0 (item 118): Thorin holds the Battleaxe, which the card is found to be of as dnd5e
+// finds it, by its id on his actor (dice-core.mjs's getAssociatedItem, on every message), its name
+// sent. A Map, as the stand-in reads `items.get` alone.
+const axe = { id: 'axe', name: 'Battleaxe', type: 'weapon', uuid: 'Actor.thorin.Item.axe', system: {} }
+thorin.items = new Map([[axe.id, axe]])
 let sent = told(attack)
 assert.equal(sent.dnd5e.messageType, 'attack')
 assert.deepEqual(sent.dnd5e.roll, { type: 'attack' })
-assert.deepEqual(sent.dnd5e.item, { id: 'axe', uuid: 'Actor.thorin.Item.axe', type: 'weapon', name: null })
+assert.deepEqual(sent.dnd5e.item, { id: 'axe', uuid: 'Actor.thorin.Item.axe', type: 'weapon', name: 'Battleaxe' })
 assert.deepEqual(sent.dnd5e.targets, [
   { name: 'Vex', uuid: 'Actor.vex', outcome: 'hit' },
   { name: 'Thorin', uuid: 'Actor.thorin', outcome: 'miss' },
@@ -44,6 +49,12 @@ assert.deepEqual(sent.dnd5e.targets, [
 ], 'total cover a miss, as dnd5e 6 draws it')
 await withSettings({ attackRollVisibility: 'none' }, () => assert.ok(told(attack).dnd5e.targets.every(t => !('outcome' in t)), 'Hide all'))
 ok("a dnd5e 6 attack is told from `system`: its kind, item and targets, each hit or missed under Show only results, total cover a miss; nothing under Hide all")
+// Deleted, the axe is found no more: the card stored none of its data, so dnd5e finds no item, and no
+// name is sent. Then Thorin as he was, with no items.
+thorin.items.delete(axe.id)
+assert.deepEqual(told(attack).dnd5e.item, { id: 'axe', uuid: 'Actor.thorin.Item.axe', type: 'weapon', name: null }, 'the axe deleted: no item found, no name')
+delete thorin.items
+ok("since module 0.60.0 (item 118): the attack's item found as dnd5e finds it, its name sent; once deleted, none")
 
 // ---- A save, by its origin ----
 const gmCard = await ChatMessage.create({ author: 'gm', speaker: { actor: null, alias: 'Gamemaster' }, content: '' })

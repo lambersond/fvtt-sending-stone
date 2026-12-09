@@ -2021,11 +2021,12 @@ async function effectsCarriedBack(formId) {
     // 11g. A spell's card from Wild Shape (module 0.59.0, item 133), in all three runs: as a form is
     // deleted, the bridge points its chat cards of her own items at her own copy. Her Moonbeam is
     // given a save activity with its damage here alone, taking no concentration of its own (11f's
-    // rows begin hers), and dnd5e's getAssociatedItem is on every message (`associateItems`), so that
-    // the app is sent the item's name; chat sent to the app, and the campaign's rolls and attacks on
-    // for the app's use and its damage. All as they were after.
+    // rows begin hers), and the app is sent the item's name, found as dnd5e finds it, as on every
+    // message in every harness since module 0.60.0 (dice-core.mjs's `associatedItem`); chat sent to the
+    // app, and the campaign's rolls and attacks on for the app's use and its damage. All as they were
+    // after.
     {
-      const { associateItems, messageWrites } = await import('./dice-core.mjs')
+      const { messageWrites } = await import('./dice-core.mjs')
       const { Item5e } = await import('./activity5e.mjs')
       const { endedForms, speakerCharacterId } = await import(`${MODULE}/scripts/characters.mjs`)
       const ACT = 'moonbeamSave0000'
@@ -2047,7 +2048,6 @@ async function effectsCarriedBack(formId) {
         ...foundry.utils.deepClone(herMoonbeam._source),
         activities: [{ id: ACT, type: 'save', name: 'Save', save: ['con'], dc: 13, concentration: false, damage: [{ number: 2, denomination: 10, types: ['radiant'], scaling: 1 }] }],
       }))
-      associateItems()
       settings.set('chatEvents', true)
       await campaignAs({ rolls: true, attacks: true })
       /** Foundry's ChatMessage#speakerActor, read each time, as `foundryLike` reads it in case 10. */
@@ -2330,7 +2330,6 @@ async function effectsCarriedBack(formId) {
         ok("0.59.0, item 133: nothing pointed and nothing written for a Polymorph's card, one she made as herself before, one of a Moonbeam she no longer holds, or one of the Wolf's Bite")
       } finally {
         elowen.items.set(MOONBEAM, herMoonbeam)
-        associateItems(false)
         settings.set('chatEvents', chatWas)
         Object.assign(messageWrites, { batchThrows: false })
         messageWrites.throwOn.clear()
