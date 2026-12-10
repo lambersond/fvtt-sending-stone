@@ -789,16 +789,18 @@ from anywhere, is used only in Foundry.
 
 A change is dnd5e's own, with its Wild Shape preset, on your Foundry, with no dialog on your screen:
 the druid's linked tokens become the form on every scene, not only the one you're viewing, and a
-line goes to chat. Wild Shape ends as the rules end it: when its hours of world time run out, or the
-form drops to 0 hit points or is Incapacitated, while your Foundry is connected; and on a return,
-from the app or in Foundry, what the druid spent or gained in form, uses, hit dice, spell slots,
-conditions, effects others put on the form and the like, is kept, and an effect taken off the form
-is taken off the druid, on top of anything done to the druid meanwhile, such as a party's Long
-Rest. Only a form dnd5e made of the druid is followed, ended or returned: a player's own actor
-flagged by hand to look like one never is. It's
-off by default, apart from players' rolls, under D&D Fifth Edition 5 and 6. A 2014 druid's Wild Shape
-stays in Foundry, and so does any other transformation's form, such as Polymorph's, cast from the
-app since 0.59.0 or not: the app shows the form, and you return it in Foundry.
+line goes to chat, such as "Rowan uses Wild Shape and becomes a Wolf." Since 0.60.0 it says "a" or
+"an" as the form's name is said, "a Unicorn" or "an Honor Guard", where before it went by the first
+letter. Wild Shape ends as the rules end it: when its hours of world time run out, or the form drops
+to 0 hit points or is Incapacitated, while your Foundry is connected; and on a return, from the app
+or in Foundry, what the druid spent or gained in form, uses, hit dice, spell slots, conditions,
+effects others put on the form and the like, is kept, and an effect taken off the form is taken off
+the druid, on top of anything done to the druid meanwhile, such as a party's Long Rest. Only a form
+dnd5e made of the druid is followed, ended or returned: a player's own actor flagged by hand to look
+like one never is. It's off by default, apart from players' rolls, under D&D Fifth Edition 5 and 6.
+A 2014 druid's Wild Shape stays in Foundry, and so does any other transformation's form, such as
+Polymorph's, cast from the app since 0.59.0 or not: the app shows the form, and you return it in
+Foundry.
 
 The form's sheet tells the app which of its abilities are the creature's, as dnd5e took their
 scores from it: in Wild Shape the physical ones and, since 0.52.0, any your world adds with no
@@ -1048,11 +1050,12 @@ description's damage or roll aren't offered yet.
   check alone. The module has sent saving throws on any ability as links since 0.17.0; the app shows
   those past the six from v0.52.0.
 
-Modules 0.17.0, 0.18.0, 0.19.0, 0.20.0, 0.21.0, 0.22.0, 0.52.0 and 0.53.0 each send every
+Modules 0.17.0, 0.18.0, 0.19.0, 0.20.0, 0.21.0, 0.22.0, 0.52.0, 0.53.0 and 0.60.0 each send every
 description again once, in its new form; since 0.52.0 so does a world that turns an ability or skill
-on, such as Honor, and since 0.53.0 one that gains or loses a tool, a kind of vehicle, or a damage
-or healing type, each after its reload. Since 0.20.0 a description with damage links is also sent
-again when the damage it shows changes, as with Rage.
+on, such as Honor, since 0.53.0 one that gains or loses a tool, a kind of vehicle, or a damage or
+healing type, and since 0.60.0 one that renames an ability, a skill, a damage type or a condition,
+or gains a condition, each after its reload. Since 0.20.0 a description with damage links is also
+sent again when the damage it shows changes, as with Rage.
 
 ### The listener must allow cross-origin requests
 
@@ -1467,7 +1470,7 @@ between releases; check the published manifest, not this file, to see what actua
 | `scripts/sheet-transform.mjs` | From 0.59.0, which transformations with a choice may be cast from the app, one by Challenge Rating or into one of several creatures, and under Midi-QOL its own; the ways each offers, labelled at each level as dnd5e's usage dialog labels them; the most Challenge Rating a way transforms into at a level, and whether a compendium's creature fits it, as dnd5e's compendium browser filters them; and which campaigns' apps read them |
 | `scripts/sheet-rolls.mjs` | What an action, spell, feature or inventory item rolls, and each activity it's used through; the levels an item may cast its spell at, and their cost; the checks a check activity calls for, and what a forward is used through and spends; what each use spends; from 0.59.0, for an app that reads them, the spell slot an activity of a feature or an item spends and the levels it may spend it at, and a transformation with a choice, as `sheet-transform.mjs` describes it |
 | `scripts/sheet-texts.mjs` | Sheets' descriptions: enriched, their links marked, hashed, and sent only when a campaign lacks them; a group's without secrets and without links to act on, under hashes of their own |
-| `scripts/sheet-links.mjs` | The links in a description the app can act on, marked as its own spans, and one read back from a description by its number |
+| `scripts/sheet-links.mjs` | The links in a description the app can act on, marked as its own spans, and one read back from a description by its number; from 0.60.0 the words plain text is read by, the names of the game's abilities, skills, damage types and conditions, which a description's hash holds |
 | `scripts/check-abilities.mjs` | Which abilities a check sent to a campaign's app may be made with, from 0.52.0: dnd5e's six to an app before 0.52.0, and any the game has, by a key the app takes, to one that reads them. It imports nothing: every script that sends a check, from the sheets up, asks it |
 | `scripts/target-counts.mjs` | How many targets a use is made at past its count, from 0.56.0: which campaigns' apps send more and read which counts the game holds, and where Midi-QOL holds a use to its count, a formula as Midi reads one or any count while its Requires Targets is "always"; and, from 0.57.0, whether Midi-QOL reads a creature as in a fight for its Requires Targets, as its own `isInCombat` does. It imports only midi-economy.mjs: the sheets mark those uses, and the uses refuse past them |
 | `scripts/in-foundry.mjs` | Which campaigns' apps read uses finished in Foundry, from 0.58.0: a summoning whose creature isn't found, or a transformation into one set creature, used from the app as it is, its card left for the Gamemaster to finish. It imports nothing: the sheets mark those uses for those apps, and the uses take them from them |
@@ -1493,7 +1496,7 @@ between releases; check the published manifest, not this file, to see what actua
 | `scripts/prompts.mjs` | The saves the game asks of a campaign's characters on chat cards, and from 0.41.0 of their companions, to an app that reads them, told to the app as prompts, and closed as they're answered, or a concentration card's once its character no longer concentrates on what it asked about, or a companion's as it leaves the list |
 | `scripts/midi-prompts.mjs` | Midi-QOL's own saves, concentration checks and OverTime turn saves, asked in the app while the character is open there, and from 0.41.0 a companion's while one of its characters is, answered with the player's dice, or left to Midi |
 | `scripts/command-rolls.mjs` | Making a player's roll through dnd5e, as the player, and marking its card, as the Gamemaster's where they made it; a prompt's save on its card, or Midi-QOL's as Midi rolls it; a description's save or check, or a check activity's check, against its DC; several hit dice spent at once, a die at a time; what a command fetched from the app must look like, with each kind's own check but three: a note's, hit points', and that of a dice ask's answer, which is `later-dice.mjs`'s; why attacks can't be made here, and why a use isn't to be made |
-| `scripts/command-checks.mjs` | What the kinds' checks of a command ask in common: whether it names anything a roll names its item, targets, prompt or link by, whether it throws no dice, whether a value is a plain object or an id; and hit points' check whole, with the paths its two fields are kept at; a script below `command-rolls.mjs`, which asks it that check as it asks `journals.mjs` a note's |
+| `scripts/command-checks.mjs` | What the kinds' checks of a command ask in common: from 0.60.0 each kind's own fields, of every kind that isn't a roll, the plain roll and a dice ask's answer, and whether a command names any field a roll or another kind names; whether it throws no dice, whether a value is a plain object or an id; and hit points' check whole, with the paths its two fields are kept at; a script below `command-rolls.mjs`, which asks it that check as it asks `journals.mjs` a note's |
 | `scripts/command-links.mjs` | Finding the link a player's command names in its character's descriptions, as the module sent them: above the sheet and its texts, which it loads as it's called |
 | `scripts/command-texts.mjs` | Asking the table for a description's save or check, and rolling a description's damage, healing or roll with a player's dice |
 | `scripts/command-uses.mjs` | Making a player's attack, spell or feature and its damage or healing, through dnd5e's cards or Midi-QOL's workflow; a spell an item casts at the level chosen; check activities, and forwards used through the activity they name; an enchant activity used, by dnd5e's card or Midi-QOL's workflow, with what `command-enchant.mjs` chose and applies; from 0.54.0 a summon activity cast with nothing placed; from 0.58.0 a summoning whose creature isn't found, or a transformation into one set creature, used as it is, its card left for the Gamemaster to finish; from 0.59.0 an activity of a feature or an item spending a spell slot at the level of the slot chosen, and a transformation with a choice cast at the targets picked, with the way and creature chosen, as `command-transform.mjs` checks and answers them, under Midi-QOL one whose target is Self at its user's token |
@@ -1523,7 +1526,7 @@ between releases; check the published manifest, not this file, to see what actua
 | `scripts/wild-shape.mjs` | Wild Shape, from 0.40.0, by the 2024 rules: the campaign's switch, under dnd5e, and which apps take it; a druid's Wild Shape and what the rules allow the druid now; the campaign's compendiums, the Beasts the druid may learn and the known forms' summaries; from 0.54.0, whether a known form from anywhere else is used from the app, by the gates Foundry sets each of the druid's players; the record written on every form as dnd5e makes it; the character's tokens switched and put back on every scene; what comes back on every return, as sums, and the character's hit points; ending a form, and why one is due; a form deleted by hand, and a player's leftover form; from 0.59.0, a Wild Shape form's chat cards pointed at the druid as it's deleted (`wild-shape-cards.mjs`) |
 | `scripts/wild-shape-hooks.mjs` | Wild Shape's hooks, from 0.40.0, and the watch that ends each form when it's due, on the bridge: as world time moves, as a form or its effects change, when a character's queue of commands settles, and when a browser becomes the one that sends; from 0.54.0, also on the bridge, a known form's source and the settings that decide whether one from anywhere is used from the app; from 0.58.0, on the bridge, a concentration of the druid's ended on her or her form ended on the other, and on the client that made it, a change to one of her effects on the form noted |
 | `scripts/sheet-wild-shape.mjs` | A 2024 druid's `wildShape` block and a transformed character's `form` on the sheet, from 0.40.0 |
-| `scripts/command-wildshape.mjs` | Wild Shape from the app, from 0.40.0, by the campaign's switch under dnd5e: what its hello says of it; `transform`, `revert`, `learn` and `forms`, every check before any write; the use spent on the character's own feature and refunded where the change doesn't happen; dnd5e's own change with the module's numbers; the chat lines |
+| `scripts/command-wildshape.mjs` | Wild Shape from the app, from 0.40.0, by the campaign's switch under dnd5e: what its hello says of it; `transform`, `revert`, `learn` and `forms`, every check before any write; the use spent on the character's own feature and refunded where the change doesn't happen; dnd5e's own change with the module's numbers; the chat lines, from 0.60.0 with "a" or "an" before a form's name as it's said, by the app's own rule |
 | `scripts/command-dishes.mjs` | Dishes from the Magical Recipe Book, from 0.38.0: whether a campaign takes them, by its own switch under dnd5e 5, and what its hello says of them; each dish command posted once as its card, answered again from its card or its tombstone |
 | `scripts/dish-card.mjs` | A dish's card, whispered to the Gamemasters and the campaign's players: its words, its buttons for Gamemasters, what became of it for anyone, the dialog of who ate it, serving it and setting it aside; which apps take dishes, and telling them what was decided, again after a drop and after every hello; deleted cards' tombstones; one dish effect per character |
 | `scripts/dish-effects.mjs` | A dish's Active Effect: its changes on dnd5e 5.3.3's paths, its one-offs, its duration and flags; whether the system is one dishes are taken under, dnd5e 5; cookbook strings made inert for enrichers; dish effects ended once their time has passed; the long rest's top-up |

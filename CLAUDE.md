@@ -119,9 +119,11 @@ those too. The module's only two, `findLink`'s in `command-links.mjs`, point dow
 ## 7. A new kind of command
 
 - **Its check, `check<Kind>Command`, goes beside `checkCommand` in `command-rolls.mjs`,** which asks
-  it by `command.kind`, with the tables it alone reads. Give those names of their own: `FIELDS`,
-  `OTHERS` and `ID` are taken there, and a script holds one of a name. (So a note's check is in
-  `journals.mjs` and hit points' in `command-checks.mjs`, with what the checks ask in common.)
+  it by `command.kind`, with the tables it alone reads. Give those names of their own: `FIELDS` and
+  `ID` are taken there, and a script holds one of a name. (So a note's check is in `journals.mjs`
+  and hit points' in `command-checks.mjs`, with what the checks ask in common.) A kind that isn't a
+  roll lists its own fields in its row of `OWN_FIELDS` (`command-checks.mjs`), and its check asks
+  `namesOtherKinds`: every other kind's check then refuses them at once, and it refuses theirs.
 - **Its run, `run<Kind>Command`, goes in a `command-<kind>.mjs`,** its own or its kin's (four share
   `command-charges.mjs`), which `commands.mjs` calls, with whether a campaign takes the kind and
   what its hello says of it, as `command-effects.mjs` has `effectsOn` and `effectFeatures`.
