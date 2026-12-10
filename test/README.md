@@ -42,6 +42,10 @@ Before the runs, `npm test` runs `node test/import-layers.mjs`, the guard on the
 (below). It is not one of the runs: where nothing is wrong it prints nothing, and the runs follow;
 where something is, it says what and what to do about it, `npm test` exits 1, and no harness runs.
 
+Since module 0.60.0 `harness-all.sh` runs `pins-check.sh` (below) before its harnesses. It isn't one
+of the runs either: where all is well it prints nothing; where not, its `pins-check:` lines say what
+didn't follow a moved pin, the runs follow, and `npm test` exits 1.
+
 `MODULE_DIR` is the module under test: this checkout unless set. The variables the harnesses read:
 
 | variable | does |
@@ -63,7 +67,7 @@ where something is, it says what and what to do about it, `npm test` exits 1, an
 ## The files
 
 `fvtt/` holds the harnesses (one per area of the module, named in `harness-all.sh`) and what they share;
-the last row's file is beside `harness-all.sh`, not in `fvtt/`:
+the last two rows' files are beside `harness-all.sh`, not in `fvtt/`:
 
 | file | what it is |
 |---|---|
@@ -87,9 +91,10 @@ the last row's file is beside `harness-all.sh`, not in `fvtt/`:
 | `texts-hooks.mjs` | a loader that wraps `command-links.mjs`'s `findLink` for made-up descriptions |
 | `dnd5e-hooks.mjs`, `dnd5e-register.mjs` | a loader that stubs the roll dialogs dnd5e's dice import, for files under `/module/dice/` |
 | `unref-timers.mjs` | lets Node exit with the module's timers still set |
-| `paths.mjs` | dnd5e's two roots and `oldModule(version)` |
+| `paths.mjs` | dnd5e's two roots and `oldModule(version)`; since module 0.60.0 the roots, where `DND5E5_DIR` and `DND5E6_DIR` aren't set, are at `pins.env`'s tags, and it throws, naming `pins.env`, where either tag is missing |
 | `THIRD-PARTY.md` | dnd5e's MIT notice and the Midi-QOL attribution |
 | `../import-layers.mjs` | no harness: the guard on the scripts' imports, in Node alone. It holds the one list of the layers the module's scripts stand in, bottom to top (`LAYERS`), and exits 1, naming the script and, for an import, its line, on scripts that import one another in a loop, by `import`, `export … from` or `import()` alike, which it prints with one way round it; on an import of a script in a higher layer; on a script that is in no layer, or in two, and a listed script that isn't there; and on an import it can't follow to one of the module's `.mjs` scripts, since module 0.60.0 the four newer spellings Node 22 refuses among them (`import defer`, `import source`, `import.defer(`, `import.source(`). Where a failure names a script's line, since module 0.60.0 it is the line of the path its import names, or of its word for an `import(` it can't follow or a newer spelling, never a comment's above it. Each failure says what to do about it. It reads text, not a syntax tree, so an import written in a comment or a string can count as one. It checks the imports alone: CLAUDE.md's other rules are kept by review. `node test/import-layers.mjs <dir>` checks another checkout of the module |
+| `../pins-check.sh` | no harness: since module 0.60.0, the check that what reads `pins.env`'s dnd5e tags follows a tag moved there. It copies `harness-all.sh`'s set-up (which `run.sh` takes too) and `fvtt/paths.mjs` beside a `pins.env` whose two tags are moved, and runs them with `DND5E5_DIR` and `DND5E6_DIR` unset: the set-up must stop on each moved release while it's missing, naming it, and run once both are there; `paths.mjs` must name both, and throw for a `pins.env` without either tag. Each failure is a `pins-check:` line naming what didn't follow, and makes `npm test` exit 1. `harness-all.sh` runs it once, before the harnesses, and it is silent when all is well, as the guard is. The app's `e2e/env.sh`, which reads the tags too, isn't checked here |
 
 Every run is `node --import ./unref-timers.mjs --import ./dnd5e-register.mjs <harness>.mjs`, from
 `fvtt/`, with `--import ./slim-check.mjs` under `SLIM_CHECK=1`.
@@ -105,6 +110,9 @@ from `./paths.mjs`, print one `ok - …` line per check, and exit non-zero on th
 Change the tag and SHA together in `pins.env` (from `git ls-remote https://github.com/foundryvtt/dnd5e`)
 and run `npm run test:setup` (with `DND5E5_DIR` and `DND5E6_DIR` unset), which fetches the new release
 and refuses a checkout at any other SHA.
+Since module 0.60.0 nothing else is edited: `harness-all.sh`, `fvtt/paths.mjs` and the app's
+`e2e/env.sh` read the tags from it, and `npm test` checks, by `pins-check.sh`, that the first two
+follow a moved tag.
 dnd5e 6.0.5 stays the 6.x pin until the module's 6.x support plans otherwise.
 
 ## The app's e2e uses these stand-ins
