@@ -3,7 +3,7 @@ import { getCampaigns } from "./campaigns.mjs";
 import { activeForm } from "./characters.mjs";
 import { isObject } from "./command-checks.mjs";
 import { sheetFirst } from "./command-enchant.mjs";
-import { checkCommand, failedResult } from "./command-rolls.mjs";
+import { checkCommand, errorText, failedResult } from "./command-rolls.mjs";
 import { campaignGroups } from "./groups.mjs";
 import { effectIdOf, knownOf, opsOf } from "./sheet-effects.mjs";
 
@@ -166,7 +166,7 @@ export async function runEffectCommand(command, passed) {
   } catch (err) {
     // A delete of one gone meanwhile, as with what kept it up, is done all the same.
     const gone = (op === "delete") && !listed().some(each => effectIdOf(each) === id);
-    if ( !gone ) return failed("error", messageOf(err));
+    if ( !gone ) return failed("error", errorText(err));
   }
   // Read again: a hook may have stopped the write, which then resolves with nothing changed.
   if ( op === "delete" ) {
@@ -174,15 +174,4 @@ export async function runEffectCommand(command, passed) {
   }
   if ( (effect.disabled === true) !== (op === "disable") ) return failed("cancelled");
   return done(false, effect.disabled === true);
-}
-
-/* -------------------------------------------- */
-
-/**
- * What went wrong, in words.
- * @param {unknown} err
- * @returns {string}
- */
-function messageOf(err) {
-  return (err instanceof Error) ? err.message : String(err);
 }

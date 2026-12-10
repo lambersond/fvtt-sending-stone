@@ -776,9 +776,15 @@ okay("each coin's rate in a character's sheet, `conversion`, as dnd5e's configur
 /* -------------------------------------------- */
 
 const polling = async () => { const before = app.polls.length; await wait(150); return app.polls.length > before + 1 }
+// Since module 0.60.0 (item 155): fetched for once two polls more come, waited for up to four
+// seconds; not fetched for, as fewer come in 150 ms (`polling`).
+const pollsCome = () => {
+  const before = app.polls.length
+  return until(() => app.polls.length > before + 1, 'fetches of commands').then(() => true, () => false)
+}
 campaignAs({ transfers: false })
 await hello()
-assert.equal(await polling(), true, 'fetched for, every other switch off, the answer saying coins: 1')
+assert.equal(await pollsCome(), true, 'fetched for, every other switch off, the answer saying coins: 1')
 for (const [features, why] of [
   [{ coins: 1 }, 'without commands'], [{ commands: true, coins: 0 }, 'coins: 0'], [{ commands: true, coins: '1' }, 'coins: "1"'],
   [{ commands: true, coins: true }, 'coins: true'], [{ commands: true, transfers: 1 }, 'an answer without coins'],
@@ -790,7 +796,7 @@ for (const [features, why] of [
 assert.equal(coinReader('camp-a'), false, 'the reader dropped by an answer without coins')
 app.features = FEATURES
 await hello()
-assert.equal(await polling(), true, 'fetched again')
+assert.equal(await pollsCome(), true, 'fetched again')
 campaignAs({ transfers: false, coins: false })
 await hello()
 assert.equal(await polling(), false, 'not with the switch off')
@@ -801,7 +807,7 @@ assert.equal(await polling(), false, 'nor under another system')
 game.system.id = 'dnd5e'
 campaignAs()
 await hello()
-assert.equal(await polling(), true)
+assert.equal(await pollsCome(), true)
 okay('fetched for coins alone, every other switch off, from an app whose answer says `"coins": 1` besides commands; never from one that says anything else of them, or nothing; nor with the switch off, nor under another system')
 
 /* -------------------------------------------- */

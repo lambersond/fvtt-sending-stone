@@ -2,7 +2,7 @@ import { ENDING_STATUSES, MODULE_ID, WILD_SHAPE_KINDS } from "./constants.mjs";
 import { getCampaigns } from "./campaigns.mjs";
 import { activeForm } from "./characters.mjs";
 import { sheetFirst } from "./command-enchant.mjs";
-import { appFlags, authorFor, checkCommand, failedResult, visibleTo } from "./command-rolls.mjs";
+import { appFlags, authorFor, checkCommand, errorText, failedResult, visibleTo } from "./command-rolls.mjs";
 import { campaignGroups } from "./groups.mjs";
 import { fightOf, markMidiBonusAction, midiActivities, midiBonusActionUsed } from "./midi-economy.mjs";
 import { finite } from "./sheet-values.mjs";
@@ -192,7 +192,7 @@ async function transform(command, campaign, character, rules) {
   try {
     await item.update({ "system.uses.spent": spent + 1, [`flags.${MODULE_ID}.wildShape.ended`]: null }, { sendingStone: OWN });
   } catch (err) {
-    return failed("error", messageOf(err));
+    return failed("error", errorText(err));
   }
   if ( (finite(item.system?.uses?.spent) ?? 0) !== (spent + 1) ) return failed("cancelled");
   const refund = async () => {
@@ -220,7 +220,7 @@ async function transform(command, campaign, character, rules) {
     });
   } catch (err) {
     await refund();
-    return failed("error", messageOf(err));
+    return failed("error", errorText(err));
   }
   const form = game.actors.find(actor => actor.getFlag(MODULE_ID, "form")?.request === command.id) ?? activeForm(character);
   if ( !form || (form.id === active?.id) ) {
@@ -342,7 +342,7 @@ async function learn(command, campaign, character, rules) {
   try {
     await rules.item.update(changes, { sendingStone: OWN });
   } catch (err) {
-    return failed("error", messageOf(err));
+    return failed("error", errorText(err));
   }
   // Read again: a hook may have stopped the write.
   const after = knownProfiles(wildShapeItemOf(character)?.activity);
@@ -361,13 +361,51 @@ async function learn(command, campaign, character, rules) {
 /* -------------------------------------------- */
 
 /**
- * A creature's name with "a" or "an" before it, by its first letter.
+ * Beginnings said with a consonant though a vowel starts them: a "u" or "eu" said "you", as
+ * "Utility", "Unicorn", "European", and "one" said "won". Common English ones, not every one: a
+ * name such as "Euler" (said "oiler") reads "a". The app's rule.
+ * @type {RegExp}
+ */
+const CONSONANT_START =
+  /^(?:eu|uni(?![dmnr])|use|usu|uta|ute|uti|uto|ura|ure|uri|uvu|one(?![a-z]))/i;
+
+/**
+ * Beginnings said with a vowel though an h starts them: a silent h. The app's rule.
+ * @type {RegExp}
+ */
+const SILENT_H = /^(?:hono(?:u)?r|honest|hour|heir)/i;
+
+/**
+ * Numbers said with a vowel: eight and the eighties, eleven, eighteen. The app's rule.
+ * @type {RegExp}
+ */
+const VOWEL_NUMBER = /^(?:8|1[18](?!\d))/;
+
+/**
+ * "a" or "an" before a word, as it's said: "an" before a vowel, in either case, as "an Ape", "an
+ * elk"; but "a" where the vowel is said as a consonant, as "a Utility saving throw", "a Unicorn",
+ * "a European Badger"; and "an" before a silent h, as "an Honor (Etiquette) check", "an hour", and
+ * a number said with a vowel, as "an 8th-level spell slot", "an 11th"; else "a", as "a Wolf", "a
+ * Honey Badger", "a Hound", "a 1st-level spell slot". Since 0.60.0, the Sending Stone app's rule
+ * (its `src/utils/articles.ts`), copied word for word but for its types, with the three above:
+ * keep them the same, as the two are released apart.
+ * @param {string} word
+ * @returns {"a"|"an"}
+ */
+function articleOf(word) {
+  if ( CONSONANT_START.test(word) ) return "a";
+  return /^[aeiou]/i.test(word) || SILENT_H.test(word) || VOWEL_NUMBER.test(word) ? "an" : "a";
+}
+
+/**
+ * A creature's name with "a" or "an" before it, as it's said (`articleOf`): "a Unicorn", "an Owl",
+ * "an Honor Guard". Before 0.60.0, "an" before any vowel and "a" before anything else.
  * @param {string} name
  * @returns {string}
  */
 export function articled(name) {
   const text = String(name ?? "");
-  return `${/^[aeiou]/i.test(text) ? "an" : "a"} ${text}`;
+  return `${articleOf(text)} ${text}`;
 }
 
 /**
@@ -380,7 +418,7 @@ export function articled(name) {
  * @param {object|null} [command]
  * @returns {Promise<ChatMessage|null>}
  */
-export async function postLine(character, key, data, flag, command=null) {
+async function postLine(character, key, data, flag, command=null) {
   const words = Object.fromEntries(Object.entries(data).map(([name, value]) => [name, foundry.utils.escapeHTML(String(value))]));
   try {
     return await ChatMessage.implementation.create({
@@ -411,15 +449,4 @@ export function postEnding(character, record, why) {
       : postLine(character, "EndedTime", { name, hours: record.hours }, flag);
   }
   return postLine(character, (why === "hp") ? "EndedHp" : "EndedIncapacitated", { name }, flag);
-}
-
-/* -------------------------------------------- */
-
-/**
- * What went wrong, in words.
- * @param {unknown} err
- * @returns {string}
- */
-function messageOf(err) {
-  return (err instanceof Error) ? err.message : String(err);
 }

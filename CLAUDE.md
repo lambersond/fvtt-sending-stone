@@ -52,7 +52,12 @@ without the others, and the order they load in comes to matter.
 
 - **`npm test` enforces it, before any harness runs:** `test/import-layers.mjs` (alone:
   `node test/import-layers.mjs`, silent when all is well) fails on a loop, an import of a higher
-  layer, a script in no layer or in two, one listed that isn't there, and an import it can't follow.
+  layer, a script in no layer or in two, one listed that isn't there, and an import it can't follow,
+  among them the four newer spellings Node 22 refuses (`import defer`, `import source`,
+  `import.defer(` and `import.source(`). Where a failure names a script's line, it is the line of
+  the path its import names, or of its word for an `import(` it can't follow or a newer spelling.
+- **It checks the imports alone.** §4's state and §5's load are kept by review: read as text, each
+  could be seen only in part.
 - **Which script is in which layer is `LAYERS` in that file, and nowhere else.** Add a new script
   there: in the lowest layer that holds everything it imports, or a higher one if that says better
   what it is for, never above a script that imports it. A new declaration goes in the script it
@@ -73,13 +78,13 @@ without the others, and the order they load in comes to matter.
    then.
 
 **Never an import back up, and never an `import()` written to slip past the guard,** which follows
-those too. The module's only two, `findLink`'s in `command-links.mjs`, point down.
+those too. No script holds an `import()`: each imports what it needs at its top.
 
 - **`module.mjs` registers a seam as it loads,** before any hook, so that nothing can call one
   unregistered, as it does `character-sync.mjs`'s `registerHelloResend`. A new seam goes there.
   A harness that loads a script without `module.mjs` gets such a seam's default, without a word.
 - **Older ones are registered by the script that hands the function over,** as it is set up, as
-  `later-dice.mjs` calls `dice-plan.mjs`'s `registerDiceAsks`.
+  `later-dice.mjs` calls `dice-plan.mjs`'s `registerLaterDice`.
 
 ## 4. State stays whole
 
@@ -109,6 +114,8 @@ those too. The module's only two, `findLink`'s in `command-links.mjs`, point dow
   or moving a declaration, means changing their import lines with it.
 - Functions are camelCase, classes PascalCase, constants `UPPER_SNAKE_CASE`, and state camelCase
   (`readers`, `told`). Exports are named, but for the two windows' default classes.
+- **A name is exported only once another script, the harness or the app's e2e imports it;** the rest
+  are the script's own. No check holds a script to it: it is kept by review, as §4 and §5 are.
 - Names follow the module's patterns: `is…` and `can…` answer yes or no; `…Of` reads something;
   `note<Thing>Reader` notes, and `<thing>Reader` says, whether a campaign's app reads a thing
   (`noteDishReader`, `dishReader`); `dishFeatures` and its like are what a campaign's hello says.
@@ -119,9 +126,12 @@ those too. The module's only two, `findLink`'s in `command-links.mjs`, point dow
 ## 7. A new kind of command
 
 - **Its check, `check<Kind>Command`, goes beside `checkCommand` in `command-rolls.mjs`,** which asks
-  it by `command.kind`, with the tables it alone reads. Give those names of their own: `FIELDS`,
-  `OTHERS` and `ID` are taken there, and a script holds one of a name. (So a note's check is in
-  `journals.mjs` and hit points' in `command-checks.mjs`, with what the checks ask in common.)
+  it by `command.kind`, with the tables it alone reads. Give those names of their own: `FIELDS` and
+  `ID` are taken there, and a script holds one of a name. (So a note's check is in `journals.mjs`
+  and hit points' in `command-checks.mjs`, with what the checks ask in common.) A kind that isn't a
+  roll lists its own fields in its row of `OWN_FIELDS` (`command-checks.mjs`), and its check asks
+  `namesOtherKinds`: the check of every other kind with a row there then refuses them at once, and
+  it refuses theirs. No roll's check asks it but the plain roll's.
 - **Its run, `run<Kind>Command`, goes in a `command-<kind>.mjs`,** its own or its kin's (four share
   `command-charges.mjs`), which `commands.mjs` calls, with whether a campaign takes the kind and
   what its hello says of it, as `command-effects.mjs` has `effectsOn` and `effectFeatures`.
@@ -137,7 +147,7 @@ those too. The module's only two, `findLink`'s in `command-links.mjs`, point dow
   `test/fvtt/<area>.mjs`, under both releases where they differ. A change that only moves code
   changes no assertion: only the import lines that name what moved. The app's e2e imports
   `test/fvtt/`'s stand-ins too: a change to one can break it.
-- **test/README.md's counts stay true:** "57 harnesses, 143 runs" changes with `harness-all.sh`.
+- **test/README.md's counts stay true:** "58 harnesses, 144 runs" changes with `harness-all.sh`.
 - **The dnd5e checkouts are read-only:** `test:setup` fetches them at pinned SHAs into
   `.cache/dnd5e/` (or set `DND5E5_DIR` and `DND5E6_DIR`). Never edit or commit them; a pin moves in
   `test/pins.env` alone.

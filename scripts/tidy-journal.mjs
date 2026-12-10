@@ -4,6 +4,7 @@ import {
 import { canSend } from "./bridge-role.mjs";
 import { getCampaigns } from "./campaigns.mjs";
 import { campaignActors, playerOwners } from "./characters.mjs";
+import { isObject } from "./command-checks.mjs";
 import { inMegabytes } from "./delivery-status.mjs";
 import { bookActor, cutText, withoutSecrets } from "./journals.mjs";
 import { textHash } from "./sheet-texts.mjs";
@@ -262,7 +263,7 @@ export function noteTidyReader(campaignId, features, type) {
  * @param {string} campaignId
  * @returns {boolean}
  */
-export function tidyReader(campaignId) {
+function tidyReader(campaignId) {
   return readers.has(campaignId);
 }
 
@@ -289,7 +290,7 @@ function tidyKey(campaignId, actorId) {
  * @param {Campaign} campaign
  * @returns {void}
  */
-export function sendTidy(actorId, campaign) {
+function sendTidy(actorId, campaign) {
   if ( !canSend() || !tidyOn() || !tidyReader(campaign.id) || helloPending(campaign.id) ) return;
   const actor = bookActor("personal", actorId, campaign);
   if ( !actor ) return;
@@ -383,7 +384,7 @@ export function tidyAfresh(campaignId) {
  * @param {string} campaignId
  * @returns {void}
  */
-export function forgetTidy(campaignId) {
+function forgetTidy(campaignId) {
   const prefix = tidyKey(campaignId, "");
   for ( const key of told.keys() ) {
     if ( key.startsWith(prefix) ) told.delete(key);
@@ -436,13 +437,4 @@ function touchesTidy(changes) {
   const flags = isObject(changes.flags) ? Object.keys(changes.flags) : [];
   if ( flags.some(key => (key === TIDY) || (key === `-=${TIDY}`)) ) return true;
   return Object.keys(changes).some(key => key.startsWith(`flags.${TIDY}`) || key.startsWith(`flags.-=${TIDY}`));
-}
-
-/**
- * Is this a plain object?
- * @param {unknown} value
- * @returns {boolean}
- */
-function isObject(value) {
-  return Boolean(value) && (typeof value === "object") && !Array.isArray(value);
 }

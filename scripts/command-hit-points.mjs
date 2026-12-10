@@ -3,7 +3,7 @@ import { getCampaigns } from "./campaigns.mjs";
 import { hitPoints } from "./characters.mjs";
 import { HIT_POINT_FIELDS as FIELDS } from "./command-checks.mjs";
 import { sheetFirst } from "./command-enchant.mjs";
-import { checkCommand, failedResult } from "./command-rolls.mjs";
+import { checkCommand, errorText, failedResult } from "./command-rolls.mjs";
 import { commandActor } from "./creatures.mjs";
 import { campaignGroups } from "./groups.mjs";
 
@@ -132,7 +132,7 @@ export async function runHitPointsCommand(command, passed) {
   try {
     await actor.update(changes, { sendingStone: OWN });
   } catch (err) {
-    return failed("error", (err instanceof Error) ? err.message : String(err));
+    return failed("error", errorText(err));
   }
   // Read again: a hook may have stopped the write, which then resolves with nothing changed.
   const after = hitPoints(actor);

@@ -82,7 +82,7 @@ export function registerPromptHooks() {
  * @param {Campaign} campaign
  * @returns {boolean}
  */
-export function companionPrompting(campaign) {
+function companionPrompting(campaign) {
   return prompting(campaign) && companionPromptReader(campaign.id);
 }
 
@@ -179,7 +179,7 @@ function askedOf(message, save, campaign) {
  * @param {ChatMessage} message   dnd5e's concentration card.
  * @returns {boolean}
  */
-export function concentratesSince(actor, message) {
+function concentratesSince(actor, message) {
   const asked = message._stats?.createdTime;
   return Array.from(actor?.concentration?.effects ?? []).some(effect => {
     const begun = effect._stats?.createdTime;
@@ -212,7 +212,7 @@ function actorOf(uuid) {
  * @param {Campaign} campaign
  * @returns {RollPrompt[]}
  */
-export function promptsOf(message, campaign) {
+function promptsOf(message, campaign) {
   if ( !prompting(campaign) || message.flags?.[MODULE_ID]?.ask || overTimeAction(message) ) return [];
   const save = askedSave(message);
   if ( !save || leftToMidi(save, message) ) return [];
@@ -502,7 +502,7 @@ function closePrompt(id, reason) {
  * @param {string[]} keys
  * @returns {void}
  */
-export function closeCompanionPrompts(campaignId, keys) {
+function closeCompanionPrompts(campaignId, keys) {
   const left = new Set(keys);
   for ( const [id, { prompt, campaignIds }] of Array.from(open) ) {
     if ( left.has(prompt.actorId) && campaignIds.has(campaignId) ) closePrompt(id, "gone");

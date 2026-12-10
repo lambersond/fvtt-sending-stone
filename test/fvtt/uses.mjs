@@ -1203,6 +1203,20 @@ if (MIDI) {
   ok('dnd5e\'s cards name a target on a level the Gamemaster isn\'t viewing, needing no token for it')
 }
 
+// ---- Damage Midi-QOL averages ----
+// Where Midi's Average Damage setting names Thorin's type, it rolls his Magic Missile's damage itself,
+// and none is due of the app. Since module 0.60.0 (item 158) the use asks later-dice.mjs's
+// midiAverages, the one rule for it: answering no here, the darts' dice would be due.
+if (MIDI) {
+  midi.settings.averageDamage = thorin.type
+  const averaged = await use('missile', 'darts', { targets: [target('cb-gob')] })
+  midi.settings.averageDamage = 'none'
+  assert.equal(averaged.status, 'done', JSON.stringify(averaged))
+  assert.equal(averaged.damage ?? null, null, "Midi's own damage, averaged: none due")
+  await until(() => workflowOf(averaged.id)?.damageRolls?.length, "Midi's own averaged damage")
+  ok("damage Midi-QOL averages for characters: Thorin's Magic Missile used through Midi, its damage Midi's own, none due of the app")
+}
+
 // ---- Damage changed in the app: more dice, another die, every die at its highest ----
 thorin.system.spells.spell1.value = 6
 thorin.system.spells.spell3.value = 2

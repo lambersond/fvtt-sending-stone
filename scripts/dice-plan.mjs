@@ -334,24 +334,6 @@ export function registerLaterDice(later) {
 }
 
 /**
- * Since 0.44.0, what lists a campaign's open dice asks for its hello, once later-dice.mjs registers
- * it as it's set up (`registerDiceAsks`), so that this file never imports it: none until then, as
- * under dnd5e 6, where none is ever asked.
- * @type {(campaign: Campaign) => object[]}
- */
-export let diceAsksOf = () => [];
-
-/**
- * Let later-dice.mjs list a campaign's open dice asks in its hello, since 0.44.0: registered once,
- * as it's set up.
- * @param {(campaign: Campaign) => object[]} reader
- * @returns {void}
- */
-export function registerDiceAsks(reader) {
-  diceAsksOf = reader;
-}
-
-/**
  * Is a roll one of its plan's own step, since 0.44.0: the first rolls dnd5e built for a player's
  * roll, as a damage's own, never a later roll of its run?
  * @param {Roll} roll
@@ -945,7 +927,7 @@ function takesAllDice(rolls, dice) {
  * @param {object} data   The roll's data, with the character's Constitution modifier.
  * @returns {string|null}
  */
-export function hitDieFormula(part, data) {
+function hitDieFormula(part, data) {
   const match = /^max\(\s*(\d+)\s*,\s*1d(\d+)\s*\+\s*@abilities\.con\.mod\s*\)$/.exec(String(part ?? "").trim());
   const mod = Number(data?.abilities?.con?.mod);
   if ( !match || !Number.isInteger(mod) ) return null;
@@ -965,7 +947,7 @@ export function hitDieFormula(part, data) {
  * @param {object[]} [extras]   Each `{sign, count, sides}` or `{sign, flat}`.
  * @returns {string}
  */
-export function extrasFormula(extras=[]) {
+function extrasFormula(extras=[]) {
   return extras.map((term, index) => {
     const text = ("flat" in term) ? String(term.flat) : `${term.count}d${term.sides}`;
     if ( index === 0 ) return (term.sign < 0) ? `-${text}` : text;
@@ -1808,7 +1790,7 @@ function copyTerm(term) {
  * @param {Roll} roll
  * @returns {RollTerm[]}
  */
-export function uncriticalTerms(roll) {
+function uncriticalTerms(roll) {
   return uncritical.get(roll) ?? roll.terms;
 }
 

@@ -529,7 +529,13 @@ okay("the hello's features.removals, after rolls and transfers, says items may b
 /* -------------------------------------------- */
 
 const polling = async () => { const before = app.polls.length; await wait(150); return app.polls.length > before }
-assert.equal(await polling(), true, 'fetched for removals alone, with rolls and moves off')
+// Since module 0.60.0 (item 155): fetched for once a poll comes, waited for up to four seconds; not
+// fetched for, as none comes in 150 ms (`polling`).
+const pollsCome = () => {
+  const before = app.polls.length
+  return until(() => app.polls.length > before, 'fetches of commands').then(() => true, () => false)
+}
+assert.equal(await pollsCome(), true, 'fetched for removals alone, with rolls and moves off')
 for (const [features, why] of [
   [{ commands: true }, 'an answer without removals'], [{ commands: true, removals: 0 }, 'removals: 0'],
   [{ commands: true, removals: '1' }, 'removals: "1"'], [{ commands: true, removals: true }, 'removals: true'],
@@ -556,7 +562,7 @@ assert.equal(await polling(), false, 'stopped again by an answer without removal
 app.features = { commands: true, removals: 1, groups: 1 }
 announce({ campaignId: 'camp-a' })
 await settle()
-assert.equal(await polling(), true, 'fetched again once the answer says so, started by that answer')
+assert.equal(await pollsCome(), true, 'fetched again once the answer says so, started by that answer')
 // A roll fetched while only removals are, as the app wouldn't hand over: refused as made while rolls are off.
 const roll = (await fetched({ id: `roll-${++ids}`, actorId: 'thorin', kind: 'skill', key: 'prc', mode: 0, explicit: false, extras: [], dice: [{ faces: 20, results: [12] }] }))[0]
 assert.deepEqual(refusal(roll), ['failed', 'off', null])

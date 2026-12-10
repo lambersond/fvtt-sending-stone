@@ -45,7 +45,7 @@ export const REASONS = Object.freeze({
  * told again, should it come back, in milliseconds.
  * @type {number}
  */
-export const TELL_AGAIN_AFTER = 600_000;
+const TELL_AGAIN_AFTER = 600_000;
 
 /**
  * How many fetches of players' rolls in a row may fail, for a reason that's retried, before the
@@ -259,15 +259,6 @@ export function noteWithheld(campaignId, actorId, { name, bytes, limit }) {
  */
 export function noteSheetSent(campaignId, actorId) {
   if ( withheld.delete(`${campaignId}.${actorId}`) ) changed();
-}
-
-/**
- * Forget the sheets withheld from a campaign, whose every sheet is sent afresh.
- * @param {string} campaignId
- * @returns {void}
- */
-export function forgetWithheld(campaignId) {
-  if ( dropWithheld(campaignId) ) changed();
 }
 
 /* -------------------------------------------- */

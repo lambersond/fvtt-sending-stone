@@ -4,7 +4,7 @@ import { activeForm, characterPlayers } from "./characters.mjs";
 import { coinUpdate, heldCoins, takenCoins } from "./coin-change.mjs";
 import { postLine } from "./command-charges.mjs";
 import { sheetFirst } from "./command-enchant.mjs";
-import { checkCommand, failedResult, visibleTo } from "./command-rolls.mjs";
+import { checkCommand, errorText, failedResult, visibleTo } from "./command-rolls.mjs";
 import { accessFor, campaignGroups, campaignMembers } from "./groups.mjs";
 import { hidesContents, listedInSheet } from "./sheet-inventory.mjs";
 import { inventoryTypes, localize } from "./sheet-values.mjs";
@@ -230,7 +230,7 @@ async function transferNow(command, passed) {
     }
     for ( const plan of plans.items ) moved.items.push(await moveItem(from, to, plan, written));
   } catch (err) {
-    error = messageOf(err);
+    error = errorText(err);
   }
 
   // The line says what moved, if anything did, as the character who moved it: the giver; the taker,
@@ -385,7 +385,7 @@ async function distributeNow(command, campaign, { from, among, mover }) {
   try {
     await updated(party, coinUpdate(party, { [key]: -total }));
   } catch (err) {
-    return failed("error", messageOf(err));
+    return failed("error", errorText(err));
   }
   const credited = [];
   let error = null;
@@ -400,7 +400,7 @@ async function distributeNow(command, campaign, { from, among, mover }) {
       try {
         await putBack(err, () => updated(party, coinUpdate(party, { [key]: back })));
       } catch (thrown) {
-        error = messageOf(thrown);
+        error = errorText(thrown);
         lost = thrown !== err;
       }
       break;
@@ -467,7 +467,7 @@ async function handOutNow(command, campaign, { from, each }) {
   try {
     await updated(giver, coinUpdate(giver, plan.by));
   } catch (err) {
-    return failed("error", messageOf(err));
+    return failed("error", errorText(err));
   }
   const credited = [];
   let error = null;
@@ -480,7 +480,7 @@ async function handOutNow(command, campaign, { from, each }) {
       try {
         await putBack(err, () => updated(giver, coinUpdate(giver, times(each.length - credited.length))));
       } catch (thrown) {
-        error = messageOf(thrown);
+        error = errorText(thrown);
       }
       break;
     }
@@ -656,7 +656,7 @@ async function removeNow(command, passed) {
       if ( ids.some(inner => !gone.has(inner)) ) throw new Error("Not every item was deleted");
     }
   } catch (err) {
-    error = messageOf(err);
+    error = errorText(err);
   }
 
   const line = lowered ? await postLine(command, actor, removalText(n, name)) : null;
@@ -977,18 +977,9 @@ async function putBack(err, undo) {
   try {
     await undo();
   } catch (again) {
-    throw new Error(`${messageOf(err)} / ${messageOf(again)}`);
+    throw new Error(`${errorText(err)} / ${errorText(again)}`);
   }
   throw err;
-}
-
-/**
- * What went wrong, in words.
- * @param {unknown} err
- * @returns {string}
- */
-export function messageOf(err) {
-  return (err instanceof Error) ? err.message : String(err);
 }
 
 /* -------------------------------------------- */

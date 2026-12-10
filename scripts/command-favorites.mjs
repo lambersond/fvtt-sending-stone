@@ -2,7 +2,7 @@ import { FAVORITE_KINDS, FAVORITE_ORDER } from "./constants.mjs";
 import { getCampaigns } from "./campaigns.mjs";
 import { activeForm } from "./characters.mjs";
 import { sheetFirst } from "./command-enchant.mjs";
-import { checkCommand, failedResult, favoriteKey } from "./command-rolls.mjs";
+import { checkCommand, errorText, failedResult, favoriteKey } from "./command-rolls.mjs";
 import { campaignGroups } from "./groups.mjs";
 import { listedFavorite, storedFavorites } from "./sheet-favorites.mjs";
 
@@ -122,7 +122,7 @@ export async function runFavoriteCommand(command, passed) {
     } else if ( actor.system.hasFavorite(stored) ) await actor.system.removeFavorite(stored);
   } catch (err) {
     // dnd5e throws, if at all, before its one update, or the update fails whole: nothing was written.
-    return failed("error", messageOf(err));
+    return failed("error", errorText(err));
   }
 
   sheetFirst(actor);
@@ -165,7 +165,7 @@ async function orderFavorites(command, actor, failed) {
       });
     } catch (err) {
       // Foundry's update writes whole or not at all: nothing was written.
-      return failed("error", messageOf(err));
+      return failed("error", errorText(err));
     }
   }
   sheetFirst(actor);
@@ -201,13 +201,4 @@ function storedId({ type, id, item }) {
     }
     default: return id;
   }
-}
-
-/**
- * What went wrong, in words.
- * @param {unknown} err
- * @returns {string}
- */
-function messageOf(err) {
-  return (err instanceof Error) ? err.message : String(err);
 }

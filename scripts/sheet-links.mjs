@@ -46,7 +46,7 @@ export const MOST_LINKS = 200;
  * cut short, by `cutShort`.
  * @type {number}
  */
-export const LONGEST = 100_000;
+const LONGEST = 100_000;
 
 /**
  * The longest source normalised, in characters: ten times the longest description sent, which is
@@ -864,6 +864,18 @@ function plainPatterns() {
     lower: (isEnglish && conditions.size) ? new RegExp(named(lowerConditions.keys()), "gu") : null
   };
   return plain;
+}
+
+/**
+ * The words plain text is read by, since 0.60.0: whether the game is in English, the labels of its
+ * abilities, skills and damage types, and the names of its conditions, each with its key, as
+ * `plainPatterns` keys its patterns by. A description's hash holds them (sheet-texts.mjs's
+ * `textFormat`), so that a world that renames one, or adds a condition, has new hashes after its
+ * reload, and one hash never numbers its links two ways.
+ * @returns {string}
+ */
+export function plainTextWords() {
+  return plainPatterns().key;
 }
 
 /**

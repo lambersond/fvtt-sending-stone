@@ -35,8 +35,6 @@ globalThis.setTimeout = (fn, ms = 0, ...args) => realSetTimeout(fn, ms >= 1000 ?
 globalThis.document = { hidden: false }
 
 const { messages, associateItems } = await import('./dice-core.mjs')
-// Since module 0.55.0: a message's item found as dnd5e finds it, whose name the module sends.
-associateItems()
 const { default: BasicDie } = await import(`${DND5E}/basic-die.mjs`)
 const { default: BasicRoll } = await import(`${DND5E}/basic-roll.mjs`)
 const { default: D20Die } = await import(`${DND5E}/d20-die.mjs`)

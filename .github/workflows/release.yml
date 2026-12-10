@@ -36,11 +36,19 @@ jobs:
           # The whole tree minus VCS, CI and development tools, rather than a hand-maintained
           # list: a package that gains or loses a directory needs no edit here, and zip cannot
           # fail with "nothing to do" over a path that does not exist. module.json must land at
-          # the archive root. The harness (test/) and its package files are development tools too.
+          # the archive root. The harness (test/), its package files and CLAUDE.md, the rules for
+          # changing the module, are development tools too.
           zip -r module.zip . \
             -x '.git/*' '.github/*' '.gitignore' 'tools/*' 'module.zip' '*.DS_Store' \
-               'test/*' 'package.json' 'package-lock.json' '.nvmrc' 'node_modules/*' '.cache/*'
+               'test/*' 'package.json' 'package-lock.json' '.nvmrc' 'CLAUDE.md' 'node_modules/*' '.cache/*'
           unzip -l module.zip
+          # What ships, checked: module.json at the root, and none of the files left out above.
+          listed=$(unzip -Z1 module.zip)
+          grep -qx 'module.json' <<< "$listed" || { echo "module.zip has no module.json at its root" >&2; exit 1; }
+          if grep -E '^(CLAUDE\.md|package\.json|package-lock\.json|\.nvmrc|\.gitignore)$|^(\.git|\.github|tools|test|node_modules|\.cache)/' <<< "$listed"; then
+            echo "module.zip holds the development files listed above" >&2
+            exit 1
+          fi
 
       # module.json is published as a loose asset so that the manifest URL above resolves.
       #

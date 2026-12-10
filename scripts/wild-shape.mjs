@@ -3,6 +3,7 @@ import { canSend } from "./bridge-role.mjs";
 import { getCampaigns } from "./campaigns.mjs";
 import { recheckCombats } from "./campaign-combats.mjs";
 import { characterPlayers, endedForms, madeForm, originalOf, playerOwners, transformed } from "./characters.mjs";
+import { dnd5eGeneration } from "./dnd5e-generation.mjs";
 import { damageOf, toHitOf } from "./sheet-rolls.mjs";
 import { CREATURE_INDEX_FIELDS, indexAc, isMadeCreature, packEntryOf, sizeLabel, speedsOf } from "./pack-creatures.mjs";
 import { finite, localize } from "./sheet-values.mjs";
@@ -265,7 +266,7 @@ export function inPool(uuid, campaign) {
  * @param {Campaign} campaign
  * @returns {CompendiumCollection[]}
  */
-export function poolOf(campaign) {
+function poolOf(campaign) {
   return (campaign?.wildShapePacks ?? []).map(id => game.packs?.get(id)).filter(pack => pack?.documentName === "Actor");
 }
 
@@ -809,7 +810,7 @@ function selfKeys() {
  */
 function standingKeys() {
   const keys = ["rotation", "elevation", "hidden"];
-  return String(game.system?.version ?? "").startsWith("6") ? [...keys, "level"] : keys;
+  return (dnd5eGeneration() === 6) ? [...keys, "level"] : keys;
 }
 
 /** The token's own props dnd5e keeps on a change and puts back on a return. */
@@ -878,7 +879,7 @@ export function forgetTokenData(request) {
  * @param {Actor} original
  * @returns {Promise<void>}
  */
-export async function restoreTokens(ids, original) {
+async function restoreTokens(ids, original) {
   const named = new Set(ids);
   let base = null;
   for ( const scene of game.scenes ?? [] ) {
@@ -1401,7 +1402,7 @@ async function dropUntied(original, kept) {
  * @param {boolean} [options.copied]   Has dnd5e copied the form's onto her?
  * @returns {Promise<void>}
  */
-export async function correctHp(kept, original, { copied=true }={}) {
+async function correctHp(kept, original, { copied=true }={}) {
   const b = kept?.baseline;
   if ( !b || !original ) return;
   const { own: h, form: f } = kept;
@@ -1432,7 +1433,7 @@ export async function correctHp(kept, original, { copied=true }={}) {
  * @param {boolean} [options.copied]   Has dnd5e copied the form's onto her?
  * @returns {Promise<void>}
  */
-export async function correctSlots(kept, original, { copied=true }={}) {
+async function correctSlots(kept, original, { copied=true }={}) {
   const b = kept?.baseline?.spells;
   if ( !b || !original || !kept.slotsCopied ) return;
   const changes = {};

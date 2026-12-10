@@ -1,13 +1,16 @@
 #!/bin/sh
 # Every module harness and variant: "name variant oks status". From the module's checkout: npm test.
-# dnd5e comes from DND5E5_DIR and DND5E6_DIR when they are set, else from the pinned copies that
-# npm run test:setup fetched into .cache/dnd5e (fvtt/paths.mjs); the module's own 0.29.0 and 0.30.0 are
-# extracted from its history into .cache when missing (old-module.sh). MODULE_DIR is the module under
-# test: this checkout unless set. test/run.sh runs one line of these with this file's own run().
+# dnd5e comes from DND5E5_DIR and DND5E6_DIR when they are set, else from the pinned copies (their tags
+# in pins.env) that npm run test:setup fetched into .cache/dnd5e (fvtt/paths.mjs); the module's own
+# 0.29.0 and 0.30.0 are extracted from its history into .cache when missing (old-module.sh). MODULE_DIR
+# is the module under test: this checkout unless set. test/run.sh runs one line of these with this
+# file's own run(). Since module 0.60.0 (item 157) pins-check.sh first checks that this file's set-up
+# and fvtt/paths.mjs follow a tag moved in pins.env: silent when they do, a failure otherwise.
 T=$(cd "$(dirname "$0")" && pwd)
 R=$(dirname "$T")
+. "$T/pins.env"
 MODULE_DIR=${MODULE_DIR:-$R}
-for dir in "${DND5E5_DIR:-$R/.cache/dnd5e/release-5.3.3}" "${DND5E6_DIR:-$R/.cache/dnd5e/release-6.0.5}"; do
+for dir in "${DND5E5_DIR:-$R/.cache/dnd5e/$DND5E5_TAG}" "${DND5E6_DIR:-$R/.cache/dnd5e/$DND5E6_TAG}"; do
   [ -f "$dir/module/dice/d20-roll.mjs" ] || { echo "no dnd5e at $dir: run npm run test:setup, or set DND5E5_DIR and DND5E6_DIR" >&2; exit 2; }
 done
 sh "$T/old-module.sh" > /dev/null || exit 2
@@ -22,6 +25,7 @@ run() {
   echo "$h ${*:-plain} oks=$(echo "$out" | grep -c '^ok') exit=$code"
   [ $code -ne 0 ] && { fail=1; echo "$out" | grep -v '^ok' | head -15; }
 }
+sh "$T/pins-check.sh" || fail=1
 for h in favorites sheet step2 step3; do run $h X=1 SLIM_CHECK=1; done
 for h in features links scenario resend heartbeat dialog sync; do run $h X=1; done
 run rolls X=1; run rolls LIBWRAPPER=1; run rolls OMIT_ROOT=1; run rolls LIBWRAPPER=1 OMIT_ROOT=1; run rolls BREAK_ROLL=1; run rolls BREAK_MIN=1; run rolls BREAK_REROLL=1
@@ -37,6 +41,9 @@ for v in X=1 MIDI=1; do run chat-rolls $v; done
 run activities X=1 SLIM_CHECK=1; run activities MIDI=1 SLIM_CHECK=1; run activities LIBWRAPPER=1; run activities OMIT_ROOT=1
 for v in X=1 MIDI=1; do run enchant $v SLIM_CHECK=1; done
 run errors X=1
+# Module 0.60.0: each kind that isn't a roll, the plain roll and a dice answer refused for any field a
+# roll or another kind names. dnd5e 5.3.3 alone: the checks read nothing of dnd5e but its coins.
+run checks X=1
 # Module 0.50.0: quiet looks while nobody is in the app, its usual pace for two minutes after a hello,
 # while a command is made or after an answer without quiet, a full fetch after a failed one, and the
 # settings window's line. dnd5e 5.3.3 alone: the fetcher reads nothing of dnd5e.

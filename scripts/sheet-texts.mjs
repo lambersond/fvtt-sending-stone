@@ -1,7 +1,7 @@
 import { EVENTS, MODULE_ID } from "./constants.mjs";
 import {
   actorOf, checkActivities, cleanLinks, criticalAdditions, cutShort, DND5E_ACTIVITIES, normaliseLinks, ownDamageConfig,
-  saveActivities
+  plainTextWords, saveActivities
 } from "./sheet-links.mjs";
 import { attackModesOf } from "./sheet-rolls.mjs";
 import { sendLater } from "./transport.mjs";
@@ -30,10 +30,12 @@ import { sendLater } from "./transport.mjs";
  * abilities and skills in the hash, so that no link is numbered as it was. 9: with the game's tools
  * and kinds of vehicle in the hash too, since 0.53.0, which decide whether a tool check is a link,
  * and its damage and healing types, which decide whether plain English damage is a link, and what a
- * damage link's types are, so that no link is numbered as it was.
+ * damage link's types are, so that no link is numbered as it was. 10: with the words plain text is
+ * read by in the hash, since 0.60.0: the names of the game's abilities, skills, damage types and
+ * conditions, so that one hash never numbers links two ways.
  * @type {number}
  */
-const TEXT_FORMAT = 9;
+const TEXT_FORMAT = 10;
 
 /**
  * The most a character.texts payload should hold, in bytes of JSON, well within the 1 MB any
@@ -378,7 +380,11 @@ function chunk(texts) {
  * turns Honor on, or adds a skill, does after its reload; and since 0.53.0 its tools and kinds of
  * vehicle, which decide whether a tool check is one (`isTool`), as a world that adds a tool does
  * after its reload, and its damage and healing types, which decide whether plain English damage is
- * a link, and what a damage link's types are.
+ * a link, and what a damage link's types are; and since 0.60.0 the words plain text is read by
+ * (`plainTextWords`), the names of its abilities, skills, damage types and conditions, which decide
+ * which plain text is a link, or a condition, as a world that renames one, or adds a condition, does
+ * after its reload, so that one hash never numbers links two ways. They're hashed, so that each
+ * description's own hash reads no more than before.
  * @returns {string}
  */
 function textFormat() {
@@ -392,7 +398,8 @@ function textFormat() {
   return `format:${TEXT_FORMAT}\nrules:${rules}\nlang:${game.i18n?.lang ?? ""}`
     + `\nabilities:${keys(CONFIG.DND5E?.abilities)}\nskills:${keys(CONFIG.DND5E?.skills)}`
     + `\ntools:${keys({ ...CONFIG.DND5E?.tools, ...CONFIG.DND5E?.vehicleTypes })}`
-    + `\ndamage:${keys({ ...CONFIG.DND5E?.damageTypes, ...CONFIG.DND5E?.healingTypes })}`;
+    + `\ndamage:${keys({ ...CONFIG.DND5E?.damageTypes, ...CONFIG.DND5E?.healingTypes })}`
+    + `\nwords:${textHash(plainTextWords())}`;
 }
 
 /**

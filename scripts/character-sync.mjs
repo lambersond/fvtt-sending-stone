@@ -540,16 +540,6 @@ export function sheetTermsChanged(campaignId) {
 }
 
 /**
- * Describe a character for the listener, sheet included.
- * @param {Actor} actor
- * @param {SheetTexts} [texts]  Collects the descriptions its sheet refers to.
- * @returns {object}
- */
-export function summarizeCharacter(actor, texts) {
-  return { ...rosterEntry(actor), sheet: characterSheet(actor, texts) };
-}
-
-/**
  * Every character in a campaign, as its roster lists them: since 0.22.0, a bridge.hello's
  * characters, their sheets following it, each in a post of its own. Since 0.26.0 each says whether
  * its player may enter its dice results in the app, `manualDice`; since 0.32.0 that's so where the

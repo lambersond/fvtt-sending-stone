@@ -16,9 +16,11 @@
 // app that answers asks, says which characters are open, and whether it reads asks (OLD_APP=1: an
 // app before them), and may be slow to answer fetches of commands; a DialogV2 for the Gamemaster's window, who rolls their own dice with Manual
 // Dice; and a clock run a hundred times as fast, timers and Date.now alike, so that a minute's wait
-// takes 0.6 seconds. BREAK_ASK=1: a core whose die doesn't wait for a value its
-// fulfillment promises (dice-core.mjs's unawaitedRoll), which fails the self-test. LIBWRAPPER=1:
-// the module wraps through libWrapper. Run with --import ./unref-timers.mjs --import ./dnd5e-register.mjs.
+// takes 0.6 seconds, which, since module 0.60.0, a row may stop at a time of its own while it answers
+// an ask, and set going again at that speed or at real time (item 125). BREAK_ASK=1: a core whose
+// die doesn't wait for a value its fulfillment promises (dice-core.mjs's unawaitedRoll), which fails
+// the self-test. LIBWRAPPER=1: the module wraps through libWrapper. Run with
+// --import ./unref-timers.mjs --import ./dnd5e-register.mjs.
 import assert from 'node:assert/strict'
 import { combat, combatant, settings, user, actors } from './stub.mjs'
 
@@ -47,20 +49,76 @@ globalThis.Hooks = {
 }
 
 // A clock a hundred times as fast: every timer a hundredth as long, and Date.now as far on, so that
-// what the module measures by the clock agrees with what it waits by timers.
+// what the module measures by the clock agrees with what it waits by timers. Since module 0.60.0
+// (item 125) a scheduler of its own: a row may stop it at a time it names (`stopAt`, `reach`), the
+// timers due after it waiting unset, and set it going again (`goOn`), at full speed or at real time,
+// so that an answer lands short of its ask's minute however loaded the machine. Its timers are records
+// of its own, not Node's Timeouts: a stand-in that called `unref` on one would throw.
 const SCALE = 100
 const realSetTimeout = globalThis.setTimeout
+const realClearTimeout = globalThis.clearTimeout
 const realSetInterval = globalThis.setInterval
 const realNow = Date.now
-const start = realNow()
+// The module's time and the real time when the clock last changed, its speed, and where it stops.
+const clock = { from: realNow(), fromReal: realNow(), speed: SCALE, fence: Infinity }
+Date.now = () => Math.min(clock.from + ((realNow() - clock.fromReal) * clock.speed), clock.fence)
+/** A timer on the module's clock: what it runs, when, and the real timer armed for it, if any. */
+class ClockTimer {
+  constructor(due, fn, args) { Object.assign(this, { due, fn, args, real: null }) }
+}
+const timers = new Set()
+/** Arm a timer for what is left of it at the clock's speed, unless it is due past the fence. */
+function arm(timer) {
+  realClearTimeout(timer.real)
+  timer.real = null
+  if (timer.due > clock.fence) return
+  timer.real = realSetTimeout(() => {
+    timer.real = null
+    if (!timers.has(timer)) return
+    if (Date.now() < timer.due) return arm(timer)
+    timers.delete(timer)
+    timer.fn(...timer.args)
+  }, Math.max(timer.due - Date.now(), 0) / clock.speed)
+}
+/** The clock changed from now on: its time so far kept, each timer armed again or left waiting. */
+function changeClock(changes) {
+  Object.assign(clock, { from: Date.now(), fromReal: realNow() }, changes)
+  for (const timer of timers) arm(timer)
+}
+/** Stop the clock at this time of its own, once it gets there. */
+function stopAt(at) {
+  if (at < Date.now()) throw new Error(`The clock is already past ${at}, at ${Date.now()}`)
+  changeClock({ fence: at })
+}
+/** Run the clock at full speed to this time, and stop it there. */
+async function reach(at) {
+  if (at < Date.now()) throw new Error(`The clock is already past ${at}, at ${Date.now()}`)
+  changeClock({ speed: SCALE, fence: at })
+  await until(() => Date.now() >= at, `the clock at ${at}`)
+}
+/** Set the clock going again, at full speed or at another (1: real time), with no fence. */
+const goOn = (pace = SCALE) => changeClock({ speed: pace, fence: Infinity })
 // While `throttled`, as a browser throttles a tab in the background, a timer of a second or more
 // fires two minutes on at the soonest; fetches go on as they come.
 let throttled = false
-globalThis.setTimeout = (fn, ms = 0, ...args) => realSetTimeout(fn, ((throttled && (ms >= 1000)) ? Math.max(ms, 120_000) : ms) / SCALE, ...args)
+globalThis.setTimeout = (fn, ms = 0, ...args) => {
+  const timer = new ClockTimer(Date.now() + ((throttled && (ms >= 1000)) ? Math.max(ms, 120_000) : ms), fn, args)
+  timers.add(timer)
+  arm(timer)
+  return timer
+}
+globalThis.clearTimeout = timer => {
+  if (!(timer instanceof ClockTimer)) return realClearTimeout(timer)
+  timers.delete(timer)
+  realClearTimeout(timer.real)
+  timer.real = null
+}
 globalThis.setInterval = (fn, ms = 0, ...args) => realSetInterval(fn, Math.max(ms / SCALE, 1), ...args)
-Date.now = () => start + ((realNow() - start) * SCALE)
 const wait = ms => new Promise(resolve => realSetTimeout(resolve, ms))
-/** Wait this long on the module's clock. */
+/**
+ * Wait this long on the module's clock: a real wait of a hundredth of it, which moves the clock that
+ * far only at full speed and short of a fence, as it runs wherever a row calls it.
+ */
 const pass = ms => wait(ms / SCALE)
 globalThis.document = { hidden: false }
 
@@ -383,6 +441,22 @@ async function nextAsk(count) {
 const answerOf = (ask, dice, fields = {}) => ({
   id: `ans-${++ids}`, actorId: ask.actorId, kind: 'dice', diceAsk: ask.id, dice, mode: 0, explicit: false, extras: [], typed: true, ...fields,
 })
+/**
+ * Since module 0.60.0 (item 125): answer an ask at this time of the module's clock, with the clock
+ * stopped there until the answer has closed it, `answered`, so that neither its own minute nor a look
+ * past it can close it first however slow the machine; then set the clock going again, at full speed
+ * or at another pace (1: real time, between two asks of a row). The answer's result, unawaited: a row
+ * that reads it awaits `result`.
+ * @returns {Promise<{result: Promise<object>}>}
+ */
+async function answerAt(ask, at, dice, pace = SCALE) {
+  await reach(at)
+  const result = make(answerOf(ask, dice))
+  await until(() => closeOf(ask.id), `the answer closing ${ask.id}`)
+  assert.equal(closeOf(ask.id).reason, 'answered', `${ask.id} closed by its answer`)
+  goOn(pace)
+  return { result }
+}
 const refusal = result => [result.status, result.reason, result.error]
 const faces = roll => roll.dice.map(die => die.results.map(r => r.result))
 const workflowOf = id => midi.made.find(w => w.workflowOptions?.sendingStone === id)
@@ -873,7 +947,8 @@ ok("the Gamemaster's Roll it now: closed rolled, Foundry's die, an answer after 
 // What waits: a roll whose run waits on an ask isn't timed out meanwhile. The module's own check of
 // the use's cost held 5 seconds, as a slow Foundry's might be, so that its one ask opens 5 seconds
 // in: still open at the use's minute, none closed before it, answered 58 seconds after it was asked,
-// 63 into the use: the use done, its one result, never a timeout first.
+// 63 into the use: the use done, its one result, never a timeout first. Since module 0.60.0 the clock
+// stops 30 seconds on while the row looks for the ask, and at 58 seconds while the answer lands.
 /** When a command's first result came, by the module's clock. */
 const resultAt = id => app.events.find(e => (e.type === 'command.result') && (e.data.id === id))?.at
 const prepareUpdates = Activity.prototype._prepareUsageUpdates
@@ -883,33 +958,35 @@ Activity.prototype._prepareUsageUpdates = async function (config, options, ...re
 }
 count = asked().length
 const acrossId = `use-${++ids}`
+stopAt(Date.now() + 30_000)
 using = make(typed({ id: acrossId, kind: 'use', item: 'charm', activity: 'charm-zap', targets: [], slot: null }))
 const handed = Date.now()
 ask = await nextAsk(count)
 Activity.prototype._prepareUsageUpdates = prepareUpdates
 assert.ok(Date.parse(ask.askedAt) - handed >= 5_000, `asked ${Date.parse(ask.askedAt) - handed} ms into the use`)
-await pass(58_000)
-await make(answerOf(ask, [{ roll: 0, term: 0, results: [2] }]))
+await (await answerAt(ask, Date.parse(ask.askedAt) + 58_000, [{ roll: 0, term: 0, results: [2] }])).result
 used = await using
 await pass(2000)
 assert.deepEqual([resultsOf(acrossId).map(result => result.status), closeOf(ask.id), checks()], [['done'], { id: ask.id, reason: 'answered' }, []], 'never a timeout first')
 assert.ok(resultAt(acrossId) - handed >= 60_000, `done ${resultAt(acrossId) - handed} ms into the use, past its minute`)
 // Its ask answered at 50 seconds, then the use goes on 15 seconds more, its card written slowly: 65
 // seconds in all, 50 of them waiting on its ask, which its minute doesn't count: never timed out.
+// Since module 0.60.0 the card's 15 seconds are a timer on the module's clock, so that they begin
+// where its answer stopped the clock and pass once it goes on.
 count = asked().length
 const slowId = `use-${++ids}`
 const slowCard = Hooks.on('createChatMessage', message => {
   if (message.flags?.['sending-stone']?.use !== slowId) return
   const setFlag = message.setFlag
   message.setFlag = async function (scope, key, value) {
-    if (key === 'usage') await pass(15_000)
+    if (key === 'usage') await new Promise(resolve => setTimeout(resolve, 15_000))
     return setFlag.call(this, scope, key, value)
   }
 })
+stopAt(Date.now() + 30_000)
 using = make(typed({ id: slowId, kind: 'use', item: 'charm', activity: 'charm-zap', targets: [], slot: null }))
 ask = await nextAsk(count)
-await pass(50_000)
-await make(answerOf(ask, [{ roll: 0, term: 0, results: [2] }]))
+await (await answerAt(ask, Date.parse(ask.askedAt) + 50_000, [{ roll: 0, term: 0, results: [2] }])).result
 used = await using
 Hooks.off('createChatMessage', slowCard)
 await pass(2000)
@@ -1025,9 +1102,14 @@ if (!MIDI) {
 /* -------------------------------------------- */
 
 // While a typed use waits on its cost: rolls that aren't its run's, each thrown by Foundry at once.
+// Since module 0.60.0 (item 155) the clock stops 30 seconds on while the row looks for the ask, runs
+// at real time while the rolls are made, and stops 20 seconds after the second ask while each answer
+// lands.
 count = asked().length
+stopAt(Date.now() + 30_000)
 using = make(typed({ id: `use-${++ids}`, kind: 'use', item: 'charm', activity: 'charm-zap', targets: [], slot: null }))
 ask = await nextAsk(count)
+goOn(1)
 const charmZap = thorin.items.get('charm').system.activities.get('charm-zap')
 const quiet = { configure: false }
 const unposted = { create: false }
@@ -1057,10 +1139,10 @@ assert.equal(asked().length - count, 1, 'none of them asked')
 const residual = charmZap.rollDamage({}, quiet, unposted)
 const wrongly = await nextAsk(count + 1)
 assert.deepEqual([wrongly.purpose, wrongly.label, wrongly.command], ['damage', 'Charm of Sparks: Zap', ask.command])
-await pass(20_000)
-await make(answerOf(wrongly, [{ roll: 0, term: 0, results: [4] }]))
+const atTwenty = Date.parse(wrongly.askedAt) + 20_000
+await (await answerAt(wrongly, atTwenty, [{ roll: 0, term: 0, results: [4] }], 1)).result
 assert.deepEqual(faces((await residual)[0]), [[4]])
-await make(answerOf(ask, [{ roll: 0, term: 0, results: [1] }]))
+await (await answerAt(ask, Date.now() + 1000, [{ roll: 0, term: 0, results: [1] }])).result
 used = await using
 assert.equal(used.status, 'done')
 // Its two asks waited together for 20 seconds: the watchdog counts that time once.
@@ -1076,16 +1158,18 @@ ok("never asked while a typed use waits on its cost: the same item's damage roll
 /* -------------------------------------------- */
 
 // A typed 1d6x: its 6 explodes, asked one die at a time, 6 then 2, each at 40 seconds: done, never
-// timed out, the watchdog not counting the time they waited.
+// timed out, the watchdog not counting the time they waited. Since module 0.60.0 each answered with
+// the clock stopped at its 40 seconds, and between the two asks it runs at real time: the first
+// answer's result, whose roll is thrown only with the second die, comes while the second's 40 pass.
 count = asked().length
+stopAt(Date.now() + 30_000)
 const exploding = make(typed({ id: `fml-${++ids}`, kind: 'formula', item: 'wand', activity: 'wand-roll', dice: [{ faces: 6, results: [6] }] }))
 ask = await nextAsk(count)
 assert.deepEqual([ask.purpose, ask.again, ask.label, ask.rolls.map(roll => roll.terms)], ['again', 'explode', 'Wand of Luck: Use', [[{ faces: 6, number: 1 }]]])
-await pass(40_000)
-await make(answerOf(ask, [{ roll: 0, term: 0, results: [6] }]))
+const { result: firstAnswered } = await answerAt(ask, Date.parse(ask.askedAt) + 40_000, [{ roll: 0, term: 0, results: [6] }], 1)
 const second = await nextAsk(count + 1)
-await pass(40_000)
-await make(answerOf(second, [{ roll: 0, term: 0, results: [2] }]))
+await (await answerAt(second, Date.parse(second.askedAt) + 40_000, [{ roll: 0, term: 0, results: [2] }])).result
+await firstAnswered
 const exploded = await exploding
 assert.deepEqual([exploded.status, exploded.rolls[0].total, exploded.rolls[0].dice[0].results.map(r => r.result)], ['done', 14, [6, 6, 2]], JSON.stringify(exploded))
 assert.equal(resultsOf(exploded.id).length, 1, 'never a timeout first')
@@ -1150,7 +1234,9 @@ ok("a die thrown again in a roll asked: Wild Charm's 1d4x cost answered 4 explod
 // Gamemaster's Roll it now, skipped, or left past its wait, its computer die a 4, explodes into a 1,
 // Foundry's computer dice, never asked; nor the explosion of a die thrown again whose own ask the
 // Gamemaster rolled. (Foundry's computer dice are made to give 4 then 1, once the use's own check of
-// its cost, Foundry's computer dice too, is done.)
+// its cost, Foundry's computer dice too, is done.) Since module 0.60.0 (item 155) a minute for each
+// case, the clock stopped short of it until Foundry's computer dice are set, and an ask left to run
+// out let go only then.
 const { DiceTerm } = foundry.dice.terms
 const ownFace = DiceTerm.prototype.randomFace
 /** Foundry's computer dice give these faces next, in order, then their own again. */
@@ -1160,23 +1246,25 @@ const computerGives = faces => {
   return () => { DiceTerm.prototype.randomFace = ownFace; return next.length }
 }
 const wildUse = () => make(typed({ id: `use-${++ids}`, kind: 'use', item: 'wild-charm', activity: 'wild-zap', targets: [], slot: null }))
-settings.set('diceAskWait', 5000)
 for (const [how, close] of [
-  ['rolled', ask => { dialogs.at(-1).options.buttons[0].callback() }],
+  ['rolled', () => void dialogs.at(-1).options.buttons[0].callback()],
   ['skipped', ask => make(answerOf(ask, []))],
-  ['expired', () => null],
+  ['expired', () => goOn()],
 ]) {
   count = asked().length
   before = usesOf('wild-charm')
+  stopAt(Date.now() + 30_000)
   using = wildUse()
   ask = await nextAsk(count)
   const restore = computerGives([4, 1])
-  await close(ask)
+  const closing = close(ask)
+  await until(() => closeOf(ask.id), `${how} closing ${ask.id}`)
+  goOn()
+  await closing
   used = await using
   assert.deepEqual([restore(), used.status, usesOf('wild-charm') - before, asked().slice(count).map(each => each.purpose), closeOf(ask.id)],
     [0, 'done', 5, ['cost'], { id: ask.id, reason: how }], how)
 }
-settings.set('diceAskWait', 60_000)
 // The die thrown again whose own ask the Gamemaster rolled: its computer 4 explodes into a 1, never
 // asked. (The cost's answer is done once its roll is thrown, after the die thrown again.)
 count = asked().length
@@ -1213,7 +1301,10 @@ ok("a die Foundry's computer threw is never asked again: Wild Charm's 1d4x cost 
 /*  Answers refused                             */
 /* -------------------------------------------- */
 
+// Since module 0.60.0 (item 155) the clock stops 30 seconds on while the answers are refused, so that
+// the ask waits however slow the machine, and goes on once the first answer has closed it.
 count = asked().length
+stopAt(Date.now() + 30_000)
 using = make(typed({ id: `use-${++ids}`, kind: 'use', item: 'charm', activity: 'charm-zap', targets: [], slot: null }))
 ask = await nextAsk(count)
 const one = [{ roll: 0, term: 0, results: [2] }]
@@ -1232,6 +1323,9 @@ for (const [why, fields, expected] of [
   ['extras', { extras: [{ sign: 1, count: 1, sides: 4 }] }, ['invalid', 'diceAsk']],
   ['effect dice', { effectDice: [] }, ['invalid', 'diceAsk']],
   ['rerolls', { rerolls: 'kept' }, ['invalid', 'diceAsk']],
+  // Since module 0.60.0, any field a roll or another kind names (checks.mjs has each).
+  ['a removal named', { remove: { item: 'rope', quantity: 1, held: 1 } }, ['invalid', 'diceAsk']],
+  ['a plain roll named', { plainRoll: { terms: [{ faces: 4, count: 1 }] } }, ['invalid', 'diceAsk']],
   ['no such ask', { diceAsk: 'nothing' }, ['diceAsk', 'gone']],
   ['another character', { actorId: 'goblin' }, ['diceAsk', 'character']],
   ['a companion of his', { of: 'thorin' }, ['diceAsk', 'character']],
@@ -1242,8 +1336,12 @@ for (const [why, fields, expected] of [
 const elsewhere = await make(answerOf(ask, one), 'camp-b')
 assert.deepEqual(refusal(elsewhere), ['failed', 'diceAsk', 'character'], 'fetched for another campaign')
 assert.equal(closeOf(ask.id), undefined, 'still waiting')
-// The first answer is taken; another, as from a second device, refused.
-const [first, again] = await Promise.all([make(answerOf(ask, one)), make(answerOf(ask, [{ roll: 0, term: 0, results: [4] }]))])
+// The first answer is taken, a label beside it, as no kind names one; another, as from a second
+// device, refused.
+const twoAnswers = Promise.all([make(answerOf(ask, one, { label: 'Charm, its zap' })), make(answerOf(ask, [{ roll: 0, term: 0, results: [4] }]))])
+await until(() => closeOf(ask.id), `the first answer closing ${ask.id}`)
+goOn()
+const [first, again] = await twoAnswers
 assert.deepEqual([first.status, refusal(again)], ['done', ['failed', 'diceAsk', 'answered']])
 used = await using
 assert.equal(used.status, 'done')
@@ -1254,7 +1352,7 @@ used = await make(typed({ id: `use-${++ids}`, kind: 'use', item: 'charm', activi
 settings.set('diceAskWait', 60_000)
 const expired = await make(answerOf(asked()[count], one))
 assert.deepEqual(refusal(expired), ['failed', 'diceAsk', 'expired'])
-ok('answers refused, nothing taken: by (invalid by); not an id, dice not a list, a roll or term not listed, a term twice, too many values, a value its die lacks, not whole, not typed, a mode, extras, effect dice, rerolls (invalid diceAsk); no such ask (diceAsk gone); another character, a companion of his, or fetched for another campaign (diceAsk character); a second answer (answered); one past its wait (expired)')
+ok('answers refused, nothing taken: by (invalid by); not an id, dice not a list, a roll or term not listed, a term twice, too many values, a value its die lacks, not whole, not typed, a mode, extras, effect dice, rerolls, and since module 0.60.0 a removal or a plain roll named (invalid diceAsk); no such ask (diceAsk gone); another character, a companion of his, or fetched for another campaign (diceAsk character); the first answer taken, a label beside it; a second answer (answered); one past its wait (expired)')
 
 // An answer while the character's queue is busy: made at once, before the commands queued after his use.
 count = asked().length
@@ -1353,17 +1451,21 @@ if (!MIDI) {
 
 // Its run is over, five minutes after its roll: Wild Charm's 1d4x cost answered 4, each die thrown
 // again answered 4 three-quarters of a minute after it's asked, until five minutes are past: the ask
-// then waiting closes expired, well before its own minute is out.
+// then waiting closes expired, well before its own minute is out. Since module 0.60.0 each answered
+// with the clock stopped at its 45 seconds, at real time between asks; the last ask's clock stops at
+// its 35 seconds, past the run's five minutes (at most 30 seconds into it) and short of its minute.
 count = asked().length
+stopAt(Date.now() + 30_000)
 using = wildUse()
 ask = await nextAsk(count)
 for (let k = 1; k <= 6; k++) {
-  await pass(45_000)
-  void make(answerOf(ask, [{ roll: 0, term: 0, results: [4] }]))
+  await answerAt(ask, Date.parse(ask.askedAt) + 45_000, [{ roll: 0, term: 0, results: [4] }], 1)
   ask = await nextAsk(count + k)
 }
 assert.deepEqual([ask.purpose, closeOf(ask.id)], ['again', undefined])
+await reach(Date.parse(ask.askedAt) + 35_000)
 await until(() => closeOf(ask.id), 'the last ask closing', 12_000)
+goOn()
 used = await using
 assert.deepEqual([used.status, closeOf(ask.id), early(ask, closedAt(ask.id)) || (closedAt(ask.id) <= Date.parse(ask.expiresAt) - 20_000)], ['done', { id: ask.id, reason: 'expired' }, true],
   `closed at ${closedAt(ask.id) - Date.parse(ask.askedAt)} ms of its ${Date.parse(ask.expiresAt) - Date.parse(ask.askedAt)}`)

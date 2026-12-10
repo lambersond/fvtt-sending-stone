@@ -834,24 +834,28 @@ But for one known limit, below, the same hash always names the same description,
 the same. Its hash is of everything what's sent depends on: the format descriptions are sent in, the
 rules the world is played by and the game's language, and since module 0.52.0 the game's abilities
 and skills and whether its listener answers `"anyAbility": 1`, and since module 0.53.0 the game's
-tools and kinds of vehicle, and its damage and healing types, where it comes from and its HTML, and
-what it shows of the character's numbers. A description with rolls in it shows the character's
-level, proficiency, ability modifiers and spell save DC; one that says "spell save DC", that DC; one
-that names a saving throw, the abilities and DCs of its item's saving throws, which a saving throw
-without a DC of its own takes; one that names a check, or has dnd5e's skill or tool links, the
-abilities, skills, tools and DCs of its item's checks, which dnd5e's `[[/check]]` shows and a check
-without a DC of its own takes (since module 0.18.0); and one with dnd5e's damage or healing links,
-its item's damage, and for an item with an attack, since module 0.19.0, whether the character's
-critical hits with a melee weapon throw extra dice, as Savage Attacks gives; and since module
-0.20.0, its activities' damage as dnd5e resolves it, in each of the item's attack modes, so with the
-character's bonuses to damage, such as Rage's, and the scale values they name, and what a critical
-hit adds to it, such as an attack's critical damage. So it gets a new hash when any of them changes,
-with one known limit: of the game's abilities, skills, tools, kinds of vehicle, and damage and
-healing types, the hash holds which the game has, never what each is called, so a module that
-renames an ability, skill or damage type in place can change which plain English text is a link, and
-the numbers of the links after it, under the same hash. Modules 0.17.0 to 0.22.0, 0.52.0 and 0.53.0
-each send descriptions in a new format, so each gets a new hash, and is sent again once, with its
-next hello.
+tools and kinds of vehicle, and its damage and healing types, and since module 0.60.0 the words
+plain text is read by: the names of the game's abilities, skills, damage types and conditions; where
+it comes from and its HTML, and what it shows of the character's numbers. A description with rolls
+in it shows the character's level, proficiency, ability modifiers and spell save DC; one that says
+"spell save DC", that DC; one that names a saving throw, the abilities and DCs of its item's saving
+throws, which a saving throw without a DC of its own takes; one that names a check, or has dnd5e's
+skill or tool links, the abilities, skills, tools and DCs of its item's checks, which dnd5e's
+`[[/check]]` shows and a check without a DC of its own takes (since module 0.18.0); and one with
+dnd5e's damage or healing links, its item's damage, and for an item with an attack, since
+module 0.19.0, whether the character's critical hits with a melee weapon throw extra dice, as Savage
+Attacks gives; and since module 0.20.0, its activities' damage as dnd5e resolves it, in each of the
+item's attack modes, so with the character's bonuses to damage, such as Rage's, and the scale values
+they name, and what a critical hit adds to it, such as an attack's critical damage. So it gets a new
+hash when any of them changes, with one known limit: a module that renames a tool, a kind of vehicle
+or a healing type in place, or points a condition at another page, may change a description's words,
+or which link to a page is a condition, under the same hash, though since module 0.60.0 never which
+text is a roll's link nor any link's number. Before module 0.60.0, the hash held which abilities,
+skills and damage types the game has, never what each is called, so a module that renamed one in
+place could change which plain English text is a link, and the numbers of the links after it, under
+the same hash; and a condition added or renamed, which text is a condition. Modules 0.17.0
+to 0.22.0, 0.52.0, 0.53.0 and 0.60.0 each send descriptions in a new format, so each gets a new
+hash, and is sent again once, with its next hello.
 
 #### Links in descriptions
 
@@ -2962,6 +2966,17 @@ An ask:
   with `transforms`, `true`. A listener before 0.59.0 never answers it, is sent none, byte for byte
   as before, and its listing of a transformation is refused `"activity"`; a module before 0.59.0
   sends no `transform` and casts no such transformation from the app.
+- Module 0.60.0 refuses, on a command that isn't a roll, a `plainRoll` and a `dice` answer, any
+  field a roll or another kind names ([Rolls from the app](#rolls-from-the-app)), `"invalid"` with
+  its kind's own `error`: a module before it refused only some, and made the command, ignoring the
+  rest. The Sending Stone app sends none; one before its 0.33.0 put `typed` on a move.
+- Module 0.60.0 sends descriptions in format 10 ([Descriptions](#descriptions)): their hash is
+  also of the words plain text is read by, so a world that renames an ability, skill, damage type or
+  condition, or adds a condition, has new hashes after its reload, and a link's number never moves
+  under one hash. Every description gets a new hash and is sent again once, with the next hello. A
+  listener needs no change: it never reads a hash's format.
+- Module 0.60.0 puts "a" or "an" before a form's name in [Wild Shape's](#wild-shape) chat lines as
+  it's said, as the Sending Stone app does. Nothing sent or accepted changes.
 
 ## Changes from protocol 1
 
@@ -3015,6 +3030,22 @@ campaign, with **Players roll in the app** on its Player actions tab. It is made
 | `endTurn` | Not a roll: the current turn ended, the character's or one of its companions', as Foundry's Next Turn does, made on the Gamemaster's Foundry. Module 0.36.0. | `turn: { combatId, round, combatantId }`: the combat, its round (1 or more) and its current combatant, as the listener was shown them; never a turn index. It names nothing else and throws no dice (`mode` `0`, `explicit` `false`, `extras` and `dice` empty). An `endTurn` names the character, never `of`, and is never the Gamemaster's (`by`). It's made where that combat is one the campaign is told of and has started, its round and current combatant are those named and that combatant isn't hidden, and it's the character or one of its companions now; then by `combat.nextTurn()`, with nothing waited for between those checks and it, after waiting up to 10 seconds for any use from the app still going through Midi-QOL's workflow, which may hold the Gamemaster's targets. It waits for the character's earlier commands, and its companions', and for any earlier `endTurn` of the same combat, any character's: of two players ending the turn of a companion they share at once, the later is refused `"moved"`. Its result is a plain `done`; the new turn comes as [`combat.turn`](#combat), ahead of it. |
 | `undoEndTurn` | Not a roll: the turn an `endTurn` from the listener just ended, taken back, on the Gamemaster's Foundry. Module 0.36.0. | `undo`, that `endTurn`'s `id`; `turn: { combatId, round, combatantId }`, the combat and where that `endTurn` left it, as the listener shows it now; never a turn index. It names nothing else and throws no dice. It names the character, never `of`, and is never the Gamemaster's (`by`). It's made only for the character whose `endTurn` it names, made on this Foundry a minute ago at most and the last `endTurn` of that combat; only while the combat stands where that `endTurn` left it, by its round and current combatant, and the combatant whose turn it ended is still in it, not hidden, and the character or one of its companions; then by one update of the combat's `round` and `turn` back to that combatant, found by its id, with Foundry's turn events off (`turnEvents: false`), so no start- or end-of-turn work runs again. It waits as `endTurn` does. Its result is a plain `done`; the turn comes as [`combat.turn`](#combat) ahead of it, its `direction` `"backward"` unless the order changed since. |
 | `dice` | Not a roll of its own: the dice of a later roll the game [asked for](#dice-the-game-rolls-later), answering a [`roll.dice.asked`](#dice-asks). Module 0.44.0, last among `features.rolls.kinds` and `features.companions.kinds` wherever `features.rolls.diceAsks` is `true`. | `diceAsk`, the ask's `id`; `dice: [{ roll, term, results }]`. |
+
+**A command that isn't a roll names its own fields.** Since module 0.60.0 a command whose row above
+says "Not a roll", a `plainRoll` and a `dice` answer are refused (`"invalid"`) if they name, as
+anything but left out or `null`, a field a roll names (`key`, `combatId`, `denomination`,
+`hitDice`, `item`, `activity`, `target`, `targets`, `self`, `slot`, `consume`, `ammunition`,
+`attackMode`, `use`, `types`, `modifiers`, `critical`, `prompt`, `text`, `link`, `enchant`,
+`summon`, `transform`, `typed`, `rerolls`) or another kind's Names above. Beside its own it may name
+`id`, `actorId`, `kind`, `mode`, `explicit`, `extras`, `dice`, `by` and `of`, as its section says,
+a `plainRoll` also `typed` and `rerolls`, and a `dice` answer `typed`. Its `error` is its kind's
+own: `"enchantment"` for an `endEnchantment`, `"concentration"` for an `endConcentration`,
+`"counter"` for a `spend` or a `restore`, `"turn"` for either turn, `"text"` for an `ask`,
+`"diceAsk"` for a `dice` answer, and the kind's name for the rest; but, as before, `"item"` for an
+`item` or `activity` on an `ask` or a `plainRoll`, `"plainRoll"` for a `plainRoll` on another kind,
+and on an `ask` its `enchant`, `summon` or `transform` each its own name. A field no kind names,
+such as a label, is ignored. A module before 0.60.0 refused only some of these, each kind those its
+section named, and made the command, ignoring the rest.
 
 ### Fetching rolls
 
@@ -3116,9 +3147,9 @@ too, as the roll it answers is waiting on it.
 | `dice` | Every die thrown, in order: the d20s, one or two (`mode` not `0`), or since module 0.32.0 three for an `attack` with advantage whose sheet says [`elvenAccuracy`](#character-sheet), then each added term's dice; for a hit die, its one die; for hit dice, one entry per `hitDice` entry, in the same order, with `count` results; for a formula or a description's roll, each of its dice terms'; since module 0.44.0, for a [plain roll](#a-plain-roll), one entry per term, in the same order, with `count` results. Each `{ faces, results }`, every result one of the die's faces. Dice a command asks the module to throw are named by their size and `count`: `extras`' `{ sign, count, sides }`, `hitDice`' `{ denomination, count }` and `plainRoll`'s `terms`, `{ faces, count }`; what the module tells a listener a roll will throw is `{ faces, number }`, as Foundry has it ([What an item rolls](#what-an-item-rolls), [Attacks](#attacks)); and dice thrown are `{ faces, results }`. A d100 is one die of 100 faces everywhere. |
 | `by` | `"gm"` for a roll the campaign's Gamemaster made in the app as the character (module 0.23.0), where the hello says `gmRolls`; absent for its player's, as is `null`. Anything else, or `"gm"` on an `endEnchantment`, since module 0.29.0 an `endConcentration` or since module 0.36.0 an `endTurn` or an `undoEndTurn`, or since module 0.37.0 a `favorite`, or since module 0.42.1 a `prepare`, or since module 0.44.0 a `hitPoints` or a `dice`, none of which posts anything to mark as theirs, is refused (`"invalid"`, `error` `"by"`) with nothing posted. A `spend` and an `inspiration` may have it, and since 0.42.1 a `spellSlot`, and since 0.58.0 a `restore`: their line is marked as the Gamemaster's, and since module 0.31.0 so may a `transfer`, and since 0.33.0 a `remove`, and since 0.34.0 a `note`. Any other kind may have it: an attack, a use, their damage, an ask and a prompt's answer too. |
 | `of` | Since module 0.36.0, the campaign character whose [companion](#companions) the roll is for, `actorId` then being the companion's key: any kind among `features.companions.kinds`, never `inspiration`, `hitDie`, `hitDice`, `spend`, since module 0.42.1 `spellSlot`, `transfer`, `remove`, since module 0.37.0 `favorite`, `note`, since module 0.42.1 `prepare`, `endTurn` or `undoEndTurn` (a companion's turn is ended, and taken back, by its character's command), or since module 0.44.0 `plainRoll`, or since module 0.49.0 `coins`, or since module 0.58.0 `restore`, each refused `"invalid"`, `error` `"of"`, as is an `of` that isn't an id; and since module 0.44.0 `hitPoints`, wherever `features.hitPoints.enabled` is. Made only where the companion is `of`'s now, on its live actor, as `of`'s player, else refused `"unknown"`: a companion's key is never a character's, so a module before 0.36.0, which ignores `of`, refuses it `"unknown"` too. A companion's commands wait for its character's, and its character's for its own. Every message it makes is flagged `companion` with its key. Absent, or `null`, for the character's own. |
-| `typed` | `true` where the player typed these dice in, from their own physical dice (module 0.32.0), as the app offers where their character's [`manualDice`](#character) is `true`. Anything else, or left out, is read as not, and never refused: it changes nothing of how the dice are used on its own; since module 0.42.0 `rerolls` beside it may. A module before 0.32.0 ignores it. Since module 0.33.0 a [`remove`](#removing-an-item) with it, as anything but left out or `null`, is refused (`"invalid"`, `error` `"remove"`): nothing is typed in for one. Every message the roll makes is then [flagged and marked](#making-a-roll) as typed; never a roll with `by` `"gm"`, whose mark it would hide. |
+| `typed` | `true` where the player typed these dice in, from their own physical dice (module 0.32.0), as the app offers where their character's [`manualDice`](#character) is `true`. Anything else, or left out, is read as not, and never refused on a roll: it changes nothing of how the dice are used on its own; since module 0.42.0 `rerolls` beside it may. A module before 0.32.0 ignores it. Since module 0.33.0 a [`remove`](#removing-an-item) with it, as anything but left out or `null`, is refused (`"invalid"`, `error` `"remove"`): nothing is typed in for one; and since module 0.60.0 every command that isn't a roll, as [above](#rolls-from-the-app), but a `plainRoll` and a `dice` answer, whose own it is; nine other kinds already refused it, as their own sections say. Every message the roll makes is then [flagged and marked](#making-a-roll) as typed; never a roll with `by` `"gm"`, whose mark it would hide. |
 | `effectDice` | Since module 0.42.0, on a typed `skill`, `tool`, `ability`, `save`, `death`, `initiative` or `attack`, where `features.rolls.effectDice` says `true`: the values the player typed for the dice their character's effects add to the roll, as its sheet's [`effectDice`](#character-sheet) lists them, each `{ faces, sign, results }`, at most 10: `faces` a die a player rolls, never 20; `sign` `1` for a die added, `-1` for one taken away; and 1 to 20 `results`, each from 1 to `faces`. A die the player skipped is left out, for Foundry to roll; never an empty list. Anything else, or on another kind, is refused (`"invalid"`, `error` `"effectDice"`); `null` is read as none. Used only where `typed` is `true`, never with `by` `"gm"`, and where the self-test has checked it, and otherwise ignored; each value is [taken](#making-a-roll) by a die of the roll's own of its faces and sign. Never refused for what the sheet says: a value no die takes is dropped, and a die no value reaches is Foundry's. A die the sheet offers (`offer`) is never among them: the player adds it as one of the roll's `extras`. |
-| `rerolls` | Since module 0.42.0, `"kept"` on a typed roll of any kind, where `features.rolls.keptRerolls` says `true`: its player rerolled at the table, as a Great Weapon Fighter or a Halfling would, and typed the die they kept, so each of the roll's own die terms they typed every die of [keeps no reroll](#making-a-roll). Read only where `typed` is `true`, never with `by` `"gm"`, and where the self-test has checked it. Anything else, or left out, is read as not, and never refused: Foundry rerolls as before. |
+| `rerolls` | Since module 0.42.0, `"kept"` on a typed roll of any kind, where `features.rolls.keptRerolls` says `true`: its player rerolled at the table, as a Great Weapon Fighter or a Halfling would, and typed the die they kept, so each of the roll's own die terms they typed every die of [keeps no reroll](#making-a-roll). Read only where `typed` is `true`, never with `by` `"gm"`, and where the self-test has checked it. Anything else, or left out, is read as not, and never refused on a roll: Foundry rerolls as before. Since module 0.60.0 it's refused on every command that isn't a roll, as [above](#rolls-from-the-app), but a `plainRoll`, whose own it is; four kinds and a `dice` answer already refused it, as their own sections say. |
 
 ### Making a roll
 
@@ -3328,13 +3359,15 @@ A plain roll is refused, nothing posted, in this order, as any roll is: first `"
 campaign's rolls are off or the self-test hasn't passed, whatever the command holds; then
 `"invalid"`, with `error`: `"mode"` and `"extras"`, as a hit die; `"plainRoll"` for a `plainRoll`
 missing or not as above, for anything a roll names (`key`, `text`, `link`, `prompt`, `slot`,
-`target`, `targets`, `self`, `enchant`), for `combatId`, `denomination`, `hitDice`, `turn`,
-`critical`, `modifiers` or `types`, and for a `plainRoll` on any other kind; `"item"` for an `item`
-or `activity`; `"dice"` where they aren't one entry per term as above; `"of"`, as a companion makes
-none; `"effectDice"`. Then `"unknown"` for no such character, `"dice"` where a module changed the
-roll so that the player's dice can't reach it, as inside a function, `"cancelled"` where a module
-called it off, `"error"` and `"timeout"`. Its [`command.result`](#commandresult) is any roll's:
-`messageId`, `visible` and `rolls`.
+`target`, `targets`, `self`, `enchant`, `summon`, `transform`), for `combatId`, `denomination`,
+`hitDice`, `turn`, `critical`, `modifiers` or `types`, since module 0.60.0 for `use`, `attackMode`,
+`ammunition`, `consume` and any other kind's field, as [Rolls from the app](#rolls-from-the-app) has
+them, and for a `plainRoll` on any other kind; `"item"` for an `item` or `activity`; `"dice"` where
+they aren't one entry per term as above; `"of"`, as a companion makes none; `"effectDice"`. Then
+`"unknown"` for no such character, `"dice"` where a module changed the roll so that the player's
+dice can't reach it, as inside a function, `"cancelled"` where a module called it off, `"error"` and
+`"timeout"`. Its [`command.result`](#commandresult) is any roll's: `messageId`, `visible` and
+`rolls`.
 
 Its body is strict: a key in `plainRoll` beyond `terms` and `bonus` is refused `"invalid"`, `error`
 `"plainRoll"`, by module 0.44.0. A later field there, such as a label, is sent only to a module that
@@ -3700,7 +3733,9 @@ first, at the level it's cast at, and no item: refused (`"applied"`) where that'
 item carries.
 
 A listener ends an enchantment with `kind` `"endEnchantment"`, among the `kinds` wherever `"use"`
-is, with `mode` `0`, `explicit` `false` and no `extras` or `dice`:
+is, with `mode` `0`, `explicit` `false` and no `extras` or `dice`, and since module 0.60.0 none of
+another kind's fields, as [Rolls from the app](#rolls-from-the-app) has them (else `"invalid"`,
+`error` `"enchantment"`):
 
 | Roll field | Meaning |
 | --- | --- |
@@ -3913,8 +3948,9 @@ directly, and use or gain Heroic Inspiration, and since module 0.42.1 spend one 
 slots, or restore one, from the app, as they would on dnd5e's sheet. None of
 them is a roll: each is sent with `mode` `0`, `explicit` `false` and no `extras` or `dice`, names
 exactly its own field below, and none of `item`, `activity`, `target`, `targets`, `self`, `slot`,
-`enchant`, `prompt`, `text`, `link` or `key`; otherwise it's `"invalid"`, with `error` its own
-field's name, or `"dice"` for one that throws dice. Each goes in the character's turn, as their
+`enchant`, `prompt`, `text`, `link` or `key`, and since module 0.60.0 none of another kind's fields,
+as [Rolls from the app](#rolls-from-the-app) has them; otherwise it's `"invalid"`, with `error` its
+own field's name, or `"dice"` for one that throws dice. Each goes in the character's turn, as their
 rolls do, and the character's sheet as it then stands is sent ahead of the
 [`command.result`](#commandresult), in [`character.updated`](#characterupdated): the result says
 nothing new of what changed, the sheet does.
@@ -4031,11 +4067,12 @@ Not a roll: `mode` `0`, `explicit` `false`, no `extras` or `dice`, none of the r
 `key`) and none of another kind's (`transfer`, `remove`, `typed`, `favorite`, `note`, `dish`,
 `effect`, `wildShape`, `spellSlot`, `counter`, `count`, `inspiration`, `concentration`, `turn`,
 `undo`, since module 0.49.0 `coins`, and since module 0.53.0 `rerolls`, `enchantment` and
-`hitPoints`, which a module before let by, and since module 0.58.0 `from`); else `"invalid"`, `error` `"prepare"`, or `"dice"` for
-one that throws dice. `by` never (`"invalid"`, `error` `"by"`): nothing is posted, as dnd5e posts
-nothing, so a change the Gamemaster made as the character would leave no mark, and their page in the
-app doesn't offer it. `of` never (`"invalid"`, `error` `"of"`): an NPC's spells are prepared
-already.
+`hitPoints`, which a module before let by, and since module 0.58.0 `from`), and since module 0.60.0
+none of another kind's fields, as [Rolls from the app](#rolls-from-the-app) has them; else
+`"invalid"`, `error` `"prepare"`, or `"dice"` for one that throws dice. `by` never (`"invalid"`,
+`error` `"by"`): nothing is posted, as dnd5e posts nothing, so a change the Gamemaster made as the
+character would leave no mark, and their page in the app doesn't offer it. `of` never (`"invalid"`,
+`error` `"of"`): an NPC's spells are prepared already.
 
 **Which spells.** Those the sheet sends with `prepared` `0` (to prepare) or `1` (to unprepare): a
 spell above cantrip level whose casting prepares, by dnd5e's `canPrepare` (the `spell` and `pact`
@@ -4084,7 +4121,9 @@ is refused `"off"`, as one while rolls are off.
 
 It's no roll: sent with `mode` `0`, `explicit` `false` and no `extras` or `dice`, and naming none of
 a roll's fields (`item`, `activity`, `target`, `targets`, `self`, `slot`, `enchant`, `prompt`,
-`text`, `link` or `key`): its list of items is `items`, inside `transfer`.
+`text`, `link` or `key`), and since module 0.60.0 none of another kind's fields, as
+[Rolls from the app](#rolls-from-the-app) has them, `typed` among them (`"invalid"`, `error`
+`"transfer"`): its list of items is `items`, inside `transfer`.
 
 | Roll field | Meaning |
 | --- | --- |
@@ -4298,7 +4337,8 @@ while they're off.
 It's no roll: sent with `mode` `0`, `explicit` `false` and no `extras` or `dice`, naming none of a
 roll's fields (`item`, `activity`, `target`, `targets`, `self`, `slot`, `enchant`, `prompt`, `text`,
 `link` or `key`), no `transfer`, and no `typed`: nothing is typed in for it, and the line of one
-said to be typed would be marked as entered by hand.
+said to be typed would be marked as entered by hand; and since module 0.60.0 none of another kind's
+fields, as [Rolls from the app](#rolls-from-the-app) has them.
 
 | Roll field | Meaning |
 | --- | --- |
@@ -4400,7 +4440,8 @@ It's no roll: sent with `mode` `0`, `explicit` `false` and no `extras` or `dice`
 roll's fields (`item`, `activity`, `target`, `targets`, `self`, `slot`, `enchant`, `prompt`, `text`,
 `link` or `key`), nor any other kind's (`transfer`, `remove`, `typed`, `rerolls`, `favorite`, `note`,
 `dish`, `effect`, `wildShape`, `spellSlot`, `counter`, `count`, `inspiration`, `concentration`,
-`enchantment`, `prepare`, `turn`, `undo` or `hitPoints`, or since module 0.58.0 `from`).
+`enchantment`, `prepare`, `turn`, `undo` or `hitPoints`, or since module 0.58.0 `from`), and since
+module 0.60.0 none of another kind's fields, as [Rolls from the app](#rolls-from-the-app) has them.
 
 | Roll field | Meaning |
 | --- | --- |
@@ -4559,10 +4600,11 @@ shouldn't hand over, is refused `"off"`, as while rolls are off.
 
 It's no roll: sent with `mode` `0`, `explicit` `false` and no `extras` or `dice`, naming none of a
 roll's fields (`item`, `activity`, `target`, `targets`, `self`, `slot`, `enchant`, `prompt`, `text`,
-`link` or `key`), no `transfer`, no `remove` and no `typed`. Nothing is posted in chat, as dnd5e
-posts nothing for a favorite, so only a character's player makes one: never the Gamemaster as them,
-which would leave no mark (`by` `"gm"` is refused `"invalid"`, `error` `"by"`), and never for a
-companion, an NPC, which has no favorites (`of` is refused `"invalid"`, `error` `"of"`).
+`link` or `key`), no `transfer`, no `remove` and no `typed`, and since module 0.60.0 none of another
+kind's fields, as [Rolls from the app](#rolls-from-the-app) has them. Nothing is posted in chat, as
+dnd5e posts nothing for a favorite, so only a character's player makes one: never the Gamemaster as
+them, which would leave no mark (`by` `"gm"` is refused `"invalid"`, `error` `"by"`), and never for
+a companion, an NPC, which has no favorites (`of` is refused `"invalid"`, `error` `"of"`).
 
 | Roll field | Meaning |
 | --- | --- |
@@ -4787,7 +4829,8 @@ refused `"error"`, "Foundry’s Markdown converter wasn’t found" or "Foundry�
 found": a player's raw HTML is never written as the Gamemaster.
 
 **The command.** It's no roll: `kind` `"note"`, `mode` `0`, `explicit` `false`, no `extras` or
-`dice`, and none of a roll's fields, no `transfer`, `remove` or `typed`.
+`dice`, and none of a roll's fields, no `transfer`, `remove` or `typed`, and since module 0.60.0
+none of another kind's fields, as [Rolls from the app](#rolls-from-the-app) has them.
 
 ```
 { id: "<write id>.<seq>", actorId: <the book's actor id>, kind: "note", by?: "gm",
@@ -5329,7 +5372,9 @@ are. The first answer taken is the one used: another, as from a second device, i
 - `"invalid"`, `error` `"diceAsk"`: a `diceAsk` that isn't an id; `dice` that isn't such a list; a
   roll or term the ask doesn't list; a term twice; a term with more or fewer values than its
   `number`; a value its die doesn't have; `typed` other than `true`, `mode` other than `0`,
-  `explicit` other than `false`, `extras` other than `[]`; or any `effectDice` or `rerolls`;
+  `explicit` other than `false`, `extras` other than `[]`; or any `effectDice` or `rerolls`, and
+  since module 0.60.0 any other field a roll or another kind names, as
+  [Rolls from the app](#rolls-from-the-app) has them;
 - `"diceAsk"`, with `error`: `"gone"` (no such ask, as after the Gamemaster reloads, or its roll was
   called off), `"character"` (another character's or companion's, or fetched for another campaign),
   `"answered"` (answered, skipped or rolled already) or `"expired"` (its wait ended, or its
@@ -5662,8 +5707,9 @@ and expiry are its own, and it isn't tested.
 
 It's no roll: sent with `mode` `0`, `explicit` `false` and no `extras` or `dice`, naming none of a
 roll's fields (`item`, `activity`, `target`, `targets`, `self`, `slot`, `enchant`, `prompt`, `text`,
-`link` or `key`), no `transfer`, `remove`, `typed`, `note` or `favorite`, and never `by` or `of`: the
-Gamemaster never sends a dish from the app, and no companion eats.
+`link` or `key`), no `transfer`, `remove`, `typed`, `note` or `favorite`, and since module 0.60.0
+none of another kind's fields, as [Rolls from the app](#rolls-from-the-app) has them; and never `by`
+or `of`: the Gamemaster never sends a dish from the app, and no companion eats.
 
 | Roll field | Meaning |
 | --- | --- |
@@ -5812,11 +5858,12 @@ and an item's Rage isn't started from the app without spending a use.
 
 It's no roll: sent with `mode` `0`, `explicit` `false` and no `extras` or `dice`, naming none of a
 roll's fields (`item`, `activity`, `target`, `targets`, `self`, `slot`, `enchant`, `prompt`, `text`,
-`link` or `key`), no `transfer`, `remove`, `typed`, `favorite`, `note` or `dish`. Nothing is posted in
-chat, as dnd5e posts nothing when its sheet toggles or deletes an effect, so only a character's
-player makes one: never the Gamemaster as them, which would leave no mark (`by` `"gm"` is refused
-`"invalid"`, `error` `"by"`), and never for a companion (`of` is refused `"invalid"`, `error`
-`"of"`).
+`link` or `key`), no `transfer`, `remove`, `typed`, `favorite`, `note` or `dish`, and since
+module 0.60.0 none of another kind's fields, as [Rolls from the app](#rolls-from-the-app) has them.
+Nothing is posted in chat, as dnd5e posts nothing when its sheet toggles or deletes an effect,
+so only a character's player makes one: never the Gamemaster as them, which would leave no mark
+(`by` `"gm"` is refused `"invalid"`, `error` `"by"`), and never for a companion (`of` is refused
+`"invalid"`, `error` `"of"`).
 
 | Roll field | Meaning |
 | --- | --- |
@@ -5971,10 +6018,11 @@ replaces a form writes it `false` in the same update. Filling an empty place nee
 up.
 
 It's no roll: sent with `mode` `0`, `explicit` `false` and no `extras` or `dice`, naming none of a
-roll's fields, no `transfer`, `remove`, `typed`, `favorite`, `note`, `dish` or `effect`. Only its
-player makes one: never the Gamemaster as them (`by` `"gm"` is refused `"invalid"`, `error` `"by"`),
-which would pass dnd5e's own Allow Transformation (`allowPolymorphing`) for a player who may not,
-and never for a companion (`of` is refused `"invalid"`, `error` `"of"`).
+roll's fields, no `transfer`, `remove`, `typed`, `favorite`, `note`, `dish` or `effect`, and since
+module 0.60.0 none of another kind's fields, as [Rolls from the app](#rolls-from-the-app) has them.
+Only its player makes one: never the Gamemaster as them (`by` `"gm"` is refused `"invalid"`, `error`
+`"by"`), which would pass dnd5e's own Allow Transformation (`allowPolymorphing`) for a player who
+may not, and never for a companion (`of` is refused `"invalid"`, `error` `"of"`).
 
 | Roll field | Meaning |
 | --- | --- |
@@ -6169,7 +6217,8 @@ carries nothing back for it; an effect gained or taken off under that other kind
 why }`: "{name} uses Wild Shape and becomes a Wolf.", "{name} uses Wild Shape again and becomes a
 Black Bear.", "{name} is no longer a Wolf: Wild Shape ends.", "{name}'s Wild Shape ends: its 2 hours
 ran out." (at levels 2 and 3, "its hour ran out"), "{name}'s Wild Shape ends at 0 hit points." and
-"{name}'s Wild Shape ends: {name} is Incapacitated.".
+"{name}'s Wild Shape ends: {name} is Incapacitated.". With "a" or "an" as the form's name is said,
+since module 0.60.0: "a Unicorn", "an Owl", "an Honor Guard"; before it, by its first letter.
 
 | `reason` | When |
 | --- | --- |
@@ -6265,11 +6314,11 @@ It's no roll: sent with `mode` `0`, `explicit` `false` and no `extras` or `dice`
 roll's fields (`item`, `activity`, `target`, `targets`, `self`, `slot`, `enchant`, `prompt`, `text`,
 `link` or `key`), no other kind's (`transfer`, `remove`, `favorite`, `note`, `dish`, `effect`,
 `wildShape`, `spellSlot`, `counter`, `count`, `inspiration`, `concentration`, `enchantment`,
-`prepare`, `turn`, `undo`, since module 0.49.0 `coins`, and since module 0.58.0 `from`), and no
-`typed` or `rerolls`. Nothing is
-posted in chat, as dnd5e posts nothing for its sheet's fields, so only a character's player sets
-them: never the Gamemaster as them, which would leave no mark (`by` `"gm"` is refused `"invalid"`,
-`error` `"by"`).
+`prepare`, `turn`, `undo`, since module 0.49.0 `coins`, and since module 0.58.0 `from`), no
+`typed` or `rerolls`, and since module 0.60.0 none of another kind's fields, as
+[Rolls from the app](#rolls-from-the-app) has them. Nothing is posted in chat, as dnd5e posts
+nothing for its sheet's fields, so only a character's player sets them: never the Gamemaster as
+them, which would leave no mark (`by` `"gm"` is refused `"invalid"`, `error` `"by"`).
 
 A command refused for what it is is `"invalid"`, with `error` `"by"`, `"of"`, `"hitPoints"` (no
 `hitPoints`, or one not exactly as above; a roll's field or another kind's beside it), `"plainRoll"`

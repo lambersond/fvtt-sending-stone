@@ -1,7 +1,7 @@
 import { MODULE_ID, MOST_BOOK_TEXT, MOST_CHAPTERS, MOST_ENTRIES, MOST_NOTE_BODY, OWN_WRITE } from "./constants.mjs";
 import { getCampaigns } from "./campaigns.mjs";
 import { isObject } from "./command-checks.mjs";
-import { checkCommand, failedResult } from "./command-rolls.mjs";
+import { checkCommand, errorText, failedResult } from "./command-rolls.mjs";
 import { accessFor, groupEntry } from "./groups.mjs";
 import {
   bookActor, chaptersAsSent, compareIds, flagsCount, groupMembers, isNoteId, journalFor, lastFoundryEdit, makeJournal, noteRev,
@@ -198,7 +198,7 @@ async function noteNow(command, passed) {
           try {
             await updatePage(entry, page, note, { gm, content: page.text?.content ?? "" });
           } catch (err) {
-            return refused("error", messageOf(err));
+            return refused("error", errorText(err));
           }
         }
         return done();
@@ -246,7 +246,7 @@ async function noteNow(command, passed) {
       page = null;
     }
   } catch (err) {
-    return refused("error", messageOf(err));
+    return refused("error", errorText(err));
   }
   return done({ deleted: op === "delete" });
 }
@@ -320,7 +320,7 @@ async function orderNow(command, passed) {
     try {
       await sortJournal(entry, { ranks });
     } catch (err) {
-      return refused("error", messageOf(err));
+      return refused("error", errorText(err));
     }
   }
   await post();
@@ -650,13 +650,4 @@ function markdownSheet() {
     if ( sheet?.cls?.name === "JournalEntryPageMarkdownSheet" ) return id;
   }
   return null;
-}
-
-/**
- * What went wrong, in words.
- * @param {unknown} err
- * @returns {string}
- */
-function messageOf(err) {
-  return (err instanceof Error) ? err.message : String(err);
 }

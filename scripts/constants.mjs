@@ -501,14 +501,6 @@ export const MOST_DISH_LIST = 100;
 export const MOST_DISH_RESENDS = 50;
 export const DISH_DECISIONS_RESENT_FOR = 30 * 24 * 60 * 60 * 1000;
 
-/**
- * What a player, or their Gamemaster, can have done here from the app with journal notes, since
- * module 0.34.0: a note or chapter added to a journal, changed, or a note deleted. Offered under any
- * system, with no switch of its own: it throws no dice.
- * @type {readonly string[]}
- */
-export const NOTE_KINDS = Object.freeze(["note"]);
-
 /** The journals notes are kept in, since 0.34.0: a character's own, and a party's. */
 export const NOTE_BOOKS = Object.freeze(["personal", "party"]);
 

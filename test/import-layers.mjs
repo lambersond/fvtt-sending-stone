@@ -10,7 +10,8 @@
 //   - a script that is in no layer, or in two, and a script LAYERS lists that isn't there;
 //   - an import it can't follow to one of the module's .mjs scripts: of a file that isn't there
 //     or isn't an .mjs, by a path that leaves scripts/, isn't relative or is written with a
-//     backslash, or an `import(` holding anything but one plain string in quotes.
+//     backslash, an `import(` holding anything but one plain string in quotes, or one of the four
+//     newer spellings below, which Node 22 refuses.
 //
 // Each failure says what to do about it. Where there is none, this prints nothing.
 //
@@ -18,8 +19,10 @@
 // it fails. It reads on from every `import` and `export` in a script but those let be below,
 // wherever the word stands and whatever stands above it, and takes white space and comments
 // between an import's words as JavaScript does. No import that Node 22 reads as one is known to be
-// passed over. Four newer spellings, which Node 22 itself refuses, are not read:
-// `import defer * as …`, `import source … from`, `import.defer(…)` and `import.source(…)`.
+// passed over. Four newer spellings, which Node 22 itself refuses, fail as imports it doesn't
+// follow: `import defer * as … from "…"`, `import source … from "…"`, `import.defer(` and
+// `import.source(`. A default import named `defer` or `source` (`import source from "…"`,
+// `import defer, * as … from "…"`) is the plain import it is, and read as one.
 //
 // And so text counts that makes no import. These fail though nothing is imported. They are the
 // kinds found, by reading this beside a real parser over many thousands of files; others may
@@ -29,10 +32,11 @@
 //   - an import written out in a comment (a line commented out, a JSDoc type's
 //     `import("./x.mjs")`, an `@import` tag), in a string, a template or a regular expression, or
 //     in prose (`import them from "./x.mjs"`), where the script it names is higher, closes a loop
-//     or can't be followed. Not every one is read as an import: not an `import … from`, an
-//     `import "…"` or an `export … from` in a string that has its own quotes escaped, nor one
-//     commented out over several lines of `//` with its path below its word; an `import(` written
-//     in either way fails as the next kind, unless its word is let be;
+//     or can't be followed, and a newer spelling wherever it stands. Not every one is read as
+//     an import: not an `import … from`, an `import "…"` or an `export … from` in a string that
+//     has its own quotes escaped, nor one commented out over several lines of `//` with its path
+//     below its word; an `import(` written in either way fails as the next kind, unless its word
+//     is let be;
 //   - the word `import` before a bracket that holds anything but one plain string, which is an
 //     `import(` that can't be followed: in prose or a message (`can't import (…)`), in a regular
 //     expression (`/import(ed)?/`), and as the name a method is declared by;
@@ -50,11 +54,12 @@
 // `'import "./x.mjs"'`), where JavaScript has no import; `import()` with nothing in it, which
 // imports nothing; and a property with its dot directly before it (`tool.import(…)`).
 //
-// Where a failure names a script's line, it is the line, counted by line feeds, of the word its
-// reading began at. That can be in a comment above the import: an import with braces, commented
-// out over several lines of `//`, is read with the next import or `export … from` below it that
-// has braces, where no other `}` stands between outside a comment or a string, and that one may
-// then be named at the line of the word commented out.
+// It checks the imports alone. CLAUDE.md's other rules, among them state written in one script
+// (§4) and nothing run as a script loads outside module.mjs (§5), are kept by review: read as
+// text, each could be seen only in part, and this would pass what it couldn't see.
+//
+// Where a failure names a script's line, it is the line, counted by line feeds, of the path an
+// import names, or of its word for an `import(` it can't follow or a newer spelling.
 //
 //   node test/import-layers.mjs              the checkout this file is in
 //   node test/import-layers.mjs <dir>        another checkout of the module, the folder holding its
@@ -212,7 +217,7 @@ const describe = layer => `layer ${layer + 1} (${LAYERS[layer].name})`
 
 // ---- Reading a script's imports ----
 
-// How an import is written, as text. Each of the four patterns takes the word alone, `import` or
+// How an import is written, as text. Each of the five patterns takes the word alone, `import` or
 // `export`, and looks ahead of it for the rest. So every such word in a script is read from, each
 // on its own: what one reading took in is read again from the next word, and what stands above a
 // word, a regular expression or a string or a comment left open, changes nothing of how it is read.
@@ -233,12 +238,11 @@ const describe = layer => `layer ${layer + 1} (${LAYERS[layer].name})`
 // (one that has none runs to the script's end, once); and a piece in braces, once taken, is not
 // taken another way (a look ahead finds it and a reference back takes it, as JavaScript has no
 // other way to say so). So a list is cut into its pieces one way only. Time can still grow as the
-// square of the text. Three ways are known, none near what a contributor writes. Every word reads
+// square of the text. Two ways are known, none near what a contributor writes. Every word reads
 // on as far as its own comment or list runs, so thousands of them in one script that each run on
-// to its end take as many passes over it. A quote in braces that nothing closes on its line is
+// to its end take as many passes over it. And a quote in braces that nothing closes on its line is
 // read to the line's end and then taken by the letter, and so is every escaped quote after it
-// (`\"`): a line of them 100 KB long takes seconds. And a reading's line is counted from the
-// script's top each time: some ten thousand readings in one script take seconds too.
+// (`\"`): a line of them 100 KB long takes seconds.
 const ID = String.raw`[\p{ID_Continue}$\u200c\u200d]`
 const WORD = String.raw`(?<!${ID})(?<!(?<!\.\.)\.)(?<!["'])`
 const ESCAPE = String.raw`\\u[0-9a-fA-F]{4}|\\u\{[0-9a-fA-F]+\}`
@@ -253,11 +257,20 @@ const QUOTED = String.raw`(?<quote>["'])(?<specifier>(?:${ESCAPED}|(?!\k<quote>)
 const CLAUSE = String.raw`(?:${NAME}${GAP}*,${GAP}*)?(?:${BRACES}|\*${GAP}*as${GAP}+${NAME}|${NAME})`
 const EXPORTED = String.raw`\*(?:${GAP}*as(?:${GAP}+${NAME}|${GAP}*(?:${STRING})))?|${BRACES}`
 const FROM = String.raw`${GAP}*from${GAP}*${QUOTED}`
-const STATIC = new RegExp(String.raw`${WORD}import(?=(?:${GAP}+|(?=[{*]))${CLAUSE}${FROM})`, 'gu')
-const BARE = new RegExp(String.raw`${WORD}import(?=${GAP}*${QUOTED})`, 'gu')
-const REEXPORT = new RegExp(String.raw`${WORD}export(?=${GAP}*(?:${EXPORTED})${FROM})`, 'gu')
+// The four that read an import take the `d` flag, so that a failure can name the line of its path.
+const STATIC = new RegExp(String.raw`${WORD}import(?=(?:${GAP}+|(?=[{*]))${CLAUSE}${FROM})`, 'dgu')
+const BARE = new RegExp(String.raw`${WORD}import(?=${GAP}*${QUOTED})`, 'dgu')
+const REEXPORT = new RegExp(String.raw`${WORD}export(?=${GAP}*(?:${EXPORTED})${FROM})`, 'dgu')
 // An `import(`, and what it holds if that is nothing, or one plain string.
-const DYNAMIC = new RegExp(String.raw`${WORD}import(?=${GAP}*\((?:(?<nothing>\s*\))|${GAP}*${QUOTED}${GAP}*\))?)`, 'gu')
+const DYNAMIC = new RegExp(String.raw`${WORD}import(?=${GAP}*\((?:(?<nothing>\s*\))|${GAP}*${QUOTED}${GAP}*\))?)`, 'dgu')
+// The four newer spellings, which Node 22 refuses as it parses and this doesn't follow: a deferred
+// namespace import and a source import, each with its path in quotes, as the patterns above want
+// it (so prose such as "import source files from the pack" is let be), and their calls. A default
+// import named `defer` or `source` is no newer spelling: `import source from "…"` has no name
+// between the two words, and `import defer, * as d from "…"` a comma after the first, and STATIC
+// reads each as the plain import it is.
+const NEWER = new RegExp(String.raw`${WORD}import(?=(?:${GAP}+defer${GAP}*\*${GAP}*as${GAP}+${NAME}|${GAP}+source${GAP}+${NAME})`
+  + String.raw`${FROM}|${GAP}*\.${GAP}*(?:defer|source)${GAP}*\()`, 'gu')
 
 /**
  * Every .mjs under a directory, as paths from SCRIPTS with forward slashes, sorted.
@@ -273,16 +286,16 @@ function scriptsIn(dir) {
 }
 
 /**
- * What a script's text imports: each import as what it names, where its word stands and how it is
- * written, in the order the words stand in; and where each `import(` stands that holds something
- * other than one plain string.
+ * What a script's text imports: each import as what it names, where its path stands and how it is
+ * written, in the order the paths stand in; where each `import(` stands that holds something other
+ * than one plain string; and where each newer spelling stands.
  * @param {string} text
- * @returns {{found: {specifier: string, index: number, how: string}[], unfollowed: number[]}}
+ * @returns {{found: {specifier: string, index: number, how: string}[], unfollowed: number[], newer: number[]}}
  */
 function importsIn(text) {
   const found = []
   const unfollowed = []
-  const note = (how, match) => found.push({ specifier: match.groups.specifier, index: match.index, how })
+  const note = (how, match) => found.push({ specifier: match.groups.specifier, index: match.indices.groups.specifier[0], how })
   for (const match of text.matchAll(STATIC)) note('import', match)
   for (const match of text.matchAll(BARE)) note('import', match)
   for (const match of text.matchAll(REEXPORT)) note('export … from', match)
@@ -294,7 +307,30 @@ function importsIn(text) {
     else unfollowed.push(match.index)
   }
   found.sort((a, b) => a.index - b.index)
-  return { found, unfollowed }
+  const newer = Array.from(text.matchAll(NEWER), match => match.index)
+  return { found, unfollowed, newer }
+}
+
+/**
+ * The line of a script's text that holds an index, counted by line feeds, as an editor counts
+ * them: the line feeds' offsets are gathered once, and each line found by a binary search.
+ * @param {string} text
+ * @returns {(index: number) => number}
+ */
+function linesOf(text) {
+  const feeds = []
+  for (let at = text.indexOf('\n'); at !== -1; at = text.indexOf('\n', at + 1)) feeds.push(at)
+  return index => {
+    // How many line feeds stand before the index: the line is one more.
+    let low = 0
+    let high = feeds.length
+    while (low < high) {
+      const middle = (low + high) >> 1
+      if (feeds[middle] < index) low = middle + 1
+      else high = middle
+    }
+    return low + 1
+  }
 }
 
 if (!existsSync(SCRIPTS)) {
@@ -313,8 +349,8 @@ const unread = new Set()
 
 for (const file of files) {
   const text = readFileSync(join(SCRIPTS, file), 'utf8')
-  const lineOf = index => text.slice(0, index).split('\n').length
-  const { found, unfollowed } = importsIn(text)
+  const lineOf = linesOf(text)
+  const { found, unfollowed, newer } = importsIn(text)
   for (const { specifier, index, how } of found) {
     const line = lineOf(index)
     const target = posix.join(posix.dirname(file), specifier)
@@ -339,6 +375,11 @@ for (const file of files) {
     unread.add(`${shown(file)}:${lineOf(index)} has an import( with something other than one plain string in it,`
       + ' which can\'t be followed: name the script in plain quotes. If this is prose, in a comment or a string, or a'
       + ' method\'s name, reword it, as this reads text')
+  }
+  for (const index of newer) {
+    unread.add(`${shown(file)}:${lineOf(index)} has an import defer or import source, which Node 22 (.nvmrc) refuses and`
+      + ' this doesn\'t follow: write a plain import. If this is prose, in a comment or a string, reword it, as this reads'
+      + ' text')
   }
 }
 

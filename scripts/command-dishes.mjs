@@ -72,7 +72,7 @@ export function dishInFlight(commandId) {
  * @param {string} commandId
  * @returns {ChatMessage|null}
  */
-export function findDishCard(commandId) {
+function findDishCard(commandId) {
   return game.messages.contents.findLast(message => message.flags?.[MODULE_ID]?.dish?.command === commandId) ?? null;
 }
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * A stand-in listener for developing against Sending Stone before the real one exists.
+ * A stand-in listener, for trying the module without the Sending Stone app.
  *
  * Prints every event it receives, and answers the browser's CORS preflight the way any listener
  * must. Needs Node 18 or later and nothing else:

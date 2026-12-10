@@ -2,10 +2,11 @@ import { COST_CHECK, COST_SPENDING, DIE_FACES, EVENTS, MODULE_ID, ROLL_TAG, RUN_
 import { canSend } from "./bridge-role.mjs";
 import { getCampaigns, manualDiceOn } from "./campaigns.mjs";
 import { summarizeRoll } from "./chat-data.mjs";
-import { isId } from "./command-checks.mjs";
-import { activityNamed, failedResult } from "./command-rolls.mjs";
+import { isId, namesOtherKinds } from "./command-checks.mjs";
+import { activityNamed, errorText, failedResult } from "./command-rolls.mjs";
 import { commandActor } from "./creatures.mjs";
-import { costTargetClass, isOwnRoll, planAlive, registerDiceAsks, registerLaterDice, withPlan, wrap } from "./dice-plan.mjs";
+import { costTargetClass, isOwnRoll, planAlive, registerLaterDice, withPlan, wrap } from "./dice-plan.mjs";
+import { dnd5eGeneration } from "./dnd5e-generation.mjs";
 import { isOpen } from "./midi-prompts.mjs";
 import { activityName } from "./sheet-rolls.mjs";
 import { send } from "./transport.mjs";
@@ -38,7 +39,7 @@ import { send } from "./transport.mjs";
  * How long an ask waits, in milliseconds, unless the hidden setting shortens it.
  * @type {number}
  */
-export const DICE_ASK_WAIT = 60_000;
+const DICE_ASK_WAIT = 60_000;
 
 /**
  * The shortest wait the hidden setting may set, in milliseconds.
@@ -283,15 +284,14 @@ let testAnswers = null;
  */
 function dnd5e5() {
   if ( game.system?.id !== "dnd5e" ) return false;
-  return Number.parseInt(String(game.system.version ?? "")) === 5;
+  return dnd5eGeneration() === 5;
 }
 
 /**
  * Set up asking for later dice, on a Gamemaster's client, once, after the dice plans: dnd5e's roll
- * and consumption hooks; the hello's list of open asks (dice-plan.mjs, which never imports this
- * file); and where Midi-QOL is active and has them, its bonus damage's macros and rolls, and its
- * check of a workflow's other activity's consumption, wrapped through libWrapper where it's active.
- * Under any system but dnd5e 5 nothing is set up, and the hello says why.
+ * and consumption hooks; and where Midi-QOL is active and has them, its bonus damage's macros and
+ * rolls, and its check of a workflow's other activity's consumption, wrapped through libWrapper
+ * where it's active. Under any system but dnd5e 5 nothing is set up, and the hello says why.
  * @returns {void}
  */
 export function installLaterDice() {
@@ -302,7 +302,6 @@ export function installLaterDice() {
   }
   installed = true;
   registerLaterDice({ stepOf, again, thrown, costOf, checking: midiCheck, selfTest: laterSelfTest });
-  registerDiceAsks(openDiceAsks);
   Hooks.on("dnd5e.postRollConfiguration", onRollConfiguration);
   Hooks.on("dnd5e.preActivityConsumption", openCost);
   Hooks.on("dnd5e.activityConsumption", closeCost);
@@ -646,11 +645,12 @@ function runOfStep(rolls, process) {
 
 /**
  * Does Midi-QOL roll this actor's damage itself, at its average, as its Average Damage setting has
- * it for every actor, or for actors of its type?
+ * it for every actor, or for actors of its type, such as NPCs, every companion among them? Never
+ * where Midi-QOL isn't active. A use asks it before what it asks of its workflow (command-uses.mjs).
  * @param {Actor|undefined} actor
  * @returns {boolean}
  */
-function midiAverages(actor) {
+export function midiAverages(actor) {
   if ( game.modules.get("midi-qol")?.active !== true ) return false;
   const average = globalThis.MidiQOL?.configSettings?.()?.averageDamage;
   return (average === "all") || ((typeof average === "string") && (average === actor?.type));
@@ -1455,7 +1455,7 @@ function hideWaiting(ask) {
  * @param {string} id
  * @returns {boolean}   Was it waiting?
  */
-export function rollNow(id) {
+function rollNow(id) {
   const ask = asks.get(id);
   return Boolean(ask) && closeAsk(ask, "rolled");
 }
@@ -1547,7 +1547,10 @@ function closedError(reason) {
 
 /**
  * Is an answer shaped as one: an ask's id, its dice a list of `{roll, term, results}`, at most 100,
- * typed, thrown with no mode, choice or extras, and no dice for effects nor rerolls?
+ * typed, thrown with no mode, choice or extras, and no dice for effects; and since 0.60.0 nothing
+ * another kind names, as command-checks.mjs's OWN_FIELDS has them, rerolls among them, where before
+ * it refused only those? An answer never passes `checkCommand`, which refuses `effectDice` on the
+ * rest, so this does.
  * @param {object} command
  * @returns {boolean}
  */
@@ -1555,9 +1558,8 @@ function answerShaped(command) {
   if ( (typeof command.diceAsk !== "string") || !ID.test(command.diceAsk) ) return false;
   if ( (command.typed !== true) || (command.mode !== 0) || (command.explicit !== false) ) return false;
   if ( !Array.isArray(command.extras) || command.extras.length ) return false;
-  for ( const key of ["effectDice", "rerolls"] ) {
-    if ( (command[key] !== undefined) && (command[key] !== null) ) return false;
-  }
+  if ( (command.effectDice !== undefined) && (command.effectDice !== null) ) return false;
+  if ( namesOtherKinds(command) ) return false;
   const { dice } = command;
   if ( !Array.isArray(dice) || (dice.length > MOST.entries) ) return false;
   return dice.every(entry => entry && (typeof entry === "object") && Number.isInteger(entry.roll)
@@ -1600,8 +1602,8 @@ async function thrownOrLater(ask) {
 /* -------------------------------------------- */
 
 /**
- * The asks waiting in a campaign, for its hello, in the order asked: none while its app doesn't read
- * them.
+ * The asks waiting in a campaign, for its hello (bridge.mjs), in the order asked: none while its app
+ * doesn't read them, nor before asking is set up, as under dnd5e 6, where none is ever asked.
  * @param {Campaign} campaign
  * @returns {object[]}
  */
@@ -1697,7 +1699,7 @@ async function laterSelfTest() {
     check(testAnswers.length === 0, "a later roll's die thrown again wasn't asked for");
     Object.assign(laterDiceStatus, { ready: true, reason: null, error: null });
   } catch (err) {
-    Object.assign(laterDiceStatus, { ready: false, reason: "self-test", error: err instanceof Error ? err.message : String(err) });
+    Object.assign(laterDiceStatus, { ready: false, reason: "self-test", error: errorText(err) });
   } finally {
     testAnswers = null;
     runs.delete(id);

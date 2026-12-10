@@ -4,8 +4,8 @@ import { activeForm } from "./characters.mjs";
 import { coinUpdate, takenCoins } from "./coin-change.mjs";
 import { postLine } from "./command-charges.mjs";
 import { sheetFirst } from "./command-enchant.mjs";
-import { checkCommand, failedResult, visibleTo } from "./command-rolls.mjs";
-import { afterMoves, coinsWords, escape, messageOf, updated } from "./command-transfers.mjs";
+import { checkCommand, errorText, failedResult, visibleTo } from "./command-rolls.mjs";
+import { afterMoves, coinsWords, escape, updated } from "./command-transfers.mjs";
 import { campaignGroups } from "./groups.mjs";
 
 /**
@@ -138,7 +138,7 @@ async function coinsNow(command, passed) {
   try {
     await updated(actor, coinUpdate(actor, plan.by));
   } catch (err) {
-    return failed("error", messageOf(err));
+    return failed("error", errorText(err));
   }
 
   const text = game.i18n.format((op === "add") ? "SENDINGSTONE.Chat.Received" : "SENDINGSTONE.Chat.Paid", {

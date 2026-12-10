@@ -22,7 +22,10 @@
 // Foundry core and app; dnd5e's transformation ported in transform5e.mjs, with dnd5e 5.3.3's own
 // Beasts. MIDI=1 adds the Midi-QOL stand-ins, midi-fake.mjs's workflow with
 // midi-saves.mjs's saves, and with them case 10's Midi save and concentration card asked of a form,
-// the seat's (round 0.40.0 §4.2). Timers of a second or more run a hundred times faster.
+// the seat's (round 0.40.0 §4.2). Timers of a second or more run a hundred times faster; since module
+// 0.60.0 a case may hold the bridge's settle after a form's deletion until what it waits on has
+// happened, as it happens within the settle's two seconds at the table (`holdSettle`, item 94), and
+// since module 0.60.0 (item 155) a deletion by hand waits for the ending the sweep notes.
 // Run with SLIM_CHECK=1 and --import ./unref-timers.mjs --import ./dnd5e-register.mjs.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -53,7 +56,34 @@ globalThis.Hooks = {
   callAll(name, ...args) { return Promise.all((registry.get(name) ?? []).map(fn => fn(...args))).then(() => true) },
 }
 const realSetTimeout = globalThis.setTimeout
-globalThis.setTimeout = (fn, ms = 0, ...args) => realSetTimeout(fn, ms >= 1000 ? ms / 100 : ms, ...args)
+// While `settling` holds a list, a timer set for the bridge's settle after a form's deletion
+// (FORM_GONE_SETTLE, or twice it) is kept there, unset, until `letSettleGo`.
+let settling = null
+globalThis.setTimeout = (fn, ms = 0, ...args) => {
+  if (settling && [FORM_GONE_SETTLE, 2 * FORM_GONE_SETTLE].includes(ms)) {
+    const kept = { fn, ms, args }
+    settling.push(kept)
+    return kept
+  }
+  return realSetTimeout(fn, ms >= 1000 ? ms / 100 : ms, ...args)
+}
+/**
+ * Hold the bridge's settle after a form's deletion from now on: `formDeleted`'s three timers are
+ * kept, not set, so that a case can let what the settle waits on happen first, however slow the
+ * machine, as the settle's two seconds let it at the table. The module keeps no handle of them, so
+ * nothing clears one.
+ */
+const holdSettle = () => { settling = [] }
+/**
+ * Stop holding, and set each kept timer in the order it was set, for its own length as every timer
+ * here (a hundredth): resolved once each has run.
+ * @returns {Promise<void>}
+ */
+const letSettleGo = () => {
+  const kept = settling ?? []
+  settling = null
+  return Promise.all(kept.map(({ fn, ms, args }) => new Promise(resolve => realSetTimeout(() => { fn(...args); resolve() }, ms / 100))))
+}
 const realSetInterval = globalThis.setInterval
 globalThis.setInterval = (fn, ...args) => ((fn?.name === 'heartbeat') ? { unref() {}, ref() {} } : realSetInterval(fn, ...args))
 foundry.utils.debounce = (fn, ms) => {
@@ -234,6 +264,7 @@ const { campaignCharacterId, candidateActors, activeForm } = await import(`${MOD
 const { characterSheet } = await import(`${MODULE}/scripts/sheet.mjs`)
 const { eligible, wildShapeRules } = await import(`${MODULE}/scripts/wild-shape.mjs`)
 const { formBlock } = await import(`${MODULE}/scripts/sheet-wild-shape.mjs`)
+const { FORM_GONE_SETTLE } = await import(`${MODULE}/scripts/constants.mjs`)
 assert.equal(diceStatus.ready, true, `self-test: ${diceStatus.error}`)
 
 /** Change the campaign, as Manage Campaigns saves it, and wait for the hello that follows. */
@@ -975,8 +1006,9 @@ async function effectsCarriedBack(formId) {
     wolf = await shapeAs()
     await wolf.items.get(LUCKY_ID).update({ 'system.uses.spent': 1 })
     unreadable(wolf)
+    assert.equal(endedOf(), null, 'nothing ended before the deletion')
     await wolf.delete()
-    await settle(160)
+    await until(() => endedOf()?.formId === wolf.id, 'the deletion by hand noted as it settled')
     assert.deepEqual([formOf(), luckySpent(elowen), endedOf()?.why, count(ODD)], [undefined, 1, 'foundry', 0],
       'deleted by hand: the use spent in form carried back and the ending noted all the same')
     assert.deepEqual(errors.map(args => String(args[0])), ['sending-stone | Could not keep Odd Module Effect on Elowen'], 'and logged by name, once')
@@ -1163,11 +1195,15 @@ async function effectsCarriedBack(formId) {
         if (deleted) game.actors.get = function (id) { return (id === 'elowen') ? undefined : worldGet.call(this, id) }
       })
       mark = port.effectWrites.length
+      // The settle held until her copy is made, as it is well within the two seconds at the table;
+      // let go, the sweep has read the world by the time it resolves, while the deleted row's hides her.
+      holdSettle()
       await wolf.revertOriginalForm()
-      await settle(60)
+      await until(() => count(swept.id) === 1, 'her copy made')
+      await letSettleGo()
       Hooks.off('deleteActor', asTold)
       if (deleted) delete game.actors.get
-      await settle(100)
+      else await until(() => count(swept.id) === 0, 'the sweep taking her copy off')
       assert.deepEqual([game.actors.get('elowen') === elowen, count(swept.id), elowenWrites(mark).filter(write => write.op === 'delete').map(write => write.data)],
         [true, ...(deleted ? [1, []] : [0, [[swept.id]]])],
         deleted ? 'she deleted from the world by the time the deletion settled: her copy never swept, nothing deleted' : "its concentration gone by the time the deletion settled: her copy swept off her, in one delete")
@@ -1315,7 +1351,11 @@ async function effectsCarriedBack(formId) {
         // Its fetching stopped while this client was her player's: the next hello starts it again.
         await hello()
       },
-      'deleted by hand': async wolf => { await wolf.delete() },
+      'deleted by hand': async wolf => {
+        assert.equal(endedOf(), null, 'nothing ended before the deletion')
+        await wolf.delete()
+        await until(() => endedOf()?.formId === wolf.id, 'the deletion by hand noted as it settled')
+      },
       'a change': async () => { assert.equal((await made(transform(bearId))).result.status, 'done') },
     }
 
@@ -1496,8 +1536,9 @@ async function effectsCarriedBack(formId) {
         }
         const wolf = await shapeAs()
         const b = await begunOn(wolf, `c${++tag11f}`)
+        assert.equal(endedOf(), null, 'nothing ended before the deletion')
         await wolf.delete()
-        await settle(160)
+        await until(() => endedOf()?.formId === wolf.id, 'the deletion by hand noted as it settled')
         assert.deepEqual([count(b.concId), b.glow(), count(b.selfId)], [1, null, 1],
           'deleted by hand, a deleted actor\'s effects each told of: the Glow went with the form\'s copy, her concentration comes back keeping up only what was on the form itself')
         await b.gone()
@@ -1987,11 +2028,12 @@ async function effectsCarriedBack(formId) {
     // 11g. A spell's card from Wild Shape (module 0.59.0, item 133), in all three runs: as a form is
     // deleted, the bridge points its chat cards of her own items at her own copy. Her Moonbeam is
     // given a save activity with its damage here alone, taking no concentration of its own (11f's
-    // rows begin hers), and dnd5e's getAssociatedItem is on every message (`associateItems`), so that
-    // the app is sent the item's name; chat sent to the app, and the campaign's rolls and attacks on
-    // for the app's use and its damage. All as they were after.
+    // rows begin hers), and the app is sent the item's name, found as dnd5e finds it, as on every
+    // message in every harness since module 0.60.0 (dice-core.mjs's `associatedItem`); chat sent to the
+    // app, and the campaign's rolls and attacks on for the app's use and its damage. All as they were
+    // after.
     {
-      const { associateItems, messageWrites } = await import('./dice-core.mjs')
+      const { messageWrites } = await import('./dice-core.mjs')
       const { Item5e } = await import('./activity5e.mjs')
       const { endedForms, speakerCharacterId } = await import(`${MODULE}/scripts/characters.mjs`)
       const ACT = 'moonbeamSave0000'
@@ -2013,7 +2055,6 @@ async function effectsCarriedBack(formId) {
         ...foundry.utils.deepClone(herMoonbeam._source),
         activities: [{ id: ACT, type: 'save', name: 'Save', save: ['con'], dc: 13, concentration: false, damage: [{ number: 2, denomination: 10, types: ['radiant'], scaling: 1 }] }],
       }))
-      associateItems()
       settings.set('chatEvents', true)
       await campaignAs({ rolls: true, attacks: true })
       /** Foundry's ChatMessage#speakerActor, read each time, as `foundryLike` reads it in case 10. */
@@ -2296,7 +2337,6 @@ async function effectsCarriedBack(formId) {
         ok("0.59.0, item 133: nothing pointed and nothing written for a Polymorph's card, one she made as herself before, one of a Moonbeam she no longer holds, or one of the Wolf's Bite")
       } finally {
         elowen.items.set(MOONBEAM, herMoonbeam)
-        associateItems(false)
         settings.set('chatEvents', chatWas)
         Object.assign(messageWrites, { batchThrows: false })
         messageWrites.throwOn.clear()
@@ -2385,20 +2425,29 @@ async function effectsCarriedBack(formId) {
         await elowen.items.get(LUCKY_ID).update({ 'system.uses.spent': luckyWas })
         // The sidebar return again, her copy's creation slow: the caster's concentration goes with the
         // form's copy, and the bridge sweeps hers once the deletion has settled.
+        // Since module 0.60.0 (item 94) the settle is held until her copy is made after Rowan's
+        // concentration went, as it is within its two seconds at the table, however slow the machine.
         wolf = await shapeAs()
         const slow = await gainedOn(wolf, 'm8')
         port.faults.slowEffects = 8
+        holdSettle()
         await wolf.revertOriginalForm()
-        await settle(160)
+        await until(() => (count(slow.id) === 1) && !rowan.effects.includes(slow.conc), "her copy made after Rowan's concentration went")
         port.faults.slowEffects = 0
+        await letSettleGo()
+        await until(() => count(slow.id) === 0, 'the sweep taking her copy off')
         assert.deepEqual([rowan.effects.includes(slow.conc), count(slow.id)], [false, 0], "her copy made too late: Rowan's concentration gone, and nothing of it left on her")
         await slow.gone()
-        // Deleted by hand: always too late.
+        // Deleted by hand: always too late. The settle held until Midi-QOL's hook has deleted Rowan's
+        // concentration, then waited out to the ending it notes, after its carry-back.
         wolf = await shapeAs()
         const byHand = await gainedOn(wolf, 'm9')
         mark = port.effectWrites.length
+        holdSettle()
         await wolf.delete()
-        await settle(160)
+        await until(() => !rowan.effects.includes(byHand.conc), "Rowan's concentration gone with the form")
+        await letSettleGo()
+        await until(() => endedOf()?.formId === wolf.id, 'the deletion by hand noted as it settled')
         assert.deepEqual([rowan.effects.includes(byHand.conc), count(byHand.id), elowenWrites(mark)], [false, 0, []], 'deleted by hand: its concentration went with the form, so it is never put on her')
         await byHand.gone()
         // Midi-QOL's Bonus Action marker, a status effect of its own with the form as its origin
@@ -2958,9 +3007,15 @@ if (DND5E6) {
 const { send } = await import(`${MODULE}/scripts/transport.mjs`)
 const pollsOf = () => app.polls.filter(id => id === 'camp-a').length
 const polling = async () => { const before = pollsOf(); await settle(150); return pollsOf() > before + 1 }
+// Since module 0.60.0 (item 155): fetched for once two polls more come, waited for up to four
+// seconds; not fetched for, as fewer come in 150 ms (`polling`).
+const pollsCome = () => {
+  const before = pollsOf()
+  return until(() => pollsOf() > before + 1, 'fetches of commands').then(() => true, () => false)
+}
 const campaign = () => getCampaigns()[0]
 assert.deepEqual([campaign().rolls, campaign().transfers, campaign().dishes, campaign().effects], [false, false, false, false], 'every other switch off')
-assert.equal(await polling(), true, 'fetched for, the answer {commands: true, wildShape: 1} alone')
+assert.equal(await pollsCome(), true, 'fetched for, the answer {commands: true, wildShape: 1} alone')
 for (const [features, why] of [
   [{ wildShape: 1 }, 'without commands'], [{ commands: true, wildShape: 0 }, 'wildShape: 0'], [{ commands: true, wildShape: '1' }, 'wildShape: "1"'],
   [{ commands: true, wildShape: true }, 'wildShape: true'], [{ commands: true }, 'an answer without wildShape'],
@@ -2981,13 +3036,13 @@ assert.deepEqual(new Set(sent('character.updated').filter(e => app.events.indexO
   new Set(['elowen', 'rowan', 'oak', 'fern', 'thorin']), 'every character')
 assert.equal(sent('bridge.hello').filter(e => app.events.indexOf(e) >= mark).length, 0, 'with no hello')
 assert.ok(lastSheet('elowen').wildShape, 'with her Wild Shape now')
-assert.equal(await polling(), true, 'fetched again')
+assert.equal(await pollsCome(), true, 'fetched again')
 await campaignAs({ wildShape: false })
 await settle(60)
 assert.equal(await polling(), false, 'the switch off: not fetched for, the app taking Wild Shape though it does')
 await campaignAs({ wildShape: true })
 await settle(60)
-assert.equal(await polling(), true)
+assert.equal(await pollsCome(), true)
 ok('with every other switch off, the campaign is fetched for where its switch is on and the answer says wildShape: 1 with commands; 0, "1", true, none or no commands don\'t count, and an answer without it drops the reader; a heartbeat\'s answer gaining it sends every character\'s sheet again with no hello; the switch off, not fetched for')
 
 /* -------------------------------------------- */
@@ -4224,7 +4279,7 @@ for (const [command, error, why] of [
   it = await made(command)
   assert.deepEqual(refusal(it), ['failed', 'invalid', error], why)
 }
-const { runWildShapeCommand } = await import(`${MODULE}/scripts/command-wildshape.mjs`)
+const { articled, runWildShapeCommand } = await import(`${MODULE}/scripts/command-wildshape.mjs`)
 const stale = campaign()
 await campaignAs({ wildShape: false })
 let answer = await runWildShapeCommand(transform(wolfId), stale)
@@ -4341,6 +4396,19 @@ assert.deepEqual(it.result.wildShape.replaced, { id: 'dropThorin000000', name: F
 await shapeItem().update({ [`system.activities.${ACTIVITY}.profiles`]: before, 'flags.sending-stone.wildShape.swap': false })
 await rowan.update({ 'ownership.-=alice': null })
 ok('refusals: "invalid" for the Gamemaster\'s (by), a companion\'s (of), an extra key, a bad op, a world actor\'s uuid in learn, anything else beside it (wildShape) and dice (dice); "off" with the switch off after it was fetched and under another system; "unknown" for a group or an actor outside the campaign; "gone" for Thorin and Fern\'s 2014 Wild Shape, and a known form whose pack entry was deleted; "incapacitated" Incapacitated or at 0 hit points; "cancelled" for a hook stopping the use, no form; "error" for transformInto throwing, the use refunded; done for a throw in switchTokens, the use kept; known forms put there in Foundry naming Thorin, the hidden Ogre and a Beast of the Gamemaster\'s own pack listed by name alone and never loaded, the Giant Ape fits false, and a transform into each "form"; known forms with no name, as dnd5e\'s drop adds them, named as her player could see them already (an index entry, an actor or compendium they may observe, never an actor\'s item as the actor) or "Foundry form", a bare name with no article of its own, never blank, never loaded, in learn\'s result too; a throw in switchTokens leaves the line and her sheet sent')
+// "a" or "an" before a form's name in its chat lines as it's said (0.60.0), as the app has it, after
+// its own table (its src/utils/articles.test.ts): before 0.60.0, "an" before any vowel.
+for (const [said, names] of [
+  ['a', ['Wolf', 'Grey Wolf', 'Hound', 'Hawk', 'Honey Badger', 'Utility', 'Use Magic Device', 'Usual', 'Unicorn', 'Uniform', 'Unique',
+    'Utensil', 'Utopia', 'Utahraptor', 'Uranium', 'Ureter', 'Urine', 'Uvula', 'European', 'Eurypterid', 'One', 'One-Eyed', '1st',
+    '1st-level spell slot', '3', '3rd', '110', '180', 'DC 12 Honor check']],
+  ['an', ['Ape', 'Owl', 'elk', 'Onyx', 'Unarmed Strike', 'Umber Hulk', 'Undead', 'Unidentified', 'Uninvited', 'Unimpressed', 'Unironic',
+    'Urchin', 'Urban', 'Usher', 'Utter', 'Utmost', 'Onerous', 'Oneiric', 'Ioun Stone', 'Ammunition', 'Honor', 'Honour', 'Honest Fool', 'hour',
+    'Honor (Etiquette) check', 'Heir', '8', '8th-level spell slot', '80', '11', '11th', '18', '18th']],
+]) {
+  for (const name of names) assert.equal(articled(name), `${said} ${name}`, name)
+}
+ok('"a" or "an" as a form\'s name is said, as the app says it: "a Wolf", "a Honey Badger", "a Usual", "a Unicorn", "a Utopia", "a Uranium", "a European", "a One-Eyed", "a 110"; "an Ape", "an Umber Hulk", "an Undead", "an Unironic", "an Urchin", "an Usher", "an Utter", "an Oneiric", "an Honor", "an hour", "an Heir", "an 8", "an 80", "an 11", "an 18"')
 
 /* -------------------------------------------- */
 /*  15b. Known forms from anywhere (0.54.0)     */

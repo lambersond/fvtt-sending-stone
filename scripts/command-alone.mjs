@@ -1,6 +1,6 @@
 import { MODULE_ID, ROLL_TAG } from "./constants.mjs";
 import {
-  appFlags, authorFor, checkCommand, describeResult, failedResult, findMessage, given, PUBLIC
+  appFlags, authorFor, checkCommand, describeResult, errorText, failedResult, findMessage, given, PUBLIC
 } from "./command-rolls.mjs";
 import { defaultSlot, offersTypes, scaleAsUsed } from "./command-uses.mjs";
 import { commandActor } from "./creatures.mjs";
@@ -141,7 +141,7 @@ export async function runItemDamageCommand(command, campaign) {
       const errors = await costCheck(usage, () => activity._prepareUsageUpdates(usage, { returnErrors: true }));
       if ( Array.isArray(errors) && errors.length ) return failed("consume", errors[0]?.message ?? null);
     } catch (err) {
-      return failed("consume", err instanceof Error ? err.message : String(err));
+      return failed("consume", errorText(err));
     }
   }
 
@@ -182,7 +182,7 @@ export async function runItemDamageCommand(command, campaign) {
       );
     });
   } catch (err) {
-    return failed("error", err instanceof Error ? err.message : String(err));
+    return failed("error", errorText(err));
   }
   if ( !rolls?.length ) return (plan?.refusal === "dice") ? failed("invalid", "dice") : failed(plan?.refusal ?? "cancelled");
   const message = rolls[0].parent ?? findMessage(command.id);
@@ -445,7 +445,7 @@ export async function runRechargeCommand(command, campaign) {
       );
     });
   } catch (err) {
-    return failed("error", err instanceof Error ? err.message : String(err));
+    return failed("error", errorText(err));
   }
   const rolls = Array.isArray(made) ? made : made?.rolls;
   if ( !rolls?.length ) return (plan?.refusal === "dice") ? failed("invalid", "dice") : failed(plan?.refusal ?? "cancelled");

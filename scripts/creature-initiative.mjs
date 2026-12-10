@@ -104,7 +104,7 @@ export function registerFollowHooks() {
  * @param {boolean} [options.cleared]   Was the character's initiative cleared?
  * @returns {Promise<void>}
  */
-export function followCharacter(combat, characterId, { cleared=false }={}) {
+function followCharacter(combat, characterId, { cleared=false }={}) {
   if ( !isBridge() || !combat?.id ) return Promise.resolve();
   return queued(combat.id, () => place(combat.id, { characterId, cleared }));
 }

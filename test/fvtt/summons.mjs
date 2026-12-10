@@ -927,13 +927,19 @@ let airCard = null
   const odd = useCard(made.id)
   const good = structuredClone(odd.flags['sending-stone'].summon)
   for (const [bad, why] of [[{ type: 'a b' }, 'a type not a key'], [{ size: 'x y' }, 'a size not a key'], [{ label: '' }, 'no label'], [{ label: 7 }, 'a label not words'],
-    [{ profile: 7 }, 'a profile not an id'], [{ item: '' }, 'no item'], [{ activity: null }, 'no activity']]) {
+    [{ profile: 7 }, 'a profile not an id'], [{ item: '' }, 'no item'], [{ activity: null }, 'no activity'],
+    // Since module 0.60.0 (item 158) the creature is read by command-transform.mjs's isCreature, as a
+    // transformation's card's is: a compendium Actor's uuid, and a name of 1 to 200 characters.
+    [{ creature: { uuid: 'Actor.owlOfTheWorld000', name: 'Owl' } }, "a creature a world Actor's"],
+    [{ creature: { uuid: POOL_UUID('Owl'), name: 'O'.repeat(201) } }, "a creature's name of 201 characters"]]) {
     odd.flags['sending-stone'].summon = { ...good, ...bad }
     assert.deepEqual(linesOf(await renderCard(odd)), [], `${why}: no line`)
   }
+  odd.flags['sending-stone'].summon = { ...good, creature: { uuid: POOL_UUID('Owl'), name: 'O'.repeat(200) } }
+  assert.equal(linesOf(await renderCard(odd)).length, 1, "a creature's name of 200: its line")
   odd.flags['sending-stone'].summon = good
   assert.equal(linesOf(await renderCard(odd)).length, 1, 'and the line once it can be read')
-  ok("the Gamemaster clicks the Owl's Summon button: dnd5e's dialog drawn once with the Owl and Fey chosen, and placed so; Summon Beast at the 3rd offers its Air and has it chosen; an Air named at the 2nd is never set; Conjure Animals at the 5th says \"4 × Challenge Rating of 1 or lower\" and at the 3rd \"1 × Challenge Rating of 2 or lower\", Beast Bond's owl \"Owl\", each as dnd5e's dialog writes it, and has it chosen; Summon Air Spirit Large, its size written and chosen, and placed so; Find Steed's Fiend; a type or size its dialog doesn't offer never set; a choice that can't be read, a type or size not a key, no label, profile, item or activity, draws no line")
+  ok("the Gamemaster clicks the Owl's Summon button: dnd5e's dialog drawn once with the Owl and Fey chosen, and placed so; Summon Beast at the 3rd offers its Air and has it chosen; an Air named at the 2nd is never set; Conjure Animals at the 5th says \"4 × Challenge Rating of 1 or lower\" and at the 3rd \"1 × Challenge Rating of 2 or lower\", Beast Bond's owl \"Owl\", each as dnd5e's dialog writes it, and has it chosen; Summon Air Spirit Large, its size written and chosen, and placed so; Find Steed's Fiend; a type or size its dialog doesn't offer never set; a choice that can't be read, a type or size not a key, no label, profile, item or activity, a creature not a compendium Actor's or named in more than 200 characters, draws no line")
 }
 
 /* -------------------------------------------- */

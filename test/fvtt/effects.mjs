@@ -290,9 +290,15 @@ if (DND5E6) {
 
 const pollsOf = () => app.polls.filter(id => id === 'camp-a').length
 const polling = async () => { const before = pollsOf(); await settle(150); return pollsOf() > before + 1 }
+// Since module 0.60.0 (item 155): fetched for once two polls more come, waited for up to four
+// seconds; not fetched for, as fewer come in 150 ms (`polling`).
+const pollsCome = () => {
+  const before = pollsOf()
+  return until(() => pollsOf() > before + 1, 'fetches of commands').then(() => true, () => false)
+}
 const campaign = () => getCampaigns()[0]
 assert.deepEqual([campaign().rolls, campaign().transfers, campaign().dishes], [false, false, false], "the campaign's rolls, moves and dishes off")
-assert.equal(await polling(), true, 'fetched for, the answer {commands: true, effects: 1} alone')
+assert.equal(await pollsCome(), true, 'fetched for, the answer {commands: true, effects: 1} alone')
 for (const [features, why] of [
   [{ effects: 1 }, 'without commands'], [{ commands: true, effects: 0 }, 'effects: 0'], [{ commands: true, effects: '1' }, 'effects: "1"'],
   [{ commands: true, effects: true }, 'effects: true'], [{ commands: true }, 'an answer without effects'],
@@ -305,14 +311,14 @@ for (const [features, why] of [
 assert.equal(effectReader('camp-a'), false, 'the reader dropped by an answer without effects')
 app.features.delete('camp-a')
 await hello()
-assert.equal(await polling(), true, 'fetched again once the answer says so')
+assert.equal(await pollsCome(), true, 'fetched again once the answer says so')
 assert.equal(effectReader('camp-a'), true)
 await campaignAs({ effects: false })
 await settle(60)
 assert.equal(await polling(), false, 'the switch off: not fetched for, the app taking effects though it does')
 await campaignAs({ effects: true })
 await settle(60)
-assert.equal(await polling(), true)
+assert.equal(await pollsCome(), true)
 ok('with every other switch off, the campaign is fetched for where its switch is on and the answer says effects: 1 with commands; 0, "1", true, none or no commands don\'t count, and an answer without it drops the reader; the switch off, not fetched for')
 
 /* -------------------------------------------- */

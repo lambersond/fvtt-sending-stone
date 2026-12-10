@@ -8,6 +8,7 @@ import { MANUAL_DICE, moduleState } from "./companions.mjs";
 import { chatEnabled, chatScope, combatEnabled, includeGmContent, resultsAlways } from "./config.mjs";
 import { diceStatus } from "./dice-plan.mjs";
 import { dishSystem } from "./dish-effects.mjs";
+import { dnd5eGeneration } from "./dnd5e-generation.mjs";
 import { campaignGroups } from "./groups.mjs";
 import { dnd5eChoice, midiSettings, midiValueText, MISSING, readSetting, resultsVerdict } from "./results.mjs";
 import { helloPending, send } from "./transport.mjs";
@@ -260,7 +261,7 @@ function dnd5eRows() {
     return row(key, label, value, text);
   });
   const summary = game.settings?.settings?.get?.("dnd5e.chatCardSummary");
-  if ( (Number.parseInt(game.system?.version) >= 6) && summary ) {
+  if ( (dnd5eGeneration() >= 6) && summary ) {
     const label = (typeof summary.name === "string") ? localize(summary.name) : "chatCardSummary";
     rows.push(toggle("chatCardSummary", thisBrowser(label), readSetting("dnd5e", "chatCardSummary")));
   }
@@ -368,15 +369,6 @@ export function noteSettingsReader(campaignId, features, type) {
   if ( was || (type !== EVENTS.HEARTBEAT) ) return;
   const campaign = getCampaigns().find(c => c.id === campaignId);
   if ( campaign ) sendSettings(campaign, { always: true });
-}
-
-/**
- * Does a campaign's app read `bridge.settings`?
- * @param {string} campaignId
- * @returns {boolean}
- */
-export function settingsReader(campaignId) {
-  return readers.has(campaignId);
 }
 
 /**

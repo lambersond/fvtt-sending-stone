@@ -446,7 +446,13 @@ okay("the hello's features.favorites, after companions, says favorites are added
 /* -------------------------------------------- */
 
 const polling = async () => { const before = app.polls.length; await wait(150); return app.polls.length > before }
-assert.equal(await polling(), true, 'fetched for favorites alone, with rolls, moves, removals and notes off')
+// Since module 0.60.0 (item 155): fetched for once a poll comes, waited for up to four seconds; not
+// fetched for, as none comes in 150 ms (`polling`).
+const pollsCome = () => {
+  const before = app.polls.length
+  return until(() => app.polls.length > before, 'fetches of commands').then(() => true, () => false)
+}
+assert.equal(await pollsCome(), true, 'fetched for favorites alone, with rolls, moves, removals and notes off')
 for (const [features, why] of [
   [{ commands: true }, 'an answer without favorites'], [{ commands: true, favorites: 0 }, 'favorites: 0'],
   [{ commands: true, favorites: '1' }, 'favorites: "1"'], [{ commands: true, favorites: true }, 'favorites: true'],
@@ -472,7 +478,7 @@ assert.equal(await polling(), false, 'stopped again by an answer without favorit
 app.features = { commands: true, favorites: 1, groups: 1 }
 announce({ campaignId: 'camp-a' })
 await settle()
-assert.equal(await polling(), true, 'fetched again once the answer says so, started by that answer')
+assert.equal(await pollsCome(), true, 'fetched again once the answer says so, started by that answer')
 // A roll fetched while only favorites are, as the app wouldn't hand over: refused as made while rolls are off.
 const roll = await made({ id: `roll-${++ids}`, actorId: 'thorin', kind: 'skill', key: 'prc', mode: 0, explicit: false, extras: [], dice: [{ faces: 20, results: [12] }] })
 assert.deepEqual(refusal(roll), ['failed', 'off', null])

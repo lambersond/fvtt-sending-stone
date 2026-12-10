@@ -285,7 +285,13 @@ ok(`the hello's features.hitPoints, after wildShape: on for a campaign saved wit
 
 const pollsOf = () => app.polls.filter(id => id === 'camp-a').length
 const polling = async () => { const before = pollsOf(); await settle(150); return pollsOf() > before + 1 }
-assert.equal(await polling(), true, 'fetched for, every other switch off, the answer saying hitPoints: 1')
+// Since module 0.60.0 (item 155): fetched for once two polls more come, waited for up to four
+// seconds; not fetched for, as fewer come in 150 ms (`polling`).
+const pollsCome = () => {
+  const before = pollsOf()
+  return until(() => pollsOf() > before + 1, 'fetches of commands').then(() => true, () => false)
+}
+assert.equal(await pollsCome(), true, 'fetched for, every other switch off, the answer saying hitPoints: 1')
 for (const [features, why] of [
   [{ hitPoints: 1 }, 'without commands'], [{ commands: true, hitPoints: 0 }, 'hitPoints: 0'], [{ commands: true, hitPoints: '1' }, 'hitPoints: "1"'],
   [{ commands: true, hitPoints: true }, 'hitPoints: true'], [{ commands: true, companions: 1 }, 'an answer without hitPoints'],
@@ -298,14 +304,14 @@ for (const [features, why] of [
 assert.equal(hitPointReader('camp-a'), false, 'the reader dropped by an answer without hitPoints')
 app.features.delete('camp-a')
 await hello()
-assert.equal(await polling(), true, 'fetched again')
+assert.equal(await pollsCome(), true, 'fetched again')
 await campaignAs({ hitPoints: false })
 assert.equal(await polling(), false, 'not with the switch off')
 await campaignAs({ rolls: true })
 const offRoll = await made(setting({ value: 21 }, { value: 22 }))
 assert.deepEqual(refusal(offRoll), ['failed', 'off', null], 'fetched with the rolls, refused "off"')
 await campaignAs({ rolls: false, hitPoints: true })
-assert.equal(await polling(), true)
+assert.equal(await pollsCome(), true)
 ok('fetched for with every other switch off where the answer says "hitPoints": 1 with "commands": true, never for 0, "1", true or none; stopped by an answer without it, or with the switch off; one fetched with the switch off is refused "off"')
 
 /* -------------------------------------------- */

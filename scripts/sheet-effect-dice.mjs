@@ -1,5 +1,6 @@
 import { DIE_FACES, MOST_EFFECT_DICE } from "./constants.mjs";
 import { diceStatus } from "./dice-plan.mjs";
+import { dnd5eGeneration } from "./dnd5e-generation.mjs";
 import { effectIdOf, fromTheParty, hiddenFromPlayer } from "./sheet-effects.mjs";
 
 /**
@@ -81,7 +82,7 @@ const ATTACK_KINDS = ["mwak", "rwak", "msak", "rsak"];
  * kind's.
  * @type {Readonly<Record<string, (system: object, key: string) => string[]>>}
  */
-export const EFFECT_FIELDS = Object.freeze({
+const EFFECT_FIELDS = Object.freeze({
   "bonuses.abilities.save": () => ["save", "death", "concentration"],
   "bonuses.abilities.check": () => ["check", "skill", "tool", "initiative"],
   "bonuses.abilities.skill": () => ["skill"],
@@ -123,7 +124,7 @@ const KEYED_FIELDS = [
  */
 export function effectDiceSystem() {
   if ( game.system?.id !== "dnd5e" ) return false;
-  return Number.parseInt(String(game.system.version ?? "")) < 6;
+  return dnd5eGeneration() < 6;
 }
 
 /**
@@ -347,7 +348,7 @@ function fieldOf(key) {
  * @param {unknown} formula
  * @returns {{count: number, faces: number, sign: 1|-1}[]}
  */
-export function fieldTerms(formula) {
+function fieldTerms(formula) {
   if ( typeof formula !== "string" ) return [];
   const text = formula.replace(/\[[^\]]*\]/g, "");
   const terms = [];
@@ -469,7 +470,7 @@ function namedApart(entries) {
  * @param {ActiveEffect} effect
  * @returns {string}
  */
-export function effectDieName(effect) {
+function effectDieName(effect) {
   const { name } = sourceOf(effect);
   const own = (typeof effect?.name === "string") ? effect.name : "";
   return ((typeof name === "string") && name ? name : own).slice(0, LONGEST_NAME);

@@ -525,6 +525,16 @@ if (!MIDI) {
   assert.ok((ending.length === 1) && ending[0].parentElement.matches('.chat-card') && !ending[0].nextElementSibling,
     "with no buttons' row, one line, at the end of the card")
   assert.deepEqual(linesOf(await renderCard(card, { asGm: false })), [[`Chosen on Sending Stone: Wolf for ${LABEL(4)}`, null]], "a player's, who may not transform")
+  // A creature that can't be read, as only a card written by other code carries: no line. Since
+  // module 0.60.0 (item 158) a summoning's card asks the same isCreature: a compendium Actor's uuid,
+  // and a name of 1 to 200 characters.
+  const flagged = card.flags['sending-stone'].transform
+  for (const [creature, lines, why] of [[{ uuid: 'Actor.wolfOfTheWorld00', name: 'Wolf' }, 0, "a world Actor's uuid"],
+    [{ uuid: POOL_UUID('Wolf'), name: 'W'.repeat(201) }, 0, 'a name of 201 characters'], [{ uuid: POOL_UUID('Wolf'), name: 'W'.repeat(200) }, 1, 'a name of 200']]) {
+    card.flags['sending-stone'].transform = { ...flagged, creature }
+    assert.equal(linesOf(await renderCard(card)).length, lines, why)
+  }
+  card.flags['sending-stone'].transform = flagged
   // None chosen: no browser as it's cast, no creature flagged, no line.
   const none = await polymorph({ targets: AT_GORRAK, transform: { profile: POLY.profile } })
   const bare = useCard(none.id)
@@ -539,7 +549,7 @@ if (!MIDI) {
   assert.deepEqual([first.status, useCard(first.id)?.flags.dnd5e?.transform?.profile, useCard(first.id)?.flags.dnd5e?.transform?.uuid], ['done', PACK.wolf, WOLF])
   const second = await use(PACK.item, PACK.activity, { slot: 'spell2', targets: AT_GORRAK })
   assert.deepEqual([useCard(second.id)?.flags.dnd5e?.transform?.uuid, useCard(second.id)?.flags['sending-stone']?.transform], [WOLF, undefined], 'at the 2nd, the Wolf alone, nothing noted')
-  ok("T4: Polymorph cast with the Wolf at Gorrak: its card flagged with the profile and the Wolf, and the module's choice, its line before its buttons, once though drawn twice, at the card's end with none, for the Gamemaster with the Shift-click sentence, a player's without; no browser, a 4th-level slot spent, nothing transformed; none chosen, no browser and no creature; Shapes of the Pack at the 3rd the Riding Horse, or the first offered there, at the 2nd the Wolf with nothing noted")
+  ok("T4: Polymorph cast with the Wolf at Gorrak: its card flagged with the profile and the Wolf, and the module's choice, its line before its buttons, once though drawn twice, at the card's end with none, for the Gamemaster with the Shift-click sentence, a player's without, none for a creature not a compendium Actor's or named in more than 200 characters; no browser, a 4th-level slot spent, nothing transformed; none chosen, no browser and no creature; Shapes of the Pack at the 3rd the Riding Horse, or the first offered there, at the 2nd the Wolf with nothing noted")
 
   // T5: the card's Transform, the Gamemaster's: Gorrak's token controlled becomes the Wolf, no browser;
   // none controlled, their character; a Shift-click opens the browser, its pick used, the button off

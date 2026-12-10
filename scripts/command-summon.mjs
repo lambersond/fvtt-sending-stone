@@ -1,10 +1,10 @@
-import { FORM_UUID, MODULE_ID } from "./constants.mjs";
+import { MODULE_ID } from "./constants.mjs";
 import { getCampaigns } from "./campaigns.mjs";
 import { isId, isObject } from "./command-checks.mjs";
 import { commandRefusal, failedResult, given, isKey } from "./command-rolls.mjs";
 import { commandActor } from "./creatures.mjs";
 import { CREATURE_INDEX_FIELDS, creaturesIn, isMadeCreature, packEntryOf, summonPoolOf } from "./pack-creatures.mjs";
-import { listTransformCreatures } from "./command-transform.mjs";
+import { isCreature, listTransformCreatures } from "./command-transform.mjs";
 import { asksOnCard, bandOf, castAt, offeredProfiles, summonInPlay, summonLabel } from "./sheet-summon.mjs";
 import { offeredTransforms, transformInPlay, transformMode, transformReader } from "./sheet-transform.mjs";
 import { finite, leveled } from "./sheet-values.mjs";
@@ -137,7 +137,7 @@ export function summonFlag(use) {
  * @param {string[]} types       Its creature types, as the profile names them; none for any.
  * @returns {boolean}
  */
-export function fitsBand(entry, pack, band, types) {
+function fitsBand(entry, pack, band, types) {
   if ( !entry || (entry.type !== "npc") ) return false;
   const details = entry.system?.details ?? {};
   if ( !Number.isFinite(details.cr) || (details.cr > band) ) return false;
@@ -269,7 +269,7 @@ const answering = new Set();
  *   size?: string, creature?: {uuid: string, name: string}}|null}
  */
 function cardChoice(flag) {
-  if ( !flag || (typeof flag !== "object") ) return null;
+  if ( !isObject(flag) ) return null;
   const { item, activity, profile, label, type, size, creature } = flag;
   if ( !isId(item) || !isId(activity) || !isId(profile) || (typeof label !== "string") || !label ) return null;
   if ( (given(type) && !isKey(type)) || (given(size) && !isKey(size)) ) return null;
@@ -278,17 +278,6 @@ function cardChoice(flag) {
     item, activity, profile, label, ...(given(type) && { type }), ...(given(size) && { size }),
     ...(given(creature) && { creature: { uuid: creature.uuid, name: creature.name } })
   };
-}
-
-/**
- * Is this a card's creature, as `chosenCreature` noted it, since 0.58.0: a compendium Actor's uuid
- * and a name of 1 to 200 characters?
- * @param {unknown} creature
- * @returns {boolean}
- */
-function isCreature(creature) {
-  return isObject(creature) && (typeof creature.uuid === "string") && FORM_UUID.test(creature.uuid)
-    && (typeof creature.name === "string") && (creature.name.length >= 1) && (creature.name.length <= 200);
 }
 
 /**
@@ -325,7 +314,7 @@ function choiceWords(choice) {
  * @param {HTMLElement} html
  * @returns {void}
  */
-export function drawSummonChoice(message, html) {
+function drawSummonChoice(message, html) {
   if ( typeof html?.querySelectorAll !== "function" ) return;
   const buttons = Array.from(html.querySelectorAll('[data-action="placeSummons"]'));
   for ( const button of buttons ) {
@@ -375,7 +364,7 @@ const listening = new WeakSet();
  * @param {object} options
  * @returns {void}
  */
-export function preselectSummon(app, context, options) {
+function preselectSummon(app, context, options) {
   if ( !options?.isFirstRender || !clicked ) return;
   const choice = clicked;
   clicked = null;
@@ -409,7 +398,7 @@ export function preselectSummon(app, context, options) {
  * @param {object} options   dnd5e's summoning options, its profile chosen among them.
  * @returns {void}
  */
-export function placeChosenCreature(activity, profile, options) {
+function placeChosenCreature(activity, profile, options) {
   for ( const answered of answering ) delete answered.queryActor;
   answering.clear();
   const chosen = placing;
@@ -442,7 +431,7 @@ export function placeChosenCreature(activity, profile, options) {
  * @param {object} dialog
  * @returns {void}
  */
-export function forgetSummonUse(activity, usage, dialog) {
+function forgetSummonUse(activity, usage, dialog) {
   const same = noted => Boolean(noted) && (activity?.item?.id === noted.item) && (activity?.id === noted.activity);
   if ( same(placing) ) placing = null;
   if ( !clicked || (dialog?.configure === false) ) return;

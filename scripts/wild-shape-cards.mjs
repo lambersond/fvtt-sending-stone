@@ -70,7 +70,7 @@ function formItemOf(message, form) {
  * @param {Set<string>} held   `heldOf`'s, of the druid.
  * @returns {object|null}
  */
-export function cardChanges(message, form, original, held) {
+function cardChanges(message, form, original, held) {
   const id = formItemOf(message, form);
   if ( !id || !held.has(id) ) return null;
   const changes = {};

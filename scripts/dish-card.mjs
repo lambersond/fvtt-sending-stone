@@ -623,7 +623,7 @@ function cutEvent(data) {
  * @param {Campaign} campaign
  * @returns {void}
  */
-export function sendDishEvent(type, data, campaign) {
+function sendDishEvent(type, data, campaign) {
   if ( !canSend() || !dishReader(campaign.id) ) return;
   send(type, cutEvent(data), campaign);
 }
@@ -634,7 +634,7 @@ export function sendDishEvent(type, data, campaign) {
  * @param {ChatMessage} message
  * @returns {{type: string, data: object}|null}
  */
-export function buildDishEvent(message) {
+function buildDishEvent(message) {
   const flags = message?.flags?.[MODULE_ID]?.dish;
   if ( !flags || !["applied", "dismissed"].includes(flags.state) ) return null;
   const { decided } = flags;
