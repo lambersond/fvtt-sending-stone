@@ -202,6 +202,15 @@ equip(thorin, {
     // profiles kept, both offered at the 3rd: none but by its mode.
     { ...packShapesItem({ id: 'formSpell000000' }), name: 'Shapes Kept',
       activities: packShapesItem().activities.map(each => ({ ...each, id: 'formSpellForm000', transform: { ...each.transform, mode: 'form' } })) },
+    // Since module 0.62.0, Shapes of the Pack with its two creatures apart, the Wolf to the 2nd alone
+    // and the Riding Horse from the 3rd: one creature at every level, but not one creature.
+    { ...packShapesItem({ id: 'shapesApart0000' }), name: 'Shapes Apart',
+      activities: packShapesItem().activities.map(each => ({ ...each, id: 'shapesApartForm0',
+        profiles: each.profiles.map(profile => ({ ...profile, level: (profile.name === 'Wolf') ? { min: null, max: 2 } : { min: 3, max: null } })) })) },
+    // And Shape of the Wolf into a creature the compendium hasn't.
+    { ...oneFormItem({ id: 'shapeOfTheLost0' }), name: 'Shape of the Lost',
+      activities: oneFormItem({ id: 'shapeOfTheLost0' }).activities.map(each => ({ ...each, id: 'shapeOfTheLostFm',
+        profiles: each.profiles.map(profile => ({ ...profile, name: 'Lost Beast', uuid: 'Compendium.dnd5e.actors24.Actor.mmLostBeast00000' })) })) },
     // Polymorph given once a day, through its forward, which the app never uses for a transformation.
     { ...polymorphItem({ id: 'polyGifted00000' }), name: 'Polymorph (Gifted)', system: { level: 4, method: 'innate', properties: [] },
       activities: [...polymorphItem().activities,
@@ -224,7 +233,7 @@ bob.character = vex
 equip(vex, { spells, items: [polymorphItem()] })
 
 // ---- The arena: Thorin's and Vex's tokens, Gorrak's, a foe on another level, and Brakka, Alice's
-// sidekick, with a Polymorph of his own ----
+// sidekick, with a Polymorph and a Shapes of the Pack of his own ----
 const arena = scene('arena', { active: true })
 globalThis.canvas ??= {}
 canvas.scene ??= arena
@@ -232,7 +241,7 @@ canvas.tokens ??= {}
 canvas.tokens.controlled = []
 const brakka = companionActor('brakka', 'Brakka', {
   owners: ['alice'], linked: true, spec: { mods: { str: 3 }, hp: { value: 30, max: 30, temp: 0 } },
-  gear: { spells, items: [polymorphItem({ id: 'brakkaPoly00000' })] },
+  gear: { spells, items: [polymorphItem({ id: 'brakkaPoly00000' }), packShapesItem({ id: 'brakkaPack00000' })] },
 })
 placeToken(arena, brakka, { id: 'brakkaToken00000', name: 'Brakka', actorLink: true })
 const place = (actor, { onScene = true } = {}) => {
@@ -287,11 +296,13 @@ globalThis.fromUuidSync = (uuid, options) => {
 }
 
 // ---- The app ----
-// Ashlands' app reads transformations, and summons and uses finished in Foundry; Mirkwood's reads
+// Ashlands' app reads transformations, since module 0.62.0 at 2, told which are into set creatures
+// and the creature of one used as it is, and summons and uses finished in Foundry; Mirkwood's reads
 // the same but transformations. Both tick Pool Beasts.
 const OLDER = { commands: true, companions: 1, wildShape: 1, summons: 2, inFoundry: 1, featureSlots: 1 }
 const READS = { ...OLDER, transforms: 1 }
-const app = { events: [], polls: [], waiting: new Map(), wake: null, answers: { 'camp-a': READS, 'camp-b': OLDER } }
+const SETS = { ...OLDER, transforms: 2 }
+const app = { events: [], polls: [], waiting: new Map(), wake: null, answers: { 'camp-a': SETS, 'camp-b': OLDER } }
 const json = body => ({ ok: true, status: 200, statusText: 'OK', headers: new Headers({ 'content-type': 'application/json' }), json: async () => body })
 globalThis.fetch = async (url, init) => {
   const body = JSON.parse(init.body)
@@ -342,7 +353,7 @@ settings.set('campaigns', [
 await Hooks.callAll('ready')
 const { diceStatus } = await import(`${MODULE}/scripts/dice-plan.mjs`)
 const { heartbeat } = await import(`${MODULE}/scripts/heartbeat.mjs`)
-const { transformReader, noteTransformFormat } = await import(`${MODULE}/scripts/sheet-transform.mjs`)
+const { transformFormat, transformReader, noteTransformFormat } = await import(`${MODULE}/scripts/sheet-transform.mjs`)
 await until(() => app.polls.length > 0, 'the first fetch')
 await until(() => sheetOf('thorin') && sheetOf('thorin', 'camp-b') && sheetOf('vex'), 'the sheets')
 await until(() => companionSheet('brakka') && companionSheet('brakka', 'camp-b'), "Brakka's sheets")
@@ -386,13 +397,15 @@ const LABEL = level => `Challenge Rating of ${level} or lower`
 /* -------------------------------------------- */
 
 {
-  for (const [said, reads] of [[1, true], [2, true], [true, false], ['1', false], [0, false], [1.5, false], [undefined, false]]) {
+  for (const [said, reads, format] of [[1, true, 1], [2, true, 2], [true, false, 0], ['1', false, 0], [0, false, 0], [1.5, false, 0], [undefined, false, 0]]) {
     noteTransformFormat('probe', (said === undefined) ? {} : { transforms: said })
-    assert.equal(transformReader('probe'), reads, `transforms ${JSON.stringify(said)}`)
+    assert.deepEqual([transformReader('probe'), transformFormat('probe')], [reads, format], `transforms ${JSON.stringify(said)}`)
   }
-  noteTransformFormat('probe', null)
-  assert.equal(transformReader('probe'), false, 'an answer with no features')
-  assert.deepEqual([transformReader('camp-a'), transformReader('camp-b')], [true, false], "Ashlands' app reads them, Mirkwood's doesn't")
+  noteTransformFormat('probe', { transforms: 2 })
+  assert.equal(noteTransformFormat('probe', { transforms: 2 }), 2, 'the format before, a 2 after a 2')
+  assert.equal(noteTransformFormat('probe', null), 2, 'and before an answer with no features')
+  assert.deepEqual([transformReader('probe'), noteTransformFormat('probe', null)], [false, 0], 'an answer with no features, and 0 before the next')
+  assert.deepEqual([transformFormat('camp-a'), transformFormat('camp-b')], [2, 0], "Ashlands' app reads them at 2, Mirkwood's doesn't")
   // Changed on purpose (module 0.62.0, item 174): `asIsTargets` after it, last.
   const hello = ofType(app.events, 'bridge.hello').at(-1)
   assert.deepEqual([hello.data.features.rolls.transforms, Object.keys(hello.data.features.rolls).slice(-2)], [true, ['transforms', 'asIsTargets']], 'the hello says transforms, then asIsTargets last')
@@ -410,14 +423,25 @@ const LABEL = level => `Challenge Rating of ${level} or lower`
     heartbeat()
     await until(() => ofType(since(from), 'bridge.heartbeat', 'camp-b').length, `the heartbeat, ${why}`)
     await until(() => sheetOf('thorin', 'camp-b', from), `Thorin's sheet, ${why}`)
+    await until(() => companionSheet('brakka', 'camp-b', from), `Brakka's sheet, ${why}`)
     await settle()
     return from
   }
   let from = await beat(READS, 'starting them')
   assert.equal(activityOf(sheetOf('thorin', 'camp-b', from), POLY.item)?.type, 'transform', 'Polymorph sent with them')
+  // Since module 0.62.0, one that turns them from 1 to 2 sends it again with Shapes of the Pack's
+  // set and, under dnd5e, Shape of the Wolf's creature, and Brakka's with his Shapes of the Pack's
+  // set; one from 2 to 1, again without either.
+  const told = from => [activityOf(sheetOf('thorin', 'camp-b', from), PACK.item)?.transform?.set,
+    activityOf(sheetOf('thorin', 'camp-b', from), 'shapeOfTheWolf0')?.form, activityOf(companionSheet('brakka', 'camp-b', from), 'brakkaPack00000')?.transform?.set]
+  assert.deepEqual(told(from), [undefined, undefined, undefined], 'at 1, no set and no form')
+  from = await beat(SETS, 'from 1 to 2')
+  assert.deepEqual(told(from), [true, MIDI ? undefined : 'Wolf', true], 'at 2, set' + (MIDI ? '' : ' and form') + ", Brakka's too")
+  from = await beat(READS, 'from 2 to 1')
+  assert.deepEqual(told(from), [undefined, undefined, undefined], 'at 1 again, neither')
   from = await beat(OLDER, 'stopping them')
   assert.equal(activityOf(sheetOf('thorin', 'camp-b', from), POLY.item), null, 'and without')
-  ok('T1: features.transforms read as a whole number of 1 or more; the hello says transforms, true, last; Mirkwood, whose app doesn\'t read them, is sent no transform block, Polymorph Foundry\'s' + (MIDI ? '' : ", Shapes of the Pack 0.58.0's use as it is") + "; a heartbeat's answer that starts them sends Thorin's sheet again with them, one that stops them without")
+  ok('T1: features.transforms read as a whole number of 1 or more, kept as the number, the format before returned; the hello says transforms, true, last; Mirkwood, whose app doesn\'t read them, is sent no transform block, Polymorph Foundry\'s' + (MIDI ? '' : ", Shapes of the Pack 0.58.0's use as it is") + "; a heartbeat's answer that starts them sends Thorin's sheet again with them, one from 1 to 2 again with set" + (MIDI ? '' : ' and form') + ", Brakka's too, one from 2 to 1 again without, one that stops them without")
 }
 
 /* -------------------------------------------- */
@@ -432,27 +456,44 @@ const LABEL = level => `Challenge Rating of ${level} or lower`
     profiles: [{ id: POLY.profile, name: LABEL(4), min: null, max: null, higher }], choosable: true, ...(MIDI && { atOnce: true }),
   }], 'Polymorph: its one profile, labelled at each level, its creature choosable')
   const pack = activityOf(sheet, PACK.item)
-  assert.deepEqual([pack?.inFoundry, pack?.transform], [undefined, {
+  assert.deepEqual([pack?.inFoundry, pack?.form, pack?.transform], [undefined, undefined, {
     profiles: [{ id: PACK.wolf, name: 'Wolf', min: null, max: 3, higher: [] }, { id: PACK.horse, name: 'Riding Horse', min: 3, max: null, higher: [] }],
-    ...(MIDI && { atOnce: true }),
-  }], 'Shapes of the Pack: the Wolf to the 3rd, the Riding Horse from it, no creature to choose')
-  assert.deepEqual(activityOf(sheet, 'beastShapes00000')?.transform?.profiles?.map(each => each.name), ['Wolf', 'Riding Horse'], 'Beast Shapes, a feature into one of two')
+    set: true, ...(MIDI && { atOnce: true }),
+  }], 'Shapes of the Pack: the Wolf to the 3rd, the Riding Horse from it, no creature to choose, into set creatures')
+  const beastShapes = activityOf(sheet, 'beastShapes00000')
+  assert.deepEqual([beastShapes?.transform?.profiles?.map(each => each.name), beastShapes?.transform?.set], [['Wolf', 'Riding Horse'], true],
+    'Beast Shapes, a feature into one of two set creatures')
+  // Since module 0.62.0, to an app that reads transformations at 2, the creature of one used as it
+  // is, where every profile names the same one.
   const wolfShape = activityOf(sheet, 'shapeOfTheWolf0')
-  assert.deepEqual([wolfShape?.inFoundry, wolfShape?.transform?.atOnce], MIDI ? [undefined, true] : [true, undefined],
-    MIDI ? "Shape of the Wolf, Midi-QOL's own, cast from the app" : "Shape of the Wolf still 0.58.0's use as it is")
+  assert.deepEqual([wolfShape?.inFoundry, wolfShape?.form, wolfShape?.transform?.set, wolfShape?.transform?.atOnce],
+    MIDI ? [undefined, undefined, true, true] : [true, 'Wolf', undefined, undefined],
+    MIDI ? "Shape of the Wolf, Midi-QOL's own, cast from the app, into a set creature" : "Shape of the Wolf still 0.58.0's use as it is, into a Wolf")
   const selfShape = activityOf(sheet, 'selfShape000000')
-  assert.deepEqual([selfShape?.inFoundry, selfShape?.transform?.atOnce, selfShape?.targets?.self], MIDI ? [undefined, true, true] : [true, undefined, true],
-    MIDI ? "Midi-QOL's own on its user alone cast from the app too" : "dnd5e's own on its user alone still 0.58.0's use as it is")
+  assert.deepEqual([selfShape?.inFoundry, selfShape?.form, selfShape?.transform?.atOnce, selfShape?.targets?.self],
+    MIDI ? [undefined, undefined, true, true] : [true, 'Wolf', undefined, true],
+    MIDI ? "Midi-QOL's own on its user alone cast from the app too" : "dnd5e's own on its user alone still 0.58.0's use as it is, into a Wolf")
+  const apart = activityOf(sheet, 'shapesApart0000')
+  assert.deepEqual([apart?.type, apart?.inFoundry, apart?.form, apart?.transform?.set, apart?.transform?.atOnce],
+    MIDI ? ['transform', undefined, undefined, true, true] : ['transform', true, undefined, undefined, undefined],
+    MIDI ? "Shapes Apart, Midi-QOL's own, cast from the app, into set creatures" : 'Shapes Apart, one creature at each level, used as it is, but two creatures, so no form')
+  const lost = activityOf(sheet, 'shapeOfTheLost0')
+  assert.deepEqual(MIDI ? lost : [lost?.inFoundry, lost?.form], MIDI ? null : [true, undefined],
+    MIDI ? "Shape of the Lost, its creature not found, Foundry's under Midi-QOL" : 'Shape of the Lost used as it is, its creature not found, so no form')
   assert.equal(activityOf(sheet, 'wildFormFeat000'), null, "Wild Shape's preset none")
   assert.equal(activityOf(sheet, 'formFeat0000000'), null, "dnd5e 6's form none")
   assert.equal(activityOf(sheet, 'formSpell000000'), null, "dnd5e 6's form none, though it keeps two creatures' profiles")
   const staff = activityOf(sheet, 'staffPoly000000')
-  assert.deepEqual(MIDI ? staff : [staff?.type, Boolean(staff?.transform), staff?.transform?.choosable], MIDI ? null : ['transform', true, undefined],
-    MIDI ? "the staff's Cast of Polymorph, by Challenge Rating with no creature chosen, Foundry's under Midi-QOL" : "the staff's Cast of Polymorph: its profiles, never choosable")
+  assert.deepEqual(MIDI ? staff : [staff?.type, Boolean(staff?.transform), staff?.transform?.choosable, staff?.transform?.set], MIDI ? null : ['transform', true, undefined, undefined],
+    MIDI ? "the staff's Cast of Polymorph, by Challenge Rating with no creature chosen, Foundry's under Midi-QOL" : "the staff's Cast of Polymorph: its profiles, never choosable, not into set creatures")
   const brakkaPoly = activityOf(companionSheet('brakka'), 'brakkaPoly00000')
-  assert.deepEqual(MIDI ? brakkaPoly : [brakkaPoly?.type, brakkaPoly?.transform?.choosable], MIDI ? null : ['transform', undefined],
-    MIDI ? "Brakka's Polymorph Foundry's under Midi-QOL" : "Brakka's Polymorph, a companion's, never choosable")
-  ok(`T2: the sheet: Polymorph's profile labelled at the 4th to the 9th, choosable on Thorin's own${MIDI ? ', atOnce' : ''}; Shapes of the Pack's Wolf and Riding Horse by level, Beast Shapes' two, neither inFoundry; Shape of the Wolf ${MIDI ? "Midi-QOL's own, cast from the app, on its user alone too" : 'still inFoundry, on its user alone too'}; Wild Shape's and a form none, one keeping two creatures' profiles too; the staff's Cast and Brakka's ${MIDI ? 'none under Midi-QOL' : 'never choosable'}`)
+  assert.deepEqual(MIDI ? brakkaPoly : [brakkaPoly?.type, brakkaPoly?.transform?.choosable, brakkaPoly?.transform?.set], MIDI ? null : ['transform', undefined, undefined],
+    MIDI ? "Brakka's Polymorph Foundry's under Midi-QOL" : "Brakka's Polymorph, a companion's, never choosable, not into set creatures")
+  // His sheet, built at 1, is told set all the same.
+  const brakkaPack = activityOf(companionSheet('brakka'), 'brakkaPack00000')
+  assert.deepEqual([brakkaPack?.type, brakkaPack?.transform?.choosable, brakkaPack?.transform?.set, brakkaPack?.transform?.atOnce], ['transform', undefined, true, MIDI || undefined],
+    "Brakka's Shapes of the Pack, a companion's, into set creatures")
+  ok(`T2: the sheet: Polymorph's profile labelled at the 4th to the 9th, choosable on Thorin's own${MIDI ? ', atOnce' : ''}; Shapes of the Pack's Wolf and Riding Horse by level, Beast Shapes' two, neither inFoundry, both set; Shape of the Wolf ${MIDI ? "Midi-QOL's own, cast from the app, set, on its user alone too" : "still inFoundry, its form the Wolf, on its user alone too"}; Shapes Apart ${MIDI ? 'cast from the app, set' : 'inFoundry with no form, two creatures'}; Shape of the Lost ${MIDI ? 'none' : 'inFoundry with no form'}; Wild Shape's and a form none, one keeping two creatures' profiles too; the staff's Cast and Brakka's Polymorph ${MIDI ? 'none under Midi-QOL' : 'never choosable or set'}; Brakka's Shapes of the Pack set`)
 }
 
 /* -------------------------------------------- */

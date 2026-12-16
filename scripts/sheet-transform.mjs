@@ -9,9 +9,11 @@ import { finite, leveled } from "./sheet-values.mjs";
  * such as Polymorph, or into one of several set creatures, such as Shapes of the Pack, and under
  * Midi-QOL its own; the profiles each offers, labelled at each level as dnd5e's usage dialog labels
  * them; the most Challenge Rating a profile transforms into at the level it's cast at, and whether a
- * compendium's creature fits a profile, as dnd5e's compendium browser filters it; and which apps
- * read them. Nothing is transformed from the app under dnd5e: the Gamemaster presses the card's
- * Transform (command-transform.mjs); under Midi-QOL, Midi transforms the targets as it's cast.
+ * compendium's creature fits a profile, as dnd5e's compendium browser filters it; since 0.62.0,
+ * which are into set creatures and the one creature a transformation used as it is turns into; and
+ * which apps read them, at which format. Nothing is transformed from the app under dnd5e: the
+ * Gamemaster presses the card's Transform (command-transform.mjs); under Midi-QOL, Midi transforms
+ * the targets as it's cast.
  *
  * A script of its own, as sheet-summon.mjs is for summonings: the Sheets and the Commands both ask
  * it what a transformation offers at the level it's cast at, and it keeps which apps read them,
@@ -39,24 +41,33 @@ const TOP_LEVEL = 9;
 export const CHOOSE_TRANSFORM = 2;
 
 /**
- * The campaigns whose app reads transformations with a choice, by id, as their latest answer to a
- * hello or heartbeat said: `transforms` 1 or later, since 0.59.0.
- * @type {Set<string>}
+ * The format of transformations a campaign's app reads, since 0.62.0, at which it's told which are
+ * into set creatures (`set`) and the one creature a transformation used as it is turns into
+ * (`form`): `transforms` 2 or later. Not a level a sheet is built at, as `CHOOSE_TRANSFORM` is.
+ * @type {number}
  */
-const readers = new Set();
+export const SET_FORMAT = 2;
 
 /**
- * Note whether a campaign's app reads transformations with a choice, from what it said in answer to
- * its hello or heartbeat: `features.transforms`, an integer, 1 or more; not where it said anything
- * else, or nothing. The one writer of the readers.
+ * The campaigns whose app reads transformations with a choice, by id, each with the format its
+ * latest answer to a hello or heartbeat said: `transforms` 1 or later, since 0.59.0; since 0.62.0
+ * kept as the number.
+ * @type {Map<string, number>}
+ */
+const readers = new Map();
+
+/**
+ * Note which transformations a campaign's app reads, from what it said in answer to its hello or
+ * heartbeat: `features.transforms`, an integer, 1 or more; none where it said anything else, or
+ * nothing. The one writer of the readers.
  * @param {string} campaignId
  * @param {object|null} features
- * @returns {boolean}   Did it read them before?
+ * @returns {number}   The format it read before, 0 for none.
  */
 export function noteTransformFormat(campaignId, features) {
-  const was = readers.has(campaignId);
+  const was = readers.get(campaignId) ?? 0;
   const format = features?.transforms;
-  if ( Number.isInteger(format) && (format >= 1) ) readers.add(campaignId);
+  if ( Number.isInteger(format) && (format >= 1) ) readers.set(campaignId, format);
   else readers.delete(campaignId);
   return was;
 }
@@ -67,7 +78,17 @@ export function noteTransformFormat(campaignId, features) {
  * @returns {boolean}
  */
 export function transformReader(campaignId) {
-  return readers.has(campaignId);
+  return transformFormat(campaignId) >= 1;
+}
+
+/**
+ * The format of transformations a campaign's app reads, as its latest answer said, since 0.62.0: 0
+ * for none, 1 since 0.59.0, 2 or more where it's told `set` and `form`.
+ * @param {string} campaignId
+ * @returns {number}
+ */
+export function transformFormat(campaignId) {
+  return readers.get(campaignId) ?? 0;
 }
 
 /* -------------------------------------------- */
@@ -290,17 +311,42 @@ function transformProfiles(activity) {
 /**
  * What a transformation the app may cast offers, as the sheet tells it, since 0.59.0: its profiles,
  * as `transformProfiles` has them; where asked and it's one by Challenge Rating, `choosable`, its
- * player choosing the creature; and for Midi-QOL's own, `atOnce`: Midi transforms the targets as
- * it's cast.
+ * player choosing the creature; since 0.62.0, where asked and it's into set creatures (dnd5e's mode
+ * `""`), `set`; and for Midi-QOL's own, `atOnce`: Midi transforms the targets as it's cast.
  * @param {Activity} activity
  * @param {object} [options]
  * @param {boolean} [options.choosable]   May its player choose the creature?
- * @returns {{profiles: object[], choosable?: true, atOnce?: true}}
+ * @param {boolean} [options.set]         Is the app told which are into set creatures?
+ * @returns {{profiles: object[], choosable?: true, set?: true, atOnce?: true}}
  */
-export function describeTransform(activity, { choosable=false }={}) {
+export function describeTransform(activity, { choosable=false, set=false }={}) {
+  const mode = transformMode(activity);
   return {
     profiles: transformProfiles(activity),
-    ...((choosable && (transformMode(activity) === "cr")) && { choosable: true }),
+    ...((choosable && (mode === "cr")) && { choosable: true }),
+    ...((set && (mode === "")) && { set: true }),
     ...(isMidiActivity(activity) && { atOnce: true })
   };
+}
+
+/**
+ * The one creature a transformation into set creatures turns into, whatever level it's cast at, by
+ * name, since 0.62.0: where its mode is `""`, every profile it has with an id names a uuid, all the
+ * same one, and that creature can be found, its name, at most 200 characters; else null. Every
+ * profile, not only those offered at some level, so that no level could make it another.
+ * @param {Activity} activity
+ * @returns {string|null}
+ */
+export function setCreatureOf(activity) {
+  try {
+    if ( transformMode(activity) !== "" ) return null;
+    const profiles = Array.from(activity?.profiles ?? []).filter(profile => typeof profile?._id === "string");
+    const uuids = new Set(profiles.map(profile => profile.uuid));
+    const [uuid] = uuids;
+    if ( (uuids.size !== 1) || !uuid || (typeof uuid !== "string") ) return null;
+    const name = globalThis.fromUuidSync?.(uuid, { strict: false })?.name;
+    return name ? String(name).slice(0, 200) : null;
+  } catch {
+    return null;
+  }
 }

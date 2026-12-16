@@ -1,7 +1,7 @@
 import { MOST_ALONE_CHOICES } from "./constants.mjs";
 import { describeEnchant, enchantInPlay } from "./sheet-enchant.mjs";
 import { availableProfiles, castAt, CHOOSE_FORMAT, describeSummon, summonInPlay } from "./sheet-summon.mjs";
-import { CHOOSE_TRANSFORM, describeTransform, transformInPlay } from "./sheet-transform.mjs";
+import { CHOOSE_TRANSFORM, describeTransform, setCreatureOf, transformInPlay } from "./sheet-transform.mjs";
 import { formulaRoll } from "./dice-plan.mjs";
 import { dnd5eGeneration } from "./dnd5e-generation.mjs";
 import {
@@ -229,6 +229,15 @@ let tablingFeatureSlots = false;
 let tablingTransforms = 0;
 
 /**
+ * Does the sheet being built say, since 0.62.0, which transformations are into set creatures (`set`)
+ * and the one creature a transformation used as it is turns into (`form`), for an app that reads
+ * them? Its own term, not worked out from `tablingTransforms`: a companion's sheet, built at 1, and a
+ * Cast row are told them too.
+ * @type {boolean}
+ */
+let tablingNamedTransforms = false;
+
+/**
  * Does the sheet being built name, since 0.62.0, the level a held spell's later parts are used at
  * (`heldAt`), for an app that reads it?
  * @type {boolean}
@@ -241,9 +250,10 @@ let tablingHeldAt = false;
  * summon activities where asked, and since 0.56.0 each use the game holds to its count marked where
  * asked, and since 0.58.0 the activities the app may use as they are marked where asked, and since
  * 0.59.0 the spell slot a feature spends named where asked, and its transformations with a choice
- * where asked, and since 0.62.0 the level a held spell's later parts are used at named where asked.
- * A sheet built within another on other terms works out its own damage; its checks, summons, marks,
- * slots, transformations and held levels, which aren't kept, need not.
+ * where asked, and since 0.62.0 which are into set creatures and the creature of one used as it is
+ * where asked, and the level a held spell's later parts are used at named where asked. A sheet built
+ * within another on other terms works out its own damage; its checks, summons, marks, slots,
+ * transformations and held levels, which aren't kept, need not.
  * @template T
  * @param {() => T} build
  * @param {object} [options]
@@ -261,13 +271,15 @@ let tablingHeldAt = false;
  * @param {number} [options.transforms]    Since 0.59.0, the format of the transformations with a
  *                                         choice the app may cast: 0 for none, 1, or 2 or more, its
  *                                         player choosing a transformation's creature.
+ * @param {boolean} [options.namedTransforms] Since 0.62.0, with which transformations are into set
+ *                                         creatures, and the creature of one used as it is, said?
  * @param {boolean} [options.heldAt]       Since 0.62.0, with the level a held spell's later parts are
  *                                         used at named?
  * @returns {T}
  */
 export function tablingSheet(build, {
   choices=false, anyAbility=false, summons=0, capped=false, inFoundry=0, featureSlots=false, transforms=0,
-  heldAt=false
+  namedTransforms=false, heldAt=false
 }={}) {
   const outer = tabled;
   const outerChoices = tablingChoices;
@@ -277,6 +289,7 @@ export function tablingSheet(build, {
   const outerInFoundry = tablingInFoundry;
   const outerFeatureSlots = tablingFeatureSlots;
   const outerTransforms = tablingTransforms;
+  const outerNamedTransforms = tablingNamedTransforms;
   const outerHeldAt = tablingHeldAt;
   tabled = (outer && (outerChoices === choices)) ? outer : new Map();
   tablingChoices = choices;
@@ -286,6 +299,7 @@ export function tablingSheet(build, {
   tablingInFoundry = Number(inFoundry) || 0;
   tablingFeatureSlots = featureSlots;
   tablingTransforms = Number(transforms) || 0;
+  tablingNamedTransforms = namedTransforms;
   tablingHeldAt = heldAt;
   try {
     return build();
@@ -298,6 +312,7 @@ export function tablingSheet(build, {
     tablingInFoundry = outerInFoundry;
     tablingFeatureSlots = outerFeatureSlots;
     tablingTransforms = outerTransforms;
+    tablingNamedTransforms = outerNamedTransforms;
     tablingHeldAt = outerHeldAt;
   }
 }
@@ -1602,14 +1617,17 @@ function forwardCount(item, forward, target) {
  * chosen of it. Since 0.59.0, to an app that reads it, the spell slot an activity of anything but a
  * spell spends, `spellSlot`, as `spentSlotOf` has it, never among `spends`; and to an app that reads
  * them, a transformation with a choice what it may transform into, `transform`, as
- * `describeTransform` has it, with `choosable` on a character's own sheet.
+ * `describeTransform` has it, with `choosable` on a character's own sheet; since 0.62.0, to an app
+ * that reads them, with `set` on one into set creatures, and on a transformation used as it is the
+ * one creature it turns into, `form`, as `setCreatureOf` has it, where there's one.
  * @param {Item} item
  * @param {Activity} activity
  * @param {object} [options]
  * @param {boolean} [options.asIs]   Used as it is, its card finished in Foundry?
  * @returns {{id: string, type: string, targets: {self: boolean, area: boolean, count: number|null,
  *   perLevel: number|null, affects: string|null, fromSelf: boolean, capped?: true},
- *   inFoundry?: true, spellSlot?: {level: number, amount: number, levels?: number[]}, enchant?: object,
+ *   inFoundry?: true, form?: string, spellSlot?: {level: number, amount: number, levels?: number[]},
+ *   enchant?: object,
  *   summon?: object, transform?: object, spends?: {counter: object, amount: number|null}[]}}
  */
 function describeUse(item, activity, { asIs=false }={}) {
@@ -1619,6 +1637,7 @@ function describeUse(item, activity, { asIs=false }={}) {
   const area = Boolean(target.template?.type);
   const count = finite(target.affects?.count);
   const self = (affects === "self") || (!area && !affects && (activity.range?.units === "self"));
+  const form = (asIs && tablingNamedTransforms && (activity.type === "transform")) ? setCreatureOf(activity) : null;
   return {
     id: activity.id,
     type: activity.type,
@@ -1632,11 +1651,15 @@ function describeUse(item, activity, { asIs=false }={}) {
       ...((tablingCapped && !self && (count > 0) && midiHoldsCount(activity)) && { capped: true })
     },
     ...(asIs && { inFoundry: true }),
+    ...(form && { form }),
     ...(slotSpent && { spellSlot: slotSpent }),
     ...((activity.type === "enchant") && !asIs && { enchant: describeEnchant(item, activity) }),
     ...((activity.type === "summon") && !asIs && { summon: describeSummon(activity, { choosable: tablingSummons >= CHOOSE_FORMAT }) }),
     ...((activity.type === "transform") && !asIs
-      && { transform: describeTransform(activity, { choosable: tablingTransforms >= CHOOSE_TRANSFORM }) }),
+      && { transform: describeTransform(activity, {
+        choosable: tablingTransforms >= CHOOSE_TRANSFORM,
+        set: tablingNamedTransforms
+      }) }),
     ...withSpends({}, spendsOf(item, activity))
   };
 }

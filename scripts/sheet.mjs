@@ -43,8 +43,10 @@ import { combinedMode, finite, localize, rollMode } from "./sheet-values.mjs";
  * for an app that reads them (`inFoundry`), the uses it may use as they are are marked; and since
  * 0.59.0, for an app that reads it (`featureSlots`), the spell slot a feature spends is named, and
  * for an app that reads them (`transforms`), the transformations with a choice it may cast. Since
- * 0.62.0, for an app that reads `inFoundry` 2, any spell's activity it doesn't use itself is marked;
- * and for an app that reads it (`heldAt`), the level a held spell's later parts are used at named.
+ * 0.62.0, for an app that reads them (`namedTransforms`), which are into set creatures and the
+ * creature of one used as it is; for an app that reads `inFoundry` 2, any spell's activity it
+ * doesn't use itself is marked; and for an app that reads it (`heldAt`), the level a held spell's
+ * later parts are used at named.
  * @param {Actor} actor
  * @param {SheetTexts} [texts]  Collects the descriptions the sheet refers to.
  * @param {object} [options]
@@ -63,16 +65,19 @@ import { combinedMode, finite, localize, rollMode } from "./sheet-values.mjs";
  * @param {number} [options.transforms]     Since 0.59.0, the format of the transformations with a
  *                                          choice the app may cast: 0 for none, 1, or 2, its player
  *                                          choosing a transformation's creature.
+ * @param {boolean} [options.namedTransforms] Since 0.62.0, are the transformations into set
+ *                                          creatures, and the creature of one used as it is, said?
  * @param {boolean} [options.heldAt]        Since 0.62.0, is the level a held spell's later parts are
  *                                          used at named?
  * @returns {object|null}
  */
 export function characterSheet(actor, texts=new SheetTexts(), {
   secrets=true, ops=true, aloneChoices=false, anyAbility=false, summons=0, capped=false, inFoundry=0, featureSlots=false,
-  transforms=0, heldAt=false
+  transforms=0, namedTransforms=false, heldAt=false
 }={}) {
   return enchantingSheet(() => tablingSheet(() => sheetOf(actor, texts, { secrets, ops }),
-    { choices: aloneChoices, anyAbility, summons, capped, inFoundry, featureSlots, transforms, heldAt }));
+    { choices: aloneChoices, anyAbility, summons, capped, inFoundry, featureSlots, transforms, namedTransforms,
+      heldAt }));
 }
 
 /**

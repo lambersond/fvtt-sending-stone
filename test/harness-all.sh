@@ -167,6 +167,8 @@ for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "M
 # Polymorph by Challenge Rating, its creature chosen on the character's own sheet and listed from the
 # Gamemaster's compendiums, and Shapes of the Pack's profiles by level; the card's flags and line, its
 # Transform into the creature chosen and Shift-click's browser; refusals; under Midi-QOL transformed
-# as it's cast (dnd5e 5.3.3 and 6.0.5 stand-ins, with and without Midi-QOL's).
+# as it's cast (dnd5e 5.3.3 and 6.0.5 stand-ins, with and without Midi-QOL's). Since module 0.62.0,
+# to an app that reads them at 2, which are into set creatures (`set`) and the creature of one used
+# as it is (`form`), resent as a heartbeat's answer turns 2 on or off.
 for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "MIDI=1 DND5E6=1"; do run transforms $v; done
 exit $fail
