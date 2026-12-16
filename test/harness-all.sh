@@ -142,7 +142,8 @@ for v in X=1 "X=1 DND5E6=1"; do run health $v; done
 # them; cast from the app, nothing placed, the player's choice on the card and chosen in dnd5e's
 # dialog when its Summon button is clicked (dnd5e 5.3.3 and 6.0.5 stand-ins, with and without
 # Midi-QOL's). Since module 0.58.0, a summoning by Challenge Rating's creatures listed from the
-# campaign's compendiums, the one a use names on its card and placed without dnd5e's browser.
+# campaign's compendiums, the one a use names on its card and placed without dnd5e's browser. Since
+# module 0.62.0, listed for the Gamemaster too, and the creature chosen there placed from its card.
 for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "MIDI=1 DND5E6=1"; do run summons $v; done
 # Module 0.55.0: dnd5e's own Bless, its count on the spell, takes one more a level, said to the app and
 # taken at a higher slot; and a spell's area used at those picked, through dnd5e alone and Midi-QOL's
@@ -169,6 +170,7 @@ for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "M
 # Transform into the creature chosen and Shift-click's browser; refusals; under Midi-QOL transformed
 # as it's cast (dnd5e 5.3.3 and 6.0.5 stand-ins, with and without Midi-QOL's). Since module 0.62.0,
 # to an app that reads them at 2, which are into set creatures (`set`) and the creature of one used
-# as it is (`form`), resent as a heartbeat's answer turns 2 on or off.
+# as it is (`form`), resent as a heartbeat's answer turns 2 on or off; and a transformation's
+# creatures listed for the Gamemaster too, and Polymorph cast by them with the creature chosen.
 for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "MIDI=1 DND5E6=1"; do run transforms $v; done
 exit $fail

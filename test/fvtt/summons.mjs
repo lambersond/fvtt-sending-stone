@@ -18,6 +18,8 @@
 // again as it's cast, its card naming it; and U26, the card's Summon button placing that creature
 // without dnd5e's compendium browser, which a Shift-click, another band, or a creature no longer
 // found opens as before.
+// Since module 0.62.0 (item 135), U29: the Gamemaster's listing answered as the player's, and their
+// cast with the creature chosen there placed from its card.
 import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
 import { settings, user, users, actors } from './stub.mjs'
@@ -514,9 +516,11 @@ const activityOf = (sheet, id) => rowOf(sheet, id)?.activity ?? null
   // The hello's rolls end with summons, true whatever the rolls.
   // Changed on purpose (module 0.56.0, item 121): `moreTargets` after it, last.
   // Changed on purpose (module 0.59.0, item 132): `transforms` after that, last.
+  // Changed on purpose (module 0.62.0, item 135): and `gmCreatures` after it, last.
   // Changed on purpose (module 0.62.0, item 174): `asIsTargets` after that, last.
   const hello = app.events.filter(e => (e.type === 'bridge.hello') && (e.campaign.id === 'camp-a')).at(-1)
-  assert.deepEqual(Object.keys(hello.data.features.rolls).slice(-5), ['anyAbility', 'summons', 'moreTargets', 'transforms', 'asIsTargets'], 'summons, then moreTargets, then transforms, then asIsTargets last')
+  assert.deepEqual(Object.keys(hello.data.features.rolls).slice(-6), ['anyAbility', 'summons', 'moreTargets', 'transforms', 'gmCreatures', 'asIsTargets'],
+    'summons, then moreTargets, then transforms, then gmCreatures, then asIsTargets last')
   assert.equal(hello.data.features.rolls.summons, true)
   // Rolls off: still summons, true.
   const { rollFeatures } = await import(`${MODULE}/scripts/commands.mjs`)
@@ -1399,15 +1403,15 @@ const lineWords = async (made, { asGm = true } = {}) => linesOf(await renderCard
 }
 
 {
-  // U24: refused, nothing written: a companion's; the Gamemaster's; a listing of another shape, a level
-  // past the 9th or below the spell's own, or one for a feature; not a summoning by Challenge Rating;
-  // a profile not offered there. Under Midi-QOL with its integration off, as a use is.
+  // U24: refused, nothing written: a companion's; a listing of another shape, a level past the 9th or
+  // below the spell's own, or one for a feature; not a summoning by Challenge Rating; a profile not
+  // offered there. Under Midi-QOL with its integration off, as a use is.
+  // Changed on purpose (module 0.62.0, item 135): the Gamemaster's no longer refused (U29).
   const cards = cardsMade()
   const before = slots(thorin)
   const listing = { ...CA, profile: CR1, level: 3 }
   const refused = [
     [{ ...listing }, { actorId: 'brakka', of: 'thorin' }, ['failed', 'invalid', 'of'], "a companion's"],
-    [{ ...listing }, { by: 'gm' }, ['failed', 'invalid', 'by'], "the Gamemaster's"],
     [{ ...listing, level: 10 }, {}, ['failed', 'invalid', 'summonCreatures'], 'level 10'],
     [{ item: 'conjureAnimals', activity: 'caSummon', level: 3 }, {}, ['failed', 'invalid', 'summonCreatures'], 'no profile'],
     [{ ...listing, creature: POOL_UUID('Wolf') }, {}, ['failed', 'invalid', 'summonCreatures'], 'another key'],
@@ -1442,7 +1446,7 @@ const lineWords = async (made, { asGm = true } = {}) => linesOf(await renderCard
     settings.delete('midiIntegration')
   }
   assert.deepEqual([cardsMade(), slots(thorin)], [cards, before], 'nothing posted, nothing spent')
-  ok(`U24 (module 0.58.0): a listing refused, nothing written: a companion's (of), the Gamemaster's (by), another shape, a level past the 9th, below the spell's own or for a feature, a slot named, any of the 21 fields other kinds name beside it, or dice thrown (invalid); Find Familiar's creatures, the staff's Cast or an item not there (activity); a profile not offered (creature)${MIDI ? "; with Midi-QOL's integration off (midi-off)" : ''}`)
+  ok(`U24 (module 0.58.0): a listing refused, nothing written: a companion's (of), another shape, a level past the 9th, below the spell's own or for a feature, a slot named, any of the 21 fields other kinds name beside it, or dice thrown (invalid); Find Familiar's creatures, the staff's Cast or an item not there (activity); a profile not offered (creature)${MIDI ? "; with Midi-QOL's integration off (midi-off)" : ''}`)
 }
 
 {
@@ -1659,6 +1663,36 @@ const lineWords = async (made, { asGm = true } = {}) => linesOf(await renderCard
   console.warn = warn
   assert.deepEqual(warned, [], 'no warning')
   ok("U26 (module 0.58.0): the card's Summon places the creature the player chose without dnd5e's compendium browser: Conjure Fey's Blink Dog, no dialog; Conjure Animals' two Brown Bears through its dialog, and cast at the 5th its four Wolves, from the copy of the spell dnd5e places from, the spell's own activity given nothing; the Gamemaster's line says \"Shift-click Summon to pick another.\", a player's not; the browser where Shift-clicked (its pick placed), another band picked, a card naming none, the creature gone from its compendium, a copy of the spell on another item or another activity of it after a click whose dialog was closed, that activity used in Foundry after one, and after another module stopped a summoning the module had answered; the activity left as dnd5e made it")
+}
+
+/* -------------------------------------------- */
+/*  U29 (module 0.62.0, item 135): the Gamemaster's */
+/* -------------------------------------------- */
+
+{
+  // U29: the Gamemaster lists Conjure Animals' creatures from Thorin's sheet as his player does, and
+  // casts it with the creature chosen there: listed at the 3rd, U22's Beasts, nothing written, its
+  // result with no messages; cast with the Brown Bear, its card naming it and placed from it as
+  // U25 and U26 have the player's, the result with the card among its messages. Thorin's 3rd-level
+  // slots, all spent by now under Midi-QOL, are topped up to one for it.
+  await thorin.update({ 'system.spells.spell3.value': 1 })
+  const cards = cardsMade()
+  let before = slots(thorin)
+  const listed = await listCreatures({ ...CA, profile: CR1, level: 3 }, { by: 'gm' })
+  assert.deepEqual([listed.status, named(listed), listed.summonCreatures?.cr, listed.messages], ['done', ['Brown Bear', 'Dire Wolf', 'Boar', 'Panther', 'Wolf', 'Owl'], 1, []],
+    "the Gamemaster's listing: U22's Beasts of 1 or lower, no messages")
+  assert.deepEqual([cardsMade(), slots(thorin)], [cards, before], 'nothing posted, nothing spent')
+  const made = await send({ id: `use-${++ids}`, actorId: 'thorin', kind: 'use', item: 'conjureAnimals', activity: 'caSummon', targets: [], slot: 'spell3', by: 'gm',
+    summon: { profile: CR1, creature: POOL_UUID('Brown Bear') } }, 'camp-c')
+  const card = useCard(made.id)
+  assert.deepEqual([made.status, slots(thorin).spell3, card?.flags['sending-stone'].summon?.creature, made.messages?.includes(card?.id)],
+    ['done', before.spell3 - 1, { uuid: POOL_UUID('Brown Bear'), name: 'Brown Bear' }, true], "the Gamemaster's cast: a 3rd-level slot spent, its card naming the Brown Bear")
+  nothingPlaced()
+  before = { browsed: screen.browsed, fetched: screen.fetched.length }
+  await summonThrough(card, { profile: CR1, type: null }, "the Gamemaster's Conjure Animals with the Brown Bear")
+  assert.deepEqual([{ browsed: screen.browsed, fetched: screen.fetched.length }, screen.fetched.at(-1)], [{ ...before, fetched: before.fetched + 1 },
+    { uuid: POOL_UUID('Brown Bear'), count: 2, item: 'conjureAnimals', activity: 'caSummon' }], 'two Brown Bears placed from its card, no browser')
+  ok("U29 (module 0.62.0): the Gamemaster's listing of Conjure Animals at the 3rd answered as the player's, U22's Beasts, nothing posted or spent, its messages none; their cast with the Brown Bear made as the player's, a slot spent, its card naming it, among the result's messages, and its Summon placing two Brown Bears without the browser")
 }
 
 console.log(`summons${MIDI ? ' (Midi)' : ''}${DND5E6 ? ' (dnd5e 6)' : ''}: done, ${oks} ok`)

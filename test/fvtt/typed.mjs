@@ -885,8 +885,9 @@ assert.deepEqual([flags.effectDice, flags.keptRerolls], [!DND5E6, true], 'camp-a
 // Changed on purpose (module 0.54.0, item 59): and `summons` after it, last: the last seven.
 // Changed on purpose (module 0.56.0, item 121): and `moreTargets` after it, last: the last eight.
 // Changed on purpose (module 0.59.0, item 132): and `transforms` after it, last: the last nine.
-// Changed on purpose (module 0.62.0, item 174): and `asIsTargets` after it, last: the last ten.
-assert.deepEqual(Object.keys(flags).slice(-10), ['companionPrompts', 'effectDice', 'keptRerolls', 'diceAsks', 'diceAsksReason', 'anyAbility', 'summons', 'moreTargets', 'transforms', 'asIsTargets'], 'last, after companionPrompts')
+// Changed on purpose (module 0.62.0, item 135): and `gmCreatures` after it, last: the last ten.
+// Changed on purpose (module 0.62.0, item 174): and `asIsTargets` after it, last: the last eleven.
+assert.deepEqual(Object.keys(flags).slice(-11), ['companionPrompts', 'effectDice', 'keptRerolls', 'diceAsks', 'diceAsksReason', 'anyAbility', 'summons', 'moreTargets', 'transforms', 'gmCreatures', 'asIsTargets'], 'last, after companionPrompts')
 assert.deepEqual([flags.diceAsks, flags.diceAsksReason, flags.kinds.at(-1) === 'dice'], DND5E6 ? [false, 'system', false] : [true, null, true], 'camp-a: dice asks')
 flags = await hello('camp-b')
 assert.deepEqual([flags.effectDice, flags.keptRerolls], [false, false], 'camp-b, manual dice off')

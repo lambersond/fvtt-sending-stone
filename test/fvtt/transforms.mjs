@@ -406,9 +406,11 @@ const LABEL = level => `Challenge Rating of ${level} or lower`
   assert.equal(noteTransformFormat('probe', null), 2, 'and before an answer with no features')
   assert.deepEqual([transformReader('probe'), noteTransformFormat('probe', null)], [false, 0], 'an answer with no features, and 0 before the next')
   assert.deepEqual([transformFormat('camp-a'), transformFormat('camp-b')], [2, 0], "Ashlands' app reads them at 2, Mirkwood's doesn't")
+  // Changed on purpose (module 0.62.0, item 135): and `gmCreatures` after it, last.
   // Changed on purpose (module 0.62.0, item 174): `asIsTargets` after it, last.
   const hello = ofType(app.events, 'bridge.hello').at(-1)
-  assert.deepEqual([hello.data.features.rolls.transforms, Object.keys(hello.data.features.rolls).slice(-2)], [true, ['transforms', 'asIsTargets']], 'the hello says transforms, then asIsTargets last')
+  assert.deepEqual([hello.data.features.rolls.transforms, hello.data.features.rolls.gmCreatures, Object.keys(hello.data.features.rolls).slice(-3)],
+    [true, true, ['transforms', 'gmCreatures', 'asIsTargets']], 'the hello says transforms, then gmCreatures, true, then asIsTargets last')
   const older = sheetOf('thorin', 'camp-b')
   assert.ok(!JSON.stringify(older).includes('"transform":{'), 'no transform block to Mirkwood')
   assert.equal(activityOf(older, POLY.item), null, 'Polymorph Foundry\'s to Mirkwood')
@@ -441,7 +443,7 @@ const LABEL = level => `Challenge Rating of ${level} or lower`
   assert.deepEqual(told(from), [undefined, undefined, undefined], 'at 1 again, neither')
   from = await beat(OLDER, 'stopping them')
   assert.equal(activityOf(sheetOf('thorin', 'camp-b', from), POLY.item), null, 'and without')
-  ok('T1: features.transforms read as a whole number of 1 or more, kept as the number, the format before returned; the hello says transforms, true, last; Mirkwood, whose app doesn\'t read them, is sent no transform block, Polymorph Foundry\'s' + (MIDI ? '' : ", Shapes of the Pack 0.58.0's use as it is") + "; a heartbeat's answer that starts them sends Thorin's sheet again with them, one from 1 to 2 again with set" + (MIDI ? '' : ' and form') + ", Brakka's too, one from 2 to 1 again without, one that stops them without")
+  ok('T1: features.transforms read as a whole number of 1 or more, kept as the number, the format before returned; the hello says transforms, then gmCreatures, true, then asIsTargets last; Mirkwood, whose app doesn\'t read them, is sent no transform block, Polymorph Foundry\'s' + (MIDI ? '' : ", Shapes of the Pack 0.58.0's use as it is") + "; a heartbeat's answer that starts them sends Thorin's sheet again with them, one from 1 to 2 again with set" + (MIDI ? '' : ' and form') + ", Brakka's too, one from 2 to 1 again without, one that stops them without")
 }
 
 /* -------------------------------------------- */
@@ -501,7 +503,7 @@ const LABEL = level => `Challenge Rating of ${level} or lower`
 /* -------------------------------------------- */
 
 {
-  const at = (item, level, profile = POLY.profile) => listCreatures({ item, activity: POLY.activity, profile, level })
+  const at = (item, level, profile = POLY.profile, fields = {}) => listCreatures({ item, activity: POLY.activity, profile, level }, fields)
   let made = await at(POLY.item, 4)
   assert.deepEqual([made.status, named(made), made.summonCreatures.cr, made.summonCreatures.more], ['done', ['Brown Bear', 'Panther', 'Wolf', 'Owl'], 4, false],
     'at the 4th: Beasts of 4 or lower, strongest first; no Fey, no spirit of a summon, no character')
@@ -525,10 +527,17 @@ const LABEL = level => `Challenge Rating of ${level} or lower`
   for (const [listing, fields, campaign, refused, why] of refusals) {
     assert.deepEqual(refusalOf(await listCreatures(listing, fields, campaign)), refused, why)
   }
-  const companion = await send({ id: `list-${++ids}`, actorId: 'brakka', of: 'thorin', kind: 'summonCreatures', mode: 0, explicit: false, extras: [], dice: [],
-    summonCreatures: { item: 'brakkaPoly00000', activity: POLY.activity, profile: POLY.profile, level: 4 } })
-  assert.equal(companion.status, 'failed', "a companion's refused")
-  ok(`T3: Polymorph's creatures listed from Pool Beasts as dnd5e's browser filters them: Beasts of the Challenge Rating at the level cast at, strongest first, its sizes, none moving as it leaves out (${DND5E6 ? "dnd5e 6's speeds" : 'movement'}), no summon's spirit or character; no limit every one, cr null; a formula that can't be worked out 0; refused below its level, for a profile it hasn't, a forward, a transformation into set creatures, an older app's and a companion's`)
+  // Since module 0.62.0 (item 135), the Gamemaster's listing, from Thorin's sheet: answered as his
+  // player's, with no messages. A companion's still refused, the Gamemaster's too.
+  made = await at(POLY.item, 4, POLY.profile, { by: 'gm' })
+  assert.deepEqual([made.status, named(made), made.summonCreatures?.cr, made.messages], ['done', ['Brown Bear', 'Panther', 'Wolf', 'Owl'], 4, []],
+    "the Gamemaster's at the 4th: the player's Beasts, no messages")
+  for (const fields of [{}, { by: 'gm' }]) {
+    const companion = await send({ id: `list-${++ids}`, actorId: 'brakka', of: 'thorin', kind: 'summonCreatures', mode: 0, explicit: false, extras: [], dice: [],
+      summonCreatures: { item: 'brakkaPoly00000', activity: POLY.activity, profile: POLY.profile, level: 4 }, ...fields })
+    assert.deepEqual(refusalOf(companion), ['failed', 'invalid', 'of'], `a companion's refused${fields.by ? ', the Gamemaster\'s too' : ''}`)
+  }
+  ok(`T3: Polymorph's creatures listed from Pool Beasts as dnd5e's browser filters them: Beasts of the Challenge Rating at the level cast at, strongest first, its sizes, none moving as it leaves out (${DND5E6 ? "dnd5e 6's speeds" : 'movement'}), no summon's spirit or character; no limit every one, cr null; a formula that can't be worked out 0; refused below its level, for a profile it hasn't, a forward, a transformation into set creatures, an older app's; the Gamemaster's answered as the player's, no messages; a companion's refused, the Gamemaster's too`)
 }
 
 /* -------------------------------------------- */
@@ -793,6 +802,30 @@ if (MIDI) {
   assert.deepEqual([useCard(mine.id)?.flags.dnd5e?.transform?.uuid, useCard(theirs.id)?.flags.dnd5e?.transform?.uuid], [POOL_UUID('Wolf'), POOL_UUID('Brown Bear')],
     'each card its own creature')
   ok(`T9: Thorin's and Vex's Polymorphs cast at once, ${MIDI ? "Midi-QOL's one after the other" : 'both held as their cards are made until both are'}, each card flagged with its own player's creature`)
+}
+
+/* -------------------------------------------- */
+/*  T10 (module 0.62.0, item 135): the Gamemaster's */
+/* -------------------------------------------- */
+
+{
+  // T10: Polymorph cast by the Gamemaster at Gorrak from Thorin's sheet, with the Wolf chosen there:
+  // made as his player's, the result with its card among its messages. Under dnd5e its card flagged
+  // with the profile and the Wolf, as T4's, nothing transformed; under Midi-QOL Gorrak transformed
+  // as it's cast, as T7's.
+  const browsed = port.browsers.length
+  const before = slots(thorin)
+  const count = transformed.length
+  const made = await polymorph({ targets: AT_GORRAK, by: 'gm', transform: { profile: POLY.profile, creature: POOL_UUID('Wolf') } })
+  assert.equal(made.status, 'done', JSON.stringify(made))
+  const card = useCard(made.id)
+  assert.deepEqual([card?.flags.dnd5e?.transform?.profile, card?.flags.dnd5e?.transform?.uuid, card?.flags['sending-stone'].transform?.creature],
+    [POLY.profile, POOL_UUID('Wolf'), { uuid: POOL_UUID('Wolf'), name: 'Wolf' }], 'its card flagged with the profile and the Wolf')
+  assert.deepEqual([port.browsers.length, slots(thorin).spell4, made.messages?.includes(card?.id)], [browsed, before.spell4 - 1, true],
+    'no browser, a 4th-level slot spent, its card among the messages')
+  assert.deepEqual(transformed.slice(count).at(-1) ?? null, MIDI ? ['gorrak', 'Wolf', 'polymorph'] : null,
+    MIDI ? "Gorrak the Wolf as it's cast" : 'nothing transformed as it\'s cast')
+  ok(`T10 (module 0.62.0): Polymorph cast by the Gamemaster with the Wolf at Gorrak, made as the player's: its card flagged with the profile and the Wolf, among the result's messages, a slot spent, no browser; ${MIDI ? "Gorrak transformed as it's cast" : 'nothing transformed as it\'s cast'}`)
 }
 
 console.log(`transforms${MIDI ? ' (Midi)' : ''}${DND5E6 ? ' (dnd5e 6)' : ''}: done, ${oks} ok`)
