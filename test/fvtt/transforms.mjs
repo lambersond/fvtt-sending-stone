@@ -393,8 +393,9 @@ const LABEL = level => `Challenge Rating of ${level} or lower`
   noteTransformFormat('probe', null)
   assert.equal(transformReader('probe'), false, 'an answer with no features')
   assert.deepEqual([transformReader('camp-a'), transformReader('camp-b')], [true, false], "Ashlands' app reads them, Mirkwood's doesn't")
+  // Changed on purpose (module 0.62.0, item 174): `asIsTargets` after it, last.
   const hello = ofType(app.events, 'bridge.hello').at(-1)
-  assert.deepEqual([hello.data.features.rolls.transforms, Object.keys(hello.data.features.rolls).at(-1)], [true, 'transforms'], 'the hello says transforms, last')
+  assert.deepEqual([hello.data.features.rolls.transforms, Object.keys(hello.data.features.rolls).slice(-2)], [true, ['transforms', 'asIsTargets']], 'the hello says transforms, then asIsTargets last')
   const older = sheetOf('thorin', 'camp-b')
   assert.ok(!JSON.stringify(older).includes('"transform":{'), 'no transform block to Mirkwood')
   assert.equal(activityOf(older, POLY.item), null, 'Polymorph Foundry\'s to Mirkwood')

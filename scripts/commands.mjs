@@ -259,14 +259,15 @@ const made = new Map();
  * Challenge Rating may summon listed, for an app that answers `summons` 2 or later, whose sheets mark
  * such a summoning `choosable`. And since 0.59.0 `transforms`, always true, as `summons` is: a
  * transformation with a choice is cast from the app, its creature listed by `"summonCreatures"`, for
- * an app that answers `transforms` 1 or later.
+ * an app that answers `transforms` 1 or later. And since 0.62.0, last, `asIsTargets`, always true, as
+ * `transforms` is: a use finished in Foundry takes the player's targets, and `self`, as any use does.
  * @param {Campaign} campaign
  * @returns {{enabled: boolean, kinds: string[], reason: string|null, modifiers: boolean,
  *   areaAttacks: boolean, prompts: boolean, activityChecks: boolean, signedDice: boolean,
  *   selfTargets: boolean, gmRolls: boolean, gmRollMessages: boolean, manualDice: boolean,
  *   midiPrompts: boolean, aloneChoices: boolean, companionPrompts: boolean, effectDice: boolean,
  *   keptRerolls: boolean, diceAsks: boolean, diceAsksReason: string|null, anyAbility: boolean,
- *   summons: boolean, moreTargets: boolean, transforms: boolean}}
+ *   summons: boolean, moreTargets: boolean, transforms: boolean, asIsTargets: boolean}}
  */
 export function rollFeatures(campaign) {
   const asks = diceAskFeatures(campaign);
@@ -275,7 +276,7 @@ export function rollFeatures(campaign) {
     signedDice: false, selfTargets: false, gmRolls: false, gmRollMessages: false, manualDice: false,
     midiPrompts: false, aloneChoices: false, companionPrompts: false, effectDice: false, keptRerolls: false,
     diceAsks: false, diceAsksReason: asks.diceAsksReason, anyAbility: true, summons: true, moreTargets: false,
-    transforms: true
+    transforms: true, asIsTargets: true
   };
   if ( !campaign.rolls ) return { ...off, reason: "off" };
   if ( !diceStatus.ready ) return { ...off, reason: diceStatus.reason };
@@ -314,7 +315,8 @@ export function rollFeatures(campaign) {
     anyAbility: true,
     summons: true,
     moreTargets: attacks,
-    transforms: true
+    transforms: true,
+    asIsTargets: true
   };
 }
 

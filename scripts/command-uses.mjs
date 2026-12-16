@@ -63,7 +63,8 @@ import { featureSlotReader } from "./feature-slots.mjs";
  * as it is (sheet-rolls.mjs's `usedAsIs`) is used so: dnd5e's own use, at no one, with nothing
  * chosen, its card left for the Gamemaster to finish, a summoning's creature placed by their hand,
  * a transformation's Transform pressed by them. Since 0.62.0, for an app that reads format 2, a
- * spell's activity of any kind so, and one through a forward; its card keeps its Place Template.
+ * spell's activity of any kind so, and one through a forward; its card keeps its Place Template;
+ * and one used as it is is used at the targets the player picked, as any use is.
  */
 
 /**
@@ -201,7 +202,9 @@ export async function runUseCommand(command, campaign, { signal }={}) {
  * Since 0.62.0, for an app that reads format 2 (`ANY_KIND`), a spell's activity of any kind the app
  * may use only as it is, as `usedAsIs` has it at the formats its sheet was built with, through a
  * forward too, with nothing chosen: an enchantment with dnd5e's first, a transformation into the
- * first creature offered, as dnd5e would take them unasked.
+ * first creature offered, as dnd5e would take them unasked. Since 0.62.0 too, one used as it is, of
+ * any format, takes the player's targets and `self`, as any use does: the hello says so,
+ * `asIsTargets`.
  * @param {object} command
  * @param {Actor} actor
  * @param {object} [options]
@@ -254,10 +257,6 @@ async function prepareUse(command, actor, {
     : (!attack && !transformable && (inFoundry >= 1) && usedAsIs(item, activity, inFoundry, here));
   const usable = attack ? (activity?.type === "attack") : (USES.has(activity?.type) || asIs || transformable);
   if ( !usable || !activity.canUse ) return { refusal: "activity" };
-  // It's used at no one: its card is finished in Foundry.
-  if ( asIs && ((command.self === true) || given(command.target) || (command.targets?.length > 0)) ) {
-    return { refusal: "target" };
-  }
   // A legendary or mythic action its creature hasn't enough of its pool left for, as dnd5e would
   // refuse it, after warning the Gamemaster, or Midi-QOL would ask them in a dialog.
   const legendary = legendaryRefusal(activity, actor);

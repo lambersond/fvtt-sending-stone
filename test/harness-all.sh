@@ -155,7 +155,7 @@ for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "M
 # off (dnd5e 5.3.3 and 6.0.5 stand-ins, with and without Midi-QOL's). Since module 0.62.0, to an app
 # that reads format 2, any kind of spell's activity the app doesn't use itself, another module's, an
 # enchantment and a forward to one among them, marked and posted as it is, stored asIs, its card
-# keeping Place Measured Template.
+# keeping Place Measured Template; and any such use made at the player's picks.
 for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "MIDI=1 DND5E6=1"; do run in-foundry $v; done
 # Module 0.59.0: the spell slot a feature's activity spends, named to an app that reads it with the
 # levels dnd5e's usage dialog lets it spend, and none to an older app; resent as a heartbeat's answer

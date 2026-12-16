@@ -17,7 +17,8 @@
 // the app doesn't use itself, marked by its structure, never by its kind (F16-F20, F22): an Order
 // activity, another module's, an enchantment with nothing to enchant with, a check not made here, a
 // transformation into the first of two creatures or by Challenge Rating, and a forward to any of
-// them, each posted as it is from the app, its card's Place Template kept.
+// them, each posted as it is from the app, its card's Place Template kept; and any such use made at
+// the player's picks, its user among them, as any use is (F10, F19-F22).
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { JSDOM } from 'jsdom'
@@ -624,12 +625,13 @@ if (!MIDI) {
   ok(`F9: Call the Lost cast from the app at the 4th${MIDI ? ', through Midi-QOL\'s workflow' : ''}: summons false, a 4th-level slot spent, nothing placed, its card posted with no choice; done, a summon's use`)
 }
 {
-  // F10: what a use made as it is refuses.
+  // F10: what a use made as it is refuses. Since module 0.62.0 it takes the player's picks and
+  // `self`, as any use with targets does (F21), and so at its user is made, its user on its card
+  // (F19): a target that isn't there is still refused, by the targets' own check.
   const cards = messages.size
   const before = slots(thorin)
   const refusals = [
-    ['at a target', ['lostCall', 'lcSummon', { targets: [{ combatId: 'none', combatantId: 'none' }] }], ['failed', 'target', null]],
-    ['at its user', ['lostCall', 'lcSummon', { self: true }], ['failed', 'target', null]],
+    ['at a target that isn\'t there', ['lostCall', 'lcSummon', { targets: [{ combatId: 'none', combatantId: 'none' }] }], ['failed', 'target', null]],
     ['with a creature chosen', ['lostCall', 'lcSummon', { summon: { profile: 'lostProfile00000' } }], ['failed', 'invalid', 'summon']],
     ['with an enchantment chosen', ['lostCall', 'lcSummon', { enchant: { profile: 'lostProfile00000' } }], ['failed', 'invalid', 'enchant']],
   ]
@@ -646,7 +648,7 @@ if (!MIDI) {
     item.updateSource({ 'system.uses.spent': spent })
   }
   assert.deepEqual([messages.size, slots(thorin)], [cards, before], 'nothing posted or spent')
-  ok(`F10: a use made as it is is refused at a target or its user, "target"; with a creature or an enchantment chosen, "invalid"; from an app that reads no inFoundry, "activity"${MIDI ? '' : '; with no use left, "consume"'}; nothing posted or spent`)
+  ok(`F10: a use made as it is is refused at a target that isn't there, "target"; with a creature or an enchantment chosen, "invalid"; from an app that reads no inFoundry, "activity"${MIDI ? '' : '; with no use left, "consume"'}; nothing posted or spent`)
 }
 {
   // F12: Brakka's transformation into a Wolf, used as Thorin's is.
@@ -855,25 +857,104 @@ const MARKED = (type, fields = {}) => ({ type, inFoundry: true, ...fields })
   assert.equal(familiar.status, 'done', JSON.stringify(familiar))
   const flags = useCard(familiar.id)?.flags['sending-stone'] ?? {}
   assert.deepEqual([flags.summon?.profile, flags.usage?.asIs], ['owlProfile000000', undefined], 'Find Familiar, as the app uses it')
-  ok("F19: Rite of Order, Hedge Charm, Bless the Blade and Hedge Charm's free casting posted from the app as they are: dnd5e's use of each once, configure false, its card, nothing applied, a slot or the free casting's own use spent, stored asIs with no preview; done, each its own kind; Bless the Blade with an enchantment chosen, \"invalid\"; Find Familiar, which the app uses itself, through the player's Owl as before")
+  // Since module 0.62.0 at its user too, `self` taken as on any use with targets: Call the Lost, whose
+  // activity takes any number, made with Thorin on its card.
+  const thorinTarget = { name: 'Thorin', img: thorin.img, uuid: thorin.uuid, ac: 15 }
+  const atUser = await use('lostCall', 'lcSummon', { slot: 'spell2', self: true })
+  assert.equal(atUser.status, 'done', JSON.stringify(atUser))
+  const userCard = useCard(atUser.id)
+  assert.deepEqual([userCard.flags['sending-stone'].usage.asIs, userCard.flags.dnd5e?.targets], [true, [thorinTarget]], 'Call the Lost at its user: made, Thorin on its card')
+  // And on one that takes no one, `self` ignored as on any such use, its user on its card all the
+  // same: Rite of Order made on its user alone for this row.
+  const rite = thorin.items.get('riteOfOrder0000')
+  rite.updateSource({ 'system.activities.riteOrder0000000': { affects: 'self' } })
+  try {
+    const alone = await use('riteOfOrder0000', 'riteOrder0000000', { slot: 'spell1', self: true })
+    assert.equal(alone.status, 'done', JSON.stringify(alone))
+    const aloneCard = useCard(alone.id)
+    assert.deepEqual([aloneCard.flags['sending-stone'].usage.asIs, aloneCard.flags.dnd5e?.targets], [true, [thorinTarget]], 'Rite of Order on its user alone: made, self ignored, Thorin alone on its card')
+  } finally {
+    rite.updateSource({ 'system.activities.riteOrder0000000': { affects: 'creature' } })
+  }
+  ok("F19: Rite of Order, Hedge Charm, Bless the Blade and Hedge Charm's free casting posted from the app as they are: dnd5e's use of each once, configure false, its card, nothing applied, a slot or the free casting's own use spent, stored asIs with no preview; done, each its own kind; Bless the Blade with an enchantment chosen, \"invalid\"; Find Familiar, which the app uses itself, through the player's Owl as before; Call the Lost at its user, made, Thorin on its card; Rite of Order on its user alone, self ignored, Thorin alone on its card")
 }
+// The creatures picked from here to F22: a Goblin, an Ogre and a Kobold on the arena, each its own
+// token and combatant, in an encounter of their own, Thorin in none; on the Gamemaster's canvas for
+// Midi-QOL. Taken off once F22 is done.
+const { combat, combatant, combats } = await import('./stub.mjs')
+const { placeables } = await import('./midi-fake.mjs')
+const foes = Object.fromEntries(['goblin', 'ogre', 'kobold'].map(id => {
+  const actor = add(new Actor5e({ id, name: `${id[0].toUpperCase()}${id.slice(1)}`, mods: {}, hp: { value: 20, max: 20, temp: 0 } }))
+  actor.type = 'npc'
+  equip(actor, { ac: 12 })
+  const token = placeToken(arena, actor, { id: `${id}Token`.padEnd(16, '0'), actorLink: true })
+  placeables.set(token.id, token.object)
+  return [id, { actor, token }]
+}))
+const castFight = combat('castFight')
+for (const [id, { actor, token }] of Object.entries(foes)) combatant(castFight, `cb-${id}`, actor, { token, tokenId: token.id, sceneId: arena.id })
+const pick = id => ({ combatId: 'castFight', combatantId: `cb-${id}` })
+const uuidsOn = card => (card?.flags?.dnd5e?.targets ?? []).map(target => target.uuid)
 {
   // F20: Shapes of the Pack at the 3rd, which offers two creatures: dnd5e's use takes the first,
   // the Wolf, flagged on its card, as dnd5e would unasked. Under Midi-QOL, whose own transforms only
-  // its targets, at no one: "target", nothing spent or posted.
+  // its targets, at no one: "target", nothing spent or posted; since module 0.62.0 at the Kobold,
+  // through Midi's workflow, its target the Kobold.
   const before = slots(thorin)
   const cards = messages.size
   const made = await use('packShapes00000', 'packShapesForm00', { slot: 'spell3' })
   if (MIDI) {
     assert.deepEqual(refusalOf(made), ['failed', 'target', null], JSON.stringify(made))
     assert.deepEqual([slots(thorin), messages.size], [before, cards], 'nothing spent or posted')
-    ok('F20: under Midi-QOL, Shapes of the Pack at the 3rd at no one is refused "target", nothing spent or posted')
+    const picked = await use('packShapes00000', 'packShapesForm00', { slot: 'spell3', targets: [pick('kobold')] })
+    assert.equal(picked.status, 'done', JSON.stringify(picked))
+    const card = useCard(picked.id)
+    const stored = card.flags['sending-stone'].usage
+    assert.deepEqual([stored.path, stored.asIs, stored.tokenIds, uuidsOn(card), slots(thorin).spell3],
+      ['midi', true, [foes.kobold.token.id], [foes.kobold.actor.uuid], before.spell3 - 1], 'through Midi, at the Kobold, a 3rd-level slot spent')
+    ok('F20: under Midi-QOL, Shapes of the Pack at the 3rd at no one is refused "target", nothing spent or posted; at the Kobold, through Midi\'s workflow, its target on the card, a 3rd-level slot spent')
   } else {
     assert.equal(made.status, 'done', JSON.stringify(made))
     const transform = useCard(made.id)?.flags.dnd5e?.transform ?? {}
     assert.deepEqual([transform.profile, transform.uuid, slots(thorin).spell3], ['wolfProfile00000', WOLF, before.spell3 - 1], 'the Wolf, a 3rd-level slot spent')
     ok('F20: Shapes of the Pack at the 3rd, two creatures offered, takes the first, the Wolf, on its card, a 3rd-level slot spent')
   }
+}
+{
+  // F20 at none: at format 2 a transformation is still refused where it offers no creature at the
+  // level it's cast at, as at format 1: Shapes of the Pack's Riding Horse held to the 3rd for this
+  // row, at the 4th it offers none; at the Kobold, "activity", nothing spent or posted.
+  const shapes = thorin.items.get('packShapes00000')
+  const forms = [profile('wolfProfile00000', { name: 'Wolf', uuid: WOLF, level: { min: null, max: 3 } }),
+    profile('horseProfile0000', { name: 'Riding Horse', uuid: HORSE, level: { min: 3, max: null } })]
+  shapes.updateSource({ 'system.activities.packShapesForm00': { profiles: [forms[0], { ...forms[1], level: { min: 3, max: 3 } }] } })
+  try {
+    const before = slots(thorin)
+    const cards = messages.size
+    const made = await use('packShapes00000', 'packShapesForm00', { slot: 'spell4', targets: [pick('kobold')] })
+    assert.deepEqual([refusalOf(made), slots(thorin), messages.size], [['failed', 'activity', null], before, cards], JSON.stringify(made))
+  } finally {
+    shapes.updateSource({ 'system.activities.packShapesForm00': { profiles: forms } })
+  }
+  ok('F20: at format 2, Shapes of the Pack at the 4th, offering no creature there for this row, at the Kobold is refused "activity", nothing spent or posted')
+}
+{
+  // F21: a use made as it is takes the player's picks, as any use does, since module 0.62.0
+  // (`asIsTargets`): Hedge Charm at the Goblin and the Ogre, both on its card; at all three, more than
+  // its two, "target", nothing posted or spent; at the Goblin and its user, both.
+  const before = slots(thorin)
+  const two = await use('hedgeCharm00000', 'hedgeCharmUse000', { slot: 'spell2', targets: [pick('goblin'), pick('ogre')] })
+  assert.equal(two.status, 'done', JSON.stringify(two))
+  assert.deepEqual(uuidsOn(useCard(two.id)), [foes.goblin.actor.uuid, foes.ogre.actor.uuid], 'both on its card')
+  assert.equal(useCard(two.id).flags['sending-stone'].usage.asIs, true, 'stored as it is')
+  const cards = messages.size
+  const three = await use('hedgeCharm00000', 'hedgeCharmUse000', { slot: 'spell2', targets: ['goblin', 'ogre', 'kobold'].map(pick) })
+  assert.deepEqual([refusalOf(three), messages.size], [['failed', 'target', null], cards], 'at three, nothing posted')
+  const self = await use('hedgeCharm00000', 'hedgeCharmUse000', { slot: 'spell2', self: true, targets: [pick('goblin')] })
+  assert.equal(self.status, 'done', JSON.stringify(self))
+  assert.deepEqual(uuidsOn(useCard(self.id)), [thorin.uuid, foes.goblin.actor.uuid], 'its user and the Goblin')
+  assert.equal(slots(thorin).spell2, before.spell2 - 2, 'a 2nd-level slot each, none at three')
+  ok('F21: Hedge Charm, made as it is, at the Goblin and the Ogre, both on its card; at three, more than its two, "target", nothing posted; at the Goblin and its user, both; a 2nd-level slot each')
 }
 if (MIDI) {
   // F22: Midi-QOL's Auto Target on, a marked area's card keeps its Place Template: the Gamemaster
@@ -900,6 +981,30 @@ if (MIDI) {
   }
   ok("F22: with Midi-QOL's Auto Target on, a marked area cast from the app through Midi's workflow keeps its card's Place Template, stored asIs")
 }
+if (MIDI) {
+  // F22: Midi-QOL's Requires Targets "always": Riddle of Stone, a check Midi makes, marked (under
+  // dnd5e 5 its DC read at the level it's cast at for these rows, so that it isn't made here), at no
+  // one refused as Midi would refuse it, "target", nothing posted; since module 0.62.0 at the Ogre,
+  // through Midi's workflow, the Ogre its target.
+  const riddle = thorin.items.get('riddleStone0000')
+  const rule = midi.settings.requiresTargets
+  midi.settings.requiresTargets = 'always'
+  if (!DND5E6) riddle.updateSource({ 'system.activities.riddleCheck00000': { check: { dc: { formula: '10 + @scaling' } } } })
+  try {
+    assert.deepEqual(markOf(activityOf(characterSheet(thorin, undefined, { summons: 1, inFoundry: 2 }), 'riddleStone0000')), MARKED('check'), 'marked')
+    const cards = messages.size
+    const none = await use('riddleStone0000', 'riddleCheck00000', { slot: 'spell2' })
+    assert.deepEqual([refusalOf(none), messages.size], [['failed', 'target', null], cards], 'at no one, nothing posted')
+    const made = await use('riddleStone0000', 'riddleCheck00000', { slot: 'spell2', targets: [pick('ogre')] })
+    assert.equal(made.status, 'done', JSON.stringify(made))
+    const stored = useCard(made.id).flags['sending-stone'].usage
+    assert.deepEqual([stored.path, stored.asIs, stored.tokenIds], ['midi', true, [foes.ogre.token.id]], 'through Midi, at the Ogre')
+  } finally {
+    midi.settings.requiresTargets = rule
+    if (!DND5E6) riddle.updateSource({ 'system.activities.riddleCheck00000': { check: { dc: { formula: '13' } } } })
+  }
+  ok('F22: with Midi-QOL\'s Requires Targets "always", Riddle of Stone, marked, at no one refused "target", nothing posted; at the Ogre, through Midi\'s workflow')
+}
 {
   // F19 for a marked use that carries damage, since module 0.62.0: Thorn Burst, another module's
   // kind built on dnd5e's damage activity (Midi's, under Midi, so that its workflow waits for the
@@ -921,6 +1026,13 @@ if (MIDI) {
   }
   ok(`F19: Thorn Burst, another module's kind of damage, marked, used as it is through ${MIDI ? "Midi's workflow" : "dnd5e's use"}: stored asIs with no damage preview, none in the result`)
 }
+// The creatures picked, taken off again.
+for (const [id, { token }] of Object.entries(foes)) {
+  arena.tokens.delete(token.id)
+  placeables.delete(token.id)
+  actors.delete(id)
+}
+combats.delete('castFight')
 if (MIDI) {
   // F13: Midi-QOL with its Replace dnd5e activities off: Midi registers its own beside dnd5e's, as
   // `midiTransform`, and the items' transformations are dnd5e's own, as the world is built after
