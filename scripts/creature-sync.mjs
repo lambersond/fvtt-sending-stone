@@ -4,7 +4,7 @@ import { anyAbilityReader } from "./check-abilities.mjs";
 import { summonFormat } from "./sheet-summon.mjs";
 import { moreTargetReader } from "./target-counts.mjs";
 import { inFoundryFormat } from "./in-foundry.mjs";
-import { featureSlotReader } from "./feature-slots.mjs";
+import { featureSlotFormat } from "./feature-slots.mjs";
 import { heldAtReader } from "./held-at.mjs";
 import { SET_FORMAT, transformFormat, transformReader } from "./sheet-transform.mjs";
 import { recheckCombats } from "./campaign-combats.mjs";
@@ -340,8 +340,9 @@ function sendCompanion(campaign, entry, actor) {
       // Since 0.58.0 the uses it may use as they are marked, to an app that reads them, at the format
       // it reads them in.
       const inFoundry = inFoundryFormat(campaign.id);
-      // Since 0.59.0 the spell slot a feature of its spends named, to an app that reads it.
-      const featureSlots = featureSlotReader(campaign.id);
+      // Since 0.59.0 the spell slot a feature of its spends named, to an app that reads it; since
+      // 0.62.0 one a feature of its gives back too, to an app that reads it at 2 or more.
+      const featureSlots = featureSlotFormat(campaign.id);
       // Since 0.59.0 the transformations with a choice it may cast, to an app that reads them, never
       // marked `choosable`: a companion's transformation asks its profile only.
       const transforms = transformReader(campaign.id) ? 1 : 0;

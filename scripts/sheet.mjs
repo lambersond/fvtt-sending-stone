@@ -45,8 +45,9 @@ import { combinedMode, finite, localize, rollMode } from "./sheet-values.mjs";
  * for an app that reads them (`transforms`), the transformations with a choice it may cast. Since
  * 0.62.0, for an app that reads them (`namedTransforms`), which are into set creatures and the
  * creature of one used as it is; for an app that reads `inFoundry` 2, any spell's activity it
- * doesn't use itself is marked; and for an app that reads it (`heldAt`), the level a held spell's
- * later parts are used at named.
+ * doesn't use itself is marked; for an app that reads it (`heldAt`), the level a held spell's
+ * later parts are used at named; and for an app that reads `featureSlots` 2, a slot a feature gives
+ * back is named too.
  * @param {Actor} actor
  * @param {SheetTexts} [texts]  Collects the descriptions the sheet refers to.
  * @param {object} [options]
@@ -61,7 +62,9 @@ import { combinedMode, finite, localize, rollMode } from "./sheet-values.mjs";
  * @param {number} [options.inFoundry]      Since 0.58.0, the format of the uses the app may use as they
  *                                          are, marked: 0 for none, 1, or since 0.62.0 2 or more, any
  *                                          spell's activity it doesn't use itself among them.
- * @param {boolean} [options.featureSlots]  Since 0.59.0, is the spell slot a feature spends named?
+ * @param {number} [options.featureSlots]   Since 0.59.0, the format of the spell slot a feature
+ *                                          spends named: 0 for none, 1, or since 0.62.0 2 or more,
+ *                                          a slot one gives back named too.
  * @param {number} [options.transforms]     Since 0.59.0, the format of the transformations with a
  *                                          choice the app may cast: 0 for none, 1, or 2, its player
  *                                          choosing a transformation's creature.
@@ -72,7 +75,7 @@ import { combinedMode, finite, localize, rollMode } from "./sheet-values.mjs";
  * @returns {object|null}
  */
 export function characterSheet(actor, texts=new SheetTexts(), {
-  secrets=true, ops=true, aloneChoices=false, anyAbility=false, summons=0, capped=false, inFoundry=0, featureSlots=false,
+  secrets=true, ops=true, aloneChoices=false, anyAbility=false, summons=0, capped=false, inFoundry=0, featureSlots=0,
   transforms=0, namedTransforms=false, heldAt=false
 }={}) {
   return enchantingSheet(() => tablingSheet(() => sheetOf(actor, texts, { secrets, ops }),

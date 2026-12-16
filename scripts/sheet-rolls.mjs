@@ -10,6 +10,7 @@ import {
 } from "./sheet-links.mjs";
 import { isMidiActivity } from "./midi-economy.mjs";
 import { ANY_KIND } from "./in-foundry.mjs";
+import { SLOT_BACK } from "./feature-slots.mjs";
 import { castCopy, countedUses, finite, limitedUses, localize, RESOURCES } from "./sheet-values.mjs";
 import { midiHoldsCount } from "./target-counts.mjs";
 
@@ -215,10 +216,12 @@ let tablingInFoundry = 0;
 
 /**
  * Does the sheet being built name, since 0.59.0, the spell slot an activity of anything but a spell
- * spends (`spellSlot`), with the levels it may spend, for an app that reads it?
- * @type {boolean}
+ * spends (`spellSlot`), with the levels it may spend, for an app that reads it? The format it reads
+ * it in: 0 for none, 1, or since 0.62.0 2 or more (`SLOT_BACK`), where one that gives a slot back is
+ * named too (`slotBack`).
+ * @type {number}
  */
-let tablingFeatureSlots = false;
+let tablingFeatureSlots = 0;
 
 /**
  * Does the sheet being built carry, since 0.59.0, the transformations with a choice the app may cast
@@ -266,8 +269,10 @@ let tablingHeldAt = false;
  * @param {number} [options.inFoundry]     The format of the activities the app may use as they are,
  *                                         marked: 0 for none, 1, or since 0.62.0 2 or more, any
  *                                         spell's activity the app doesn't use itself among them.
- * @param {boolean} [options.featureSlots] With the spell slot an activity of anything but a spell
- *                                         spends named, and the levels it may spend?
+ * @param {number} [options.featureSlots]  The format of the spell slot an activity of anything but a
+ *                                         spell spends named, with the levels it may spend: 0 for
+ *                                         none, 1, or since 0.62.0 2 or more, a slot one gives back
+ *                                         named too.
  * @param {number} [options.transforms]    Since 0.59.0, the format of the transformations with a
  *                                         choice the app may cast: 0 for none, 1, or 2 or more, its
  *                                         player choosing a transformation's creature.
@@ -278,7 +283,7 @@ let tablingHeldAt = false;
  * @returns {T}
  */
 export function tablingSheet(build, {
-  choices=false, anyAbility=false, summons=0, capped=false, inFoundry=0, featureSlots=false, transforms=0,
+  choices=false, anyAbility=false, summons=0, capped=false, inFoundry=0, featureSlots=0, transforms=0,
   namedTransforms=false, heldAt=false
 }={}) {
   const outer = tabled;
@@ -297,7 +302,7 @@ export function tablingSheet(build, {
   tablingSummons = Number(summons) || 0;
   tablingCapped = capped;
   tablingInFoundry = Number(inFoundry) || 0;
-  tablingFeatureSlots = featureSlots;
+  tablingFeatureSlots = Number(featureSlots) || 0;
   tablingTransforms = Number(transforms) || 0;
   tablingNamedTransforms = namedTransforms;
   tablingHeldAt = heldAt;
@@ -1105,6 +1110,61 @@ export function spentSlotOf(item, activity) {
 }
 
 /**
+ * The spell slot an activity of anything but a spell gives back, as Font of Magic's Regain Spell Slot
+ * gives one for Sorcery Points, as the sheet names it since 0.62.0 (`slotBack`) for an app that
+ * reads `featureSlots` 2: the levels it may give back, as `slotSteps` has them, those the character
+ * has slots of, lowest first; and where its activity spends one other thing, what that costs at
+ * each level, `costs`, as `stepCost` works it out, left out where every level costs the same whole
+ * number. Null where `slotSteps` has none, for a spell-slot target that gives nothing back or whose
+ * value is a formula, and where the character has slots of none of its levels.
+ * @param {Item} item
+ * @param {Activity} activity
+ * @returns {{levels: number[], costs?: (number|null)[]}|null}
+ */
+function slotBackOf(item, activity) {
+  const steps = slotSteps(item, activity);
+  if ( !steps ) return null;
+  const targets = Array.from(activity.consumption.targets);
+  const amount = scaledCost(targets.find(each => each.type === "spellSlots"), fixedScaling(item));
+  if ( (amount === null) || (amount >= 0) ) return null;
+  const pools = item.actor?.system?.spells ?? {};
+  const kept = steps.filter(step => Number(pools[`spell${step.level}`]?.max) > 0);
+  if ( !kept.length ) return null;
+  const others = targets.filter(each => each.type !== "spellSlots");
+  const costs = (others.length === 1)
+    ? kept.map(step => stepCost(item, activity, targets.indexOf(others[0]), step.scaling))
+    : null;
+  const same = costs?.every(cost => Number.isInteger(cost) && (cost === costs[0]));
+  return { levels: kept.map(step => step.level), ...(costs && !same && { costs }) };
+}
+
+/**
+ * What an activity's consumption target costs at a step of its scaling, as dnd5e works it out once
+ * the activity is used at that step: on a copy of its item scaled to it, as `_prepareUsageScaling`
+ * scales the use (raised as `fixedScaling` raises it), its numbers the copy's, as `@scaling`; a whole
+ * number, or null for one that throws dice, isn't a whole number, or can't be worked out. Since
+ * 0.62.0.
+ * @param {Item} item
+ * @param {Activity} activity
+ * @param {number} index     The target's place among the activity's consumption targets.
+ * @param {number} scaling   The step.
+ * @returns {number|null}
+ */
+function stepCost(item, activity, index, scaling) {
+  const at = scaling + fixedScaling(item);
+  try {
+    const scaled = item.clone({ "flags.dnd5e.scaling": at }, { keepId: true });
+    const target = Array.from(scaled.system.activities.get(activity.id).consumption.targets)[index];
+    const roll = target.resolveCost({ config: { scaling: at }, evaluate: false });
+    if ( !roll.isDeterministic ) return null;
+    const total = roll.evaluateSync().total;
+    return Number.isInteger(total) ? total : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * A formula of the item's numbers as a number, as dnd5e's `simplifyBonus` works it out: 0 for one
  * that throws dice, can't be read, or comes to anything but a finite number.
  * @param {string|number} bonus
@@ -1619,7 +1679,9 @@ function forwardCount(item, forward, target) {
  * them, a transformation with a choice what it may transform into, `transform`, as
  * `describeTransform` has it, with `choosable` on a character's own sheet; since 0.62.0, to an app
  * that reads them, with `set` on one into set creatures, and on a transformation used as it is the
- * one creature it turns into, `form`, as `setCreatureOf` has it, where there's one.
+ * one creature it turns into, `form`, as `setCreatureOf` has it, where there's one; and to an app
+ * that reads `featureSlots` 2, the spell slot one of anything but a spell gives back, `slotBack`, as
+ * `slotBackOf` has it, never with `spellSlot`.
  * @param {Item} item
  * @param {Activity} activity
  * @param {object} [options]
@@ -1627,11 +1689,12 @@ function forwardCount(item, forward, target) {
  * @returns {{id: string, type: string, targets: {self: boolean, area: boolean, count: number|null,
  *   perLevel: number|null, affects: string|null, fromSelf: boolean, capped?: true},
  *   inFoundry?: true, form?: string, spellSlot?: {level: number, amount: number, levels?: number[]},
- *   enchant?: object,
+ *   slotBack?: {levels: number[], costs?: (number|null)[]}, enchant?: object,
  *   summon?: object, transform?: object, spends?: {counter: object, amount: number|null}[]}}
  */
 function describeUse(item, activity, { asIs=false }={}) {
   const slotSpent = tablingFeatureSlots ? spentSlotOf(item, activity) : null;
+  const slotBack = (tablingFeatureSlots >= SLOT_BACK) ? slotBackOf(item, activity) : null;
   const target = activity.target ?? {};
   const affects = target.affects?.type || null;
   const area = Boolean(target.template?.type);
@@ -1653,6 +1716,7 @@ function describeUse(item, activity, { asIs=false }={}) {
     ...(asIs && { inFoundry: true }),
     ...(form && { form }),
     ...(slotSpent && { spellSlot: slotSpent }),
+    ...(slotBack && { slotBack }),
     ...((activity.type === "enchant") && !asIs && { enchant: describeEnchant(item, activity) }),
     ...((activity.type === "summon") && !asIs && { summon: describeSummon(activity, { choosable: tablingSummons >= CHOOSE_FORMAT }) }),
     ...((activity.type === "transform") && !asIs

@@ -4,7 +4,7 @@ import { anyAbilityReader, noteAnyAbilityFormat } from "./check-abilities.mjs";
 import { noteSummonFormat, summonFormat } from "./sheet-summon.mjs";
 import { moreTargetReader, noteMoreTargetFormat } from "./target-counts.mjs";
 import { inFoundryFormat, noteInFoundryFormat } from "./in-foundry.mjs";
-import { featureSlotReader, noteFeatureSlotFormat } from "./feature-slots.mjs";
+import { featureSlotFormat, noteFeatureSlotFormat } from "./feature-slots.mjs";
 import { heldAtReader, noteHeldAtFormat } from "./held-at.mjs";
 import { CHOOSE_TRANSFORM, noteTransformFormat, SET_FORMAT, transformFormat, transformReader } from "./sheet-transform.mjs";
 import { getCampaigns } from "./campaigns.mjs";
@@ -276,9 +276,10 @@ export function noteInFoundryReader(campaignId, features, type) {
  * Note whether a campaign's app reads the spell slot a feature spends, since 0.59.0:
  * `features.featureSlots`, 1 or later, kept by feature-slots.mjs, whose sheets then name it on an
  * activity of anything but a spell that spends one (`spellSlot`), with the levels it may spend, and
- * whose uses then take the level chosen. One that says nothing of it, as an older app, is sent none.
- * An answer to a heartbeat that changes it sends the campaign's sheets and its companions' again; a
- * hello's are sent after it anyway.
+ * whose uses then take the level chosen; since 0.62.0, at 2 or more, with an activity that gives
+ * one back named too (`slotBack`), with the levels it may give back and their costs. One that says
+ * nothing of it, as an older app, is sent none. An answer to a heartbeat that changes the number
+ * sends the campaign's sheets and its companions' again; a hello's are sent after it anyway.
  * @param {string} campaignId
  * @param {object|null} features
  * @param {string} [type]   The event answered.
@@ -286,7 +287,7 @@ export function noteInFoundryReader(campaignId, features, type) {
  */
 export function noteFeatureSlotReader(campaignId, features, type) {
   const was = noteFeatureSlotFormat(campaignId, features);
-  if ( (was !== featureSlotReader(campaignId)) && (type !== EVENTS.HELLO) ) sendSheetsAgain(campaignId);
+  if ( (was !== featureSlotFormat(campaignId)) && (type !== EVENTS.HELLO) ) sendSheetsAgain(campaignId);
 }
 
 /**
@@ -605,6 +606,7 @@ function sendSheet(campaign, actor) {
  * since 0.58.0, to one that reads uses finished in Foundry, with those it may use as they are marked,
  * since 0.62.0 at the format it reads;
  * and since 0.59.0, to one that reads the spell slot a feature spends, with it named, her form's too,
+ * since 0.62.0 at its format 2 or more with a slot given back named too,
  * and to one that reads transformations with a choice, with those it may cast, its player choosing
  * the creature of one by Challenge Rating; since 0.62.0, at their format 2 or more, with which are
  * into set creatures and the creature of one used as it is.
@@ -620,7 +622,7 @@ function seatSheet(campaign, actor, texts) {
     summons: summonFormat(campaign.id),
     capped: moreTargetReader(campaign.id),
     inFoundry: inFoundryFormat(campaign.id),
-    featureSlots: featureSlotReader(campaign.id),
+    featureSlots: featureSlotFormat(campaign.id),
     transforms: transformReader(campaign.id) ? CHOOSE_TRANSFORM : 0,
     namedTransforms: transformFormat(campaign.id) >= SET_FORMAT,
     heldAt: heldAtReader(campaign.id)

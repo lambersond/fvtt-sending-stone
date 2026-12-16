@@ -404,7 +404,8 @@ export function registerCommandHooks() {
  * higher one, `featureSlots` (feature-slots.mjs), and whether it reads transformations with a choice,
  * `transforms` (sheet-transform.mjs), to which they're sent again alike; and since 0.62.0 whether it
  * reads the level a held spell's later parts are used at, `heldAt` (held-at.mjs), read after
- * `inFoundry`, to which they're sent again alike. A hello's
+ * `inFoundry`, to which they're sent again alike, and whether it reads, at `featureSlots` 2, a slot
+ * a feature gives back, sent again where the number changes. A hello's
  * answer wakes the campaign's fetching, which may be waiting as an answer given before the hello
  * was taken asked; since 0.50.0 it fetches in full at its usual pace again, for two minutes at
  * least.
