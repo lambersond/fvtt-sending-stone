@@ -1,18 +1,19 @@
-// A feature's spell slot (module 0.59.0): the spell slot an activity of anything but a spell spends,
-// as a druid's Wild Companion's "Summon with Spell Slot" does, named on the sheets built for an app
-// that reads it (`spellSlot`), with the levels dnd5e's usage dialog lets it spend where its activity
-// scales by the slot's level; none to an app that doesn't, byte for byte as before; and the use from
-// the app at the level chosen, spent as dnd5e's dialog spends it, its card scaled to it, or refused
-// "slot" for one it can't spend, nothing spent. A slot given back, as Font of Magic's Regain Spell
-// Slot gives one, is never named to an app at `featureSlots` 1, and one sent for it is ignored; since
-// module 0.62.0, to an app at 2, it's named (`slotBack`), with the levels the character has slots of
-// and what each costs (item 144). An item at a fixed spell level, as a scroll written above its
-// spell's own, is named the slot dnd5e spends once it raises its use, and spends it (item 145). The
-// real module; dnd5e 5.3.3's real dice classes, or 6.0.5's with DND5E6=1; dnd5e's actors, items and
-// activities ported (actor5e.mjs, activity5e.mjs); scenes and tokens as v14 has them
-// (token-core.mjs); with MIDI=1, midi-fake.mjs's workflow; a stand-in Foundry core and app. Run
-// with --import ./unref-timers.mjs --import ./dnd5e-register.mjs, and SLIM_CHECK=1 (every full sheet
-// posted slims and expands back).
+// A feature's spell slot (module 0.59.0): the spell slot an activity of anything but a spell
+// spends, as a druid's Wild Companion's "Summon with Spell Slot" does, named on the sheets built
+// for an app that reads it (`spellSlot`), with the levels dnd5e's usage dialog lets it spend where
+// its activity scales by the slot's level; none to an app that doesn't, byte for byte as before;
+// and the use from the app at the level chosen, spent as dnd5e's dialog spends it, its card scaled
+// to it, or refused "slot" for one it can't spend, nothing spent. A slot given back, as Font of
+// Magic's Regain Spell Slot gives one, is never named to an app at `featureSlots` 1, and one sent
+// for it is ignored; since module 0.62.0, to an app at 2, it's named (`slotBack`), with the levels
+// the character has slots of and what each costs, and one sent for it is given back at that level,
+// what else it spends worked out there, or refused, nothing spent (item 144). An item at a fixed
+// spell level, as a scroll written above its spell's own, is named the slot dnd5e spends once it
+// raises its use, and spends it (item 145). The real module; dnd5e 5.3.3's real dice classes, or
+// 6.0.5's with DND5E6=1; dnd5e's actors, items and activities ported (actor5e.mjs, activity5e.mjs);
+// scenes and tokens as v14 has them (token-core.mjs); with MIDI=1, midi-fake.mjs's workflow; a
+// stand-in Foundry core and app. Run with --import ./unref-timers.mjs --import
+// ./dnd5e-register.mjs, and SLIM_CHECK=1 (every full sheet posted slims and expands back).
 import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
 import { settings, user, users, actors } from './stub.mjs'
@@ -547,20 +548,22 @@ const setSlots = (values = {}) => {
 /** The slots a use spent, by level: each pool's fall, where it fell or rose. */
 const spentBy = (before, after = slots(thorin)) => Object.fromEntries(Object.entries(before)
   .filter(([key, value]) => after[key] !== value).map(([key, value]) => [key, value - after[key]]))
+/** Who a use from the app is made by: Thorin, or since module 0.62.0 the character it names. */
+const userOf = fields => actors.get(fields.actorId ?? 'thorin')
 /** A use from the app, which should be made: its result, what it spent, its card and, under Midi-QOL, its usage. */
 async function made(item, activity, fields = {}, campaign = 'camp-a') {
-  const before = slots(thorin)
+  const before = slots(userOf(fields))
   const usages = midi.usages.length
   const result = await use(item, activity, fields, campaign)
   assert.equal(result.status, 'done', `${item} ${JSON.stringify(fields)}: ${JSON.stringify(result)}`)
-  return { result, spent: spentBy(before), card: useCard(result.id), usage: midi.usages.slice(usages).at(-1)?.usage ?? null }
+  return { result, spent: spentBy(before, slots(userOf(fields))), card: useCard(result.id), usage: midi.usages.slice(usages).at(-1)?.usage ?? null }
 }
 /** A use from the app, which should be refused with nothing spent or posted: why. */
 async function refused(item, activity, fields = {}, campaign = 'camp-a') {
-  const before = slots(thorin)
+  const before = slots(userOf(fields))
   const cards = messages.size
   const result = await use(item, activity, fields, campaign)
-  assert.deepEqual([slots(thorin), messages.size], [before, cards], `${item} ${JSON.stringify(fields)}: nothing spent or posted`)
+  assert.deepEqual([slots(userOf(fields)), messages.size], [before, cards], `${item} ${JSON.stringify(fields)}: nothing spent or posted`)
   return refusalOf(result)
 }
 {
@@ -643,6 +646,8 @@ async function refused(item, activity, fields = {}, campaign = 'camp-a') {
   const winded = await made('secondWind', 'swUse', { slot: 'spell3' })
   assert.deepEqual([winded.spent, usesOf(thorin, 'secondWind')], [{}, wind + 1], 'Second Wind: its use, no slot')
   assert.deepEqual((await made('wildCompanion', 'wcSlot', { slot: 'spell3' }, 'camp-b')).spent, { spell1: 1 }, 'from Mirkwood, its 1st')
+  // Ashlands' app reads format 1, to which a slot given back is never named: the slot chosen is
+  // ignored, as before; since module 0.62.0, from an app at 2, it's taken (S14).
   setSlots({ 1: 2 })
   assert.deepEqual((await made('fontOfMagic', 'fmRegainSlot0000', { slot: 'spell3' })).spent, { spell1: -1 }, 'Regain Spell Slot gives a 1st back')
   // Through the forward, which spends none, unscaled: dnd5e scales nothing with a forward that can't
@@ -718,6 +723,63 @@ async function refused(item, activity, fields = {}, campaign = 'camp-a') {
     'loneFont.lfRegain', 'twinFont.tfRegain'], 'only the six')
   assert.deepEqual([givesBack(sheetOf('thorin')), givesBack(sheetOf('thorin', 'camp-b'))], [false, false], 'none to Ashlands or Mirkwood')
   ok(`S13: to an app at featureSlots 2, Thorin's Regain Spell Slot names slotBack {levels 1-5, costs 2, 3, 5, 6, 7} and no spellSlot; Ember's, with slots to her 3rd, {1-3, 2, 3, 5}; a companion's alike; a fixed cost no costs; a cost of dice each null; one not allowed to scale the 1st alone; one spending nothing else, or two things, no costs; Brom's, with no slots, none; Regain Sorcery Points its spellSlot as before; nothing else gives one back, and none to an app at 1 or none${process.env.SLIM_CHECK ? ', each sheet slimming and expanding back' : ''}`)
+}
+
+/* -------------------------------------------- */
+/*  S14-S16: a slot given back, used (0.62.0)    */
+/* -------------------------------------------- */
+
+/** Font of Magic's Sorcery Points spent, of its 10, Thorin's or the character's given. */
+const pointsOf = (actorId = 'thorin') => usesOf(actors.get(actorId), 'fontOfMagic')
+const setPoints = (spent, actorId = 'thorin') => actors.get(actorId).items.get('fontOfMagic').update({ 'system.uses.spent': spent })
+{
+  // S14: from Cragmoor's app, at 2, Regain Spell Slot at "spell3" gives a 3rd back for 5 points, its
+  // card scaled 2, as dnd5e scales it; under Midi-QOL, Midi's usage carries it. With just the 5 it
+  // costs left, it's given back all the same, none left: the cost is checked at the 3rd, not above.
+  // At "spell1", with the 1st full, it goes to 5 of 4, as dnd5e gives it, for 2 points.
+  setSlots({ 3: 2 })
+  await setPoints(0)
+  const { spent, card, usage } = await made('fontOfMagic', 'fmRegainSlot0000', { slot: 'spell3' }, 'camp-c')
+  assert.deepEqual([spent, pointsOf(), card?.system?.scaling], [{ spell3: -1 }, 5, 2], 'a 3rd back for 5 points, its card scaled 2')
+  if (MIDI) assert.equal(usage?.scaling, 2, "Midi's usage scaled 2")
+  setSlots({ 3: 2 })
+  const exact = await made('fontOfMagic', 'fmRegainSlot0000', { slot: 'spell3' }, 'camp-c')
+  assert.deepEqual([exact.spent, pointsOf()], [{ spell3: -1 }, 10], 'a 3rd back for the 5 points left, none left')
+  setSlots()
+  await setPoints(0)
+  const full = await made('fontOfMagic', 'fmRegainSlot0000', { slot: 'spell1' }, 'camp-c')
+  assert.deepEqual([full.spent, thorin.system.spells.spell1.value, pointsOf()], [{ spell1: -1 }, 5, 2], 'a full 1st to 5 of 4 for 2 points')
+  setSlots()
+  ok(`S14: from an app at featureSlots 2, Regain Spell Slot at "spell3" gives a 3rd back for 5 points, its card scaled 2${MIDI ? ", Midi-QOL's usage too" : ''}, and again with just those 5 left, none left; at a full "spell1" the 1st goes to 5 of 4 for 2 points`)
+}
+{
+  // S15: refused "slot", nothing spent, given back or posted: past its 5th, Ember's 4th, which she has
+  // no slots of, "pact" and "spell0"; at "spell3" with 4 points left, "consume", as dnd5e spends 5
+  // there, its own 2 notwithstanding.
+  setSlots({ 1: 2, 3: 2 })
+  await setPoints(0)
+  for (const [actorId, slot, why] of [['thorin', 'spell6', 'past its 5th'], ['ember', 'spell4', "Ember's 4th"],
+    ['thorin', 'pact', '"pact"'], ['thorin', 'spell0', '"spell0"']]) {
+    const points = pointsOf(actorId)
+    assert.deepEqual([...await refused('fontOfMagic', 'fmRegainSlot0000', { actorId, slot }, 'camp-c'), pointsOf(actorId)],
+      ['failed', 'slot', null, points], why)
+  }
+  await setPoints(6)
+  const [status, reason] = await refused('fontOfMagic', 'fmRegainSlot0000', { slot: 'spell3' }, 'camp-c')
+  assert.deepEqual([status, reason, pointsOf()], ['failed', 'consume', 6], '4 points left at the 3rd')
+  setSlots()
+  ok('S15: from an app at featureSlots 2, Regain Spell Slot is refused "slot", nothing spent or given back: past its 5th, at Ember\'s 4th, "pact" and "spell0"; at "spell3" with 4 points left, "consume"')
+}
+{
+  // S16: with no slot, or null, a 1st given back for 2 points, as dnd5e's own.
+  for (const fields of [{ slot: undefined }, { slot: null }]) {
+    setSlots({ 1: 2 })
+    await setPoints(0)
+    const { spent } = await made('fontOfMagic', 'fmRegainSlot0000', fields, 'camp-c')
+    assert.deepEqual([spent, pointsOf()], [{ spell1: -1 }, 2], `${JSON.stringify(fields)}: a 1st back for 2 points`)
+  }
+  setSlots()
+  ok('S16: from an app at featureSlots 2, Regain Spell Slot with no slot, or null, gives a 1st back for 2 points')
 }
 console.log(`feature-slots${MIDI ? ' (Midi)' : ''}${DND5E6 ? ' (dnd5e 6)' : ''}: done, ${oks} ok`)
 process.exit(0)

@@ -23,13 +23,13 @@ import { effectsOf, enchantInPlay, originOf } from "./sheet-enchant.mjs";
 import { availableProfiles, summonFormat, summonInPlay } from "./sheet-summon.mjs";
 import { CHOOSE_TRANSFORM, transformInPlay, transformReader } from "./sheet-transform.mjs";
 import {
-  castSpellOf, checkUsable, followUpCheck, forwardTarget, FORWARDED, freeCheck, heldLevelOf, offeredLevels, slotSteps,
-  spentSlotOf, usedAsIs, USES
+  castSpellOf, checkUsable, followUpCheck, forwardTarget, FORWARDED, freeCheck, heldLevelOf, offeredLevels, slotBackOf,
+  slotSteps, spentSlotOf, usedAsIs, USES
 } from "./sheet-rolls.mjs";
 import { castCopy, finite } from "./sheet-values.mjs";
 import { midiRequiresTargets, midiScalesCount, moreTargetReader } from "./target-counts.mjs";
 import { ANY_KIND, inFoundryFormat } from "./in-foundry.mjs";
-import { featureSlotReader } from "./feature-slots.mjs";
+import { featureSlotFormat, SLOT_BACK } from "./feature-slots.mjs";
 import { dnd5eGeneration } from "./dnd5e-generation.mjs";
 
 /**
@@ -175,7 +175,7 @@ export async function runUseCommand(command, campaign, { signal }={}) {
   const { actor } = found;
   const use = await prepareUse(command, actor, {
     pastCount: moreTargetReader(campaign.id), inFoundry: inFoundryFormat(campaign.id),
-    featureSlots: featureSlotReader(campaign.id), transforms: transformReader(campaign.id),
+    featureSlots: featureSlotFormat(campaign.id), transforms: transformReader(campaign.id),
     summonsFormat: summonFormat(campaign.id), campaign
   });
   if ( use.refusal ) return failedResult(command, use.refusal, use.error ?? null);
@@ -215,7 +215,10 @@ export async function runUseCommand(command, campaign, { signal }={}) {
  * any format, takes the player's targets and `self`, as any use does: the hello says so,
  * `asIsTargets`. And since 0.62.0, while its character concentrates on its spell, a spell's activity
  * after the first, used directly, as `heldLevelOf` has it, is used at the level the spell was cast
- * at, whatever slot the player chose, spending none and beginning no concentration (`held`).
+ * at, whatever slot the player chose, spending none and beginning no concentration (`held`). And
+ * since 0.62.0, for an app that reads `featureSlots` 2, one that gives a slot back, as Font of Magic's
+ * Regain Spell Slot, used directly, at the level of the slot the player chose, as `featureScaling`
+ * has it, what else it spends checked at that level, as dnd5e spends it.
  * @param {object} command
  * @param {Actor} actor
  * @param {object} [options]
@@ -224,8 +227,10 @@ export async function runUseCommand(command, campaign, { signal }={}) {
  * @param {number} [options.inFoundry]    Since 0.58.0: one the app may use only as it is is taken,
  *                                        for an app that reads them, at the format it reads, 0 for
  *                                        none; since 0.62.0 2 or more, any spell's activity.
- * @param {boolean} [options.featureSlots]   Since 0.59.0: the slot chosen for an activity of
- *                                        anything but a spell is taken, for an app that reads it.
+ * @param {number} [options.featureSlots]   Since 0.59.0: the slot chosen for an activity of
+ *                                        anything but a spell is taken, for an app that reads it,
+ *                                        at the format it reads, 0 for none; since 0.62.0 2 or more
+ *                                        (`SLOT_BACK`), of one that gives a slot back too.
  * @param {boolean} [options.transforms]  Since 0.59.0: a transformation with a choice is taken, for
  *                                        an app that reads them.
  * @param {number} [options.summonsFormat]   Since 0.62.0: the format of the summon activities the
@@ -238,7 +243,7 @@ export async function runUseCommand(command, campaign, { signal }={}) {
  *                              with `held`, the level a held spell's later part is used at, or null.
  */
 async function prepareUse(command, actor, {
-  pastCount=false, inFoundry=0, featureSlots=false, transforms=false, summonsFormat=0, campaign=null
+  pastCount=false, inFoundry=0, featureSlots=0, transforms=false, summonsFormat=0, campaign=null
 }={}) {
   const attack = command.kind === "attack";
   const named = actor.items.get(command.item);
@@ -308,8 +313,10 @@ async function prepareUse(command, actor, {
     : unslotted ? followUpSlot(command, activity)
     : castBy ? (usage.spell?.slot ?? defaultSlot(activity)) : slotFor(command, activity);
   if ( slot === false ) return { refusal: "slot" };
-  // Since 0.59.0 an activity of anything but a spell, used directly, at the level of the slot chosen.
-  const scaled = (featureSlots && !attack && !forward && !linked) ? featureScaling(command, item, activity) : null;
+  // Since 0.59.0 an activity of anything but a spell, used directly, at the level of the slot chosen;
+  // since 0.62.0, at format 2, one that gives a slot back too.
+  const scaled = ((featureSlots >= 1) && !attack && !forward && !linked)
+    ? featureScaling(command, item, activity, featureSlots) : null;
   if ( scaled === false ) return { refusal: "slot" };
   // A transformation used as it is turns into the one creature dnd5e offers at the level it's cast
   // at, named for it, as dnd5e would otherwise take the first it offers at the spell's own level;
@@ -386,12 +393,15 @@ async function prepareUse(command, actor, {
   // once it's used: anything it can't spend is said here, rather than on the Gamemaster's screen. A
   // forward's is what the forward spends, as dnd5e works it out with the forward as its cause. Since
   // 0.44.0 a dice cost rolled for it is Foundry's computer dice, asked of no one, as it's thrown away.
-  const prepared = activity._prepareUsageConfig(forward
+  // Since 0.62.0 one of anything but a spell at a slot above its own is worked out on its copy scaled
+  // to it, as dnd5e spends it, whose numbers, as `@scaling`, a cost may read: Font of Magic's points.
+  const checked = (Number.isInteger(scaled) && (scaled > 0)) ? scaledAt(activity, scaled) : activity;
+  const prepared = checked._prepareUsageConfig(forward
     ? foundry.utils.mergeObject(freeOf, usage, { inplace: false })
     : usage);
-  scaleAsUsed(prepared, activity);
+  scaleAsUsed(prepared, checked);
   try {
-    const updates = await costCheck(prepared, () => activity._prepareUsageUpdates(prepared, { returnErrors: true }));
+    const updates = await costCheck(prepared, () => checked._prepareUsageUpdates(prepared, { returnErrors: true }));
     if ( Array.isArray(updates) && updates.length ) return { refusal: "consume", error: updates[0]?.message ?? null };
   } catch (err) {
     return { refusal: "consume", error: errorText(err) };
@@ -539,18 +549,23 @@ function slotFor(command, activity) {
  * for an app that reads it, as dnd5e's usage dialog's "Scaling Value" would have it: none for a use
  * that names no slot, or null, which dnd5e uses at its own level; for one of the levels the sheet
  * names (`spentSlotOf`), as `spell` and the level, the step that spends it (`slotSteps`); false for
- * any other, which is refused. Null too for an activity whose sheet names no slot, of which a slot
- * is ignored, as before.
+ * any other, which is refused. Since 0.62.0, for an app that reads format 2 (`SLOT_BACK`), one that
+ * gives a slot back alike, at the levels the sheet names it gives one back at (`slotBackOf`). Null
+ * too for an activity whose sheet names no slot, of which a slot is ignored, as before: at format 1,
+ * one that gives a slot back, which gives it back at its own level.
  * @param {object} command
  * @param {Item} item
  * @param {Activity} activity
+ * @param {number} format   The format of the spell slot a feature spends the app reads, 1 or more.
  * @returns {number|null|false}
  */
-function featureScaling(command, item, activity) {
-  if ( !spentSlotOf(item, activity) ) return null;
+function featureScaling(command, item, activity, format) {
+  const levels = spentSlotOf(item, activity) ? slotSteps(item, activity).map(step => step.level)
+    : (format >= SLOT_BACK) ? slotBackOf(item, activity)?.levels : null;
+  if ( !levels ) return null;
   if ( !command.slot ) return null;
-  const level = /^spell([1-9])$/.exec(String(command.slot))?.[1];
-  const step = level ? slotSteps(item, activity).find(each => each.level === Number(level)) : null;
+  const level = Number(/^spell([1-9])$/.exec(String(command.slot))?.[1]);
+  const step = levels.includes(level) ? slotSteps(item, activity).find(each => each.level === level) : null;
   return step ? step.scaling : false;
 }
 
@@ -647,6 +662,19 @@ function scaledActivity(activity, slot) {
   const level = slot ? activity.actor?.system.spells?.[slot]?.level : null;
   const scaling = ((activity.item.type === "spell") && level) ? (level - (activity.item.system.level ?? 0)) : 0;
   if ( scaling <= 0 ) return activity;
+  return scaledAt(activity, scaling);
+}
+
+/**
+ * An activity as dnd5e uses it at a step of its scaling: on a copy of its item scaled to it, as
+ * `_prepareUsageScaling` scales the use before it spends anything, its numbers, as `@scaling`, the
+ * copy's. A spell's above its level (`scaledActivity`), and since 0.62.0 one of anything but a
+ * spell's at the slot chosen, its cost checked there.
+ * @param {Activity} activity
+ * @param {number} scaling   The step, above its own.
+ * @returns {Activity}
+ */
+function scaledAt(activity, scaling) {
   const item = activity.item.clone({ "flags.dnd5e.scaling": scaling }, { keepId: true });
   return item.system.activities?.get(activity.id) ?? activity;
 }

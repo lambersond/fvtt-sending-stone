@@ -166,7 +166,8 @@ for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "M
 # turns it on or off; used from the app at the level chosen, its card scaled to it, or refused, and a
 # slot given back never named (dnd5e 5.3.3 and 6.0.5 stand-ins, with and without Midi-QOL's). Since
 # module 0.62.0, a slot given back is named at format 2, with the levels the character has slots of
-# and what each costs, resent as an answer changes the format; "never named" holds at format 1 alone.
+# and what each costs, resent as an answer changes the format, and used from the app at the level
+# chosen, what else it spends worked out there, or refused; "never named" holds at format 1 alone.
 for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "MIDI=1 DND5E6=1"; do run feature-slots $v; done
 # Module 0.59.0: transformations with a choice, to an app that reads them and none to an older one:
 # Polymorph by Challenge Rating, its creature chosen on the character's own sheet and listed from the

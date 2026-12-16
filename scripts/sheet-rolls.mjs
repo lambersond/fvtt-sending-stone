@@ -1116,12 +1116,13 @@ export function spentSlotOf(item, activity) {
  * has slots of, lowest first; and where its activity spends one other thing, what that costs at
  * each level, `costs`, as `stepCost` works it out, left out where every level costs the same whole
  * number. Null where `slotSteps` has none, for a spell-slot target that gives nothing back or whose
- * value is a formula, and where the character has slots of none of its levels.
+ * value is a formula, and where the character has slots of none of its levels. The levels are those
+ * a use from the app may give it back at, as `command-uses.mjs` takes them.
  * @param {Item} item
  * @param {Activity} activity
  * @returns {{levels: number[], costs?: (number|null)[]}|null}
  */
-function slotBackOf(item, activity) {
+export function slotBackOf(item, activity) {
   const steps = slotSteps(item, activity);
   if ( !steps ) return null;
   const targets = Array.from(activity.consumption.targets);
