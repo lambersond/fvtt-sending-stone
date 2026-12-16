@@ -70,6 +70,10 @@ import { dnd5eGeneration } from "./dnd5e-generation.mjs";
  * Since 0.62.0, under dnd5e 6 without Midi-QOL, a use's card, an attack's roll and the damage
  * rolled later name the player's picks in dnd5e 6's own `system.targets`, which dnd5e 6 would fill
  * with the Gamemaster's targets of the moment, as well as in the flags dnd5e 5 reads.
+ *
+ * Since 0.62.0, without Midi-QOL, an area's card has no Place Template either, unless it's used as
+ * it is: area-check.mjs gives the Gamemaster Place area on it, which checks who the area catches,
+ * from what is kept here, each pick's token among it.
  */
 
 /**
@@ -812,11 +816,15 @@ async function dnd5eAttack(command, campaign, actor, use) {
   const targets = use.targets.map(targetDescriptor);
   // Since 0.62.0, under dnd5e 6, the picks in its own shape too, on the card and the roll alike.
   const sixth = sixthData(use.targets);
+  // Since 0.62.0 an area's card has Place area for the Gamemaster in place of dnd5e's Place Template,
+  // as dnd5eUse's has.
+  const noPlaceTemplate = placeTemplateOff(command);
+  if ( use.area && !use.asIs ) Hooks.on("dnd5e.preCreateUsageMessage", noPlaceTemplate);
   // A forward has the activity it names used, as dnd5e's forward does; the attack is that activity's.
   const results = await (use.forward ?? activity).use(usage, { configure: false }, {
     rollMode: PUBLIC,
     data: { author: author.id, ...sixth, flags: { dnd5e: { targets }, [MODULE_ID]: appFlags(command, "use") } }
-  });
+  }).finally(() => Hooks.off("dnd5e.preCreateUsageMessage", noPlaceTemplate));
   castFromItem(use, results);
   const card = results?.message;
   if ( !card ) return failedResult(command, "cancelled");
@@ -883,6 +891,10 @@ async function dnd5eUse(command, campaign, actor, use) {
   // Since 0.54.0 a summoning's carries the player's choice, where dnd5e's would ask; since 0.59.0 a
   // transformation's too, its creature answered as it's cast in place of dnd5e's browser.
   const unanswer = answerCreature(command, use);
+  // Since 0.62.0 an area's card has Place area for the Gamemaster in place of dnd5e's Place Template,
+  // but one used as it is, which the Gamemaster finishes from its card.
+  const noPlaceTemplate = placeTemplateOff(command);
+  if ( use.area && !use.asIs ) Hooks.on("dnd5e.preCreateUsageMessage", noPlaceTemplate);
   const results = await (use.forward ?? activity).use(usage, { configure: false }, {
     rollMode: PUBLIC,
     data: {
@@ -890,7 +902,10 @@ async function dnd5eUse(command, campaign, actor, use) {
       ...sixth,
       flags: { dnd5e: { targets }, [MODULE_ID]: { ...appFlags(command, "use"), ...summonFlag(use), ...transformFlag(use) } }
     }
-  }).finally(unanswer);
+  }).finally(() => {
+    unanswer();
+    Hooks.off("dnd5e.preCreateUsageMessage", noPlaceTemplate);
+  });
   castFromItem(use, results);
   const card = results?.message;
   if ( !card ) return failedResult(command, "cancelled");
@@ -972,7 +987,7 @@ function ammunitionOf(message, actor) {
  * @param {ChatMessage} card   The use's card.
  * @returns {Activity|null}
  */
-function cardActivity(card) {
+export function cardActivity(card) {
   const activity = card.getAssociatedActivity?.();
   if ( !activity ) return null;
   const consumed = activity.createConsumedFlag?.(card.getAssociatedActor?.(), card.system?.deltas);
@@ -984,6 +999,15 @@ function cardActivity(card) {
 }
 
 /**
+ * What a use's card keeps of how it was made (`storeUse`), or null on a card that keeps none.
+ * @param {ChatMessage} card
+ * @returns {object|null}
+ */
+export function storedUseOf(card) {
+  return card.getFlag(MODULE_ID, "usage") ?? null;
+}
+
+/**
  * Keep what a use's damage needs on its card, so that it can be rolled later, even after the game
  * is reloaded, and only once. Since 0.36.0 with the uuid of the actor that used it, `actor`, so that
  * its damage is its own, whatever the card's speaker names: two tokens of one actor share its id.
@@ -991,9 +1015,10 @@ function cardActivity(card) {
  * @param {object} use   How it was made: `{path, type, attackMode, ammunition, critical, targets,
  *                       preview, actor}`, and on Midi-QOL's, the targets' `tokenIds`, since 0.57.0
  *                       the `sceneId` they're on, and whether it's an `area`'s; since 0.62.0 `asIs`
- *                       on one used as it is, its card finished in Foundry, and on no other; and,
- *                       on dnd5e's, `pickTokens`, each pick's token uuid or null, in the order of
- *                       `targets` wherever there are picks, none for a use at no one picked.
+ *                       on one used as it is, its card finished in Foundry, and on no other; and
+ *                       `pickTokens`, each pick's token uuid or null, in the order of `targets`
+ *                       wherever there are picks, none for a use at no one picked: on dnd5e's, what
+ *                       the damage reads it by, and on both, who area-check.mjs checks an area for.
  * @returns {Promise<void>}
  */
 async function storeUse(card, use) {
@@ -1063,7 +1088,7 @@ function midiUse(command, campaign, actor, use, signal) {
  * @param {() => T|Promise<T>} run
  * @returns {Promise<T>}
  */
-function midiQueued(run) {
+export function midiQueued(run) {
   const next = midiQueue.then(run);
   midiQueue = next.catch(() => null);
   return next;
@@ -1188,7 +1213,7 @@ async function markUnseenEconomy(economy, actor) {
  * @param {Activity} activity
  * @returns {"template"|"range"|null}
  */
-function midiAreaAroundUser(activity) {
+export function midiAreaAroundUser(activity) {
   const type = activity.target?.template?.type;
   if ( type === "emanationNoTemplate" ) return "range";
   const placed = ["self", undefined].includes(activity.range?.units) && ["radius", "squareRadius"].includes(type);
@@ -1210,13 +1235,26 @@ function withoutPlaceTemplate(data) {
 }
 
 /**
+ * A dnd5e.preCreateUsageMessage hook that takes dnd5e's Place Template off one use's card alone: since
+ * 0.57.0 under Midi-QOL, where the template would retarget its workflow, and since 0.62.0 without
+ * it, an area's, for area-check.mjs's Place area in its place.
+ * @param {object} command   The use from the app.
+ * @returns {(used: Activity, message: {data: object}) => void}
+ */
+function placeTemplateOff(command) {
+  return (used, message) => {
+    if ( message?.data?.flags?.[MODULE_ID]?.use === command.id ) withoutPlaceTemplate(message.data);
+  };
+}
+
+/**
  * Since 0.57.0, an activity's Auto Target as Midi-QOL reads it (getActivityAutoTargetAction,
  * utils.ts:9240-9246): its own, unless unset or "default", else Midi's setting, "none" where none.
  * @param {Activity} activity
  * @param {object} settings   Midi's settings.
  * @returns {string}
  */
-function midiAutoTargetOf(activity, settings) {
+export function midiAutoTargetOf(activity, settings) {
   const own = activity?.midiProperties?.autoTargetAction;
   return (!own || (own === "default")) ? (settings.autoTarget ?? "none") : own;
 }
@@ -1359,9 +1397,7 @@ async function midiUseNow(command, campaign, actor, use) {
     // one used as it is keeps it: the Gamemaster finishes it from its card.
     const templateRetargets = Boolean(activity.target?.template?.type) && !around && !use.asIs
       && (midiAutoTargetOf(activity, settings) !== "none");
-    const noPlaceTemplate = (used, message) => {
-      if ( message?.data?.flags?.[MODULE_ID]?.use === command.id ) withoutPlaceTemplate(message.data);
-    };
+    const noPlaceTemplate = placeTemplateOff(command);
     // Midi names the workflow's targets on the card, which can't hold one the canvas lacks; the card
     // names every target, for the Gamemaster to apply what Midi can't. Since 0.55.0 so does the card
     // of an area Midi targets by its user's surroundings as the card is made; and where dnd5e 6
@@ -1442,7 +1478,8 @@ async function midiUseNow(command, campaign, actor, use) {
     await storeUse(card, {
       path: "midi", type: activity.type, attackMode: mode, ammunition: ammo?.id ?? null, critical, targets,
       tokenIds: tokens.map(token => token.id), sceneId,
-      area: Boolean(activity.target?.template?.type), preview, actor: actor.uuid, ...(use.asIs && { asIs: true })
+      area: Boolean(activity.target?.template?.type), preview, actor: actor.uuid, pickTokens: pickTokensOf(use),
+      ...(use.asIs && { asIs: true })
     });
     if ( !attack ) return useResult(command, card, use.character ?? actor, campaign, activity, preview);
 
@@ -1669,7 +1706,7 @@ async function askingSaves(using, usage) {
  * The Gamemaster's targets.
  * @returns {string[]}   Tokens' ids.
  */
-function currentTargets() {
+export function currentTargets() {
   return Array.from(game.user.targets ?? []).map(token => token.id);
 }
 
@@ -1677,7 +1714,7 @@ function currentTargets() {
  * Set the Gamemaster's targets, as Midi-QOL does.
  * @param {string[]} ids   Tokens' ids, on the scene the Gamemaster is viewing.
  */
-function setTargets(ids) {
+export function setTargets(ids) {
   if ( typeof canvas?.tokens?.setTargets === "function" ) canvas.tokens.setTargets(ids);
   else game.user?.updateTokenTargets?.(ids);
 }
@@ -1709,7 +1746,7 @@ export async function runDamageCommand(command, campaign) {
   const card = game.messages.contents.findLast(message => message.flags?.[MODULE_ID]?.use === command.use);
   const flags = card?.flags?.[MODULE_ID];
   // Module 0.11.0 kept an attack's as `attack`.
-  const stored = flags?.usage ?? flags?.attack;
+  const stored = (card && storedUseOf(card)) ?? flags?.attack;
   if ( !card || !stored ) return failedResult(command, "gone");
   if ( stored.actor ? (stored.actor !== actor.uuid) : (card.getAssociatedActor?.()?.id !== actor.id) ) {
     return failedResult(command, "unknown");

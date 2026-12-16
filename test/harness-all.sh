@@ -175,4 +175,7 @@ for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "M
 # as it is (`form`), resent as a heartbeat's answer turns 2 on or off; and a transformation's
 # creatures listed for the Gamemaster too, and Polymorph cast by them with the creature chosen.
 for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "MIDI=1 DND5E6=1"; do run transforms $v; done
+# Module 0.62.0: Place area on an area use's card from the app, its check and its line, and none where
+# it mustn't be (dnd5e 5.3.3 and 6.0.5 stand-ins, with and without Midi-QOL's).
+for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "MIDI=1 DND5E6=1"; do run area-check $v; done
 exit $fail

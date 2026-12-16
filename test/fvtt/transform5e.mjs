@@ -466,9 +466,9 @@ export class TransformActivity extends Activity {
     return [button].concat(super._usageChatButtons(message))
   }
 
-  /** transform.mjs:100-103 [6.0.5 105-108] */
-  shouldHideChatButton(button) {
-    return ((button.action ?? button.dataset?.action) === 'transformActor') ? !this.canTransform : false
+  /** transform.mjs:100-103 [6.0.5 105-108]: since module 0.62.0 any other button as the activity's. */
+  shouldHideChatButton(button, message) {
+    return ((button.action ?? button.dataset?.action) === 'transformActor') ? !this.canTransform : super.shouldHideChatButton(button, message)
   }
 
   /** The card as the summon activity's port draws it, in each release's shape, every button drawn. */

@@ -261,16 +261,18 @@ const made = new Map();
  * transformation with a choice is cast from the app, its creature listed by `"summonCreatures"`, for
  * an app that answers `transforms` 1 or later. And since 0.62.0 `gmCreatures`, always true, as
  * `transforms` is: the creatures of a summoning or transformation by Challenge Rating are listed for
- * the Gamemaster's seat too, and the creature chosen there taken. And since 0.62.0, last,
- * `asIsTargets`, always true, as `transforms` is: a use finished in Foundry takes the player's
- * targets, and `self`, as any use does.
+ * the Gamemaster's seat too, and the creature chosen there taken. And since 0.62.0 `asIsTargets`,
+ * always true, as `transforms` is: a use finished in Foundry takes the player's targets, and `self`,
+ * as any use does. And since 0.62.0, last, `areaCheck`, always true: an area use's card from the app
+ * gets Place area for the Gamemaster.
  * @param {Campaign} campaign
  * @returns {{enabled: boolean, kinds: string[], reason: string|null, modifiers: boolean,
  *   areaAttacks: boolean, prompts: boolean, activityChecks: boolean, signedDice: boolean,
  *   selfTargets: boolean, gmRolls: boolean, gmRollMessages: boolean, manualDice: boolean,
  *   midiPrompts: boolean, aloneChoices: boolean, companionPrompts: boolean, effectDice: boolean,
  *   keptRerolls: boolean, diceAsks: boolean, diceAsksReason: string|null, anyAbility: boolean,
- *   summons: boolean, moreTargets: boolean, transforms: boolean, gmCreatures: boolean, asIsTargets: boolean}}
+ *   summons: boolean, moreTargets: boolean, transforms: boolean, gmCreatures: boolean,
+ *   asIsTargets: boolean, areaCheck: boolean}}
  */
 export function rollFeatures(campaign) {
   const asks = diceAskFeatures(campaign);
@@ -279,7 +281,7 @@ export function rollFeatures(campaign) {
     signedDice: false, selfTargets: false, gmRolls: false, gmRollMessages: false, manualDice: false,
     midiPrompts: false, aloneChoices: false, companionPrompts: false, effectDice: false, keptRerolls: false,
     diceAsks: false, diceAsksReason: asks.diceAsksReason, anyAbility: true, summons: true, moreTargets: false,
-    transforms: true, gmCreatures: true, asIsTargets: true
+    transforms: true, gmCreatures: true, asIsTargets: true, areaCheck: true
   };
   if ( !campaign.rolls ) return { ...off, reason: "off" };
   if ( !diceStatus.ready ) return { ...off, reason: diceStatus.reason };
@@ -320,7 +322,8 @@ export function rollFeatures(campaign) {
     moreTargets: attacks,
     transforms: true,
     gmCreatures: true,
-    asIsTargets: true
+    asIsTargets: true,
+    areaCheck: true
   };
 }
 

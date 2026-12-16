@@ -186,6 +186,7 @@ const LAYERS = [
       'command-hit-points.mjs',
       'command-prepare.mjs',
       'command-uses.mjs',
+      'area-check.mjs',             // Place area on an area use's card, and who it catches
       'command-wildshape.mjs',
       'command-alone.mjs',
       'command-transfers.mjs',

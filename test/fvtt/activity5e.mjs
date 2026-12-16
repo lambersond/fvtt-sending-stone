@@ -106,8 +106,10 @@ export function targetsField() {
  * Gamemaster's targets, as mixin.mjs:136-142's getTargetDescriptors does. And of core, since module
  * 0.53.0, `storedActorId`: an actor's `inCombat` by the actor id its combatant stored when it was
  * made, core's other reading, as transform5e.mjs's `port.faults.storedActorId` [core, unverified].
+ * And since module 0.62.0, `placeTemplate`: dnd5e's Place Template on the card of an activity with a
+ * template type (`_usageChatButtons`), which area-check.mjs's harness turns on.
  */
-export const port = { targets: false, storedActorId: false }
+export const port = { targets: false, storedActorId: false, placeTemplate: false }
 
 /**
  * mixin.mjs (getTargetDescriptors): the Gamemaster's targets, as a card names them.
@@ -571,8 +573,15 @@ export class Activity {
     // out; `special` holds Midi-QOL's "-self".
     const override = data.targetOverride === true
     const merged = (!override && item.system?.target?.affects) ? item.system.target.affects : null
+    // Since module 0.62.0 the template's size and width too, in feet, which dnd5e's placing reads
+    // (`templateSize`, `templateWidth`): numbers, as target-field.mjs:47-68 prepares them, or null
+    // where none is given; and how many templates (`templateCount`), 1 where it has a type and none
+    // is given, null where it has none (target-field.mjs:56-65).
     this.target = {
-      template: { type: data.template ?? '' },
+      template: {
+        type: data.template ?? '', size: data.templateSize ?? null, width: data.templateWidth ?? null, height: null, units: 'ft',
+        count: data.template ? (data.templateCount ?? 1) : null,
+      },
       affects: {
         type: merged?.type ?? data.affects ?? 'creature',
         count: countOf(merged ? merged.count : data.count, item.getRollData()),
@@ -915,8 +924,33 @@ export class Activity {
   /** mixin.mjs:718-722: the rolls consumption made and the effects are on the card already. */
   _finalizeMessageConfig(usageConfig, messageConfig, results) {}
 
-  /** mixin.mjs:732-758, without the buttons to place a template or spend what wasn't spent. */
-  _usageChatButtons(message) { return [] }
+  /**
+   * mixin.mjs:732-758 [6.0.5 722-745], without the buttons to spend what wasn't spent; and the one to
+   * place a template only where a harness turns on `port.placeTemplate` (since module 0.62.0), for an
+   * activity with a template type, in the release's shape (5.3.3 :734-740; 6.0.5 :725-729).
+   */
+  _usageChatButtons(message) {
+    if (!port.placeTemplate || !this.target?.template?.type) return []
+    return [sixth()
+      ? { action: 'placeTemplate', icon: 'fa-solid fa-bullseye', label: { value: 'DND5E.TARGET.Action.PlaceTemplate' } }
+      : { label: game.i18n.localize('DND5E.TARGET.Action.PlaceTemplate'), icon: '<i class="fas fa-bullseye" inert></i>', dataset: { action: 'placeTemplate' } }]
+  }
+
+  /**
+   * mixin.mjs:767-777 [6.0.5 752-757]: a button dnd5e hides from this client, by its `dataset.action`
+   * (5.3.3, a drawn button) or its `action` (6.0.5, a descriptor). Place Template where the user may
+   * not make a template (a Region under v14) or views no scene; the buttons to spend what wasn't
+   * spent aren't drawn here.
+   * @param {object} button
+   * @param {ChatMessage} message
+   * @returns {boolean}
+   */
+  shouldHideChatButton(button, message) {
+    const action = sixth() ? button.action : button.dataset?.action
+    if (action !== 'placeTemplate') return false
+    const right = (sixth() || (game.release.generation >= 14)) ? 'REGION_CREATE' : 'TEMPLATE_CREATE'
+    return !game.user.can(right) || !game.canvas?.scene
+  }
 
   /**
    * activity-card.hbs:18-25: the card's buttons, as the port has drawn every card. Since module
@@ -933,7 +967,11 @@ export class Activity {
 
   /** mixin.mjs:787-824, the card's buttons rendered as activity-card.hbs:18-25 renders them. */
   async _createUsageMessage(message) {
-    const buttons = this._usageChatButtons(message)
+    // Since module 0.62.0, under dnd5e 6, Place Template listed in `system.buttons`, as 6.0.5 lists
+    // every button (mixin.mjs:779-781), not drawn in the content; any other drawn as before.
+    const drawn = this._usageChatButtons(message)
+    const listed = sixth() ? drawn.filter(button => button.action === 'placeTemplate') : []
+    const buttons = drawn.filter(button => !listed.includes(button))
     const messageConfig = mergeObject({
       data: {
         content: this._usageCardContent(buttons),
@@ -944,6 +982,7 @@ export class Activity {
       },
       rollMode: CONFIG.Dice.BasicRoll.getMessageMode(),
     }, message)
+    if (listed.length) setProperty(messageConfig, 'data.system.buttons', [...(messageConfig.data.system?.buttons ?? []), ...listed])
     Hooks.callAll('dnd5e.preCreateUsageMessage', this, messageConfig)
     ChatMessage.applyRollMode(messageConfig.data, messageConfig.rollMode)
     const card = messageConfig.create === false ? messageConfig.data : await ChatMessage.create(messageConfig.data)
@@ -1520,9 +1559,9 @@ export class SummonActivity extends Activity {
     return [button].concat(super._usageChatButtons(message))
   }
 
-  /** summon.mjs:101-104 [92-95] */
-  shouldHideChatButton(button) {
-    return ((button.action ?? button.dataset?.action) === 'placeSummons') ? !this.canSummon : false
+  /** summon.mjs:101-104 [92-95]: since module 0.62.0 any other button as the activity's. */
+  shouldHideChatButton(button, message) {
+    return ((button.action ?? button.dataset?.action) === 'placeSummons') ? !this.canSummon : super.shouldHideChatButton(button, message)
   }
 
   /**
