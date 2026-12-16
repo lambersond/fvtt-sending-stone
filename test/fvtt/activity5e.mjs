@@ -25,7 +25,9 @@
 // number of targets taken from its item's unless it overrides them (base-activity.mjs:829-839), with
 // Midi-QOL's "-self" in `special`; and under DND5E6=1 a use's card naming the Gamemaster's targets in
 // `system.targets`, as 6.0.5's mixin.mjs:239-243 has them, by dnd5e 6's TargetsField
-// (targets-field.mjs:32-48), set up where dnd5e keeps it (`targetsField`).
+// (targets-field.mjs:32-48), set up where dnd5e keeps it (`targetsField`). Since module 0.62.0, under
+// DND5E6=1, an attack's roll and a damage roll naming them too, as 6.0.5's attack.mjs:84, :163 and
+// mixin.mjs:884 have them, unless the message names its own.
 
 const { mergeObject, deepClone, getProperty, setProperty, isEmpty } = foundry.utils
 
@@ -1018,6 +1020,8 @@ export class Activity {
         flavor: `${this.item.name} - ${this.damageFlavor}`,
         flags: { dnd5e: { ...this.messageFlags, messageType: 'roll', roll: { type: 'damage' } } },
         speaker: ChatMessage.getSpeaker({ actor: this.actor }),
+        // 6.0.5's mixin.mjs:884, since module 0.62.0: the Gamemaster's targets, unless the message names its own.
+        ...(sixth() && { system: { targets: targetsField().getDescriptors() } }),
       },
     }, message)
     const rolls = await CONFIG.Dice.DamageRoll.build(rollConfig, dialogConfig, messageConfig)
@@ -1170,6 +1174,8 @@ export class AttackActivity extends Activity {
         flavor: `${this.item.name} - Attack Roll`,
         flags: { dnd5e: { ...this.messageFlags, messageType: 'roll', roll: { type: 'attack' } } },
         speaker: ChatMessage.getSpeaker({ actor: this.actor }),
+        // 6.0.5's attack.mjs:84, :163, since module 0.62.0: the Gamemaster's targets, unless the message names its own.
+        ...(sixth() && { system: { targets: targetsField().getDescriptors() } }),
       },
     }, message)
 

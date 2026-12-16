@@ -30,6 +30,7 @@ import { castCopy, finite } from "./sheet-values.mjs";
 import { midiRequiresTargets, midiScalesCount, moreTargetReader } from "./target-counts.mjs";
 import { ANY_KIND, inFoundryFormat } from "./in-foundry.mjs";
 import { featureSlotReader } from "./feature-slots.mjs";
+import { dnd5eGeneration } from "./dnd5e-generation.mjs";
 
 /**
  * Making a player's attack, spell or feature from the Sending Stone app: using the item as in
@@ -65,6 +66,10 @@ import { featureSlotReader } from "./feature-slots.mjs";
  * a transformation's Transform pressed by them. Since 0.62.0, for an app that reads format 2, a
  * spell's activity of any kind so, and one through a forward; its card keeps its Place Template;
  * and one used as it is is used at the targets the player picked, as any use is.
+ *
+ * Since 0.62.0, under dnd5e 6 without Midi-QOL, a use's card, an attack's roll and the damage
+ * rolled later name the player's picks in dnd5e 6's own `system.targets`, which dnd5e 6 would fill
+ * with the Gamemaster's targets of the moment, as well as in the flags dnd5e 5 reads.
  */
 
 /**
@@ -734,9 +739,60 @@ function targetDescriptor({ token, actor }) {
  * @param {Actor} actor
  * @returns {object[]}
  */
-function cardTargets({ activity, targets }, actor) {
-  if ( targets.length ) return targets.map(targetDescriptor);
-  return (mostTargets(activity) === 0) ? [targetDescriptor({ token: null, actor })] : [];
+function cardTargets(use, actor) {
+  return namedTargets(use, actor).map(targetDescriptor);
+}
+
+/**
+ * The targets a use's card names, as tokens and actors: those the player picked, in their order;
+ * or its user, by no token, for one used on its user alone.
+ * @param {object} use    What `prepareUse` found.
+ * @param {Actor} actor
+ * @returns {{token: TokenDocument|null, actor: Actor}[]}
+ */
+function namedTargets({ activity, targets }, actor) {
+  if ( targets.length ) return targets;
+  return (mostTargets(activity) === 0) ? [{ token: null, actor }] : [];
+}
+
+/**
+ * Since 0.62.0, the targets a card names as dnd5e 6 keeps them in its own `system.targets`, in
+ * order: one with a token as dnd5e 6's TargetsField describes it; any other by its actor, with no
+ * token, which dnd5e 6 resolves to the actor's token on the scene viewed, or the actor alone. Its
+ * armor class is read as `targetDescriptor` reads it, none under total cover. (Each token given has
+ * its actor, as `targetOf` and `selfTarget` find it, so TargetsField, which skips a token with none,
+ * describes each.)
+ * @param {{token: TokenDocument|null, actor: Actor}[]} targets
+ * @returns {{ac: number|null, actor: string, img: string, name: string, token: string|null}[]}
+ */
+function sixthTargets(targets) {
+  const field = globalThis.dnd5e?.dataModels?.chatMessage?.fields?.TargetsField;
+  return targets.map(({ token, actor }) => {
+    const [described] = (token && field) ? field.getDescriptors([token]) : [];
+    if ( described ) return described;
+    const { ac } = targetDescriptor({ token: null, actor });
+    return { ac, actor: actor.uuid, img: actor.img, name: actor.name, token: null };
+  });
+}
+
+/**
+ * Since 0.62.0, under dnd5e 6, a card's or roll's own data naming the targets given, which dnd5e 6
+ * would otherwise fill with the Gamemaster's targets of the moment; nothing under dnd5e 5.
+ * @param {{token: TokenDocument|null, actor: Actor}[]} targets
+ * @returns {{system?: {targets: object[]}}}
+ */
+function sixthData(targets) {
+  return (dnd5eGeneration() >= 6) ? { system: { targets: sixthTargets(targets) } } : {};
+}
+
+/**
+ * Since 0.62.0, each pick's token, by uuid, in the order the player picked them, or null for one
+ * with none; none for a use at no one picked.
+ * @param {object} use    What `prepareUse` found.
+ * @returns {(string|null)[]}
+ */
+function pickTokensOf(use) {
+  return use.targets.map(target => target.token?.uuid ?? null);
 }
 
 /* -------------------------------------------- */
@@ -754,10 +810,12 @@ async function dnd5eAttack(command, campaign, actor, use) {
   const { activity, usage, attackMode, ammunition } = use;
   const author = authorFor(actor, use.character);
   const targets = use.targets.map(targetDescriptor);
+  // Since 0.62.0, under dnd5e 6, the picks in its own shape too, on the card and the roll alike.
+  const sixth = sixthData(use.targets);
   // A forward has the activity it names used, as dnd5e's forward does; the attack is that activity's.
   const results = await (use.forward ?? activity).use(usage, { configure: false }, {
     rollMode: PUBLIC,
-    data: { author: author.id, flags: { dnd5e: { targets }, [MODULE_ID]: appFlags(command, "use") } }
+    data: { author: author.id, ...sixth, flags: { dnd5e: { targets }, [MODULE_ID]: appFlags(command, "use") } }
   });
   castFromItem(use, results);
   const card = results?.message;
@@ -777,6 +835,7 @@ async function dnd5eAttack(command, campaign, actor, use) {
       rollMode: PUBLIC,
       data: {
         author: author.id,
+        ...sixth,
         flags: { dnd5e: { originatingMessage: card.id, targets }, [MODULE_ID]: appFlags(command) }
       }
     }
@@ -790,7 +849,7 @@ async function dnd5eAttack(command, campaign, actor, use) {
   const preview = previewDamage(cardActivity(card), { attackMode, ammunition: ammo, isCritical: critical });
   await storeUse(card, {
     path: "dnd5e", type: "attack", attackMode: attackMode ?? null, ammunition: ammo?.id ?? null, critical, targets,
-    preview, actor: actor.uuid
+    preview, actor: actor.uuid, pickTokens: pickTokensOf(use)
   });
   // As dnd5e shows players on the card whether an attack hit each target, if the world lets it, or
   // since 0.31.0 the Gamemaster has players told always.
@@ -818,6 +877,8 @@ async function dnd5eUse(command, campaign, actor, use) {
   const { activity, usage } = use;
   const author = authorFor(actor, use.character);
   const targets = cardTargets(use, actor);
+  // Since 0.62.0, under dnd5e 6, the same targets in its own shape too.
+  const sixth = sixthData(namedTargets(use, actor));
   // A forward has the activity it names used, as dnd5e's forward does: the card is that activity's.
   // Since 0.54.0 a summoning's carries the player's choice, where dnd5e's would ask; since 0.59.0 a
   // transformation's too, its creature answered as it's cast in place of dnd5e's browser.
@@ -826,6 +887,7 @@ async function dnd5eUse(command, campaign, actor, use) {
     rollMode: PUBLIC,
     data: {
       author: author.id,
+      ...sixth,
       flags: { dnd5e: { targets }, [MODULE_ID]: { ...appFlags(command, "use"), ...summonFlag(use), ...transformFlag(use) } }
     }
   }).finally(unanswer);
@@ -836,7 +898,7 @@ async function dnd5eUse(command, campaign, actor, use) {
   const preview = use.asIs ? null : previewDamage(cardActivity(card), { isCritical: false });
   await storeUse(card, {
     path: "dnd5e", type: activity.type, attackMode: null, ammunition: null, critical: false, targets, preview,
-    actor: actor.uuid, ...(use.asIs && { asIs: true })
+    actor: actor.uuid, pickTokens: pickTokensOf(use), ...(use.asIs && { asIs: true })
   });
   return useResult(command, card, use.character ?? actor, campaign, activity, preview);
 }
@@ -929,7 +991,9 @@ function cardActivity(card) {
  * @param {object} use   How it was made: `{path, type, attackMode, ammunition, critical, targets,
  *                       preview, actor}`, and on Midi-QOL's, the targets' `tokenIds`, since 0.57.0
  *                       the `sceneId` they're on, and whether it's an `area`'s; since 0.62.0 `asIs`
- *                       on one used as it is, its card finished in Foundry, and on no other.
+ *                       on one used as it is, its card finished in Foundry, and on no other; and,
+ *                       on dnd5e's, `pickTokens`, each pick's token uuid or null, in the order of
+ *                       `targets` wherever there are picks, none for a use at no one picked.
  * @returns {Promise<void>}
  */
 async function storeUse(card, use) {
@@ -1694,6 +1758,9 @@ export function offersTypes(types, preview) {
 /**
  * Roll damage through dnd5e, as its card's Damage or Healing button would: for the activity as the
  * card used it, in an attack's mode, with its ammunition, a critical hit's if the attack was one.
+ * Since 0.62.0, under dnd5e 6, at the targets its card names in dnd5e 6's own shape, which the
+ * module wrote there, rather than the Gamemaster's of the moment; a card from before, which kept no
+ * `pickTokens`, as before.
  * @param {object} command
  * @param {ChatMessage} card
  * @param {object} stored   What the use kept on the card.
@@ -1708,6 +1775,8 @@ async function dnd5eDamage(command, card, stored, actor, made, character=actor) 
   const ammunition = ammunitionOf(findMessage(command.use), actor)
     ?? (stored.ammunition ? actor.items.get(stored.ammunition) : null);
   const author = authorFor(actor, character);
+  const named = card.system?.targets;
+  const sixth = (dnd5eGeneration() >= 6) && Array.isArray(stored.pickTokens) && Array.isArray(named);
   return withPlan(command, plan => {
     made.plan = plan;
     return activity.rollDamage(
@@ -1718,6 +1787,7 @@ async function dnd5eDamage(command, card, stored, actor, made, character=actor) 
         rollMode: PUBLIC,
         data: {
           author: author.id,
+          ...(sixth && { system: { targets: named.map(target => ({ ...target })) } }),
           flags: { dnd5e: { originatingMessage: card.id, targets: stored.targets }, [MODULE_ID]: appFlags(command) }
         }
       }

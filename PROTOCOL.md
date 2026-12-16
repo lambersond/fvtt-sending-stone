@@ -3026,6 +3026,12 @@ An ask:
   ending no concentration, under Midi-QOL too, whose own beginning of one is refused. A listener
   before 0.62.0 is sent the `consumesSlot` `false` alone, which it reads as for any activity used
   without a slot; a module before 0.62.0 sends neither and spends the slot sent.
+- Module 0.62.0, under dnd5e 6 without Midi-QOL, names a use's targets in its card's own
+  `system.targets`, its attack roll's and the damage or healing rolled later, as dnd5e 6 describes
+  them, the player's picks in order and its user by `token: null`, rather than leaving dnd5e 6 to
+  fill them with the Gamemaster's targets of the moment
+  ([Spells and features](#spells-and-features)). Nothing sent to the app changes: its chat reads
+  `flags.dnd5e.targets` first, which named the picks before.
 
 ## Changes from protocol 1
 
@@ -3461,7 +3467,9 @@ used. What it can't spend is refused, rather than said on the Gamemaster's scree
 
 - **dnd5e's cards.** Without Midi-QOL, or with Midi's *Replace Default Activities* off, dnd5e's
   own cards are posted, as the character's player: the use's card, naming the target, then the
-  attack, linked to it.
+  attack, linked to it. Since module 0.62.0, under dnd5e 6, the card and the attack name the target
+  in their own `system.targets` too, as a use's card does
+  ([Spells and features](#spells-and-features)), not the Gamemaster's targets of the moment.
 - **Midi-QOL's workflow.** Where Midi's activities make each use a workflow, the attack goes
   through the workflow, as if the player had attacked in Foundry: Midi checks the hit and, once
   the damage is rolled, applies it, as the Gamemaster has it set up. The card is the
@@ -3593,7 +3601,12 @@ or `squareRadius`. An area attack Midi would target itself is still refused (`"a
 - **dnd5e's cards.** The use's card is posted as the character's player, naming the targets, its
   user among them where the player chose `self`, or its user for one used on its user alone. The
   Gamemaster rolls the targets' saving throws and applies the damage, healing and effects from it,
-  as in Foundry; the player's damage or healing is rolled linked to it.
+  as in Foundry; the player's damage or healing is rolled linked to it. Since module 0.62.0, under
+  dnd5e 6, the card names them in its own `system.targets` too, in dnd5e 6's shape
+  `{ ac, actor, img, name, token }`, in the order picked, a target with no token, as its user for
+  one used on its user alone, by its actor with `token: null`; and so does the damage or healing
+  rolled later on a card from 0.62.0. Before, dnd5e 6 filled them with the Gamemaster's targets of
+  the moment; `flags.dnd5e.targets`, which dnd5e 5 and the app read, named the picks as now.
 - **Midi-QOL's workflow.** The use goes through Midi's workflow at the targets the player picked,
   which roll their saving throws as Midi has them roll, and which it applies the damage, healing
   and effects to. While it's used, and while an area's damage is rolled, the Gamemaster's targets

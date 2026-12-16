@@ -147,7 +147,9 @@ for v in X=1 "X=1 DND5E6=1"; do run health $v; done
 for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "MIDI=1 DND5E6=1"; do run summons $v; done
 # Module 0.55.0: dnd5e's own Bless, its count on the spell, takes one more a level, said to the app and
 # taken at a higher slot; and a spell's area used at those picked, through dnd5e alone and Midi-QOL's
-# stand-ins, taught Midi's area around its user (dnd5e 5.3.3 and 6.0.5).
+# stand-ins, taught Midi's area around its user (dnd5e 5.3.3 and 6.0.5). Since module 0.62.0, under
+# dnd5e 6 without Midi-QOL, a use's card, an attack's roll and the damage rolled later name the
+# player's picks in dnd5e 6's own system.targets, whoever the Gamemaster targets; none under dnd5e 5.
 for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "MIDI=1 DND5E6=1"; do run targets $v; done
 # Module 0.58.0: uses finished in Foundry, to an app that reads them and none to an older one: a
 # summoning whose creature isn't found and a transformation into one set creature marked, a Cast of
