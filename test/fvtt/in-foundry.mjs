@@ -13,7 +13,11 @@
 // midi-fake.mjs's workflow and Midi's own Transform activity, and at the end dnd5e's own beside it,
 // as with Midi's Replace dnd5e activities off; a stand-in Foundry core and app. Run with --import
 // ./unref-timers.mjs --import ./dnd5e-register.mjs, and SLIM_CHECK=1 (every full sheet posted slims
-// and expands back).
+// and expands back). Since module 0.62.0, to an app that reads `inFoundry` 2, any spell's activity
+// the app doesn't use itself, marked by its structure, never by its kind (F16-F20, F22): an Order
+// activity, another module's, an enchantment with nothing to enchant with, a check not made here, a
+// transformation into the first of two creatures or by Challenge Rating, and a forward to any of
+// them, each posted as it is from the app, its card's Place Template kept.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { JSDOM } from 'jsdom'
@@ -124,7 +128,7 @@ if (MIDI) installMidi()
 // dnd5e's Transform activity, transform5e.mjs's port, registered after Midi, which puts its own in
 // its place; and three kinds the module never uses from the app: an Order activity, another
 // module's, and an enchantment with nothing to enchant with, which the sheet leaves to Foundry.
-const { installTransformActivity, oneFormItem, twoFormsItem, TransformActivity } = await import('./transform5e.mjs')
+const { installTransformActivity, oneFormItem, polymorphItem, twoFormsItem, TransformActivity } = await import('./transform5e.mjs')
 installTransformActivity()
 activityTypes.order = class OrderActivity extends Activity { static type = 'order'; static title = 'Order' }
 activityTypes.homebrew = class HomebrewActivity extends Activity { static type = 'homebrew'; static title = 'Homebrew' }
@@ -147,6 +151,8 @@ const summonSpell = (id, name, level, activity, system = {}, more = []) => ({
   id, name, type: 'spell', system: { level, method: 'spell', properties: [], ...system },
   activities: [{ type: 'summon', affects: '', duration: { override: false }, ...activity }, ...more],
 })
+/** Since module 0.62.0, a 1st-level spell with the activities given. */
+const plainSpell = (id, name, activities) => ({ id, name, type: 'spell', system: { level: 1, method: 'spell', properties: [] }, activities })
 const transformItem = (id, name, activity, fields = {}) => ({
   id, name, type: 'feat', system: { uses: { max: 2, spent: 0, recovery: [{ period: 'lr' }] } },
   activities: [{ id: `${id.slice(0, 10)}Form`.padEnd(16, '0'), type: 'transform', affects: 'creature', count: 1,
@@ -203,6 +209,22 @@ equip(thorin, {
       activities: [{ id: 'flCall', type: 'summon', affects: '', profiles: [profile('lostProfile00000', { uuid: GONE })] },
         { id: 'flFree', type: 'forward', name: 'Cast (free casting)', activity: { id: 'flCall' },
           consumption: [{ type: 'activityUses', value: '1' }], uses: { max: 1, spent: 0, recovery: [{ period: 'lr' }] } }] },
+    // Since module 0.62.0, spells of kinds the app doesn't use, each posted as it is to an app that
+    // reads inFoundry 2: an Order activity at a creature; another module's kind at two, with its free
+    // casting, a forward to it spending its own use; an enchantment with nothing to enchant with; a
+    // check, made here under dnd5e 5 alone; an attack, then another module's kind at one creature;
+    // and Polymorph, by Challenge Rating (transform5e.mjs's).
+    plainSpell('riteOfOrder0000', 'Rite of Order', [{ id: 'riteOrder0000000', type: 'order', affects: 'creature', count: 1 }]),
+    plainSpell('hedgeCharm00000', 'Hedge Charm', [{ id: 'hedgeCharmUse000', type: 'homebrew', affects: 'creature', count: 2 },
+      { id: 'hedgeCharmFree00', type: 'forward', name: 'Free casting', activity: { id: 'hedgeCharmUse000' },
+        consumption: [{ type: 'activityUses', value: '1' }], uses: { max: 1, spent: 0, recovery: [{ period: 'lr' }] } }]),
+    plainSpell('blessBlade00000', 'Bless the Blade', [{ id: 'blessBladeEnch00', type: 'enchant', affects: '' }]),
+    plainSpell('riddleStone0000', 'Riddle of Stone', [{ id: 'riddleCheck00000', type: 'check', affects: 'creature', count: 1,
+      check: { ability: 'wis', dc: { calculation: '', formula: '13' } } }]),
+    plainSpell('briarLash000000', 'Briar Lash', [
+      { id: 'briarLashHit0000', name: 'Attack', type: 'attack', ability: 'int', labels: { modifier: '5' }, damage: [{ number: 1, denomination: 8, types: ['slashing'] }] },
+      { id: 'briarTangle00000', name: 'Tangle', type: 'homebrew', affects: 'creature', count: 1 }]),
+    polymorphItem(),
   ],
 })
 
@@ -224,7 +246,9 @@ globalThis.canvas ??= {}
 canvas.scene ??= arena
 const brakka = companionActor('brakka', 'Brakka', {
   owners: ['alice'], linked: true, spec: { mods: { str: 3 }, hp: { value: 30, max: 30, temp: 0 } },
-  gear: { items: [oneFormItem({ id: 'brakkaWolfShape' })] },
+  // Since module 0.62.0 a spell of another module's kind too, marked to an app that reads inFoundry 2.
+  gear: { items: [oneFormItem({ id: 'brakkaWolfShape' }),
+    plainSpell('brakkaWard00000', 'Thorn Ward', [{ id: 'brakkaWardUse000', type: 'homebrew', affects: 'creature', count: 1 }])] },
 })
 placeToken(arena, brakka, { id: 'brakkaToken00000', name: 'Brakka', actorLink: true })
 const scenesSync = globalThis.fromUuidSync
@@ -664,6 +688,238 @@ if (!MIDI) {
   assert.deepEqual([slots(elowen), slots(elowenWolf).spell1], [hers, form.spell1 - 1], "the form's slot, hers untouched")
   assert.deepEqual([screen.placed.length, messages.size, made.use?.type], [placed, cards + 1, 'summon'], 'nothing placed, its card posted')
   ok(`F15: Elowen as her Wolf: the form's sheet marks Call the Lost${MIDI ? '' : ' and Shape of the Wolf'} for an app that reads inFoundry, none for one that doesn't; cast as her Wolf, the form's slot spent, hers untouched, its card posted, nothing placed`)
+}
+/* -------------------------------------------- */
+/*  F16-F22: any kind, at format 2 (0.62.0)      */
+/* -------------------------------------------- */
+
+const { HELLO_WANTED_HOOK } = await import(`${MODULE}/scripts/constants.mjs`)
+const { inFoundryFormat } = await import(`${MODULE}/scripts/in-foundry.mjs`)
+const { characterChanged } = await import(`${MODULE}/scripts/character-sync.mjs`)
+/** A heartbeat, a campaign's app answering it so: from where the events it brought begin. */
+async function beatWith(campaign, answer, why) {
+  const from = app.events.length
+  app.answers[campaign] = answer
+  clock += 31_000
+  heartbeat()
+  await until(() => ofType(since(from), 'bridge.heartbeat', campaign).length, `the heartbeat, ${why}`)
+  await settle()
+  return from
+}
+const sent = (from, id, campaign = 'camp-a') => ofType(since(from), 'character.updated', campaign).filter(e => e.data.character.id === id).length
+const ANY_KIND = { ...READS, inFoundry: 2 }
+{
+  // F16: a heartbeat's answer of inFoundry 2 for Ashlands, which read 1, sends Thorin's sheet once;
+  // the same again sends nothing; a hello's answer that sets it sends nothing of its own, the hello's
+  // sheet sent once.
+  let from = await beatWith('camp-a', ANY_KIND, 'format 2')
+  await until(() => sheetOf('thorin', 'camp-a', from), "Thorin's sheet again, at format 2")
+  await settle()
+  assert.equal(inFoundryFormat('camp-a'), 2, 'format 2 read')
+  assert.deepEqual([sent(from, 'thorin'), sent(from, 'thorin', 'camp-b')], [1, 0], "Ashlands' once, Mirkwood's not")
+  from = await beatWith('camp-a', ANY_KIND, 'the same again')
+  assert.deepEqual([ofType(since(from), 'character.updated').length, ofType(since(from), 'companion.updated').length], [0, 0], 'nothing again')
+  from = await beatWith('camp-a', READS, 'back to format 1')
+  await until(() => sheetOf('thorin', 'camp-a', from), "Thorin's sheet again, at format 1")
+  await settle()
+  assert.equal(inFoundryFormat('camp-a'), 1, 'format 1 read again')
+  from = app.events.length
+  app.answers['camp-a'] = ANY_KIND
+  await Hooks.callAll(HELLO_WANTED_HOOK, 'camp-a')
+  await until(() => ofType(since(from), 'bridge.hello').length, "Ashlands' hello")
+  await until(() => sheetOf('thorin', 'camp-a', from), "the hello's sheet")
+  await settle()
+  assert.equal(inFoundryFormat('camp-a'), 2, 'read from the hello')
+  assert.equal(sent(from, 'thorin'), 1, 'once after the hello')
+  ok("F16: a heartbeat's answer of inFoundry 2, after 1, sends Thorin's sheet once, Mirkwood's none; the same again nothing; back to 1, again; a hello's answer of 2 nothing of its own, its sheet once")
+}
+const MARKED = (type, fields = {}) => ({ type, inFoundry: true, ...fields })
+{
+  // F17: format 2's marks. Ashlands' sheet differs from its format 1 sheet only in the activities
+  // format 2 marks, each none before: an Order activity, another module's, an enchantment with
+  // nothing to enchant with, Briar Lash's second activity, a free casting; Polymorph but under
+  // Midi-QOL, whose own by Challenge Rating stays Foundry's; Shapes of the Pack under Midi-QOL, Midi's
+  // own by a set creature, marked at format 1 already without; Riddle of Stone under dnd5e 6 alone,
+  // made here under 5.
+  const format1 = characterSheet(thorin, undefined, { summons: 1, inFoundry: 1 })
+  const format2 = characterSheet(thorin, undefined, { summons: 1, inFoundry: 2 })
+  const at = (sheet, path) => path.split('/').slice(1).reduce((value, key) => value?.[key], sheet)
+  const rowPath = path => path.split('/').slice(0, path.startsWith('/inventory/') ? 6 : 5).join('/')
+  const markedIn = row => row?.activity?.inFoundry === true || (row?.activities ?? []).some(each => each.activity?.inFoundry === true)
+  const changed = differences(format1, format2)
+  const rows = [...new Set(changed.map(rowPath))]
+  for (const path of rows) assert.ok(markedIn(at(format2, path)), `${path} (${at(format2, path)?.id}) marked at format 2`)
+  const ids = rows.map(path => `${path.split('/')[1]}:${at(format2, path).id}`).sort()
+  assert.deepEqual(ids, [
+    'spells:blessBlade00000', 'spells:briarLash000000', 'spells:freeLost', 'spells:hedgeCharm00000',
+    ...(MIDI ? ['spells:packShapes00000'] : []), ...(MIDI ? [] : ['spells:polymorph000000']),
+    ...(DND5E6 ? ['spells:riddleStone0000'] : []), 'spells:riteOfOrder0000',
+  ], 'the rows format 2 changes')
+  // Each change is an activity's, none at format 1, as a row with none carries no rolls: its own, or
+  // an activity's it lists.
+  const activityPath = path => (path.match(/^(.*\/activities\/\d+)\//)?.[1] ?? rowPath(path))
+  for (const path of changed) assert.equal(at(format1, `${activityPath(path)}/activity`) ?? null, null, `${path}: none at format 1`)
+  const sheet = sheetOf('thorin')
+  assert.deepEqual(sheet, JSON.parse(JSON.stringify(format2)), 'the sheet posted is the one built at format 2')
+  const rite = activityOf(sheet, 'riteOfOrder0000')
+  assert.deepEqual(rite, { id: 'riteOrder0000000', ...MARKED('order'), targets: { self: false, area: false, count: 1, perLevel: null, affects: 'creature', fromSelf: false } }, 'Rite of Order')
+  assert.deepEqual(markOf(activityOf(sheet, 'hedgeCharm00000')), MARKED('homebrew'), "Hedge Charm, another module's kind")
+  assert.equal(activityOf(sheet, 'hedgeCharm00000').targets.count, 2, 'at two')
+  const blade = activityOf(sheet, 'blessBlade00000')
+  assert.deepEqual([markOf(blade), blade.enchant], [MARKED('enchant'), undefined], 'Bless the Blade, no enchant block')
+  const lash = rowOf(sheet, 'briarLash000000')
+  assert.deepEqual([lash.attackId, lash.activity, listedOf(sheet, 'briarLash000000', 'briarLashHit0000')],
+    ['briarLashHit0000', null, null], "Briar Lash's attack keeps its attack and no use")
+  assert.deepEqual(markOf(listedOf(sheet, 'briarLash000000', 'briarTangle00000')), MARKED('homebrew'), 'its second activity marked')
+  assert.deepEqual(markOf(activityOf(sheet, 'polymorph000000')), MIDI ? null : MARKED('transform'), "Polymorph, but Midi-QOL's own")
+  assert.deepEqual(markOf(activityOf(sheet, 'packShapes00000')), MARKED('transform'), 'Shapes of the Pack, Ashlands reading no transformations')
+  const riddle = activityOf(sheet, 'riddleStone0000')
+  assert.deepEqual(markOf(riddle), DND5E6 ? MARKED('check') : { type: 'check', inFoundry: undefined }, 'Riddle of Stone')
+  assert.equal(Boolean(rowOf(sheet, 'riddleStone0000').check), !DND5E6, 'its check offered under dnd5e 5 alone')
+  assert.deepEqual(['orderly', 'homebrew', 'enchantLater'].map(id => actionOf(sheet, id)), [null, null, null], 'features as at format 1')
+  assert.ok(!JSON.stringify(sheetOf('thorin', 'camp-b')).includes('inFoundry'), "Mirkwood's marks none")
+  ok(`F17: at format 2 only the activities it marks differ, each none before, its own type: Rite of Order, Hedge Charm, Bless the Blade (no enchant block), Briar Lash's second activity (its attack kept), the free castings${MIDI ? ', Shapes of the Pack (Midi\'s by a set creature); Polymorph, Midi\'s by Challenge Rating, not' : ', Polymorph'}; Riddle of Stone ${DND5E6 ? 'marked, no check made here under dnd5e 6' : 'made here under dnd5e 5'}; features and Mirkwood's sheet as before`)
+}
+{
+  // F18: forwards: Hedge Charm's free casting and Call the Lost (Gifted)'s are marked as the
+  // activities they name are, each by its own id, at its count, its charges its own; at format 1,
+  // none.
+  const sheet = sheetOf('thorin')
+  const entry = (item, id) => rowOf(sheet, item)?.activities?.find(each => each.id === id)
+  const free = entry('hedgeCharm00000', 'hedgeCharmFree00')
+  assert.deepEqual([free?.activity?.id, markOf(free?.activity), free?.activity?.targets?.count, free?.forward?.charges],
+    ['hedgeCharmFree00', MARKED('homebrew'), 2, 1], "Hedge Charm's free casting")
+  const gifted = entry('freeLost', 'flFree')
+  assert.deepEqual([gifted?.activity?.id, markOf(gifted?.activity), gifted?.activity?.summon, gifted?.forward?.charges],
+    ['flFree', MARKED('summon'), undefined, 1], "Call the Lost (Gifted)'s")
+  const format1 = characterSheet(thorin, undefined, { summons: 1, inFoundry: 1 })
+  assert.deepEqual([listedOf(format1, 'hedgeCharm00000', 'hedgeCharmFree00'), listedOf(format1, 'freeLost', 'flFree')], [null, null], 'none at format 1')
+  ok("F18: Hedge Charm's and Call the Lost (Gifted)'s free castings marked as their activities are, each by its own id, at its count, its one charge its own; none at format 1")
+}
+{
+  // F17 for a companion, whose sheet is built as a character's: Brakka's Thorn Ward, another module's
+  // kind, marked in Ashlands' copy of her sheet, at format 2; in Mirkwood's, which reads no
+  // inFoundry, the row is there with nothing marked. Both copies read from her sheet sent again once
+  // Thorn Ward is renamed for this row, so that each is built while Ashlands reads format 2:
+  // Mirkwood's last copy before was built before any app read it.
+  const ward = brakka.items.get('brakkaWard00000')
+  const from = app.events.length
+  ward.updateSource({ name: 'Thorn Ward, Renewed' })
+  try {
+    characterChanged(brakka)
+    await until(() => companionSheet('brakka', 'camp-a', from) && companionSheet('brakka', 'camp-b', from), "Brakka's sheets again, Thorn Ward renamed")
+    await settle()
+    const [ashlands, mirkwood] = [companionSheet('brakka', 'camp-a', from), companionSheet('brakka', 'camp-b', from)]
+    assert.deepEqual([rowOf(ashlands, 'brakkaWard00000')?.name, markOf(activityOf(ashlands, 'brakkaWard00000'))], ['Thorn Ward, Renewed', MARKED('homebrew')], "Ashlands' marks it")
+    assert.deepEqual([rowOf(mirkwood, 'brakkaWard00000')?.name, activityOf(mirkwood, 'brakkaWard00000')], ['Thorn Ward, Renewed', null], "Mirkwood's doesn't")
+  } finally {
+    ward.updateSource({ name: 'Thorn Ward' })
+  }
+  ok("F17: Brakka's Thorn Ward, another module's kind, marked in Ashlands' copy of her sheet at format 2, as a character's is; in Mirkwood's, nothing marked; both sent again once it's renamed")
+}
+{
+  // F19: posted with nothing chosen: Rite of Order, Hedge Charm, Bless the Blade and Hedge Charm's
+  // free casting from the app, dnd5e's use of each once, nothing asked; its card posted, nothing
+  // applied, its slot or its own use spent; stored as it is (asIs), no damage to follow; done, its
+  // use its own kind. Bless the Blade with an enchantment chosen, "invalid".
+  const rows = [
+    ['riteOfOrder0000', 'riteOrder0000000', 'order', { slot: 'spell1' }],
+    ['hedgeCharm00000', 'hedgeCharmUse000', 'homebrew', { slot: 'spell1' }],
+    ['blessBlade00000', 'blessBladeEnch00', 'enchant', { slot: 'spell1' }],
+    ['hedgeCharm00000', 'hedgeCharmFree00', 'homebrew', {}],
+  ]
+  for (const [item, activity, type, fields] of rows) {
+    const before = slots(thorin)
+    const own = thorin.items.get(item).system.activities.get(activity).uses?.spent ?? null
+    const cards = messages.size
+    const effects = thorin.items.get(item).effects?.size ?? 0
+    const { made, calls } = await usesThrough(activityTypes[type], () => use(item, activity, fields))
+    assert.equal(made.status, 'done', `${activity}: ${JSON.stringify(made)}`)
+    assert.deepEqual([calls.length, calls[0]?.dialog?.configure], [1, false], `${activity}: dnd5e's use once, nothing asked`)
+    const card = useCard(made.id)
+    assert.equal(messages.size, cards + 1, `${activity}: its card`)
+    const stored = card.flags['sending-stone'].usage
+    assert.deepEqual([stored.asIs, stored.preview, stored.path, stored.type], [true, null, 'dnd5e', type], `${activity}: stored as it is`)
+    assert.deepEqual([made.use?.type, made.damage ?? null], [type, null], `${activity}: done, its use its own kind, no damage`)
+    assert.equal(thorin.items.get(item).effects?.size ?? 0, effects, `${activity}: nothing applied`)
+    if (own === null) assert.equal(slots(thorin).spell1, before.spell1 - 1, `${activity}: a 1st-level slot spent`)
+    else {
+      assert.deepEqual(slots(thorin), before, `${activity}: no slot spent`)
+      assert.equal(thorin.items.get(item).system.activities.get(activity).uses.spent, own + 1, `${activity}: its own use spent`)
+    }
+  }
+  assert.deepEqual(refusalOf(await use('blessBlade00000', 'blessBladeEnch00', { slot: 'spell1', enchant: { profile: 'anything' } })), ['failed', 'invalid', 'enchant'], 'with an enchantment chosen')
+  // A use the app makes itself is never one made as it is: Find Familiar, its creature found, goes
+  // through the player's Owl, as at format 1 (F4), its card noting it, stored as any.
+  const familiar = await use('findFamiliar', 'ffSummon', { slot: 'spell1', summon: { profile: 'owlProfile000000' } })
+  assert.equal(familiar.status, 'done', JSON.stringify(familiar))
+  const flags = useCard(familiar.id)?.flags['sending-stone'] ?? {}
+  assert.deepEqual([flags.summon?.profile, flags.usage?.asIs], ['owlProfile000000', undefined], 'Find Familiar, as the app uses it')
+  ok("F19: Rite of Order, Hedge Charm, Bless the Blade and Hedge Charm's free casting posted from the app as they are: dnd5e's use of each once, configure false, its card, nothing applied, a slot or the free casting's own use spent, stored asIs with no preview; done, each its own kind; Bless the Blade with an enchantment chosen, \"invalid\"; Find Familiar, which the app uses itself, through the player's Owl as before")
+}
+{
+  // F20: Shapes of the Pack at the 3rd, which offers two creatures: dnd5e's use takes the first,
+  // the Wolf, flagged on its card, as dnd5e would unasked. Under Midi-QOL, whose own transforms only
+  // its targets, at no one: "target", nothing spent or posted.
+  const before = slots(thorin)
+  const cards = messages.size
+  const made = await use('packShapes00000', 'packShapesForm00', { slot: 'spell3' })
+  if (MIDI) {
+    assert.deepEqual(refusalOf(made), ['failed', 'target', null], JSON.stringify(made))
+    assert.deepEqual([slots(thorin), messages.size], [before, cards], 'nothing spent or posted')
+    ok('F20: under Midi-QOL, Shapes of the Pack at the 3rd at no one is refused "target", nothing spent or posted')
+  } else {
+    assert.equal(made.status, 'done', JSON.stringify(made))
+    const transform = useCard(made.id)?.flags.dnd5e?.transform ?? {}
+    assert.deepEqual([transform.profile, transform.uuid, slots(thorin).spell3], ['wolfProfile00000', WOLF, before.spell3 - 1], 'the Wolf, a 3rd-level slot spent')
+    ok('F20: Shapes of the Pack at the 3rd, two creatures offered, takes the first, the Wolf, on its card, a 3rd-level slot spent')
+  }
+}
+if (MIDI) {
+  // F22: Midi-QOL's Auto Target on, a marked area's card keeps its Place Template: the Gamemaster
+  // finishes it from the card. Call the Lost given a cube for this row alone.
+  const actionsOf = card => (DND5E6
+    ? (card?.system?.buttons ?? []).map(button => button.action ?? button.dataset?.action)
+    : [...String(card?.content ?? '').matchAll(/data-action="(\w+)"/g)].map(match => match[1]))
+  const call = thorin.items.get('lostCall')
+  const autoTarget = midi.settings.autoTarget
+  call.updateSource({ 'system.activities.lcSummon': { template: 'cube' } })
+  midi.placeTemplateButton = true
+  midi.settings.autoTarget = 'wallsBlock'
+  try {
+    assert.equal(activityOf(characterSheet(thorin, undefined, { summons: 1, inFoundry: 2 }), 'lostCall')?.targets?.area, true, 'an area, marked')
+    const made = await use('lostCall', 'lcSummon', { slot: 'spell1' })
+    assert.equal(made.status, 'done', JSON.stringify(made))
+    const card = useCard(made.id)
+    assert.ok(actionsOf(card).includes('placeTemplate'), `its Place Template kept: ${actionsOf(card)}`)
+    assert.equal(card.flags['sending-stone'].usage.asIs, true, 'stored as it is')
+  } finally {
+    midi.placeTemplateButton = false
+    midi.settings.autoTarget = autoTarget
+    call.updateSource({ 'system.activities.lcSummon': { template: '' } })
+  }
+  ok("F22: with Midi-QOL's Auto Target on, a marked area cast from the app through Midi's workflow keeps its card's Place Template, stored asIs")
+}
+{
+  // F19 for a marked use that carries damage, since module 0.62.0: Thorn Burst, another module's
+  // kind built on dnd5e's damage activity (Midi's, under Midi, so that its workflow waits for the
+  // damage), used as it is, at no one: its card finished in Foundry, stored asIs with no damage
+  // preview, and the result with none, through Midi's workflow as through dnd5e's use.
+  activityTypes.thornBurst = class ThornBurstActivity extends (activityTypes.damage ?? DamageActivity) { static type = 'thornBurst'; static title = 'Thorn Burst' }
+  thorin.items.set('thornBurst00000', new Item5e(thorin, plainSpell('thornBurst00000', 'Thorn Burst', [
+    { id: 'thornBurstUse000', type: 'thornBurst', affects: 'creature', count: 1, damage: [{ number: 2, denomination: 6, types: ['piercing'] }] }])))
+  try {
+    assert.deepEqual(markOf(activityOf(characterSheet(thorin, undefined, { summons: 1, inFoundry: 2 }), 'thornBurst00000')), MARKED('thornBurst'), 'marked')
+    const made = await use('thornBurst00000', 'thornBurstUse000', { slot: 'spell1' })
+    assert.equal(made.status, 'done', JSON.stringify(made))
+    const stored = useCard(made.id).flags['sending-stone'].usage
+    assert.deepEqual([stored.path, stored.asIs, stored.preview], [MIDI ? 'midi' : 'dnd5e', true, null], 'stored as it is, with no damage preview')
+    assert.equal(made.damage ?? null, null, 'no damage in the result')
+  } finally {
+    thorin.items.delete('thornBurst00000')
+    delete activityTypes.thornBurst
+  }
+  ok(`F19: Thorn Burst, another module's kind of damage, marked, used as it is through ${MIDI ? "Midi's workflow" : "dnd5e's use"}: stored asIs with no damage preview, none in the result`)
 }
 if (MIDI) {
   // F13: Midi-QOL with its Replace dnd5e activities off: Midi registers its own beside dnd5e's, as

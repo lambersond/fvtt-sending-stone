@@ -3,7 +3,7 @@ import { canSend } from "./bridge-role.mjs";
 import { anyAbilityReader } from "./check-abilities.mjs";
 import { summonFormat } from "./sheet-summon.mjs";
 import { moreTargetReader } from "./target-counts.mjs";
-import { inFoundryReader } from "./in-foundry.mjs";
+import { inFoundryFormat } from "./in-foundry.mjs";
 import { featureSlotReader } from "./feature-slots.mjs";
 import { transformReader } from "./sheet-transform.mjs";
 import { recheckCombats } from "./campaign-combats.mjs";
@@ -336,8 +336,9 @@ function sendCompanion(campaign, entry, actor) {
       const summons = Math.min(summonFormat(campaign.id), 1);
       // Since 0.56.0 each use the game holds to its count marked, to an app that sends more.
       const capped = moreTargetReader(campaign.id);
-      // Since 0.58.0 the uses it may use as they are marked, to an app that reads them.
-      const inFoundry = inFoundryReader(campaign.id);
+      // Since 0.58.0 the uses it may use as they are marked, to an app that reads them, at the format
+      // it reads them in.
+      const inFoundry = inFoundryFormat(campaign.id);
       // Since 0.59.0 the spell slot a feature of its spends named, to an app that reads it.
       const featureSlots = featureSlotReader(campaign.id);
       // Since 0.59.0 the transformations with a choice it may cast, to an app that reads them, never

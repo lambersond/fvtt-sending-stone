@@ -20,15 +20,15 @@ import { midiPromptWaits } from "./midi-prompts.mjs";
 import { outcomeOf } from "./results.mjs";
 import { eligibleSlots, previewDamage, slotChoice } from "./sheet-links.mjs";
 import { effectsOf, enchantInPlay, originOf } from "./sheet-enchant.mjs";
-import { availableProfiles, summonInPlay } from "./sheet-summon.mjs";
-import { transformInPlay, transformReader } from "./sheet-transform.mjs";
+import { availableProfiles, summonFormat, summonInPlay } from "./sheet-summon.mjs";
+import { CHOOSE_TRANSFORM, transformInPlay, transformReader } from "./sheet-transform.mjs";
 import {
   castSpellOf, checkUsable, followUpCheck, forwardTarget, FORWARDED, freeCheck, offeredLevels, slotSteps, spentSlotOf,
   usedAsIs, USES
 } from "./sheet-rolls.mjs";
 import { castCopy, finite } from "./sheet-values.mjs";
 import { midiRequiresTargets, midiScalesCount, moreTargetReader } from "./target-counts.mjs";
-import { inFoundryReader } from "./in-foundry.mjs";
+import { ANY_KIND, inFoundryFormat } from "./in-foundry.mjs";
 import { featureSlotReader } from "./feature-slots.mjs";
 
 /**
@@ -62,7 +62,8 @@ import { featureSlotReader } from "./feature-slots.mjs";
  * Since 0.58.0, for an app that reads them, an activity the app doesn't use itself that it may use
  * as it is (sheet-rolls.mjs's `usedAsIs`) is used so: dnd5e's own use, at no one, with nothing
  * chosen, its card left for the Gamemaster to finish, a summoning's creature placed by their hand,
- * a transformation's Transform pressed by them.
+ * a transformation's Transform pressed by them. Since 0.62.0, for an app that reads format 2, a
+ * spell's activity of any kind so, and one through a forward; its card keeps its Place Template.
  */
 
 /**
@@ -163,8 +164,9 @@ export async function runUseCommand(command, campaign, { signal }={}) {
   if ( !found ) return failedResult(command, "unknown");
   const { actor } = found;
   const use = await prepareUse(command, actor, {
-    pastCount: moreTargetReader(campaign.id), inFoundry: inFoundryReader(campaign.id),
-    featureSlots: featureSlotReader(campaign.id), transforms: transformReader(campaign.id), campaign
+    pastCount: moreTargetReader(campaign.id), inFoundry: inFoundryFormat(campaign.id),
+    featureSlots: featureSlotReader(campaign.id), transforms: transformReader(campaign.id),
+    summonsFormat: summonFormat(campaign.id), campaign
   });
   if ( use.refusal ) return failedResult(command, use.refusal, use.error ?? null);
   use.character = found.character;
@@ -196,17 +198,24 @@ export async function runUseCommand(command, campaign, { signal }={}) {
  * 0.59.0, for an app that reads them, a transformation with a choice, as `transformInPlay` has it, at
  * the targets picked, with the profile and creature the player chose, as `transformChoice` has them;
  * under Midi-QOL one on its user alone at their token, as Midi transforms only those it's given.
+ * Since 0.62.0, for an app that reads format 2 (`ANY_KIND`), a spell's activity of any kind the app
+ * may use only as it is, as `usedAsIs` has it at the formats its sheet was built with, through a
+ * forward too, with nothing chosen: an enchantment with dnd5e's first, a transformation into the
+ * first creature offered, as dnd5e would take them unasked.
  * @param {object} command
  * @param {Actor} actor
  * @param {object} [options]
  * @param {boolean} [options.pastCount]   Since 0.56.0: more targets than it takes are taken, for an
  *                                        app that says it sends them.
- * @param {boolean} [options.inFoundry]   Since 0.58.0: one the app may use only as it is is taken,
- *                                        for an app that reads them.
+ * @param {number} [options.inFoundry]    Since 0.58.0: one the app may use only as it is is taken,
+ *                                        for an app that reads them, at the format it reads, 0 for
+ *                                        none; since 0.62.0 2 or more, any spell's activity.
  * @param {boolean} [options.featureSlots]   Since 0.59.0: the slot chosen for an activity of
  *                                        anything but a spell is taken, for an app that reads it.
  * @param {boolean} [options.transforms]  Since 0.59.0: a transformation with a choice is taken, for
  *                                        an app that reads them.
+ * @param {number} [options.summonsFormat]   Since 0.62.0: the format of the summon activities the
+ *                                        app may cast, 0 for none, as its sheet was built with.
  * @param {Campaign|null} [options.campaign]   Since 0.58.0: the campaign, whose compendiums a
  *                                        summoning's creature the player chose is checked against,
  *                                        and since 0.59.0 a transformation's.
@@ -214,7 +223,7 @@ export async function runUseCommand(command, campaign, { signal }={}) {
  *                              `most`, how many it takes at the level it's cast at.
  */
 async function prepareUse(command, actor, {
-  pastCount=false, inFoundry=false, featureSlots=false, transforms=false, campaign=null
+  pastCount=false, inFoundry=0, featureSlots=false, transforms=false, summonsFormat=0, campaign=null
 }={}) {
   const attack = command.kind === "attack";
   const named = actor.items.get(command.item);
@@ -223,7 +232,11 @@ async function prepareUse(command, actor, {
   const forward = (chosen?.type === "forward") ? chosen : null;
   // A spell cast from the item is cast through its copy's activity, as dnd5e's Cast activity casts it.
   const cast = forward ? forwardTarget(forward) : chosen;
-  if ( forward && !forwardable(named, forward, cast) ) return { refusal: "activity" };
+  // Since 0.62.0, at format 2, a forward through one the app may use only as it is, marked as it is
+  // on the sheet, never through a choosable transformation, as a forward's never is one.
+  const forwardAsIs = Boolean(forward) && !attack && (inFoundry >= ANY_KIND) && Boolean(cast)
+    && usedAsIs(named, cast, inFoundry, { summons: summonsFormat, transforms: transforms ? 1 : 0 });
+  if ( forward && !forwardable(named, forward, cast, forwardAsIs) ) return { refusal: "activity" };
   const linked = (cast?.type === "cast") ? castSpellOf(cast) : null;
   if ( (cast?.type === "cast") && !linked ) return { refusal: "activity" };
   const item = linked?.spell ?? named;
@@ -231,10 +244,14 @@ async function prepareUse(command, actor, {
   if ( !castable(item) ) return { refusal: "item" };
   // Since 0.59.0 a transformation with a choice, for an app that reads them, never a forward's: its
   // player chooses the creature for their own use alone, not a companion's or a Cast's.
+  const choosable = !linked && !given(command.of);
   const transformable = transforms && !attack && !forward && (activity?.type === "transform")
-    && transformInPlay(activity, { choosable: !linked && !given(command.of) });
-  // Since 0.58.0 one the app may use only as it is, for an app that reads them, never a forward's.
-  const asIs = !attack && !forward && !transformable && inFoundry && usedAsIs(item, activity);
+    && transformInPlay(activity, { choosable });
+  // Since 0.58.0 one the app may use only as it is, for an app that reads them; since 0.62.0 at the
+  // formats its sheet was built with, which say what it uses itself, as `usableHere` reads them.
+  const here = { summons: summonsFormat, transforms: transforms ? (choosable ? CHOOSE_TRANSFORM : 1) : 0 };
+  const asIs = forward ? forwardAsIs
+    : (!attack && !transformable && (inFoundry >= 1) && usedAsIs(item, activity, inFoundry, here));
   const usable = attack ? (activity?.type === "attack") : (USES.has(activity?.type) || asIs || transformable);
   if ( !usable || !activity.canUse ) return { refusal: "activity" };
   // It's used at no one: its card is finished in Foundry.
@@ -245,10 +262,11 @@ async function prepareUse(command, actor, {
   // refuse it, after warning the Gamemaster, or Midi-QOL would ask them in a dialog.
   const legendary = legendaryRefusal(activity, actor);
   if ( legendary ) return { refusal: legendary };
-  if ( (activity.type === "check") && !checkUsedHere(item, activity) ) return { refusal: "activity" };
+  // Since 0.62.0 neither of these refuses one used as it is: its card is finished in Foundry.
+  if ( (activity.type === "check") && !asIs && !checkUsedHere(item, activity) ) return { refusal: "activity" };
   // An enchant activity the sheet leaves to Foundry, as a magic item's template or a choice made
   // once, is used there alone, as only one the sheet offers is ended from here.
-  if ( (activity.type === "enchant") && !enchantInPlay(activity) ) return { refusal: "activity" };
+  if ( (activity.type === "enchant") && !asIs && !enchantInPlay(activity) ) return { refusal: "activity" };
   // Since 0.54.0 a summon activity with a creature to summon, as the sheet offers it.
   if ( (activity.type === "summon") && !summonInPlay(activity) && !asIs ) return { refusal: "activity" };
   // A spell an item casts is cast at a level its Cast activity offers, whether through the Cast
@@ -281,13 +299,16 @@ async function prepareUse(command, actor, {
   // A transformation used as it is turns into the one creature dnd5e offers at the level it's cast
   // at, named for it, as dnd5e would otherwise take the first it offers at the spell's own level;
   // one that offers more there is refused, as dnd5e would ask which in its window (since 0.58.0).
+  // Since 0.62.0, at format 2, into the first it offers there, as dnd5e would unasked; refused only
+  // where it offers none.
   const forms = (asIs && (activity.type === "transform")) ? availableProfiles(scaledActivity(activity, slot)) : null;
-  if ( forms && (forms.length !== 1) ) return { refusal: "activity" };
+  if ( forms && (forms.length !== 1) && ((inFoundry < ANY_KIND) || !forms.length) ) return { refusal: "activity" };
   const weapon = attack ? weaponChoices(command, item, activity) : {};
   if ( weapon.refusal ) return weapon;
   // An enchantment is used at no one, with the profile and item the player chose, as dnd5e's usage
-  // dialog would have them chosen, at the level it's cast at; nothing else is used with one.
-  const enchants = activity.type === "enchant";
+  // dialog would have them chosen, at the level it's cast at; nothing else is used with one. Since
+  // 0.62.0 one used as it is chooses none: dnd5e takes its first.
+  const enchants = (activity.type === "enchant") && !asIs;
   if ( !enchants && (command.enchant !== undefined) && (command.enchant !== null) ) {
     return { refusal: "invalid", error: "enchant" };
   }
@@ -360,7 +381,7 @@ async function prepareUse(command, actor, {
 
   return {
     attack, area, item, activity, targets, most, usage, prepared, attackMode: weapon.attackMode,
-    ammunition: weapon.ammunition, cast: linked ? cast : null, forward, enchanting, summoning, transforming
+    ammunition: weapon.ammunition, cast: linked ? cast : null, forward, enchanting, summoning, transforming, asIs
   };
 }
 
@@ -370,14 +391,16 @@ async function prepareUse(command, actor, {
  * for once it's cast, as `followUpCheck` has it, which a free casting would spend its use on for
  * nothing; both of them usable, as dnd5e requires of each as it uses it; and not one that lets the
  * level be chosen, which is left to Foundry. One the sheet leaves out as a repeat of another is used
- * as any other.
+ * as any other. Since 0.62.0, for an app that reads format 2, one through an activity of any kind
+ * the app may use only as it is, as the sheet marks it.
  * @param {Item} item
  * @param {Activity} forward
  * @param {Activity|null} target   The activity it's used through, as `forwardTarget` finds it.
+ * @param {boolean} [asIs]         Is that activity one the app may use only as it is, at format 2?
  * @returns {boolean}
  */
-function forwardable(item, forward, target) {
-  if ( !target || !FORWARDED.has(target.type) || followUpCheck(item, target) ) return false;
+function forwardable(item, forward, target, asIs=false) {
+  if ( !target || (!FORWARDED.has(target.type) && !asIs) || followUpCheck(item, target) ) return false;
   if ( !forward.canUse || !target.canUse ) return false;
   return forward.consumption?.scaling?.allowed !== true;
 }
@@ -772,7 +795,9 @@ async function dnd5eAttack(command, campaign, actor, use) {
 /**
  * Use a spell or feature through dnd5e, posting its card, which names the targets the player
  * picked: the Gamemaster has them roll their saving throws, and applies the damage, healing and
- * effects, from it, as in Foundry. Its damage or healing is rolled once the player rolls it.
+ * effects, from it, as in Foundry. Its damage or healing is rolled once the player rolls it. Since
+ * 0.62.0 one used as it is has nothing of the player's to follow: its card is finished in Foundry,
+ * and it's kept so (`asIs`), its Place Measured Template left on its card.
  * @param {object} command
  * @param {Campaign} campaign
  * @param {Actor} actor
@@ -798,10 +823,10 @@ async function dnd5eUse(command, campaign, actor, use) {
   const card = results?.message;
   if ( !card ) return failedResult(command, "cancelled");
 
-  const preview = previewDamage(cardActivity(card), { isCritical: false });
+  const preview = use.asIs ? null : previewDamage(cardActivity(card), { isCritical: false });
   await storeUse(card, {
     path: "dnd5e", type: activity.type, attackMode: null, ammunition: null, critical: false, targets, preview,
-    actor: actor.uuid
+    actor: actor.uuid, ...(use.asIs && { asIs: true })
   });
   return useResult(command, card, use.character ?? actor, campaign, activity, preview);
 }
@@ -893,7 +918,8 @@ function cardActivity(card) {
  * @param {ChatMessage} card
  * @param {object} use   How it was made: `{path, type, attackMode, ammunition, critical, targets,
  *                       preview, actor}`, and on Midi-QOL's, the targets' `tokenIds`, since 0.57.0
- *                       the `sceneId` they're on, and whether it's an `area`'s.
+ *                       the `sceneId` they're on, and whether it's an `area`'s; since 0.62.0 `asIs`
+ *                       on one used as it is, its card finished in Foundry, and on no other.
  * @returns {Promise<void>}
  */
 async function storeUse(card, use) {
@@ -1254,8 +1280,9 @@ async function midiUseNow(command, campaign, actor, use) {
     const around = midiAreaAroundUser(activity);
     // Since 0.57.0, an area Midi neither places nor targets itself as it's used, whose Auto Target
     // would make whoever is in a template placed from its card the workflow's targets, none of them
-    // hit: its card has no Place Template. This use's card alone, as Auto Target is now.
-    const templateRetargets = Boolean(activity.target?.template?.type) && !around
+    // hit: its card has no Place Template. This use's card alone, as Auto Target is now. Since 0.62.0
+    // one used as it is keeps it: the Gamemaster finishes it from its card.
+    const templateRetargets = Boolean(activity.target?.template?.type) && !around && !use.asIs
       && (midiAutoTargetOf(activity, settings) !== "none");
     const noPlaceTemplate = (used, message) => {
       if ( message?.data?.flags?.[MODULE_ID]?.use === command.id ) withoutPlaceTemplate(message.data);
@@ -1329,13 +1356,15 @@ async function midiUseNow(command, campaign, actor, use) {
     const critical = attack && (workflow.isCritical === true);
     const ammo = attack ? (workflow.ammunition ?? null) : null;
     const mode = attack ? (workflow.attackMode ?? attackMode ?? null) : null;
-    const preview = ((state === "waiting") && !averaged)
+    // Since 0.62.0 none for one used as it is, as through dnd5e: its card is finished in Foundry,
+    // and the app rolls none of its damage. Asked here, not left to `previewDamage`'s kinds.
+    const preview = (!use.asIs && (state === "waiting") && !averaged)
       ? previewDamage(workflow.activity, { attackMode: mode ?? undefined, ammunition: ammo, isCritical: critical })
       : null;
     await storeUse(card, {
       path: "midi", type: activity.type, attackMode: mode, ammunition: ammo?.id ?? null, critical, targets,
       tokenIds: tokens.map(token => token.id), sceneId,
-      area: Boolean(activity.target?.template?.type), preview, actor: actor.uuid
+      area: Boolean(activity.target?.template?.type), preview, actor: actor.uuid, ...(use.asIs && { asIs: true })
     });
     if ( !attack ) return useResult(command, card, use.character ?? actor, campaign, activity, preview);
 

@@ -9,6 +9,7 @@ import {
   previewDamage, slotChoice
 } from "./sheet-links.mjs";
 import { isMidiActivity } from "./midi-economy.mjs";
+import { ANY_KIND } from "./in-foundry.mjs";
 import { castCopy, countedUses, finite, limitedUses, localize, RESOURCES } from "./sheet-values.mjs";
 import { midiHoldsCount } from "./target-counts.mjs";
 
@@ -42,10 +43,21 @@ export const USES = new Set(["save", "damage", "heal", "utility", "check", "ench
  * whose creature isn't found, and a transformation into one set creature. No others: a check, an
  * enchantment or an Order activity left to Foundry would be rolled with Foundry's dice for whoever
  * clicks, or take a choice dnd5e asks of the one who uses it, and another module's kind does what
- * the module can't know.
+ * the module can't know. Since 0.62.0 it holds for format 1 and for features alone: at format 2
+ * (`ANY_KIND`) a spell's activity is marked by its structure, as `marksAnyKind` has it, whatever its
+ * kind, since a player asks to cast any spell from the app and have the Gamemaster finish it.
  * @type {Set<string>}
  */
 const AS_IS_KINDS = new Set(["summon", "transform"]);
+
+/**
+ * The kinds of activity never marked at format 2, since 0.62.0, as `marksAnyKind` has it: by their
+ * structure, not by what they do. An attack, which the app makes; a forward, marked where the
+ * activity it names is (`forwardRolls`); and a Cast, the nested casting, which is used as its
+ * spell's lead, and carries its mark where that lead is marked.
+ * @type {Set<string>}
+ */
+const NOT_AS_IS = new Set(["attack", "cast", "forward"]);
 
 /**
  * The kinds of activity a forward may be used through from the app: an attack, and those used
@@ -194,10 +206,12 @@ let tablingCapped = false;
 
 /**
  * Does the sheet being built mark, since 0.58.0, the activities the app may use as they are, its
- * card finished in Foundry (`inFoundry`), for an app that reads them?
- * @type {boolean}
+ * card finished in Foundry (`inFoundry`), for an app that reads them? The format it reads them in:
+ * 0 for none, 1, or since 0.62.0 2 or more (`ANY_KIND`), where any spell's activity the app doesn't
+ * use itself is marked.
+ * @type {number}
  */
-let tablingInFoundry = false;
+let tablingInFoundry = 0;
 
 /**
  * Does the sheet being built name, since 0.59.0, the spell slot an activity of anything but a spell
@@ -231,7 +245,9 @@ let tablingTransforms = 0;
  *                                         none, 1, or since 0.58.0 2 or more, its player choosing a
  *                                         summoning's creature.
  * @param {boolean} [options.capped]       With each use the game holds to its count marked?
- * @param {boolean} [options.inFoundry]    With the activities the app may use as they are marked?
+ * @param {number} [options.inFoundry]     The format of the activities the app may use as they are,
+ *                                         marked: 0 for none, 1, or since 0.62.0 2 or more, any
+ *                                         spell's activity the app doesn't use itself among them.
  * @param {boolean} [options.featureSlots] With the spell slot an activity of anything but a spell
  *                                         spends named, and the levels it may spend?
  * @param {number} [options.transforms]    Since 0.59.0, the format of the transformations with a
@@ -240,7 +256,7 @@ let tablingTransforms = 0;
  * @returns {T}
  */
 export function tablingSheet(build, {
-  choices=false, anyAbility=false, summons=0, capped=false, inFoundry=false, featureSlots=false, transforms=0
+  choices=false, anyAbility=false, summons=0, capped=false, inFoundry=0, featureSlots=false, transforms=0
 }={}) {
   const outer = tabled;
   const outerChoices = tablingChoices;
@@ -255,7 +271,7 @@ export function tablingSheet(build, {
   tablingAbilities = anyAbility;
   tablingSummons = Number(summons) || 0;
   tablingCapped = capped;
-  tablingInFoundry = inFoundry;
+  tablingInFoundry = Number(inFoundry) || 0;
   tablingFeatureSlots = featureSlots;
   tablingTransforms = Number(transforms) || 0;
   try {
@@ -584,15 +600,26 @@ function elvenAccuracyOf(item, activity) {
 /**
  * What an activity is used through from the app, as `describeUse` describes it: one the app uses,
  * as `usedHere` has it; or since 0.58.0, for an app that reads them, one it may use as it is, as
- * `usedAsIs` has it, marked so; none otherwise.
+ * `usedAsIs` has it at the format the app reads, marked so; none otherwise.
  * @param {Item} item
  * @param {Activity} activity
  * @returns {object|null}
  */
 function useOf(item, activity) {
   if ( usedHere(item, activity) ) return describeUse(item, activity);
-  if ( tablingInFoundry && usedAsIs(item, activity) ) return describeUse(item, activity, { asIs: true });
+  if ( tablingInFoundry && usedAsIs(item, activity, tablingInFoundry, tablingFormats()) ) {
+    return describeUse(item, activity, { asIs: true });
+  }
   return null;
+}
+
+/**
+ * The formats of the sheet being built that say what's used from the app, as `usableHere` reads
+ * them.
+ * @returns {{summons: number, transforms: number}}
+ */
+function tablingFormats() {
+  return { summons: tablingSummons, transforms: tablingTransforms };
 }
 
 /**
@@ -604,12 +631,18 @@ function useOf(item, activity) {
  * targets it's used at as it's used (dnd5e's own where Midi's Replace dnd5e activities is off). It
  * reads none of the sheet being built: the Commands ask it the same of a use. Since 0.59.0, to an app
  * that reads them, a transformation with a choice is used from the app (`usedHere`), asked first, and
- * so is never marked.
+ * so is never marked. Since 0.62.0, to an app that reads format 2 (`ANY_KIND`), a spell's activity
+ * the app doesn't use itself, of any kind, as `marksAnyKind` has it, at the formats given; a
+ * feature's still as at format 1.
  * @param {Item} item
  * @param {Activity} activity
+ * @param {number} [format]   The format of uses finished in Foundry the app reads, 1 or more.
+ * @param {{summons?: number, transforms?: number}} [here]   The formats that say what the app uses
+ *                                                           itself, as `usableHere` reads them.
  * @returns {boolean}
  */
-export function usedAsIs(item, activity) {
+export function usedAsIs(item, activity, format=1, here={}) {
+  if ( (format >= ANY_KIND) && (item?.type === "spell") ) return marksAnyKind(item, activity, here);
   if ( !AS_IS_KINDS.has(activity?.type) ) return false;
   if ( activity.type === "summon" ) return !summonInPlay(activity) && (availableProfiles(activity).length > 0);
   return (activity.transform?.mode === "") && (activity.transform?.preset !== "wildshape") && !isMidiActivity(activity)
@@ -617,19 +650,57 @@ export function usedAsIs(item, activity) {
 }
 
 /**
- * Is this an activity a player can use from the app, other than an attack: a saving throw, damage,
- * healing, an effect, a check that's made here, as `checkUsable` has it, or an enchantment that
- * is, as `enchantInPlay` has it; or since 0.54.0, to an app that reads them, a summoning, as
- * `summonInPlay` has it; or since 0.59.0, to an app that reads them, a transformation with a choice,
- * as `transformInPlay` has it, its player choosing the creature on a character's own sheet?
+ * Is this a spell's activity of any kind the app may use as it is, since 0.62.0, at format 2
+ * (`ANY_KIND`): one its player sees and may use, but doesn't use from the app, as `usableHere` has
+ * it at the formats given. Read by its structure, never by a list of kinds, so that another module's
+ * kind is marked as dnd5e's are: never an attack, a forward or a Cast (`NOT_AS_IS`), nor Midi-QOL's
+ * own transformation by Challenge Rating, which waits for a creature while the Commands hold Midi's
+ * queue, and so stays in Foundry.
+ * @param {Item} item
+ * @param {Activity} activity
+ * @param {{summons?: number, transforms?: number}} here
+ * @returns {boolean}
+ */
+function marksAnyKind(item, activity, here) {
+  if ( !shownActivity(activity) || (activity.canUse === false) ) return false;
+  if ( NOT_AS_IS.has(activity.type) ) return false;
+  if ( isMidiActivity(activity) && (activity.type === "transform")
+    && (activity.transform?.mode === "cr") ) return false;
+  return !usableHere(item, activity, here);
+}
+
+/**
+ * Is this an activity a player can use from the app, other than an attack, as `usableHere` has it
+ * at the formats of the sheet being built?
  * @param {Item} item
  * @param {Activity} activity
  * @returns {boolean}
  */
 function usedHere(item, activity) {
-  if ( activity?.type === "summon" ) return (tablingSummons >= 1) && summonInPlay(activity);
+  return usableHere(item, activity, tablingFormats());
+}
+
+/**
+ * Is this an activity a player can use from the app, other than an attack: a saving throw, damage,
+ * healing, an effect, a check that's made here, as `checkUsable` has it, or an enchantment that
+ * is, as `enchantInPlay` has it; or since 0.54.0, to an app that reads them, a summoning, as
+ * `summonInPlay` has it; or since 0.59.0, to an app that reads them, a transformation with a choice,
+ * as `transformInPlay` has it, its player choosing the creature on a character's own sheet? Since
+ * 0.62.0 at the formats given, so that the Commands ask it the same of a use the sheet asked it of.
+ * @param {Item} item
+ * @param {Activity} activity
+ * @param {object} [formats]
+ * @param {number} [formats.summons]      The format of the summon activities the app may cast, 0
+ *                                        for none.
+ * @param {number} [formats.transforms]   The format of the transformations with a choice the app may
+ *                                        cast, 0 for none, 2 or more where its player chooses the
+ *                                        creature.
+ * @returns {boolean}
+ */
+function usableHere(item, activity, { summons=0, transforms=0 }={}) {
+  if ( activity?.type === "summon" ) return (summons >= 1) && summonInPlay(activity);
   if ( activity?.type === "transform" ) {
-    return (tablingTransforms >= 1) && transformInPlay(activity, { choosable: tablingTransforms >= CHOOSE_TRANSFORM });
+    return (transforms >= 1) && transformInPlay(activity, { choosable: transforms >= CHOOSE_TRANSFORM });
   }
   if ( !USES.has(activity?.type) ) return false;
   if ( activity.type === "enchant" ) return enchantInPlay(activity);
@@ -1326,7 +1397,10 @@ export function forwardTarget(forward) {
  * as a Cast, or a check called for once the spell is cast, as `followUpCheck` has it, which a free
  * casting would spend the day's use on for nothing; or lets the level be chosen, which is left to
  * Foundry. Since 0.54.0 a summoning is sent, to an app that reads them, what it summons at the
- * level the forward casts it at, which is never another.
+ * level the forward casts it at, which is never another. Since 0.62.0, to an app that reads format 2
+ * (`ANY_KIND`), one used through an activity the app may use only as it is, of any kind, as
+ * `usedAsIs` has it, is marked as that activity is, `inFoundry`, by the forward's id, at its count;
+ * at format 1 none is.
  * @param {Item} item
  * @param {Activity} forward
  * @param {SheetTexts} [texts]
@@ -1334,11 +1408,13 @@ export function forwardTarget(forward) {
  */
 function forwardRolls(item, forward, texts) {
   const target = forwardTarget(forward);
-  if ( !target || !FORWARDED.has(target.type) || followUpCheck(item, target)
+  if ( !target || !forwardsTo(item, target) || followUpCheck(item, target)
     || (forward.consumption?.scaling?.allowed === true) ) return { ...NO_ROLLS, damage: [] };
   const { consumesSlot, ...rolls } = activityRolls(item, target, texts);
-  // Since 0.58.0 none used through one the app may use only as it is: a forward never is.
-  if ( (!rolls.attackId && !rolls.activity) || rolls.activity?.inFoundry ) return { ...NO_ROLLS, damage: [] };
+  // Since 0.58.0 none used through one the app may use only as it is, at format 1: a forward never
+  // is. Since 0.62.0 one is at format 2, marked as the activity it's used through.
+  if ( !rolls.attackId && !rolls.activity ) return { ...NO_ROLLS, damage: [] };
+  if ( rolls.activity?.inFoundry && (tablingInFoundry < ANY_KIND) ) return { ...NO_ROLLS, damage: [] };
   // A summoning offers what it summons at the level the forward casts it at, and no other.
   if ( rolls.activity?.summon ) {
     const level = (finite(item.system?.level) ?? 0) + forwardScaling(item, forward, target);
@@ -1368,6 +1444,19 @@ function forwardRolls(item, forward, texts) {
       short: cost?.short ?? false
     }
   };
+}
+
+/**
+ * May a forward be used from the app through this activity, as the sheet being built has it: one of
+ * a kind it may be used through (`FORWARDED`), or since 0.62.0, to an app that reads format 2
+ * (`ANY_KIND`), one the app may use only as it is, as `usedAsIs` has it, of any kind?
+ * @param {Item} item
+ * @param {Activity} target    The activity the forward is used through.
+ * @returns {boolean}
+ */
+function forwardsTo(item, target) {
+  if ( FORWARDED.has(target.type) ) return true;
+  return (tablingInFoundry >= ANY_KIND) && usedAsIs(item, target, tablingInFoundry, tablingFormats());
 }
 
 /**
