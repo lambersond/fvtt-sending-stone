@@ -229,13 +229,21 @@ let tablingFeatureSlots = false;
 let tablingTransforms = 0;
 
 /**
+ * Does the sheet being built name, since 0.62.0, the level a held spell's later parts are used at
+ * (`heldAt`), for an app that reads it?
+ * @type {boolean}
+ */
+let tablingHeldAt = false;
+
+/**
  * Build a sheet, working out each activity's damage on its own once; since 0.41.0 with its choices
  * where asked, since 0.52.0 its check activities on any ability where asked, since 0.54.0 its
  * summon activities where asked, and since 0.56.0 each use the game holds to its count marked where
  * asked, and since 0.58.0 the activities the app may use as they are marked where asked, and since
  * 0.59.0 the spell slot a feature spends named where asked, and its transformations with a choice
- * where asked. A sheet built within another on other terms works out its own damage; its checks,
- * summons, marks, slots and transformations, which aren't kept, need not.
+ * where asked, and since 0.62.0 the level a held spell's later parts are used at named where asked.
+ * A sheet built within another on other terms works out its own damage; its checks, summons, marks,
+ * slots, transformations and held levels, which aren't kept, need not.
  * @template T
  * @param {() => T} build
  * @param {object} [options]
@@ -253,10 +261,13 @@ let tablingTransforms = 0;
  * @param {number} [options.transforms]    Since 0.59.0, the format of the transformations with a
  *                                         choice the app may cast: 0 for none, 1, or 2 or more, its
  *                                         player choosing a transformation's creature.
+ * @param {boolean} [options.heldAt]       Since 0.62.0, with the level a held spell's later parts are
+ *                                         used at named?
  * @returns {T}
  */
 export function tablingSheet(build, {
-  choices=false, anyAbility=false, summons=0, capped=false, inFoundry=0, featureSlots=false, transforms=0
+  choices=false, anyAbility=false, summons=0, capped=false, inFoundry=0, featureSlots=false, transforms=0,
+  heldAt=false
 }={}) {
   const outer = tabled;
   const outerChoices = tablingChoices;
@@ -266,6 +277,7 @@ export function tablingSheet(build, {
   const outerInFoundry = tablingInFoundry;
   const outerFeatureSlots = tablingFeatureSlots;
   const outerTransforms = tablingTransforms;
+  const outerHeldAt = tablingHeldAt;
   tabled = (outer && (outerChoices === choices)) ? outer : new Map();
   tablingChoices = choices;
   tablingAbilities = anyAbility;
@@ -274,6 +286,7 @@ export function tablingSheet(build, {
   tablingInFoundry = Number(inFoundry) || 0;
   tablingFeatureSlots = featureSlots;
   tablingTransforms = Number(transforms) || 0;
+  tablingHeldAt = heldAt;
   try {
     return build();
   } finally {
@@ -285,6 +298,7 @@ export function tablingSheet(build, {
     tablingInFoundry = outerInFoundry;
     tablingFeatureSlots = outerFeatureSlots;
     tablingTransforms = outerTransforms;
+    tablingHeldAt = outerHeldAt;
   }
 }
 
@@ -308,7 +322,7 @@ export function tablingSheet(build, {
  * @param {SheetTexts} [options.texts]    Collects the descriptions they refer to.
  * @returns {{toHit: number|null, attackId: string|null, activity: object|null,
  *   attackModes: object[]|null, ammunition: object[]|null, save: object|null, damage: object[],
- *   attackArea?: object, rollFormula?: object, consumesSlot?: false, cast?: object,
+ *   attackArea?: object, rollFormula?: object, consumesSlot?: false, heldAt?: number, cast?: object,
  *   spellId?: string, activities?: object[]}}
  */
 export function rollsOf(item, activities=visibleActivities(item), { list=false, texts }={}) {
@@ -395,7 +409,10 @@ export function usageOf(item) {
  * healing; a utility's own roll, such as a d4 of luck; and the checks a check activity calls for.
  * A spell's activity that spends no spell slot, as one used after the spell is cast does, such as
  * Hex's Bonus Hex Damage, says so. A forward rolls as the activity it's used through. Since 0.32.0
- * an attack dnd5e would give Elven Accuracy says so, for its player to type in a third d20.
+ * an attack dnd5e would give Elven Accuracy says so, for its player to type in a third d20. Since
+ * 0.62.0, while its character concentrates on its spell, a spell's activity after the first spends
+ * no slot either, and names the level it's used at, the spell's as it was cast, for an app that
+ * reads it (`heldAt`).
  * @param {Item} item
  * @param {Activity} [activity]
  * @param {SheetTexts} [texts]    Collects the description of a spell it casts.
@@ -409,6 +426,7 @@ function activityRolls(item, activity, texts) {
   const area = attack ? attackAreaOf(item, activity) : null;
   const roll = formulaRoll(activity);
   const check = checkOf(item, activity, { anyAbility: tablingAbilities });
+  const held = tablingHeldAt ? heldLevelOf(item, activity) : null;
   return {
     toHit: attack ? toHitOf(activity) : null,
     // The attack the bonus is for, so the app can have it made here.
@@ -427,7 +445,9 @@ function activityRolls(item, activity, texts) {
     ...(roll && { rollFormula: { formula: roll.formula, name: activity.roll.name || null } }),
     // The checks it calls for, which the app can have the table asked for, or the player roll.
     ...(check && { check }),
-    ...(spendsNoSlot(item, activity) && { consumesSlot: false })
+    ...(spendsNoSlot(item, activity) && { consumesSlot: false }),
+    // The level it's used at while its spell is held, the spell's as it was cast (since 0.62.0).
+    ...(held && { heldAt: held })
   };
 }
 
@@ -872,7 +892,7 @@ function castRolls(item, cast, texts) {
   // Cast from the item, a spell's activity spends the item's uses, not a slot. Since 0.59.0 one that
   // needs its player's creature, Midi-QOL's own transformation by Challenge Rating, stays Foundry's:
   // a Cast's player chooses none.
-  const { consumesSlot, ...rolls } = activityRolls(spell, lead);
+  const { consumesSlot, heldAt, ...rolls } = activityRolls(spell, lead);
   if ( needsCreature(rolls.activity) ) rolls.activity = null;
   if ( !rollsAnything(rolls) ) return { ...NO_ROLLS, damage: [], ...copy };
   const cost = castCost(item, cast);
@@ -1242,7 +1262,8 @@ function rollsAnything(rolls) {
  * used at, which its damage may scale with. Of the copy of a spell an item casts, a cantrip's too:
  * it spends none of the item's uses either. A forward, such as a spell's free casting, spends what
  * the forward spends instead, never a slot; and a check called for once the spell is cast, as
- * `freeCheck` has it, spends none.
+ * `freeCheck` has it, spends none. Since 0.62.0, while its character concentrates on its spell, nor
+ * does any of its activities after the first, as `heldLevelOf` has it.
  * @param {Item} item
  * @param {Activity} activity
  * @returns {boolean}
@@ -1250,8 +1271,45 @@ function rollsAnything(rolls) {
 function spendsNoSlot(item, activity) {
   if ( item.type !== "spell" ) return false;
   if ( (activity.type === "forward") || freeCheck(item, activity) ) return true;
+  if ( heldLevelOf(item, activity) !== null ) return true;
   if ( activity.consumption?.spellSlot !== false ) return false;
   return ((finite(item.system?.level) ?? 0) > 0) || castCopy(item);
+}
+
+/**
+ * The level a held spell's later part is used at, since 0.62.0: while its character concentrates on
+ * a leveled spell, each of its activities after the first the sheet lists, as `visibleActivities`
+ * has them, is used at the level the spell was cast at, spending no slot and beginning nothing, as
+ * Moonbeam's damage each turn or a summoning's save while its creatures fight. The spell's own level
+ * and the casting's scaling, as dnd5e notes it on the concentration effect; where the effect has
+ * none, as Midi-QOL begins one, as the casting's card has it (`castScalingOf`). Read from the
+ * concentration alone, never a list of spells; null for a cantrip, a spell's copy an item casts, the
+ * first activity, or a spell not held.
+ * @param {Item} item
+ * @param {Activity} activity
+ * @returns {number|null}
+ */
+export function heldLevelOf(item, activity) {
+  if ( (item?.type !== "spell") || castCopy(item) ) return null;
+  const level = finite(item.system?.level) ?? 0;
+  if ( (level < 1) || (visibleActivities(item)[0]?.id === activity?.id) ) return null;
+  const itemOf = effect => effect.getFlag?.("dnd5e", "item") ?? effect.flags?.dnd5e?.item;
+  const held = Array.from(item.actor?.concentration?.effects ?? []).find(effect => itemOf(effect)?.id === item.id);
+  if ( !held ) return null;
+  const scaling = finite(held.getFlag?.("dnd5e", "scaling") ?? held.flags?.dnd5e?.scaling) ?? castScalingOf(held) ?? 0;
+  return level + Math.max(0, scaling);
+}
+
+/**
+ * How much higher than its own level a held spell was cast, as the card of its casting has it, since
+ * 0.62.0: the newest message that names the concentration effect, as dnd5e and Midi-QOL name it, and
+ * its scaling, none at the spell's own level.
+ * @param {ActiveEffect} effect
+ * @returns {number|null}
+ */
+function castScalingOf(effect) {
+  const card = game.messages?.contents?.findLast(message => message.system?.concentration === effect.id);
+  return finite(card?.system?.scaling);
 }
 
 /**
@@ -1410,7 +1468,8 @@ function forwardRolls(item, forward, texts) {
   const target = forwardTarget(forward);
   if ( !target || !forwardsTo(item, target) || followUpCheck(item, target)
     || (forward.consumption?.scaling?.allowed === true) ) return { ...NO_ROLLS, damage: [] };
-  const { consumesSlot, ...rolls } = activityRolls(item, target, texts);
+  // Never held: a forward spends its own, never a slot (since 0.62.0, `heldAt` too).
+  const { consumesSlot, heldAt, ...rolls } = activityRolls(item, target, texts);
   // Since 0.58.0 none used through one the app may use only as it is, at format 1: a forward never
   // is. Since 0.62.0 one is at format 2, marked as the activity it's used through.
   if ( !rolls.attackId && !rolls.activity ) return { ...NO_ROLLS, damage: [] };

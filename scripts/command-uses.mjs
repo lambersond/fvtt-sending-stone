@@ -23,8 +23,8 @@ import { effectsOf, enchantInPlay, originOf } from "./sheet-enchant.mjs";
 import { availableProfiles, summonFormat, summonInPlay } from "./sheet-summon.mjs";
 import { CHOOSE_TRANSFORM, transformInPlay, transformReader } from "./sheet-transform.mjs";
 import {
-  castSpellOf, checkUsable, followUpCheck, forwardTarget, FORWARDED, freeCheck, offeredLevels, slotSteps, spentSlotOf,
-  usedAsIs, USES
+  castSpellOf, checkUsable, followUpCheck, forwardTarget, FORWARDED, freeCheck, heldLevelOf, offeredLevels, slotSteps,
+  spentSlotOf, usedAsIs, USES
 } from "./sheet-rolls.mjs";
 import { castCopy, finite } from "./sheet-values.mjs";
 import { midiRequiresTargets, midiScalesCount, moreTargetReader } from "./target-counts.mjs";
@@ -204,7 +204,9 @@ export async function runUseCommand(command, campaign, { signal }={}) {
  * forward too, with nothing chosen: an enchantment with dnd5e's first, a transformation into the
  * first creature offered, as dnd5e would take them unasked. Since 0.62.0 too, one used as it is, of
  * any format, takes the player's targets and `self`, as any use does: the hello says so,
- * `asIsTargets`.
+ * `asIsTargets`. And since 0.62.0, while its character concentrates on its spell, a spell's activity
+ * after the first, used directly, as `heldLevelOf` has it, is used at the level the spell was cast
+ * at, whatever slot the player chose, spending none and beginning no concentration (`held`).
  * @param {object} command
  * @param {Actor} actor
  * @param {object} [options]
@@ -223,7 +225,8 @@ export async function runUseCommand(command, campaign, { signal }={}) {
  *                                        summoning's creature the player chose is checked against,
  *                                        and since 0.59.0 a transformation's.
  * @returns {Promise<object>}   `{refusal, error}`, or what the use is made with: since 0.56.0 with
- *                              `most`, how many it takes at the level it's cast at.
+ *                              `most`, how many it takes at the level it's cast at; since 0.62.0
+ *                              with `held`, the level a held spell's later part is used at, or null.
  */
 async function prepareUse(command, actor, {
   pastCount=false, inFoundry=0, featureSlots=false, transforms=false, summonsFormat=0, campaign=null
@@ -285,10 +288,14 @@ async function prepareUse(command, actor, {
 
   // A forward is cast at the slot dnd5e works out with the forward as its cause, which it doesn't
   // spend, whatever slot the player chose: a free casting is never cast higher. A check called for
-  // once its spell is cast is used at the level the player chose, spending none.
+  // once its spell is cast is used at the level the player chose, spending none. Since 0.62.0 a held
+  // spell's later part is used at the level the spell was cast at, whatever slot the player chose,
+  // spending none.
   const freeOf = forward ? forwardUsage(forward) : null;
-  const unslotted = freeCheck(item, activity);
+  const held = (!forward && !linked) ? heldLevelOf(item, activity) : null;
+  const unslotted = freeCheck(item, activity) || (held !== null);
   const slot = forward ? (activity._prepareUsageConfig(freeOf).spell?.slot ?? null)
+    : (held !== null) ? `spell${held}`
     : unslotted ? followUpSlot(command, activity)
     : castBy ? (usage.spell?.slot ?? defaultSlot(activity)) : slotFor(command, activity);
   if ( slot === false ) return { refusal: "slot" };
@@ -359,6 +366,9 @@ async function prepareUse(command, actor, {
     ...((slot && !forward) ? { spell: { ...usage.spell, slot } } : {}),
     ...(Number.isInteger(scaled) && { scaling: scaled }),
     ...(unslotted ? { consume: { ...usage.consume, spellSlot: false } } : {}),
+    // Since 0.62.0 a held spell's later part begins no concentration, ending none: its spell's is
+    // held still.
+    ...((held !== null) && { concentration: { begin: false, end: null } }),
     // Since 0.44.0 dnd5e's spending for it names the roll it's made for: a typed roll's run's
     // dice costs are told by it (later-dice.mjs).
     [ROLL_TAG]: command.id
@@ -380,7 +390,8 @@ async function prepareUse(command, actor, {
 
   return {
     attack, area, item, activity, targets, most, usage, prepared, attackMode: weapon.attackMode,
-    ammunition: weapon.ammunition, cast: linked ? cast : null, forward, enchanting, summoning, transforming, asIs
+    ammunition: weapon.ammunition, cast: linked ? cast : null, forward, enchanting, summoning, transforming, asIs,
+    held
   };
 }
 
@@ -1259,8 +1270,9 @@ async function midiUseNow(command, campaign, actor, use) {
     };
     const midiUsage = {
       ...usage,
-      // Midi puts concentration off until its checks pass, then ends only what it's told to.
-      ...(prepared.concentration ? { concentration: { begin: true, end: prepared.concentration.end ?? null } } : {}),
+      // Midi puts concentration off until its checks pass, then ends only what it's told to. Since
+      // 0.62.0 a held spell's later part tells it to end none.
+      ...midiConcentration(use, prepared),
       midiOptions: { targetsToUse: new Set(tokens), configureDialog: false, workflowOptions }
     };
     // A forward has the activity it names used as dnd5e's forward has it used, made here rather than
@@ -1315,10 +1327,13 @@ async function midiUseNow(command, campaign, actor, use) {
     // targets as it's cast.
     const unanswer = answerCreature(command, use);
     const state = await withPlan(command, async () => {
+      // Since 0.62.0 a held spell's later part begins no concentration of Midi's own.
+      const unrefuse = refuseHeldConcentration(use, actor);
       const using = activity.use(midiCall, { configure: false }, {
         rollMode: PUBLIC,
         data: { flags: { [MODULE_ID]: { ...appFlags(command, "use"), ...summonFlag(use), ...transformFlag(use) } } }
       }).finally(() => {
+        unrefuse();
         unanswer();
         Hooks.off("dnd5e.preCreateUsageMessage", ownCard);
         Hooks.off("dnd5e.preCreateUsageMessage", noPlaceTemplate);
@@ -1394,6 +1409,48 @@ async function midiUseNow(command, campaign, actor, use) {
 }
 
 /**
+ * The concentration a use through Midi-QOL's workflow is given, which Midi puts off until its checks
+ * pass, then begins and ends only what it's told to: begun, ending what dnd5e would end at the
+ * character's limit. Since 0.62.0 a held spell's later part ends none, never what dnd5e would, as it
+ * begins none (`refuseHeldConcentration`).
+ * @param {object} use        What `prepareUse` found.
+ * @param {object} prepared   Its usage, as dnd5e prepared it.
+ * @returns {object}   `{ concentration }`, or nothing where the activity takes none.
+ */
+function midiConcentration(use, prepared) {
+  if ( Number.isInteger(use.held) ) return { concentration: { begin: false, end: null } };
+  return prepared.concentration ? { concentration: { begin: true, end: prepared.concentration.end ?? null } } : {};
+}
+
+/**
+ * Since 0.62.0, keep Midi-QOL from beginning a concentration for a held spell's later part: Midi
+ * begins the concentration of any activity that requires it once its checks pass, whatever the
+ * usage said, and a held part's spell is held already. dnd5e asks `dnd5e.preBeginConcentrating`
+ * before it makes one, and makes none where it's answered false; with none made, Midi ends nothing.
+ * For the held spell's item on the use's actor alone, and once: it comes off at its first refusal.
+ * Nothing for any other use, nor for a part that takes no concentration, which Midi begins none
+ * for: a hook on for the whole use would refuse the spell's concentration begun meanwhile, as the
+ * Gamemaster might cast it again in Foundry while the workflow waits. Both ways off are kept: the
+ * first refusal takes it off at Midi's one beginning, before the saves the workflow may wait
+ * minutes on; what this returns, called as the use ends however it ends, takes it off where Midi
+ * began none, its use stopped before its checks pass.
+ * @param {object} use    What `prepareUse` found.
+ * @param {Actor} actor
+ * @returns {() => void}   What takes it off again.
+ */
+function refuseHeldConcentration(use, actor) {
+  if ( !Number.isInteger(use.held) || !use.activity.requiresConcentration ) return () => {};
+  const refuse = (concentrating, item) => {
+    const ours = (concentrating === actor) || (Boolean(actor.uuid) && (concentrating?.uuid === actor.uuid));
+    if ( !ours || (item?.id !== use.item.id) ) return true;
+    Hooks.off("dnd5e.preBeginConcentrating", refuse);
+    return false;
+  };
+  Hooks.on("dnd5e.preBeginConcentrating", refuse);
+  return () => Hooks.off("dnd5e.preBeginConcentrating", refuse);
+}
+
+/**
  * Use an enchant activity through Midi-QOL's workflow, at no one, and once it has settled, apply its
  * enchantment as through dnd5e, tied to the concentration Midi began once its checks passed; unless
  * Midi applied it itself, which is then reported as it is. One Midi stopped before beginning the
@@ -1429,16 +1486,19 @@ async function midiEnchantNow(command, campaign, actor, use) {
     };
     const midiUsage = {
       ...usage,
-      // Midi puts concentration off until its checks pass, then ends only what it's told to.
-      ...(prepared.concentration ? { concentration: { begin: true, end: prepared.concentration.end ?? null } } : {}),
+      // Midi puts concentration off until its checks pass, then ends only what it's told to. Since
+      // 0.62.0 a held spell's later part tells it to end none.
+      ...midiConcentration(use, prepared),
       midiOptions: { targetsToUse: new Set(), configureDialog: false, workflowOptions }
     };
     // Since 0.44.0 Midi's own check of what it would spend, worked out from it and thrown away
     // before dnd5e spends it, is Foundry's computer dice, as the module's own check is (dice-plan.mjs).
+    // Since 0.62.0 a held spell's later part begins no concentration of Midi's own.
+    const unrefuse = refuseHeldConcentration(use, actor);
     const results = await activity.use(checkedUntilSpent(midiUsage), { configure: false }, {
       rollMode: PUBLIC,
       data: { flags: { dnd5e: { targets: [] }, [MODULE_ID]: appFlags(command, "use") } }
-    });
+    }).finally(unrefuse);
     castFromItem(use, results);
     if ( !results ) return failedResult(command, "midi");
     const card = results.message?.id ? results.message : null;

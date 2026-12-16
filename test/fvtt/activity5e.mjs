@@ -466,14 +466,20 @@ export function equip(actor, { items = [], spells = {}, ac = 15, concentrationLi
     effects,
     get items() { return new Set(effects.map(effect => actor.items.get(effect.flags.dnd5e.item.id)).filter(Boolean)) },
   }
-  /** actor.mjs: the effect concentration on an activity makes. */
-  actor.beginConcentrating = async activity => {
+  /**
+   * actor.mjs:1026-1055 (6.0.5 1091-1120): the effect concentration on an activity makes, with what
+   * it's given (`flags.dnd5e.scaling`, as mixin.mjs:244 gives it) merged in, as
+   * active-effect.mjs:700-719 merges it, once `dnd5e.preBeginConcentrating` hasn't refused it.
+   */
+  actor.beginConcentrating = async (activity, data = {}) => {
+    if (Hooks.call?.('dnd5e.preBeginConcentrating', actor, activity.item, data, activity) === false) return
     const id = `conc-${activity.id}-${++concentrations}`
+    const scaling = foundry.utils.getProperty(data, 'flags.dnd5e.scaling') ?? data['flags.dnd5e.scaling']
     const effect = {
       id, name: `Concentrating: ${activity.item.name}`, documentName: 'ActiveEffect', parent: actor,
       statuses: new Set(['concentrating']), _stats: { createdTime: Date.now() },
       // `data` is the activity's id here, which the harnesses look concentrations up by.
-      flags: { dnd5e: { item: { id: activity.item.id, data: activity.id } } },
+      flags: { dnd5e: { item: { id: activity.item.id, data: activity.id }, ...((scaling !== undefined) && { scaling }) } },
       getFlag(scope, key) { return foundry.utils.getProperty(this.flags?.[scope] ?? {}, key) },
     }
     effects.set(id, effect)

@@ -5,6 +5,7 @@ import { noteSummonFormat, summonFormat } from "./sheet-summon.mjs";
 import { moreTargetReader, noteMoreTargetFormat } from "./target-counts.mjs";
 import { inFoundryFormat, noteInFoundryFormat } from "./in-foundry.mjs";
 import { featureSlotReader, noteFeatureSlotFormat } from "./feature-slots.mjs";
+import { heldAtReader, noteHeldAtFormat } from "./held-at.mjs";
 import { CHOOSE_TRANSFORM, noteTransformFormat, transformReader } from "./sheet-transform.mjs";
 import { getCampaigns } from "./campaigns.mjs";
 import { activeForm, campaignActors, noteFormDeleted, originalOf, rosterEntry, transformed } from "./characters.mjs";
@@ -286,6 +287,23 @@ export function noteInFoundryReader(campaignId, features, type) {
 export function noteFeatureSlotReader(campaignId, features, type) {
   const was = noteFeatureSlotFormat(campaignId, features);
   if ( (was !== featureSlotReader(campaignId)) && (type !== EVENTS.HELLO) ) sendSheetsAgain(campaignId);
+}
+
+/**
+ * Note whether a campaign's app reads the level a held spell's later parts are used at, since
+ * 0.62.0: `features.heldAt`, 1 or later, kept by held-at.mjs, whose sheets then name it on each of a
+ * held spell's activities after the first (`heldAt`), beside the `consumesSlot: false` every app is
+ * sent. One that says nothing of it, as an older app, is sent none. An answer to a heartbeat that
+ * changes it sends the campaign's sheets and its companions' again; a hello's are sent after it
+ * anyway.
+ * @param {string} campaignId
+ * @param {object|null} features
+ * @param {string} [type]   The event answered.
+ * @returns {void}
+ */
+export function noteHeldAtReader(campaignId, features, type) {
+  const was = noteHeldAtFormat(campaignId, features);
+  if ( (was !== heldAtReader(campaignId)) && (type !== EVENTS.HELLO) ) sendSheetsAgain(campaignId);
 }
 
 /**
@@ -601,7 +619,8 @@ function seatSheet(campaign, actor, texts) {
     capped: moreTargetReader(campaign.id),
     inFoundry: inFoundryFormat(campaign.id),
     featureSlots: featureSlotReader(campaign.id),
-    transforms: transformReader(campaign.id) ? CHOOSE_TRANSFORM : 0
+    transforms: transformReader(campaign.id) ? CHOOSE_TRANSFORM : 0,
+    heldAt: heldAtReader(campaign.id)
   };
   if ( !wildShapeReader(campaign.id) ) return characterSheet(actor, texts, terms);
   const form = activeForm(actor);

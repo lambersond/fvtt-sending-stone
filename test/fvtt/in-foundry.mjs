@@ -18,7 +18,11 @@
 // activity, another module's, an enchantment with nothing to enchant with, a check not made here, a
 // transformation into the first of two creatures or by Challenge Rating, and a forward to any of
 // them, each posted as it is from the app, its card's Place Template kept; and any such use made at
-// the player's picks, its user among them, as any use is (F10, F19-F22).
+// the player's picks, its user among them, as any use is (F10, F19-F22). And since module 0.62.0 a
+// held spell's later parts: while Thorin concentrates on Conjure Animals its save spends no slot
+// (`consumesSlot: false`), named at the level it was cast at to an app that reads `heldAt`, read
+// from the effect or, under Midi-QOL, from the casting's card; used from the app at that level,
+// whatever slot is sent, beginning and ending no concentration, Midi's own refused (F16, F23-F25).
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { JSDOM } from 'jsdom'
@@ -171,10 +175,12 @@ equip(thorin, {
     // Call the Lost, 1st: its one creature's compendium gone.
     summonSpell('lostCall', 'Call the Lost', 1, { id: 'lcSummon', profiles: [profile('lostProfile00000', { uuid: GONE })] }),
     // The 2024 Conjure Animals as the table's may stand (dnd5e's spells24 conjure-animals.yml): its
-    // Spectral Animals, a creature not found, then its Dexterity save.
+    // Spectral Animals, a creature not found, then its Dexterity save, which, as dnd5e's activities
+    // do unless they override it, takes the spell's concentration (F24).
     summonSpell('conjureLost', 'Conjure Animals', 3, { id: 'phbsplConjureAni', profiles: [profile('spectralProfile0', { uuid: LOST })] },
       { properties: ['concentration'] },
-      [{ id: 'caDexSave0000000', type: 'save', save: ['dex'], dc: 13, affects: 'creature', damage: [{ number: 3, denomination: 8, types: ['slashing'] }] }]),
+      [{ id: 'caDexSave0000000', type: 'save', save: ['dex'], dc: 13, affects: 'creature', duration: { override: false },
+        damage: [{ number: 3, denomination: 8, types: ['slashing'] }] }]),
     // Find Familiar, 1st: its Bat and Owl found, cast from the app as before.
     summonSpell('findFamiliar', 'Find Familiar', 1, {
       id: 'ffSummon', profiles: [profile('batProfile000000', { uuid: 'Compendium.dnd5e.monsters.Actor.batCreature00000' }),
@@ -247,9 +253,14 @@ globalThis.canvas ??= {}
 canvas.scene ??= arena
 const brakka = companionActor('brakka', 'Brakka', {
   owners: ['alice'], linked: true, spec: { mods: { str: 3 }, hp: { value: 30, max: 30, temp: 0 } },
-  // Since module 0.62.0 a spell of another module's kind too, marked to an app that reads inFoundry 2.
+  // Since module 0.62.0 a spell of another module's kind too, marked to an app that reads inFoundry 2;
+  // and a 2nd-level spell taking concentration, whose save after its first activity is held while
+  // she concentrates on it.
   gear: { items: [oneFormItem({ id: 'brakkaWolfShape' }),
-    plainSpell('brakkaWard00000', 'Thorn Ward', [{ id: 'brakkaWardUse000', type: 'homebrew', affects: 'creature', count: 1 }])] },
+    plainSpell('brakkaWard00000', 'Thorn Ward', [{ id: 'brakkaWardUse000', type: 'homebrew', affects: 'creature', count: 1 }]),
+    { id: 'brakkaBriars000', name: 'Grasping Briars', type: 'spell', system: { level: 2, method: 'spell', properties: ['concentration'] },
+      activities: [{ id: 'brakkaBriarsHold', type: 'utility', affects: 'creature', count: 1 },
+        { id: 'brakkaBriarsSave', type: 'save', save: ['str'], dc: 13, affects: 'creature', count: 1, damage: [{ number: 2, denomination: 6, types: ['slashing'] }] }] }] },
 })
 placeToken(arena, brakka, { id: 'brakkaToken00000', name: 'Brakka', actorLink: true })
 const scenesSync = globalThis.fromUuidSync
@@ -358,6 +369,16 @@ noteInFoundryFormat('probe', null)
 assert.equal(inFoundryReader('probe'), false, 'an answer with no features')
 assert.deepEqual([inFoundryReader('camp-a'), inFoundryReader('camp-b')], [true, false], "Ashlands' app reads them, Mirkwood's doesn't")
 ok('F1: features.inFoundry read as a whole number of 1 or more, 2 among them; true, "1", 0, 1.5 and nothing are not')
+// Since module 0.62.0 features.heldAt alike.
+const { heldAtReader, noteHeldAtFormat } = await import(`${MODULE}/scripts/held-at.mjs`)
+for (const [said, reads] of [[1, true], [2, true], [true, false], ['1', false], [0, false], [1.5, false], [undefined, false]]) {
+  noteHeldAtFormat('probe', (said === undefined) ? {} : { heldAt: said })
+  assert.equal(heldAtReader('probe'), reads, `heldAt ${JSON.stringify(said)}`)
+}
+noteHeldAtFormat('probe', { heldAt: 1 })
+noteHeldAtFormat('probe', null)
+assert.equal(heldAtReader('probe'), false, 'an answer with no features')
+ok('F1: features.heldAt read as a whole number of 1 or more, 2 among them; true, "1", 0, 1.5 and nothing are not')
 
 /* -------------------------------------------- */
 /*  F2-F7: the sheet                             */
@@ -735,6 +756,50 @@ const ANY_KIND = { ...READS, inFoundry: 2 }
   assert.equal(sent(from, 'thorin'), 1, 'once after the hello')
   ok("F16: a heartbeat's answer of inFoundry 2, after 1, sends Thorin's sheet once, Mirkwood's none; the same again nothing; back to 1, again; a hello's answer of 2 nothing of its own, its sheet once")
 }
+const HELD = { ...ANY_KIND, heldAt: 1 }
+{
+  // F16, the two at once: back at format 1, a heartbeat's answer of inFoundry 2 and heldAt 1 for
+  // Ashlands sends Thorin's sheet once, both read, Mirkwood's none; the same again nothing. Each
+  // reader sends the campaign's sheets again on its own, and the second finds it built as the first
+  // sent it, no spell held; with one held it goes twice, without heldAt and then with it (not run).
+  // Ashlands left at format 2 reading no heldAt, as F16's own left it.
+  let from = await beatWith('camp-a', READS, 'back to format 1, for the two at once')
+  await until(() => sheetOf('thorin', 'camp-a', from), "Thorin's sheet again, at format 1")
+  await settle()
+  from = await beatWith('camp-a', HELD, 'format 2 and heldAt 1 at once')
+  await until(() => sheetOf('thorin', 'camp-a', from), "Thorin's sheet again, format 2 and heldAt 1")
+  await settle()
+  assert.deepEqual([inFoundryFormat('camp-a'), heldAtReader('camp-a'), heldAtReader('camp-b')], [2, true, false], 'both read, for Ashlands alone')
+  assert.deepEqual([sent(from, 'thorin'), sent(from, 'thorin', 'camp-b')], [1, 0], "Ashlands' once, Mirkwood's not")
+  from = await beatWith('camp-a', HELD, 'the two the same again')
+  assert.deepEqual([ofType(since(from), 'character.updated').length, ofType(since(from), 'companion.updated').length], [0, 0], 'nothing again')
+  from = await beatWith('camp-a', ANY_KIND, 'heldAt dropped, after the two')
+  assert.deepEqual([heldAtReader('camp-a'), inFoundryFormat('camp-a'), sent(from, 'thorin')], [false, 2, 0], 'dropped, nothing sent')
+  ok("F16: back at format 1, a heartbeat's answer of inFoundry 2 and heldAt 1 at once sends Thorin's sheet once, both read, Mirkwood's none, no spell held; the same again nothing")
+}
+{
+  // F16, heldAt: a heartbeat's answer of heldAt 1 for Ashlands is read, Mirkwood's not; with no
+  // spell held Thorin's sheet is the same, and so not sent again (F23 sends it, a spell held); one
+  // that drops it is read so; a hello's answer that sets it sends nothing of its own, its sheet once.
+  // Ashlands left reading none, for F23.
+  let from = await beatWith('camp-a', HELD, 'heldAt 1')
+  await settle()
+  assert.deepEqual([heldAtReader('camp-a'), heldAtReader('camp-b')], [true, false], 'Ashlands reads heldAt, Mirkwood not')
+  assert.deepEqual([sent(from, 'thorin'), sent(from, 'thorin', 'camp-b')], [0, 0], 'nothing held, nothing sent')
+  from = await beatWith('camp-a', ANY_KIND, 'heldAt dropped')
+  await settle()
+  assert.deepEqual([heldAtReader('camp-a'), sent(from, 'thorin')], [false, 0], 'dropped, nothing sent')
+  from = app.events.length
+  app.answers['camp-a'] = HELD
+  await Hooks.callAll(HELLO_WANTED_HOOK, 'camp-a')
+  await until(() => ofType(since(from), 'bridge.hello').length, "Ashlands' hello")
+  await until(() => sheetOf('thorin', 'camp-a', from), "the hello's sheet")
+  await settle()
+  assert.deepEqual([heldAtReader('camp-a'), inFoundryFormat('camp-a'), sent(from, 'thorin')], [true, 2, 1], 'read from the hello, its sheet once')
+  await beatWith('camp-a', ANY_KIND, 'heldAt dropped again')
+  assert.equal(heldAtReader('camp-a'), false, 'dropped again')
+  ok("F16: a heartbeat's answer of heldAt 1 is read for Ashlands, Mirkwood not, sending nothing with no spell held; one dropping it, read so; a hello's answer of it nothing of its own, its sheet once")
+}
 const MARKED = (type, fields = {}) => ({ type, inFoundry: true, ...fields })
 {
   // F17: format 2's marks. Ashlands' sheet differs from its format 1 sheet only in the activities
@@ -1033,6 +1098,276 @@ for (const [id, { token }] of Object.entries(foes)) {
   actors.delete(id)
 }
 combats.delete('castFight')
+
+/* -------------------------------------------- */
+/*  F23-F25: a held spell's later parts (0.62.0) */
+/* -------------------------------------------- */
+
+const heldEffects = item => [...thorin.concentration.effects.values()].filter(effect => effect.flags.dnd5e.item.id === item)
+// The save's entry among Conjure Animals' activities, where its rolls (consumesSlot, heldAt) are.
+const conjureSave = (campaign, from) => rowOf(sheetOf('thorin', campaign, from), 'conjureLost')?.activities?.find(each => each.id === 'caDexSave0000000') ?? null
+// What the module's createActiveEffect and deleteActiveEffect hooks do for a concentration begun or
+// ended, Thorin's sheets sent again: the stand-in's actor has no documentName, as core's has, by
+// which they'd find it the effect's (`owningActor`), and its beginConcentrating calls no hook.
+const effectChanged = () => characterChanged(thorin)
+const freeBoth = from => (conjureSave('camp-a', from)?.consumesSlot === false) && (conjureSave('camp-b', from)?.consumesSlot === false)
+{
+  // F23: Conjure Animals cast from the app at the 4th: its concentration begun, the casting's scaling
+  // 1 noted on its effect as dnd5e notes it (Midi-QOL's stand-in begins it with none, the card alone
+  // naming it); Thorin's sheet sent again, the save after its summon spending no slot to both apps;
+  // once Ashlands' answer reads heldAt, held at the 4th to Ashlands alone; its summon, the first,
+  // never held. Under Midi-QOL the level read from the casting's card, whose scaling is 1. With that
+  // card deleted, the 4th still, read from the effect, as dnd5e begins it; under Midi-QOL the spell's
+  // own 3rd.
+  const before = slots(thorin)
+  const from = app.events.length
+  const made = await use('conjureLost', 'phbsplConjureAni', { slot: 'spell4' })
+  assert.equal(made.status, 'done', JSON.stringify(made))
+  const held = heldEffects('conjureLost')
+  assert.deepEqual([held.length, held[0]?.flags.dnd5e.scaling, slots(thorin).spell4], [1, MIDI ? undefined : 1, before.spell4 - 1],
+    'one concentration on it, its scaling noted but under Midi-QOL, a 4th-level slot spent')
+  effectChanged()
+  await until(() => freeBoth(from), "Thorin's sheets again, its save free")
+  await settle()
+  assert.deepEqual(['heldAt' in conjureSave('camp-a', from), 'heldAt' in conjureSave('camp-b', from)], [false, false], 'to apps reading no heldAt, none')
+  // F16's heldAt half, a spell held: Ashlands' answer of heldAt 1 sends Thorin's sheet once, the
+  // same again nothing.
+  let beat = await beatWith('camp-a', HELD, 'heldAt 1, a spell held')
+  await until(() => sheetOf('thorin', 'camp-a', beat), "Thorin's sheet again, reading heldAt")
+  await settle()
+  assert.deepEqual([sent(beat, 'thorin'), sent(beat, 'thorin', 'camp-b')], [1, 0], "Ashlands' once, Mirkwood's not")
+  const [ashlands, mirkwood] = [conjureSave('camp-a', beat), conjureSave('camp-b', from)]
+  assert.deepEqual([ashlands.consumesSlot, ashlands.heldAt, 'heldAt' in mirkwood], [false, 4, false], 'held at the 4th to Ashlands alone')
+  assert.equal(rowOf(sheetOf('thorin', 'camp-a', beat), 'conjureLost').activities.find(each => each.id === 'phbsplConjureAni').heldAt, undefined, 'its summon never held')
+  // Another spell's later part isn't held by it: Briar Lash's Tangle, after its attack, neither held
+  // nor free on either app's sheet; used at the 2nd, a 2nd-level slot spent.
+  const tangleOf = sheet => rowOf(sheet, 'briarLash000000')?.activities?.find(each => each.id === 'briarTangle00000') ?? null
+  const tangles = [tangleOf(sheetOf('thorin', 'camp-a', beat)), tangleOf(sheetOf('thorin', 'camp-b', from))]
+  assert.deepEqual(tangles.map(tangle => [tangle?.id, tangle?.consumesSlot, tangle?.heldAt]),
+    [['briarTangle00000', undefined, undefined], ['briarTangle00000', undefined, undefined]], "Briar Lash's Tangle neither held nor free")
+  beat = await beatWith('camp-a', HELD, 'heldAt the same again')
+  assert.deepEqual([ofType(since(beat), 'character.updated').length, ofType(since(beat), 'companion.updated').length], [0, 0], 'nothing again')
+  const unheld = slots(thorin)
+  const lashed = await use('briarLash000000', 'briarTangle00000', { slot: 'spell2' })
+  assert.equal(lashed.status, 'done', JSON.stringify(lashed))
+  assert.deepEqual([slots(thorin).spell2, slots(thorin).spell4], [unheld.spell2 - 1, unheld.spell4], "Briar Lash's Tangle at the 2nd: a 2nd-level slot spent")
+  await settle()
+  // With the casting's card deleted: the effect's scaling read still, the 4th; under Midi-QOL, whose
+  // effect has none, the spell's own 3rd.
+  const card = useCard(made.id)
+  if (MIDI) assert.deepEqual([card.system.concentration, card.system.scaling], [held[0].id, 1], 'the card names the concentration, its scaling 1')
+  messages.delete(card.id)
+  try {
+    assert.equal(rowOf(characterSheet(thorin, undefined, { summons: 1, inFoundry: 2, heldAt: true }), 'conjureLost').activities.find(each => each.id === 'caDexSave0000000').heldAt, MIDI ? 3 : 4,
+      MIDI ? "with the card gone, the spell's own level" : "with the card gone, its effect's scaling")
+  } finally {
+    messages.set(card.id, card)
+  }
+  ok(`F23: Conjure Animals cast from the app at the 4th${MIDI ? " through Midi-QOL's workflow" : ''}: its concentration begun${MIDI ? ', its effect noting no scaling, its card scaling 1' : ', its effect\'s scaling 1'}; Thorin's sheet sent again, its save consumesSlot false to both apps; a heartbeat's answer of heldAt 1 sends Ashlands' once, heldAt 4, its summon never held, Briar Lash's Tangle neither held nor free and spending its slot, the same again nothing; with the card deleted, heldAt ${MIDI ? "3, the spell's own level" : "4 still, read from its effect"}`)
+}
+{
+  // F23 for an action the held part leads: Conjure Animals put on the Actions tab (Tidy 5e's
+  // override) and its save given a bonus action of its own for this row, it is listed under Bonus
+  // Actions led by the save. That action, as the save's entry, is free to both apps and held at the
+  // 4th to Ashlands alone; under SLIM_CHECK, kept so through the slim sheet, its row, led by the
+  // summon, carrying neither.
+  const conjure = thorin.items.get('conjureLost')
+  const bonusOf = sheet => (sheet?.actions ?? []).find(section => section.id === 'bonus')?.actions.find(action => action.id === 'conjureLost') ?? null
+  const from = app.events.length
+  conjure.updateSource({ flags: { 'tidy5e-sheet': { 'action-filter-override': true } }, 'system.activities.caDexSave0000000': { activation: { type: 'bonus', value: 1 } } })
+  try {
+    effectChanged()
+    await until(() => bonusOf(sheetOf('thorin', 'camp-a', from)) && bonusOf(sheetOf('thorin', 'camp-b', from)), "Thorin's sheets again, the save a bonus action")
+    await settle()
+    const [ashlands, mirkwood] = [bonusOf(sheetOf('thorin', 'camp-a', from)), bonusOf(sheetOf('thorin', 'camp-b', from))]
+    assert.deepEqual([ashlands.activationType, ashlands.consumesSlot, ashlands.heldAt, mirkwood.consumesSlot, 'heldAt' in mirkwood], ['bonus', false, 4, false, false],
+      'the bonus action led by the save: free to both, held at the 4th to Ashlands alone')
+    const row = rowOf(sheetOf('thorin', 'camp-a', from), 'conjureLost')
+    assert.deepEqual(['consumesSlot' in row, 'heldAt' in row], [false, false], 'its row, led by the summon, neither')
+  } finally {
+    conjure.updateSource({ flags: { 'tidy5e-sheet': { 'action-filter-override': null } }, 'system.activities.caDexSave0000000': { activation: { type: 'action', value: 1 } } })
+  }
+  const back = app.events.length
+  effectChanged()
+  await until(() => sheetOf('thorin', 'camp-a', back) && !bonusOf(sheetOf('thorin', 'camp-a', back)), "Thorin's sheet again, off the Actions tab")
+  await settle()
+  ok(`F23: Conjure Animals on the Actions tab, its save given a bonus action, held: its Bonus Actions entry, led by the save, free to both apps and held at the 4th to Ashlands alone${process.env.SLIM_CHECK ? ', kept so through the slim sheet' : ''}; its row, led by the summon, neither`)
+}
+{
+  // F24: the save sent at the 2nd, as the player may send it, is used at the 4th, held: no slot
+  // spent, no concentration begun and none ended, Thorin at his limit of one, where dnd5e fills what
+  // it would end. Under Midi-QOL through its workflow, told to begin and end none: its stand-in's own
+  // beginning asked of the actor and refused by the module's hook, which is off again after.
+  const before = slots(thorin)
+  const effects = [...thorin.concentration.effects.keys()]
+  const begun = []
+  const begin = thorin.beginConcentrating
+  thorin.beginConcentrating = async (...args) => {
+    const effect = await begin(...args)
+    begun.push(effect?.id ?? null)
+    return effect
+  }
+  let used
+  try {
+    used = await usesThrough(activityTypes.save ?? SaveActivity, () => use('conjureLost', 'caDexSave0000000', { slot: 'spell2' }))
+  } finally {
+    thorin.beginConcentrating = begin
+  }
+  const { made, calls } = used
+  assert.equal(made.status, 'done', JSON.stringify(made))
+  assert.equal(calls.length, 1, 'used once')
+  const { usage } = calls[0]
+  assert.deepEqual([usage.spell?.slot, usage.consume?.spellSlot, usage.concentration], ['spell4', false, { begin: false, end: null }],
+    'at the 4th, spending no slot, beginning and ending none')
+  assert.equal(useCard(made.id)?.system?.scaling, 1, 'scaled to the 4th')
+  assert.deepEqual(slots(thorin), before, 'no slot spent')
+  assert.equal(effects.length, 1, 'at his limit of one')
+  assert.deepEqual([...thorin.concentration.effects.keys()], effects, 'its one concentration kept, none begun')
+  if (MIDI) {
+    assert.deepEqual(midi.usages.at(-1).usage.concentration, { begin: false, end: null }, "Midi's usage")
+    assert.deepEqual(begun, [null], "Midi's own beginning asked and refused")
+    assert.equal((registry.get('dnd5e.preBeginConcentrating') ?? []).length, 0, 'no hook left on')
+  } else {
+    assert.deepEqual(begun, [], 'none asked')
+  }
+  ok(`F24: Conjure Animals' save sent at the 2nd, held, used at the 4th${MIDI ? " through Midi-QOL's workflow" : ''}: consume.spellSlot false, concentration {begin: false, end: null}, its card scaled 1, no slot spent, Thorin's one concentration kept${MIDI ? "; Midi's usage the same, its own beginning refused by the module's hook, none left on" : ''}`)
+}
+if (MIDI) {
+  // F24 under Midi-QOL, the hook's reach: it refuses the held spell's concentration on Thorin alone.
+  // Inside the held save's use, as Midi asks to begin its concentration, Brakka first begins hers on
+  // Grasping Briars, another actor's, and Thorin his on Hedge Charm, another spell: both made, and
+  // Midi's own refused after. A held part that takes no concentration, the save made so for this
+  // row, which Midi begins none for, has no hook put on at all: Thorin's beginning of Conjure
+  // Animals' concentration inside its use, as the Gamemaster might cast it again, is made.
+  const begin = thorin.beginConcentrating
+  const briarsHold = brakka.items.get('brakkaBriars000').system.activities.get('brakkaBriarsHold')
+  const hedge = thorin.items.get('hedgeCharm00000').system.activities.get('hedgeCharmUse000')
+  const others = []
+  const begun = []
+  thorin.beginConcentrating = async (activity, ...rest) => {
+    if (activity.item.id === 'conjureLost') others.push(await brakka.beginConcentrating(briarsHold), await begin(hedge))
+    const effect = await begin(activity, ...rest)
+    begun.push(effect?.id ?? null)
+    return effect
+  }
+  try {
+    const made = await use('conjureLost', 'caDexSave0000000', { slot: 'spell2' })
+    assert.equal(made.status, 'done', JSON.stringify(made))
+    assert.deepEqual([others.length, others.map(effect => effect?.flags.dnd5e.item.id ?? null), begun],
+      [2, ['brakkaBriars000', 'hedgeCharm00000'], [null]], "Brakka's and Hedge Charm's made, Midi's own refused")
+    assert.equal((registry.get('dnd5e.preBeginConcentrating') ?? []).length, 0, 'no hook left on')
+  } finally {
+    thorin.beginConcentrating = begin
+    if (others[0]) await brakka.endConcentration(others[0].id)
+    if (others[1]) await thorin.endConcentration(others[1].id)
+  }
+  const conjure = thorin.items.get('conjureLost')
+  conjure.updateSource({ 'system.activities.caDexSave0000000': { duration: { override: true, concentration: false } } })
+  let inside = null
+  const during = Hooks.once('dnd5e.preUseActivity', () => { inside = thorin.beginConcentrating(conjure.system.activities.get('phbsplConjureAni')) })
+  let again = null
+  try {
+    assert.equal(conjure.system.activities.get('caDexSave0000000').requiresConcentration, false, 'the save takes none')
+    const made = await use('conjureLost', 'caDexSave0000000', { slot: 'spell2' })
+    assert.equal(made.status, 'done', JSON.stringify(made))
+    again = await inside
+    assert.deepEqual([again?.flags.dnd5e.item.id, heldEffects('conjureLost').length], ['conjureLost', 2], 'its concentration begun again inside the use, made')
+    assert.equal((registry.get('dnd5e.preBeginConcentrating') ?? []).length, 0, 'no hook on')
+  } finally {
+    Hooks.off('dnd5e.preUseActivity', during)
+    conjure.updateSource({ 'system.activities.caDexSave0000000': { duration: { override: false } } })
+    if (again) await thorin.endConcentration(again.id)
+  }
+  await settle()
+  ok("F24: under Midi-QOL, inside the held save's use, Brakka's concentration on Grasping Briars and Thorin's on Hedge Charm made, Midi's own refused after; a held part that takes no concentration has no hook put on, Conjure Animals' concentration begun inside its use made")
+}
+if (MIDI) {
+  // F24 under Midi-QOL, the hook's two ways off. It comes off at its first refusal, Midi's one
+  // beginning: Conjure Animals' concentration begun again inside the same use, after it, as the
+  // Gamemaster might cast it again while the workflow waits, is made. And it comes off as the use
+  // ends, however it ends: a held use that another module stops before Midi's checks, Midi
+  // beginning nothing, leaves none on.
+  const begin = thorin.beginConcentrating
+  const summon = thorin.items.get('conjureLost').system.activities.get('phbsplConjureAni')
+  const begun = []
+  let again = null
+  thorin.beginConcentrating = async (activity, ...rest) => {
+    const effect = await begin(activity, ...rest)
+    begun.push(effect?.id ?? null)
+    if (begun.length === 1) again = await begin(summon)
+    return effect
+  }
+  try {
+    const made = await use('conjureLost', 'caDexSave0000000', { slot: 'spell2' })
+    assert.equal(made.status, 'done', JSON.stringify(made))
+    assert.deepEqual([begun, again?.flags.dnd5e.item.id], [[null], 'conjureLost'], "Midi's own refused, the spell's begun again after it made")
+  } finally {
+    thorin.beginConcentrating = begin
+    if (again) await thorin.endConcentration(again.id)
+  }
+  const stop = Hooks.once('dnd5e.preUseActivity', () => false)
+  try {
+    const stopped = await use('conjureLost', 'caDexSave0000000', { slot: 'spell2' })
+    assert.equal(stopped.status, 'failed', JSON.stringify(stopped))
+    assert.equal((registry.get('dnd5e.preBeginConcentrating') ?? []).length, 0, 'no hook left on')
+  } finally {
+    Hooks.off('dnd5e.preUseActivity', stop)
+  }
+  await settle()
+  ok("F24: under Midi-QOL, the module's hook off at Midi's own beginning, the spell's concentration begun again inside the same use made; a held use stopped before Midi's checks leaves none on")
+}
+{
+  // F23 for a companion, whose sheet is built as a character's: while Brakka concentrates on Grasping
+  // Briars, cast at the 3rd, its save after its first activity is free to both apps and held at the
+  // 3rd to Ashlands alone, which reads heldAt; her concentration ended, neither.
+  const briarsSave = (campaign, from) => rowOf(companionSheet('brakka', campaign, from), 'brakkaBriars000')?.activities?.find(each => each.id === 'brakkaBriarsSave') ?? null
+  let from = app.events.length
+  const hold = brakka.items.get('brakkaBriars000').system.activities.get('brakkaBriarsHold')
+  const effect = await brakka.beginConcentrating(hold, { 'flags.dnd5e.scaling': 1 })
+  characterChanged(brakka)
+  await until(() => (briarsSave('camp-a', from)?.consumesSlot === false) && (briarsSave('camp-b', from)?.consumesSlot === false), "Brakka's sheets again, her save free")
+  await settle()
+  const [ashlands, mirkwood] = [briarsSave('camp-a', from), briarsSave('camp-b', from)]
+  assert.deepEqual([ashlands.consumesSlot, ashlands.heldAt, mirkwood.consumesSlot, 'heldAt' in mirkwood], [false, 3, false, false], 'free to both, held at the 3rd to Ashlands alone')
+  from = app.events.length
+  await brakka.endConcentration(effect.id)
+  characterChanged(brakka)
+  await until(() => companionSheet('brakka', 'camp-a', from), "Brakka's sheet again, concentrating on nothing")
+  await settle()
+  const ended = briarsSave('camp-a', from)
+  assert.deepEqual(['consumesSlot' in ended, 'heldAt' in ended], [false, false], 'neither free nor held')
+  ok("F23: Brakka, a companion, concentrating on Grasping Briars cast at the 3rd: its save free to both apps, held at the 3rd to Ashlands alone; her concentration ended, neither")
+}
+{
+  // F25: Conjure Animals cast again, its summon at the 3rd: never held, it spends a 3rd-level slot
+  // and begins its concentration anew, ending the one held; held at the 3rd now. A heartbeat's answer
+  // that drops heldAt sends the sheet again without it, its save free still; with the concentration
+  // ended, sent again with the save neither held nor free.
+  const before = slots(thorin)
+  const [old] = heldEffects('conjureLost')
+  let from = app.events.length
+  const made = await use('conjureLost', 'phbsplConjureAni', { slot: 'spell3' })
+  assert.equal(made.status, 'done', JSON.stringify(made))
+  const anew = heldEffects('conjureLost')
+  assert.deepEqual([slots(thorin).spell3, slots(thorin).spell4, anew.length, anew[0]?.id === old.id, thorin.concentration.effects.has(old.id)],
+    [before.spell3 - 1, before.spell4, 1, false, false], 'a 3rd-level slot spent, its concentration begun anew, the held one ended')
+  effectChanged()
+  await until(() => conjureSave('camp-a', from)?.heldAt === 3, 'held at the 3rd')
+  await settle()
+  from = await beatWith('camp-a', ANY_KIND, 'heldAt dropped, a spell held')
+  await until(() => sheetOf('thorin', 'camp-a', from), "Thorin's sheet again, heldAt dropped")
+  await settle()
+  const dropped = conjureSave('camp-a', from)
+  assert.deepEqual([sent(from, 'thorin'), dropped.consumesSlot, 'heldAt' in dropped], [1, false, false], 'sent once, free still, without heldAt')
+  from = app.events.length
+  await thorin.endConcentration(anew[0].id)
+  effectChanged()
+  await until(() => sheetOf('thorin', 'camp-a', from), "Thorin's sheet again, concentrating on nothing")
+  await settle()
+  const ended = conjureSave('camp-a', from)
+  assert.deepEqual(['consumesSlot' in ended, 'heldAt' in ended], [false, false], 'neither free nor held')
+  ok(`F25: Conjure Animals cast again at the 3rd${MIDI ? " through Midi-QOL's workflow" : ''}: a 3rd-level slot spent, its concentration begun anew, the held one ended, its save held at the 3rd; a heartbeat's answer dropping heldAt sends the sheet once without it, consumesSlot false kept; the concentration ended, its save neither`)
+}
 if (MIDI) {
   // F13: Midi-QOL with its Replace dnd5e activities off: Midi registers its own beside dnd5e's, as
   // `midiTransform`, and the items' transformations are dnd5e's own, as the world is built after

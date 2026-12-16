@@ -30,8 +30,8 @@ import { isId } from "./command-checks.mjs";
 import { attacksUnavailable, errorText, failedResult, HIT_DICE_KINDS, runRollCommand } from "./command-rolls.mjs";
 import { runAskCommand, runTextDamageCommand, runTextRollCommand, textKinds } from "./command-texts.mjs";
 import {
-  noteAloneReader, noteAnyAbilityReader, noteFeatureSlotReader, noteInFoundryReader, noteMoreTargetReader,
-  noteSummonReader, noteTransformReader
+  noteAloneReader, noteAnyAbilityReader, noteFeatureSlotReader, noteHeldAtReader, noteInFoundryReader,
+  noteMoreTargetReader, noteSummonReader, noteTransformReader
 } from "./character-sync.mjs";
 import { gmRollOf } from "./chat-data.mjs";
 import { healthReader, noteHealthReader } from "./creature-health.mjs";
@@ -395,7 +395,9 @@ export function registerCommandHooks() {
  * the campaign's sheets, its companions' too, are sent again where it starts or stops in a
  * heartbeat's answer; and since 0.59.0 whether it reads the spell slot a feature spends and sends a
  * higher one, `featureSlots` (feature-slots.mjs), and whether it reads transformations with a choice,
- * `transforms` (sheet-transform.mjs), to which they're sent again alike. A hello's
+ * `transforms` (sheet-transform.mjs), to which they're sent again alike; and since 0.62.0 whether it
+ * reads the level a held spell's later parts are used at, `heldAt` (held-at.mjs), read after
+ * `inFoundry`, to which they're sent again alike. A hello's
  * answer wakes the campaign's fetching, which may be waiting as an answer given before the hello
  * was taken asked; since 0.50.0 it fetches in full at its usual pace again, for two minutes at
  * least.
@@ -423,6 +425,7 @@ export function noteListenerFeatures(campaignId, features, type) {
   noteSummonReader(campaignId, features, type);
   noteMoreTargetReader(campaignId, features, type);
   noteInFoundryReader(campaignId, features, type);
+  noteHeldAtReader(campaignId, features, type);
   noteFeatureSlotReader(campaignId, features, type);
   noteTransformReader(campaignId, features, type);
   noteNotesReader(campaignId, features, type);
