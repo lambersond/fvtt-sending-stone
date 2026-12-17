@@ -338,7 +338,8 @@ an attack hit only where the game shows players.
 - **Without Midi-QOL**, dnd5e's own cards are posted, as the character's player: the use's card,
   naming the targets, the attack and the damage, linked to it. You roll the targets' saving throws
   and apply the damage, healing and effects from the cards, as usual. Self-only features, such as
-  Second Wind, name their user.
+  Second Wind, name their user. Since 0.62.0, under dnd5e 6, the card, its attack and its damage
+  name the player's targets in dnd5e 6's own list of them too, not your targets of the moment.
 - **At themselves.** A use whose range is Self that still names a creature, such as a potion or
   Wild Shape, lets the player pick themselves, Self, among its targets, first for healing and the
   like. It's then made at their token in the combat, or else at their token on the scene you're
@@ -360,22 +361,26 @@ an attack hit only where the game shows players.
   from the card. Since 0.57.0 the same for an area's damage under Midi's Auto Target off, where Midi
   takes the area's targets from yours as it's rolled: refused while a target it was used at is on a
   level or scene you aren't viewing, and its player can send it again once you're back.
-- **Areas are picked, not placed.** The module places no template, and an area's targets are the
-  combatants the player ticked. Since 0.55.0, under Midi-QOL, a spell whose area spreads from the
-  caster is used only at those ticked too, though Midi still draws its circle around the caster
-  where it places one. An area attack is one roll, and the app shows whether it hit each target,
-  where the game shows players. Since 0.57.0, under Midi-QOL with Auto Target on as it's cast, the
-  card of an area Midi doesn't place or target itself has no Place Template button: a template
-  placed from it would have Midi target whoever is in it and count none of them hit.
-- **Place area.** Since 0.62.0 such a use's card has **Place area** for you, in place of dnd5e's
-  Place Template: it places the area as dnd5e does, then says on the card who it catches, any part
-  of a token's space counting, each pick in it, outside it or elsewhere, or, for a use at no one,
-  everyone on the scene in it. **Select those inside** targets them; **Place again** places it anew,
-  and moving it checks again. The damage stays on the player's picks: put right by hand who it lands
-  on. Under Midi-QOL with Auto Target on it waits until the damage is rolled; where the card still
-  has Midi's own Place Measured Template, as where Auto Target was off as it was cast, it's beside
-  it, and a line says which does what. Under Midi-QOL with Auto Target on, your targets are put back
-  after it's placed.
+- **Areas are picked, not placed.** The module places no template as an area is used (you may place
+  it from the card: Place area, below), and its targets are the combatants the player ticked.
+  Since 0.55.0, under Midi-QOL, a spell whose area spreads from the caster is used only at those
+  ticked too, though Midi still draws its circle around the caster where it places one. An area
+  attack is one roll, and the app shows whether it hit each target, where the game shows players.
+  Since 0.57.0, under Midi-QOL with Auto Target on as it's cast, the card of an area Midi doesn't
+  place or target itself has no Place Template button: a template placed from it would have Midi
+  target whoever is in it and count none of them hit.
+- **Place area.** Since 0.62.0 such a use's or area attack's card has **Place area** for you, in
+  place of dnd5e's Place Template: it places the area as dnd5e does, then says on the card who it
+  catches, any part of a token's space counting, each pick in it, outside it or elsewhere, or, for a
+  use at no one, everyone on the scene in it. **Select those inside** targets them; **Place again**
+  places it anew, and moving it checks again. The damage stays on the player's picks: put right by
+  hand who it lands on. Under Midi-QOL with Auto Target on it waits until the damage is rolled,
+  unless the app rolls none of it; where the card still has Midi's own Place Measured Template, as
+  where Auto Target was off as it was cast, it's beside it, and a line says which does what. Under
+  Midi-QOL with Auto Target on, your targets are put back after it's placed. It isn't offered on a
+  use made as it is (Finished in Foundry, below), whose card keeps dnd5e's or Midi's Place Measured
+  Template, nor where dnd5e wouldn't offer you its own Place Template, nor under Midi-QOL for an
+  area Midi places itself around the caster.
 - **Spell slots.** A spell is cast with the slot the player chose, from those dnd5e's usage dialog
   offers, or else with its own level's, or the first one left at a higher level, as the dialog
   picks it. Upcast spells scale their damage as in Foundry, and their number of targets where
@@ -1539,8 +1544,8 @@ workflow checks the archive, and fails the release where it holds any of them, o
 | `scripts/command-checks.mjs` | What the kinds' checks of a command ask in common: from 0.60.0 each kind's own fields, of every kind that isn't a roll, the plain roll and a dice ask's answer, and whether a command names any field a roll or another kind names; whether it throws no dice, whether a value is a plain object or an id; and hit points' check whole, with the paths its two fields are kept at; a script below `command-rolls.mjs`, which asks it that check as it asks `journals.mjs` a note's |
 | `scripts/command-links.mjs` | Finding the link a player's command names in its character's descriptions, as the module sent them: above the sheet and its texts, which it imports, and in no script that calls it, so that the harness can wrap it (`test/fvtt/texts-hooks.mjs`) with no caller going round the wrapper |
 | `scripts/command-texts.mjs` | Asking the table for a description's save or check, and rolling a description's damage, healing or roll with a player's dice |
-| `scripts/command-uses.mjs` | Making a player's attack, spell or feature and its damage or healing, through dnd5e's cards or Midi-QOL's workflow; a spell an item casts at the level chosen; check activities, and forwards used through the activity they name; an enchant activity used, by dnd5e's card or Midi-QOL's workflow, with what `command-enchant.mjs` chose and applies; from 0.54.0 a summon activity cast with nothing placed; from 0.58.0 a summoning whose creature isn't found, or a transformation into one set creature, used as it is, its card left for the Gamemaster to finish; from 0.59.0 an activity of a feature or an item spending a spell slot at the level of the slot chosen (from 0.62.0 giving one back at it too, and what else it spends checked at that level), and a transformation with a choice cast at the targets picked, with the way and creature chosen, as `command-transform.mjs` checks and answers them, under Midi-QOL one whose target is Self at its user's token; from 0.62.0 any spell's activity of any kind used as it is, for an app that reads it, through a free casting too, dnd5e taking the first profile or enchantment it offers, and one used as it is, from any app, at the player's targets; a held spell's later part at the level the spell was cast at, spending no slot and beginning no concentration, under Midi-QOL too; from 0.62.0, under dnd5e 6, the picks named in the card's own `system.targets` and in its attack's and its later damage's, and the card of an area use from the app, not used as it is, left without dnd5e's Place Template, Place area's place (`area-check.mjs`), the picks kept on it |
-| `scripts/area-check.mjs` | From 0.62.0, Place area on the card of an area use from the app, for the Gamemaster, where dnd5e's rules would show Place Template, read from the activity and never from a list of spells: the area placed as dnd5e places it, unlinked under Midi-QOL and, where Midi's Auto Target is on, offered after the use's damage and the Gamemaster's targets put back after it; who it catches, by any part of each token's space, written on the card as a line with Select those inside and Place again, and checked again when the area moves; and, under Midi-QOL where the card keeps Midi's Place Measured Template, as where Auto Target was off as it was cast, the line telling the two apart |
+| `scripts/command-uses.mjs` | Making a player's attack, spell or feature and its damage or healing, through dnd5e's cards or Midi-QOL's workflow; a spell an item casts at the level chosen; check activities, and forwards used through the activity they name; an enchant activity used, by dnd5e's card or Midi-QOL's workflow, with what `command-enchant.mjs` chose and applies; from 0.54.0 a summon activity cast with nothing placed; from 0.58.0 a summoning whose creature isn't found, or a transformation into one set creature, used as it is, its card left for the Gamemaster to finish; from 0.59.0 an activity of a feature or an item spending a spell slot at the level of the slot chosen (from 0.62.0 giving one back at it too, and what else it spends checked at that level), and a transformation with a choice cast at the targets picked, with the way and creature chosen, as `command-transform.mjs` checks and answers them, under Midi-QOL one whose target is Self at its user's token; from 0.62.0 any spell's activity of any kind used as it is, for an app that reads it, through a free casting too, dnd5e taking the first profile or enchantment it offers, and one used as it is, from any app, at the player's targets; a held spell's later part at the level the spell was cast at, spending no slot and beginning no concentration, under Midi-QOL too; under dnd5e 6, the picks named in the card's own `system.targets` and in its attack's and its later damage's; the card of an area use or attack from the app, not used as it is, left without dnd5e's Place Template, Place area's place (`area-check.mjs`), the picks kept on it; and for `area-check.mjs`, the activity a card was made with and the use kept on it, whether Midi-QOL is making a use and what its Auto Target and its own area around a use's user are, and the Gamemaster's targets, read and set |
+| `scripts/area-check.mjs` | From 0.62.0, Place area on the card of an area use or attack from the app, for the Gamemaster, where dnd5e's rules would show Place Template, read from the activity and never from a list of spells: the area placed as dnd5e places it, unlinked under Midi-QOL and, where Midi's Auto Target is on, offered once the use's damage is rolled, or at once where the app rolls none of it, and the Gamemaster's targets put back after it; who it catches, by any part of each token's space, written on the card as a line with Select those inside and Place again, and checked again when the area moves; and, under Midi-QOL where the card keeps Midi's Place Measured Template, as where Auto Target was off as it was cast, the line telling the two apart |
 | `scripts/command-alone.mjs` | An action's damage or healing on its own, dnd5e's card with no targets for the Gamemaster to apply, and a spent recharge rolled, each with the player's dice, outside Midi-QOL's workflow; from 0.41.0, at the level, in the attack mode and with the ammunition chosen, spending what its use would where asked |
 | `scripts/midi-economy.mjs` | Midi-QOL's Bonus Actions and reactions, from 0.41.0: whether Midi makes uses and enforces them for an actor, whether one is used, and marking one used, for uses, damage on its own and Wild Shape; from 0.53.0, which encounter a creature fights in, which a use at its user reads too, and taking off at its next turn there a mark written in an encounter you don't have up; and from 0.56.0 which activities are Midi's, read by the uses and the sheets' marks alike |
 | `scripts/dnd5e-generation.mjs` | Which generation of dnd5e the world runs, 5 or 6, by the first number of the system's version: from 0.60.0 for every script that asks, among them damage on its own, a plain roll, the dishes, how hurt a creature is and which of a chat card's uuids dnd5e stores, for a Wild Shape form's cards |
