@@ -757,6 +757,13 @@ is `{ normal, critical }` as before. A slim sheet's action takes them from its r
 [slim](#slim-sheets) sheet each choice goes with only what it doesn't hold alike with `normal` and
 `critical`.
 
+Since module 0.62.0, to every listener, the `tableDamage` of each of a leveled spell's activities
+after its first while its character concentrates on the spell, held as `heldAt` above has it, is at
+the level the spell was cast at: `normal` and `critical` there, and to a listener that answers
+`"aloneChoices": 1`, `choices` with none by `level`, each of the rest at that level too, and
+`spends` with no `"slot"`. [Damage on its own](#damage-on-its-own-and-recharges) of it is rolled
+there. A module before 0.62.0 sends it at the spell's own level, with a `level` for each slot above.
+
 Any number dnd5e doesn't provide is `null`. Labels are in the Gamemaster's language. The sheet
 shows what the character's player would see in Foundry: effects dnd5e hides from players, such as
 an unidentified item's, are left out, even though a Gamemaster's browser sends it.
@@ -3047,6 +3054,15 @@ An ask:
   ending no concentration, under Midi-QOL too, whose own beginning of one is refused. A listener
   before 0.62.0 is sent the `consumesSlot` `false` alone, which it reads as for any activity used
   without a slot; a module before 0.62.0 sends neither and spends the slot sent.
+- Module 0.62.0 rolls [damage on its own](#damage-on-its-own-and-recharges) of such a held part at
+  the level the spell was cast at, for every listener, as its `use` is made: its `tableDamage` is at
+  that level, `normal`, `critical` and each of its `choices`, none by `level`; an `itemDamage` of it
+  is rolled there whatever `slot` it names, which is neither checked nor used, its card's flavor and
+  `chosen` naming that level, and with `consume` spends no slot and begins or ends no concentration.
+  Only values change: nothing new is sent or read. A listener's dice of another level are refused
+  `"invalid"`, `"dice"`, as before; a module before 0.62.0 rolls it at the slot named, else with
+  `consume` the one its use would pick, else at the spell's own level, and with `consume` spends as
+  its use would.
 - Module 0.62.0 draws **Place area** on the card of a use or an attack from the app with an area to
   place, for the campaign's Gamemaster in Foundry, and says on the card who the area catches
   ([Spells and features](#spells-and-features)). The hello's `features.rolls` ends with `areaCheck`,
@@ -5792,7 +5808,7 @@ every sheet of the campaign again. Where the hello's `features.rolls.aloneChoice
 
 | Field | Meaning |
 | --- | --- |
-| `slot` | A spell slot dnd5e offers the spell, by its key (`"spell2"`, `"pact"`), else refused `"slot"`: the damage is rolled at that slot's level, as dnd5e would roll it cast with that slot. None named: with `consume`, the slot dnd5e's use would pick first; without, the spell's own level, as before 0.41.0. |
+| `slot` | A spell slot dnd5e offers the spell, by its key (`"spell2"`, `"pact"`), else refused `"slot"`: the damage is rolled at that slot's level, as dnd5e would roll it cast with that slot. None named: with `consume`, the slot dnd5e's use would pick first; without, the spell's own level, as before 0.41.0. Since module 0.62.0, of a held spell's later part, neither checked nor used: see below. |
 | `attackMode` | Of an attack, one of its weapon's attack modes, such as `"twoHanded"`, `"offhand"` or `"thrown"`, else refused `"mode"`: rolled as dnd5e rolls that mode's damage. |
 | `ammunition` | Of an attack, the id of ammunition its weapon fires, one of its ammunition options, else refused `"ammo"`, and with `consume`, `"ammo"` too where none of it is left: rolled with it, its damage added as dnd5e adds it. |
 | `consume` | `true` only: spend what using it would, once it's rolled. |
@@ -5836,6 +5852,19 @@ Bonus Action or reaction was checked, it's marked used once rolled, as Midi's ow
 the companion. A listener before 0.41.0 says no `aloneChoices`, so it's sent no choices and never
 names one; a module before 0.41.0 refuses a slot, attack mode or ammunition `"invalid"`, `"item"`,
 and says no `aloneChoices`.
+
+**A held spell's later part.** Since module 0.62.0, for every listener, an `itemDamage` of a leveled
+spell's activity after its first while its character concentrates on the spell, held as
+[`heldAt`](#what-an-item-rolls) has it, is rolled at the level the spell was cast at, as its `use`
+is made: whatever `slot` it names, which is neither checked against those dnd5e offers nor used; its
+`dice` those of its `tableDamage`, which is at that level too, with no `choices` by `level`, so that
+dice of another level are refused `"invalid"`, `error` `"dice"`, as ever. Its card's flavor and its
+`chosen` `level` name that level, as a slot's: "Moonbeam - Damage Roll · 4th Level · nothing spent".
+With `consume`, no slot is spent, what else its use spends is worked out at that level, and no
+concentration is begun or ended, the spell's held still: its `alone` never has `concentrating`. A
+module before 0.62.0 rolls it as any other activity's, at the slot named, else with `consume` the
+one its use would pick, else at the spell's own level; and with `consume` spends the slot its use
+would spend, if any, and, where it takes the spell's concentration, begins that again.
 
 ### Dishes from the Magical Recipe Book
 

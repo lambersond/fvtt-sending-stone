@@ -487,6 +487,10 @@ function activityRolls(item, activity, texts) {
  * be more than `MOST_ALONE_CHOICES`; and `spends`, what spending its use would spend: `"slot"`,
  * `"uses"`, `"ammunition"`, `"thrown"`. Each is left out where dnd5e or a module can't work it out,
  * so that the row rolls as it would without them, its own plan kept, and the sheet is still sent.
+ *
+ * Since 0.62.0, to every app, a held spell's later part's, as `heldLevelOf` has it, at the level
+ * the spell was cast at, as its use is made: its own plan and each of its `choices`, none of them
+ * by a slot's level, the level being the one held.
  * @param {Item} item
  * @param {Activity} activity
  * @returns {{normal: object, critical: object|null, choices?: object[], spends?: string[]}|null}
@@ -496,9 +500,11 @@ function tableDamageOf(item, activity) {
   if ( !DND5E_ACTIVITIES[activity.type] ) return null;
   const key = activity.uuid;
   if ( tabled?.has(key) ) return tabled.get(key);
+  const held = heldLevelOf(item, activity);
+  const scaling = (held === null) ? 0 : Math.max(0, held - (finite(item.system?.level) ?? 0));
   let rolls = null;
   try {
-    rolls = alonePlanOf(activity);
+    rolls = alonePlanOf(activity, { scaling });
   } catch {
     rolls = null;
   }
@@ -507,7 +513,7 @@ function tableDamageOf(item, activity) {
     // throw: that one is left out, never the row's own plan or the whole sheet.
     let choices = null;
     try {
-      choices = aloneChoicesOf(item, activity, rolls);
+      choices = aloneChoicesOf(item, activity, rolls, held);
     } catch {
       choices = null;
     }
@@ -526,8 +532,8 @@ function tableDamageOf(item, activity) {
 /**
  * Damage on its own's plan, its dice and a critical hit's where the activity allows one, never a
  * heal's, as `previewDamage` makes them: at its own level, or a spell slot's `scaling` levels above
- * it, in an attack mode, with ammunition, as dnd5e would roll it there. Null for dice that can't be
- * planned.
+ * it, or since 0.62.0 a held spell's, in an attack mode, with ammunition, as dnd5e would roll it
+ * there. Null for dice that can't be planned.
  * @param {Activity} activity
  * @param {object} [pick]
  * @param {number} [pick.scaling]
@@ -549,17 +555,20 @@ function alonePlanOf(activity, { scaling=0, attackMode, ammunition }={}) {
  * Damage on its own's plans that differ from its own, since 0.41.0: at each level of the spell slots
  * dnd5e offers above the spell's own; and of a weapon's attack, in each of its modes, where it has
  * more than one, as the app picks one only then, with each of its ammunition, and in each mode with
- * each. One that's the same as its own is left out, as is one that fails to be worked out; and all of
- * them where there would be more than `MOST_ALONE_CHOICES`, as null.
+ * each. Since 0.62.0, of a held spell's later part, none by level, as it's rolled only at the level
+ * held, and each of the rest at that level. One that's the same as its own is left out, as is one
+ * that fails to be worked out; and all of them where there would be more than `MOST_ALONE_CHOICES`,
+ * as null.
  * @param {Item} item
  * @param {Activity} activity
  * @param {{normal: object, critical: object|null}} base
+ * @param {number|null} [held]    The level a held spell's later part is used at, since 0.62.0.
  * @returns {object[]|null}
  */
-function aloneChoicesOf(item, activity, base) {
+function aloneChoicesOf(item, activity, base, held=null) {
   const own = JSON.stringify([base.normal, base.critical]);
   const choices = [];
-  for ( const { keys, pick } of alonePicksOf(item, activity) ) {
+  for ( const { keys, pick } of alonePicksOf(item, activity, held) ) {
     let plan = null;
     try {
       plan = alonePlanOf(activity, pick);
@@ -576,14 +585,17 @@ function aloneChoicesOf(item, activity, base) {
 /**
  * What damage on its own may be picked by, each as the app names it and as it's previewed: each
  * spell slot level above the spell's own; and of an attack, each mode, each ammunition, and each mode
- * with each ammunition.
+ * with each ammunition. Since 0.62.0, of a held spell's later part, no level, and each of the rest
+ * at the level held.
  * @param {Item} item
  * @param {Activity} activity
+ * @param {number|null} [held]    The level a held spell's later part is used at (`heldLevelOf`).
  * @returns {{keys: object, pick: object}[]}
  */
-function alonePicksOf(item, activity) {
+function alonePicksOf(item, activity, held=null) {
   const spellLevel = finite(item.system?.level) ?? 0;
-  const levels = [...new Set((eligibleSlots(activity) ?? []).map(slot => slot.level))]
+  const scaling = (held === null) ? 0 : Math.max(0, held - spellLevel);
+  const levels = (held !== null) ? [] : [...new Set((eligibleSlots(activity) ?? []).map(slot => slot.level))]
     .filter(level => Number.isInteger(level) && (level > spellLevel))
     .sort((a, b) => a - b);
   const picks = levels.map(level => ({ keys: { level }, pick: { scaling: level - spellLevel } }));
@@ -593,11 +605,11 @@ function alonePicksOf(item, activity) {
     .map(option => item.actor?.items?.get(option.value) ?? option.item)
     .filter(Boolean);
   const shown = (modes.length > 1) ? modes : [];
-  for ( const attackMode of shown ) picks.push({ keys: { attackMode }, pick: { attackMode } });
-  for ( const ammo of ammunition ) picks.push({ keys: { ammunition: ammo.id }, pick: { ammunition: ammo } });
+  for ( const attackMode of shown ) picks.push({ keys: { attackMode }, pick: { scaling, attackMode } });
+  for ( const ammo of ammunition ) picks.push({ keys: { ammunition: ammo.id }, pick: { scaling, ammunition: ammo } });
   for ( const attackMode of shown ) {
     for ( const ammo of ammunition ) {
-      picks.push({ keys: { attackMode, ammunition: ammo.id }, pick: { attackMode, ammunition: ammo } });
+      picks.push({ keys: { attackMode, ammunition: ammo.id }, pick: { scaling, attackMode, ammunition: ammo } });
     }
   }
   return picks;
