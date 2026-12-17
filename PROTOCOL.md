@@ -610,15 +610,16 @@ it has `check`, `{ checks, dc, own }`:
 A check activity that calls for no check the app can roll, such as the 2014 Pipes of the Sewers',
 has `activity` and no `check`: it's only used. One that scales, its DC worked out from the level
 it's used at, or an item's whose level may be chosen, such as the Hat of Many Spells', has neither,
-nor does one under dnd5e 6, or of an item not identified yet: they're used in Foundry. A spell's
-check activity with no activation of its own, such as the 2014 Entangle's Escape Plants or Silent
-Image's and Disguise Self's checks to see through them, is one its targets make once it's cast: it's
-listed after the spell's other activities, even where dnd5e sorts it first, as Entangle's, so that
-the spell leads with how it's cast; and for a leveled spell, but where it's the only activity the
-player sees, it doesn't cast the spell: it's marked `consumesSlot` `false`, and used without
-spending a slot, at the level of the slot sent for it, as any activity so marked is; since module
-0.62.0, while its character concentrates on the spell, it's held, at the level the spell was cast at
-(`heldAt`).
+nor does one under dnd5e 6, or of an item not identified yet: they're used in Foundry, but since
+module 0.62.0, to a listener that answers `"inFoundry": 2`, a spell's is marked to be [used as it
+is](#uses-finished-in-foundry) instead, with no `check`. A spell's check activity with no activation
+of its own, such as the 2014 Entangle's Escape Plants or Silent Image's and Disguise Self's checks
+to see through them, is one its targets make once it's cast: it's listed after the spell's other
+activities, even where dnd5e sorts it first, as Entangle's, so that the spell leads with how it's
+cast; and for a leveled spell, but where it's the only activity the player sees, it doesn't cast the
+spell: it's marked `consumesSlot` `false`, and used without spending a slot, at the level of the
+slot sent for it, as any activity so marked is; since module 0.62.0, while its character
+concentrates on the spell, it's held, at the level the spell was cast at (`heldAt`).
 
 Since module 0.21.0 a forward, an activity used through another of its item's for what it spends in
 place of that one's, such as the free casting dnd5e gives a spell granted with uses of its own, has
@@ -640,7 +641,10 @@ transformation, an enchantment or anything else the app doesn't use (a summoning
 module 0.54.0 to a listener that reads summons), or a spell's check with no activation of its own,
 as above;
 through a chain that goes round, is broken or runs on past ten, or passes an activity or forward
-the player can't see; or that lets its level be chosen, rolls nothing: it's used in Foundry. A
+the player can't see; or that lets its level be chosen, rolls nothing: it's used in Foundry. Since
+module 0.62.0, to a listener that answers `"inFoundry": 2`, one used through an activity marked to
+be [used as it is](#uses-finished-in-foundry) is marked so itself, but never one through a Cast
+activity or a spell's check with no activation of its own, nor one that lets its level be chosen. A
 forward that repeats an earlier one of its item's, used through the same activity, activated the
 same and for the same cost, as the free castings dnd5e gives a spell granted more than once, isn't
 listed: the first alone is, by dnd5e's order. One that spends uses of its own, which dnd5e spends
@@ -664,7 +668,10 @@ One that's a choice made once, with no activation, as Eldritch Spear's, Spell Ma
 Spells', a magic item's template, which isn't a spell's or a feature's, enchants no item of its own
 and names no kind of item, as a Shield's +1, +2 or +3, or one with no profile to apply, for anything
 but a leveled spell none at its level now, has no `activity`: it's used in Foundry. A forward used
-through an enchant activity rolls nothing, as before.
+through an enchant activity rolls nothing, as before. Since module 0.62.0, to a listener that
+answers `"inFoundry": 2`, a spell's enchant activity the app doesn't use, where it's shown and can
+be used, is instead marked to be [used as it is](#uses-finished-in-foundry), and so is a forward
+through it.
 
 Since module 0.54.0, to a listener whose latest answer says `"summons": 1`, a summon activity with
 a creature to summon, such as Find Familiar, Summon Beast, Conjure Animals or a Steel Defender's
@@ -772,8 +779,8 @@ or holds otherwise than its row, as built; and `drop`, those below its row has a
 out when there are none. An action with no row, such as a class item Tidy 5e lists, goes whole.
 
 `name`, `img`, `type`, `activityName`, `activation`, `activationType`, `range`, `target`, `toHit`,
-`attackId`, `activity`, `attackModes`, `ammunition`, `save`, `damage`, `tableDamage` (since module
-0.36.0), `attackArea`, `rollFormula`, `check`, `consumesSlot`, `heldAt` (since module 0.62.0,
+`attackId`, `activity`, `attackModes`, `ammunition`, `save`, `damage`, `tableDamage` (since
+module 0.36.0), `attackArea`, `rollFormula`, `check`, `consumesSlot`, `heldAt` (since module 0.62.0,
 listed beside `consumesSlot`: a row never has one, its spell's first activity never held, so an
 action's goes as its own), `cast`, `spellId`, `forward`, `activities`, `uses`, `level`, `castFrom`,
 `concentration`, `identified`, `consumable`, `enchantments`, `text`.
@@ -3017,21 +3024,21 @@ An ask:
 - Module 0.62.0 marks, `inFoundry`, any spell's activity the app doesn't use itself, whatever its
   kind, dnd5e's own or another module's, to a listener that answers `"inFoundry": 2` ([Uses finished
   in Foundry](#uses-finished-in-foundry)): read by its structure, never by its kind, all but an
-  attack, a Cast activity and Midi-QOL's own transformation by Challenge Rating, and a forward to
-  one, sent its target's kind; a marked enchantment has no `enchant`. A feature's activities are
-  marked as at 1. Its `use` is taken alike, none of its kind's refusals asked, the first profile or
-  enchantment dnd5e offers taken, a transformation offering several at its level included, and
-  through a forward; its card keeps Place Measured Template, and the use stored on it says `asIs`.
-  The sheets are sent again when a heartbeat's answer changes the number. A listener before 0.62.0
-  answers `"inFoundry": 1` and is sent the 0.58.0 marks, byte for byte as before; a module before
-  0.62.0 reads a 2 as a 1.
+  attack and Midi-QOL's own transformation by Challenge Rating; a forward to one is marked too, sent
+  its target's kind, and so is an item's Cast activity of a spell that leads with one; a marked
+  enchantment has no `enchant`. A feature's activities are marked as at 1. Its `use` is taken alike,
+  none of its kind's refusals asked, the first profile or enchantment dnd5e offers taken, a
+  transformation offering several at its level included, and through a forward; its card keeps Place
+  Measured Template, and the use stored on it says `asIs`. The sheets are sent again when a
+  heartbeat's answer changes the number. A listener before 0.62.0 answers `"inFoundry": 1` and is
+  sent the 0.58.0 marks, byte for byte as before; a module before 0.62.0 reads a 2 as a 1.
 - Module 0.62.0 takes a `use` finished in Foundry ([Uses finished in
   Foundry](#uses-finished-in-foundry)) at the `targets` and `self` the player picked, as any use,
   from any listener, writing them on its card and, under Midi-QOL, setting them as the Gamemaster's
-  targets while it's used; `self` on one that takes no one is ignored. The hello's `features.rolls`
-  gains `asIsTargets`, `true` whatever the rolls, after `gmCreatures` (and `areaCheck` after it,
-  below). A listener before 0.62.0 never sends picks on such a use and keeps only the flags it
-  knows; a module before 0.62.0 refuses them (`"target"`).
+  targets while it's used; `self` on one used on its user alone is ignored, as on any use. The
+  hello's `features.rolls` gains `asIsTargets`, `true` whatever the rolls, after `gmCreatures` (and
+  `areaCheck` after it, below). A listener before 0.62.0 never sends picks on such a use and keeps
+  only the flags it knows; a module before 0.62.0 refuses them (`"target"`).
 - Module 0.62.0 marks each of a leveled spell's activities after its first `consumesSlot` `false`
   while its character concentrates on the spell, and to a listener that answers `"heldAt": 1` sends
   the level the spell was cast at beside it, `heldAt`, kept in a slim sheet too ([What an item
@@ -3606,7 +3613,7 @@ it spends, and its damage or healing, if any, is rolled once the player rolls it
 | `item`, `activity` | The item and the activity used: an action's `id` and its `activity`'s `id` in the sheet, or a spell's, feature's or inventory item's, or an activity favorite's `itemId` and `activity`'s `id`, or the item's `id` and the `activity`'s `id` of any of its `activities`: a `save`, `damage`, `heal` or `utility` activity, or since module 0.15.0 a Cast activity whose spell's first activity is one, or since module 0.21.0 a `check` or `enchant` activity, or a forward used through any of them but an `enchant`. |
 | `targets` | The combatants it's used at, each `{ combatId, combatantId }`, in a combat its player can see: up to 20, none twice, and no more than its `count`, at the level it's cast at, or, since module 0.56.0, from a listener that answers `"moreTargets": 1`, more, as Foundry takes any number, but not where its `targets` are `capped`, nor under Midi-QOL past a count written as a formula nor past any count while its *Requires Targets* applies, its `"combat"` read as Midi reads it since module 0.57.0 ([Spells and features](#spells-and-features); a module before 0.57.0 reads it by the encounter the Gamemaster has up) (`"target"`); none for one used on its user alone. Empty out of combat. Since module 0.62.0 on a use [finished in Foundry](#uses-finished-in-foundry) too, as the hello's `asIsTargets` says; before, refused there (`"target"`). |
 | `slot` | The spell slot a spell is cast with, as for an attack; or `null` for the usage dialog's own. For an activity used without spending a slot (`consumesSlot` `false`), the level it's used at, as that slot's: one with none left too, since none is spent. For a spell cast from an item, the level it's cast at, as for an attack (module 0.20.0). Ignored for a forward, which spends none and is cast at the level dnd5e casts it at (module 0.21.0); a spell's check activity that doesn't cast it is used at it, as any marked `consumesSlot` `false`. Since module 0.59.0, from a listener that answers `"featureSlots": 1`, for an activity with `spellSlot`: `"spell<N>"`, N its `level` or one of its `levels`, spent at that level, and since module 0.62.0 what else it spends checked at that level, on its item scaled to it as dnd5e spends it, refused `"consume"` where that is more than is left, nothing spent (before module 0.62.0 a cost that reads its item's numbers, as `@scaling`, was worked out at its own level there, and failed only as the use was made); left out or `null` for its own; refused `"slot"` otherwise, nothing spent. Since module 0.62.0, from a listener that answers `"featureSlots": 2`, for an activity with `slotBack`: `"spell<N>"`, N one of its `levels`, the slot given back at that level, what else it spends, such as Sorcery Points, worked out as dnd5e scales the use to it; left out or `null` for its own; refused `"slot"` otherwise, and `"consume"` where what it spends at that level is more than is left, nothing spent or given back. From a listener that answers 1, ignored for one with `slotBack`, as before: the slot given back at its own level. Since module 0.62.0 too, ignored for a held spell's activity after its first (`heldAt`, whether the listener reads it or not): it's used at the level the spell was cast at, spending none, beginning no concentration and ending none, under Midi-QOL too. |
-| `self` | Optional, since module 0.22.0, where the hello says `selfTargets`: `true` to use it at its user too, beside the `targets`, counted among them toward its `count`: at their own combatant's token in the combat the Gamemaster has up, or else at their token on the scene the Gamemaster views, or else, since module 0.53.0, at their combatant's token in an encounter that has begun and is its scene's chosen one, or else at the character alone, whom the card names all the same. Ignored for one used on its user alone, which is used at them anyway, and since module 0.62.0 for any that takes no one, a use [finished in Foundry](#uses-finished-in-foundry) among them, which before was refused (`"target"`). `false`, `null` or left out for not. Anything else, or `self` on an attack, is refused (`"invalid"`, `error` `"self"`); their own combatant among the `targets` too, more than its `count` with them (since module 0.56.0, only from a listener that doesn't answer `"moreTargets": 1`, or under Midi-QOL where it refuses them, as below), or an enchant activity (`"target"`). With Midi-QOL, a user whose token the Gamemaster's canvas doesn't draw, or who has none, is named on the card alone, whether or not targets the Gamemaster isn't viewing are allowed, and Midi uses it at the other `targets`, or at no one; it's refused (`"scene"`) only where Midi then needs a target. |
+| `self` | Optional, since module 0.22.0, where the hello says `selfTargets`: `true` to use it at its user too, beside the `targets`, counted among them toward its `count`: at their own combatant's token in the combat the Gamemaster has up, or else at their token on the scene the Gamemaster views, or else, since module 0.53.0, at their combatant's token in an encounter that has begun and is its scene's chosen one, or else at the character alone, whom the card names all the same. Ignored for one used on its user alone, which is used at them anyway. Since module 0.62.0 a use [finished in Foundry](#uses-finished-in-foundry) takes it as any use does, where before it was refused (`"target"`). `false`, `null` or left out for not. Anything else, or `self` on an attack, is refused (`"invalid"`, `error` `"self"`); their own combatant among the `targets` too, more than its `count` with them (since module 0.56.0, only from a listener that doesn't answer `"moreTargets": 1`, or under Midi-QOL where it refuses them, as below), or an enchant activity other than one finished in Foundry (`"target"`). With Midi-QOL, a user whose token the Gamemaster's canvas doesn't draw, or who has none, is named on the card alone, whether or not targets the Gamemaster isn't viewing are allowed, and Midi uses it at the other `targets`, or at no one; it's refused (`"scene"`) only where Midi then needs a target. |
 | `enchant` | For an enchant activity, since module 0.21.0: `{ profile, item }`, the profile chosen, one of its `enchant`'s `profiles`' `id`, and the item it enchants, one of its `items`, left out to leave it on the card, and never for one that enchants its own item. See [Enchantments](#enchantments). On anything else, refused (`"invalid"`, `error` `"enchant"`). |
 | `summon` | For a summon activity, since module 0.54.0: `{ profile, type?, size?, creature? }`, the creature the player chose, one of its `summon`'s `profiles`' `id` offered at the level it's cast at, and the creature type and size, one of `types`' and `sizes`' `key`, where it offers more than one; nothing else. Optional: without it, the spell is cast and nothing is chosen beforehand. Since module 0.58.0, `creature`, for a summoning the sheet says is `choosable`: a compendium Actor's uuid (`Compendium.<package>.<pack>.Actor.<id>`), one [`summonCreatures`](#choosing-the-creature) lists for that profile at the level it's cast at; refused (`"creature"`) where it doesn't fit then, on any other summoning, through a Cast or a forward, or for a companion. A module before 0.58.0 refuses it as malformed. See [Summons](#summons). Malformed, named on anything else, or on any kind but `use`, refused (`"invalid"`, `error` `"summon"`). |
 | `transform` | For a transformation with a choice, since module 0.59.0, from a listener that answers `"transforms": 1`: `{ profile, creature? }`, nothing else; `profile` one of its `transform`'s `profiles`' `id` offered at the level it's cast at, refused `"activity"` where it isn't; and `creature`, for one the sheet says is `choosable`, a compendium Actor's uuid (`Compendium.<package>.<pack>.Actor.<id>`), one [`summonCreatures`](#choosing-the-creature) lists for that profile at that level, refused `"creature"` where it doesn't fit then, on any other, through a Cast, or for a companion. Optional: without it, the first profile offered at the level cast at, as dnd5e's dialog would preset it, and no creature. See [Transformations](#transformations). Malformed, named on anything else, on any kind but `use`, or from a listener that doesn't answer `"transforms": 1` on one it [uses as it is](#uses-finished-in-foundry), refused (`"invalid"`, `error` `"transform"`); from such a listener, one it can't use at all, such as Polymorph, is refused `"activity"` first, as without it. |
@@ -3709,7 +3716,9 @@ it, one with none left too, which its card names, or with none sent at the spell
 usage dialog doesn't offer is refused (`"slot"`). With Midi-QOL, one Midi would have its own user
 make, at its user alone or a tool's with no kind of target, is refused (`"activity"`), since Midi
 would roll the player's check with Foundry's dice; and one at targets needs them where Midi's
-*Requires Targets* says, as a save does (`"target"`). Under dnd5e 6 none is used (`"activity"`).
+*Requires Targets* says, as a save does (`"target"`). Under dnd5e 6 none is used (`"activity"`);
+since module 0.62.0, from a listener that answers `"inFoundry": 2`, a spell's is used [as it
+is](#uses-finished-in-foundry), as its sheet marks it.
 
 Since module 0.21.0 a forward is used as dnd5e uses it: by the forward's `id`, the activity it's
 used through is used, with the forward as its cause, spending what the forward spends, such as a
@@ -3978,47 +3987,49 @@ the Gamemaster to finish, is sent on the [sheet](#what-an-item-rolls) with `acti
   creature and that creature can be found; none otherwise. It's words alone: nothing the module
   takes reads it.
 
-A Cast activity whose spell leads with one is marked so too; a forward to one never is. An item
-whose only activity is marked so is listed and rolled as any other. A character's, a form's and a
-companion's are sent alike. To any other listener they're as before, with no `activity`: used in
-Foundry. A heartbeat's answer that starts or stops saying `"inFoundry": 1` has the campaign's
-sheets, and its companions', sent again.
+A Cast activity whose spell leads with one is marked so too; a forward to one never is, except at 2
+(below). An item whose only activity is marked so is listed and rolled as any other. A character's,
+a form's and a companion's are sent alike. To any other listener they're as before, with no
+`activity`: used in Foundry. A heartbeat's answer that starts or stops saying `"inFoundry": 1` has
+the campaign's sheets, and its companions', sent again.
 
 Since module 0.62.0, to a listener whose latest answer says `"inFoundry": 2` or more, **any
 activity of a spell** is marked so, whatever its kind, dnd5e's own or one another module adds,
 where it's shown and can be used, the app doesn't use it itself as that listener reads the sheet,
-and it's none of these, which stay as they were: an attack, which the app makes; a Cast activity;
-and Midi-QOL's own transformation by Challenge Rating. Its `activity` names its kind and nothing the
-app would make of it: a marked enchantment has no `enchant`, and a marked check no `check`. A
-forward is marked where the activity it forwards to would be, sent that activity's kind and the
-forward's own consumption. A feature's activities are marked as at 1, and a heartbeat's answer that
-changes the number has the campaign's sheets, and its companions', sent again. The harness's Rite
-of Order (a kind another module adds), Bless the Blade (an enchantment) and Hedge Charm's free
-casting (a forward) are marked so.
+and it's none of these, which stay as they were: an attack, which the app makes; and Midi-QOL's own
+transformation by Challenge Rating. An item's Cast activity is marked where its spell's lead is, as
+above, at 2 whatever that lead's kind. Its `activity` names its kind and nothing the app would make
+of it: a marked enchantment has no `enchant`, and a marked check no `check`. A forward is marked
+where the activity it forwards to would be, sent that activity's kind and the forward's own
+consumption. A feature's activities are marked as at 1, and a heartbeat's answer that changes the
+number has the campaign's sheets, and its companions', sent again. The harness's Rite of Order (a
+kind another module adds), Bless the Blade (an enchantment) and Hedge Charm's free casting (a
+forward) are marked so.
 
-One is used with `kind` `"use"` and `targets` empty, at the level asked where it's a spell. It's
-**used as dnd5e uses it, with nothing chosen**: its dialog never opened, no template placed,
-spending what it spends and beginning concentration where it takes it, its card posted as the
-character's player (with Midi-QOL, a summoning through Midi's workflow, as Midi posts it). Nothing
-is placed or transformed: the Gamemaster places a summoning's creature by hand, as it isn't in
-Foundry for dnd5e's Summon button to find, and presses a transformation's Transform on its card,
-flagged with its creature (`flags.dnd5e.transform`). A transformation is used only where dnd5e
-offers it one creature at the level it's cast at, and its card names that one, where dnd5e's own
-use with nothing chosen would name the first offered at the spell's own level. Refused beforehand,
-spending nothing: `"activity"` (one the sheet doesn't mark, or one asked by a listener whose latest
-answer doesn't say `"inFoundry": 1`, or through a forward, or a transformation offering anything but
-one creature at the level it's cast at: several, as dnd5e would ask which in its window, or none);
-`"target"` (any target, or `self`); and `"invalid"`, `error` `"summon"` or `"enchant"` (a creature
-or an enchantment chosen). `command.result` is a use's: `use` `{ type: "summon" }` or `{ type:
-"transform" }`, and `damage` `null`.
+One is used with `kind` `"use"`, before module 0.62.0 with `targets` empty (below), at the level
+asked where it's a spell. It's **used as dnd5e uses it, with nothing chosen**: its dialog never
+opened, no template placed, spending what it spends and beginning concentration where it takes it,
+its card posted as the character's player (with Midi-QOL, a summoning through Midi's workflow, as
+Midi posts it). Nothing is placed or transformed: the Gamemaster places a summoning's creature by
+hand, as it isn't in Foundry for dnd5e's Summon button to find, and presses a transformation's
+Transform on its card, flagged with its creature (`flags.dnd5e.transform`). At 1, a transformation
+is used only where dnd5e offers it one creature at the level it's cast at, and its card names that
+one, where dnd5e's own use with nothing chosen would name the first offered at the spell's own
+level. Refused beforehand, spending nothing: `"activity"` (one the sheet doesn't mark, or one asked
+by a listener whose latest answer doesn't say `"inFoundry": 1` or more, or, at 1, through a forward,
+or a transformation offering anything but one creature at the level it's cast at: several, as dnd5e
+would ask which in its window, except at 2 (below), or none); `"target"` (before module 0.62.0, any
+target, or `self`); and `"invalid"`, `error` `"summon"` or `"enchant"` (a creature or an enchantment
+chosen). `command.result` is a use's: `use` `{ type: "summon" }` or `{ type: "transform" }`, and
+`damage` `null`.
 
 Since module 0.62.0, whatever the listener's format, one is **used at the `targets` and `self` the
 player picked**, as any use is ([Spells and features](#spells-and-features)), as the hello's
 `asIsTargets` says: written on its card, and under Midi-QOL set as the Gamemaster's targets while
 it's used; refused `"target"` only as any use's are, more than its `count` or one that isn't there,
 and, under Midi-QOL, at no one where Midi's *Requires Targets* wants some, or a transformation of
-Midi's own, which transforms only its targets. `self` on one that takes no one is ignored, as on any
-use. A listener that doesn't read `asIsTargets` sends none, as before.
+Midi's own, which transforms only its targets. `self` on one used on its user alone is ignored, as
+on any use. A listener that doesn't read `asIsTargets` sends none, as before.
 
 Since module 0.62.0, from a listener that answers `"inFoundry": 2` or more, a use of any activity
 marked so is made the same way, none of its kind's own refusals asked, and `command.result`'s
