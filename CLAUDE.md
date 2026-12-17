@@ -19,8 +19,8 @@ The scripts stand in seven layers, bottom to top:
    which abilities checks are sent on, which dnd5e runs and which other modules (the author's own,
    Midi-QOL's Bonus Actions and reactions, and how many targets it holds a use to), which apps send
    a use more targets than its count, which apps read uses finished in Foundry and which read the
-   spell slot a feature spends, which client sends, the issue forms' links, and what the commands'
-   checks ask in common.
+   spell slot a feature spends or gives back, which client sends, the issue forms' links, and what
+   the commands' checks ask in common.
 2. **The post.** The queue that posts events, and what became of each post.
 3. **The game.** Which characters and parties are a campaign's, who may type a character's dice, its
    combats as it is told them and how hurt a creature in them is, the rules of what players are
