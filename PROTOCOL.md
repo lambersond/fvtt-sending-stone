@@ -3752,14 +3752,15 @@ activity is used through Midi's workflow as dnd5e's forward has it used, the for
 forward the sheet leaves out as a repeat of an earlier one is used as any other, by its `id`.
 Refused (`"activity"`) where the forward or the activity can't be used, where it's used through
 anything the app doesn't use, such as a Cast activity, a transformation or an enchantment, or a
-summoning but since module 0.54.0 one the sheet sends, or a spell's check with no activation of its
-own, which a free casting would spend its
-use on without casting the spell; through a chain that goes round, is broken, runs on past ten or
-passes an activity or forward the player can't see; and where it lets its level be chosen; and
-(`"consume"`), with nothing spent, where what it spends isn't left. Since module 0.44.0, a dice cost
-thrown for that check of what a use or an attack from the app would spend, worked out beforehand and
-thrown away, is Foundry's computer dice, never the Gamemaster's Manual Dice nor a player's
-[ask](#dice-the-game-rolls-later).
+summoning but since module 0.54.0 one the sheet sends (and since module 0.62.0, from a listener that
+answers `"inFoundry": 2`, not where the sheet marks the forward to be used [as it
+is](#uses-finished-in-foundry), which it then is), or a spell's check with no activation of its own,
+which a free casting would spend its use on without casting the spell; through a chain that goes
+round, is broken, runs on past ten or passes an activity or forward the player can't see; and where
+it lets its level be chosen; and (`"consume"`), with nothing spent, where what it spends isn't left.
+Since module 0.44.0, a dice cost thrown for that check of what a use or an attack from the app would
+spend, worked out beforehand and thrown away, is Foundry's computer dice, never the Gamemaster's
+Manual Dice nor a player's [ask](#dice-the-game-rolls-later).
 
 Refused beforehand, beyond what an attack is: an activity of another kind (`"activity"`), such as a
 transformation, which dnd5e would ask the Gamemaster about, or before module 0.54.0 a summoning;
