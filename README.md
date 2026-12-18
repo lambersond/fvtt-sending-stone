@@ -405,11 +405,11 @@ an attack hit only where the game shows players.
   unarmed strike's grapple. The app shows an item as its first activity, which for a spell is how
   it's cast, with the rest beneath it. An activity used after a spell is cast without spending a
   slot, such as Spirit Guardians' save each turn, is used at the level the player picks, slots left
-  or not, as dnd5e uses it. Since 0.62.0, while the character concentrates on a leveled spell, each
-  of its activities after the first, such as Conjure Animals' save while its creatures fight, is
-  used at the level the spell was cast at instead, whatever the player picks, spending no slot and
-  beginning no concentration, under Midi-QOL too; an app that reads it shows that level. Its damage
-  on its own is rolled at that level too, for every app, offering no other.
+  or not, as dnd5e uses it. Since 0.62.0, while the character concentrates on a leveled spell, not
+  one an item casts, each of its activities after the first, such as Conjure Animals' save while its
+  creatures fight, is used at the level the spell was cast at instead, whatever the player picks,
+  spending no slot and beginning no concentration, under Midi-QOL too; an app that reads it shows
+  that level. Its damage on its own is rolled at that level too, for every app, offering no other.
 - **Midi-QOL's names, since 0.55.0.** Midi-QOL's own names for an activity's kind, such as
   "Midi Attack", aren't sent where an activity has no name of its own: players see dnd5e's, and a
   free casting that dnd5e named from Midi's word reads as dnd5e names it without Midi, as a
@@ -1522,7 +1522,7 @@ workflow checks the archive, and fails the release where it holds any of them, o
 | `scripts/target-counts.mjs` | How many targets a use is made at past its count, from 0.56.0: which campaigns' apps send more and read which counts the game holds, and where Midi-QOL holds a use to its count, a formula as Midi reads one or any count while its Requires Targets is "always"; and, from 0.57.0, whether Midi-QOL reads a creature as in a fight for its Requires Targets, as its own `isInCombat` does. It imports only midi-economy.mjs: the sheets mark those uses, and the uses refuse past them |
 | `scripts/in-foundry.mjs` | Which campaigns' apps read uses finished in Foundry, from 0.58.0: a summoning whose creature isn't found, or a transformation into one set creature, used from the app as it is, its card left for the Gamemaster to finish; and from 0.62.0 in which format: for an app that reads 2, any spell's activity of any kind it doesn't use itself, read by its structure. It imports nothing: the sheets mark those uses for those apps, and the uses take them from them |
 | `scripts/feature-slots.mjs` | Which campaigns' apps read the spell slot a feature's or an item's activity spends, from 0.59.0, such as Wild Companion's, and may choose a higher one where its activity scales by the slot's level; and from 0.62.0 in which format: for an app that reads 2, the levels one that gives a slot back, such as Font of Magic's, may give it back at, and their costs. It imports nothing: the sheets name the slot for those apps, and the uses take the level chosen from them |
-| `scripts/held-at.mjs` | Which campaigns' apps read the level a held spell's later parts are used at, from 0.62.0: while a character concentrates on a leveled spell, each of its activities after the first, used at the level the spell was cast at and spending no slot, is named so on the sheet (`heldAt`). It imports nothing: the sheets name the level for those apps |
+| `scripts/held-at.mjs` | Which campaigns' apps read the level a held spell's later parts are used at, from 0.62.0: while a character concentrates on a leveled spell, not one an item casts, each of its activities after the first, used at the level the spell was cast at and spending no slot, is named so on the sheet (`heldAt`). It imports nothing: the sheets name the level for those apps |
 | `scripts/sheet-values.mjs` | Helpers for describing a sheet as plain JSON; which counter a count is, and whether its player may spend it; whether a spell is the copy an item casts, and whether an item is a leveled spell; the kinds of item the inventory lists, and its sections |
 | `scripts/groups.mjs` | A campaign's groups (party sheets): the world's Group actors to pick from, the primary party first, and which of the campaign's characters see each, by their players' ownership |
 | `scripts/sheet-group.mjs` | A group's sheet: its members' names and portraits, its description, and its inventory without what items roll or are used through |

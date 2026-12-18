@@ -524,7 +524,7 @@ activity also lists each in `activities`, its first first, so that each can be r
 | `form` | Since module 0.62.0, to a listener that also answers `"transforms": 2` or more: on a Transform activity with `inFoundry`, the name of the one creature it turns into, such as `"Wolf"`, where every profile it has names the same creature and that creature can be found, up to 200 characters ([Uses finished in Foundry](#uses-finished-in-foundry)). Left out otherwise. |
 | `spellSlot` | Since module 0.59.0, to a listener that answers `"featureSlots": 1`, on a use of anything but a spell with one spell-slot consumption target, spending 1 or more: `{ level, amount, levels? }`, the level it spends at by default and how many, and where its activity scales by the slot's level, the levels it may spend, two or more, rising, as dnd5e's usage dialog reaches them. Left out otherwise, and for a forward. |
 | `slotBack` | Since module 0.62.0, to a listener that answers `"featureSlots": 2`, on a use of anything but a spell whose one spell-slot consumption target gives one back, as Font of Magic's Regain Spell Slot does: `{ levels, costs? }`, the levels it may give back, as dnd5e's usage dialog reaches them, of those the character has slots of (`max` above 0), one or more, rising; and where its activity spends one other thing, such as Sorcery Points, what that costs at each of them, worked out as dnd5e scales the use to that level, a whole number, or `null` for one that throws dice, left out where every level costs the same. Never with `spellSlot`. Left out otherwise, for a forward, and where the character has slots of none of its levels. |
-| `heldAt` | Since module 0.62.0, to a listener that answers `"heldAt": 1`, on a leveled spell's activity after its first while its character concentrates on the spell: the level the spell was cast at, the spell's own and the casting's scaling, at which a use of it is made; its `consumesSlot` is `false`. Left out otherwise, and for a forward or a Cast activity. |
+| `heldAt` | Since module 0.62.0, to a listener that answers `"heldAt": 1`, on a leveled spell's activity after its first while its character concentrates on the spell: the level the spell was cast at, the spell's own and the casting's scaling, at which a use of it is made; its `consumesSlot` is `false`. Left out otherwise, and for a forward, a Cast activity or the copy of a spell an item casts. |
 | `activation`, `activationType`, `range`, `target`, `uses` | As on an action, for this activity alone. A Cast activity's `uses` are those casting its spell spends, such as the item's charges. |
 | `toHit`, `attackId`, `activity`, `attackModes`, `ammunition`, `save`, `damage`, `attackArea`, `rollFormula`, `consumesSlot` | What it rolls, and what it's used through, as on an action. |
 | `check` | For a check activity, `{ checks, dc, own }`, the checks it calls for, as below. Module 0.21.0. |
@@ -545,8 +545,9 @@ too on each of a leveled spell's activities after its first, as `activities` lis
 character concentrates on the spell, such as Conjure Animals' save while its creatures fight: held,
 it's used at the level the spell was cast at, spending no slot and beginning no concentration, and
 to a listener that answers `"heldAt": 1` that level is its `heldAt`. Of the copy of a spell an item
-casts, it marks an activity that spends none of the item's uses either, a cantrip's too since module
-0.20.0. A spell with one activity, or an item with none, has no `activities`.
+casts, which is never held, it marks an activity that spends none of the item's uses either, a
+cantrip's too since module 0.20.0. A spell with one activity, or an item with none, has no
+`activities`.
 
 Since module 0.15.0 a Cast activity, by which an item casts a spell, such as a staff's Silvery Barbs
 or a scroll's spell, rolls and is used as its spell's first activity does, as dnd5e keeps a copy of
@@ -619,7 +620,7 @@ activities, even where dnd5e sorts it first, as Entangle's, so that the spell le
 cast; and for a leveled spell, but where it's the only activity the player sees, it doesn't cast the
 spell: it's marked `consumesSlot` `false`, and used without spending a slot, at the level of the
 slot sent for it, as any activity so marked is; since module 0.62.0, while its character
-concentrates on the spell, it's held, at the level the spell was cast at (`heldAt`).
+concentrates on the spell, it's held, at the level the spell was cast at, as `heldAt` has it.
 
 Since module 0.21.0 a forward, an activity used through another of its item's for what it spends in
 place of that one's, such as the free casting dnd5e gives a spell granted with uses of its own, has
@@ -3047,13 +3048,14 @@ An ask:
   `areaCheck` after it, below). A listener before 0.62.0 never sends picks on such a use and keeps
   only the flags it knows; a module before 0.62.0 refuses them (`"target"`).
 - Module 0.62.0 marks each of a leveled spell's activities after its first `consumesSlot` `false`
-  while its character concentrates on the spell, and to a listener that answers `"heldAt": 1` sends
-  the level the spell was cast at beside it, `heldAt`, kept in a slim sheet too ([What an item
-  rolls](#what-an-item-rolls)); the sheets are sent again when a heartbeat's answer changes it. Such
-  an activity's `use` is made at that level whatever `slot` is sent, spending none and beginning or
-  ending no concentration, under Midi-QOL too, whose own beginning of one is refused. A listener
-  before 0.62.0 is sent the `consumesSlot` `false` alone, which it reads as for any activity used
-  without a slot; a module before 0.62.0 sends neither and spends the slot sent.
+  while its character concentrates on the spell (never of the copy of a spell an item casts), and to
+  a listener that answers `"heldAt": 1` sends the level the spell was cast at beside it, `heldAt`,
+  kept in a slim sheet too ([What an item rolls](#what-an-item-rolls)); the sheets are sent again
+  when a heartbeat's answer changes it. Such an activity's `use` is made at that level whatever
+  `slot` is sent, spending none and beginning or ending no concentration, under Midi-QOL too, whose
+  own beginning of one is refused. A listener before 0.62.0 is sent the `consumesSlot` `false`
+  alone, which it reads as for any activity used without a slot; a module before 0.62.0 sends
+  neither and spends the slot sent.
 - Module 0.62.0 rolls [damage on its own](#damage-on-its-own-and-recharges) of such a held part at
   the level the spell was cast at, for every listener, as its `use` is made: its `tableDamage` is at
   that level, `normal`, `critical` and each of its `choices`, none by `level`; an `itemDamage` of it
