@@ -572,9 +572,10 @@ an attack hit only where the game shows players.
   concentration begins, and under Midi-QOL's Enforce settings a used Bonus Action or reaction
   refuses it, in a fight (the encounter you have up, or since 0.53.0 one you don't that has begun
   and is its scene's chosen one), and it marks one used. Foundry's damage card names the level, the
-  mode and the ammunition, and what was spent, or "nothing spent". Since 0.62.0 a held spell's
-  later part, such as Moonbeam's damage each turn, is rolled at the level the spell was cast at,
-  whatever slot the player names, spending no slot and beginning no concentration, as its use is.
+  mode and the ammunition, and what was spent, or "nothing spent". Since 0.62.0 a held spell's later
+  part, such as the 2024 Conjure Animals' save's damage while its creatures fight, is rolled at the
+  level the spell was cast at, whatever slot the player names, spending no slot and beginning no
+  concentration, as its use is.
 - **Nothing asks you, where it can be helped.** An enchantment's profile and item are chosen in the
   app, so dnd5e's usage dialog never opens. Area attacks Midi targets itself around their user,
   placing a summoned creature, transforming (but Wild Shape from the app where the campaign allows

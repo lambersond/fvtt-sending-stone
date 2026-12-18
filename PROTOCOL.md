@@ -5862,9 +5862,9 @@ spell's activity after its first while its character concentrates on the spell, 
 is made: whatever `slot` it names, which is neither checked against those dnd5e offers nor used; its
 `dice` those of its `tableDamage`, which is at that level too, with no `choices` by `level`, so that
 dice of another level are refused `"invalid"`, `error` `"dice"`, as ever. Its card's flavor and its
-`chosen` `level` name that level, as a slot's: "Moonbeam - Damage Roll · 4th Level · nothing spent".
-With `consume`, no slot is spent, what else its use spends is worked out at that level, and no
-concentration is begun or ended, the spell's held still: its `alone` never has `concentrating`. A
+`chosen` `level` name that level, as a slot's: "Conjure Animals - Damage Roll · 4th Level · nothing
+spent". With `consume`, no slot is spent, what else its use spends is worked out at that level, and
+no concentration is begun or ended, the spell's held still: its `alone` never has `concentrating`. A
 module before 0.62.0 rolls it as any other activity's, at the slot named, else with `consume` the
 one its use would pick, else at the spell's own level; and with `consume` spends the slot its use
 would spend, if any, and, where it takes the spell's concentration, begins that again.
