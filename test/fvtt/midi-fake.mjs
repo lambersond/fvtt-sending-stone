@@ -218,6 +218,12 @@ export const midi = {
   /** Since module 0.55.0: how many times `midi.retargetsTemplate` targeted a template again. */
   templateRetargets: 0,
   /**
+   * Since module 0.62.0: every token on the Gamemaster's canvas targeted as an area is made on the
+   * scene, a Region or a measured template, whatever made it, as Midi's Auto Target might target
+   * those in an area placed from Place area. Supposed, not traced; off.
+   */
+  retargetsArea: false,
+  /**
    * Since module 0.55.0: called with the workflow, and awaited, once, as its saving throws are asked
    * (Workflow.ts:2373-2420), where Midi may wait on its players' saves: what a harness does then is
    * done while the use is still under way. None by default; cleared as it's called.
@@ -1642,6 +1648,10 @@ export function installMidi() {
     scene: { id: 'scene', tokens: { size: placeables.size } },
     tokens: { setTargets },
   }
+  // Since module 0.62.0, `midi.retargetsArea`: an area's making retargets the Gamemaster's canvas.
+  const retargetArea = () => { if (midi.retargetsArea) setTargets([...placeables.keys()]) }
+  Hooks.on('createRegion', retargetArea)
+  Hooks.on('createMeasuredTemplate', retargetArea)
   // Hooks.ts:408-412 (utils.ts:2593-2605, 1212-1220), on every client after a combat's write: a
   // change of turn or round releases a Gamemaster's targets under "allGM" or "all", and under any
   // setting but "none" the targets at 0 hit points. A player's, released where they control the

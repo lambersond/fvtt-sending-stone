@@ -53,6 +53,11 @@
 // deleted since, a use from before 0.57.0, an area under Auto Target on, an area attack and one
 // target; Auto Target read as the damage comes in, the activity's own before Midi's, "default" as
 // Midi's; the scene the picks are on read with them, though the Gamemaster moves as it's cast.
+//
+// Item 176 (module 0.62.0), without Midi-QOL: under dnd5e 6, a use's card, a spell attack's card and
+// roll, hit or missed, an area attack's, and the damage rolled later name the player's picks in
+// dnd5e 6's own `system.targets`, whoever the Gamemaster targets, one used on its user alone naming
+// her by no token; a card from before 0.62.0 rolls its damage as before. Under dnd5e 5, none.
 import assert from 'node:assert/strict'
 import { settings, user, actors, combat, combatant } from './stub.mjs'
 import { DND5E5, DND5E6 as DND5E6_ROOT } from './paths.mjs'
@@ -240,6 +245,8 @@ equip(vex, {
   items: [
     spell('mire', 'Sinking Mire', 0, { id: 'mire-pull', type: 'save', range: 'ft', template: 'cube', affects: 'creature', save: ['str'], dc: 17, effects: ['Restrained'] }),
     spell('lash', 'Thunder Lash', 0, { id: 'lash-crack', type: 'save', range: 'ft', affects: 'creature', count: 1, save: ['con'], dc: 18, damage: d6(1, 'thunder') }),
+    // Item 176 (module 0.62.0): a spell attack at one creature.
+    spell('bolt', 'Fire Bolt', 0, { id: 'bolt-attack', type: 'attack', ability: 'cha', range: 'ft', affects: 'creature', count: 1, damage: d6(1, 'fire') }),
   ],
 })
 bob.character = vex
@@ -471,6 +478,7 @@ if (MIDI) {
   assert.deepEqual(savesAt(15), ['tok-goblin'], 'an emanation with no template asks the pick alone (case 7)')
   const card = useCard(calm.id)
   assert.deepEqual(card.flags.dnd5e.targets.map(t => t.uuid), ['Actor.goblin'], 'its card names the pick alone')
+  // T176e (module 0.62.0, item 176): Midi's path as it was, its card naming the pick in dnd5e 6's shape.
   if (DND5E6) {
     assert.deepEqual(card.system.targets, [{ actor: 'Actor.goblin', ac: 13, img: 'goblin-token.webp', name: 'Goblin', token: 'Scene.scene.Token.tok-goblin' }],
       'and dnd5e 6\'s targets, in its own shape')
@@ -539,6 +547,86 @@ for (const [item, activity, why] of unchanged) {
   else assert.equal(screen.templates, 0, `${why}: nothing placed`)
 }
 ok(MIDI ? 'a ranged sphere and a Self cone keep the picks, as before' : 'through dnd5e alone, a Self radius and a sphere are used at the picks, the card naming them, nothing placed')
+
+// ---- Item 176 (module 0.62.0): under dnd5e 6 without Midi-QOL, a card names the player's picks ----
+// dnd5e 6 names the Gamemaster's targets of the moment in a use's card's, an attack roll's and a
+// damage roll's own `system.targets`, unless the message names its own (activity5e.mjs, as 6.0.5's
+// mixin.mjs:239-245, attack.mjs:84, :163 and mixin.mjs:884 have it). X=1 DND5E6=1, T176a to T176d:
+// the picks named there, in dnd5e 6's shape, while the Gamemaster targets someone else; the flags
+// as before. X=1, T176f: dnd5e 5's cards and rolls get none. (T176e, MIDI=1 DND5E6=1: case 7's.)
+if (!MIDI) {
+  const sixth = ({ actor, token }) => ({ actor: actor.uuid, ac: actor.system.attributes.ac.value, img: token.texture.src, name: token.name, token: token.uuid })
+  const rollOf = (card, type) => [...messages.values()].find(m => (m.flags?.dnd5e?.originatingMessage === card.id) && (m.flags?.dnd5e?.roll?.type === type))
+  const targetsOf = message => message.system?.targets
+  const gmOn = id => { game.user.targets = new Set([placeables.get(id)]) }
+
+  // T176a, T176c: Shatter at the goblin and the ogre, the Gamemaster targeting Vex; its damage
+  // rolled later while they target the hobgoblin.
+  gmOn('tok-vex')
+  const shatter = await use('shatter', 'shatter-burst', { targets: [target('cb-gob'), target('cb-ogre')], slot: 'spell2' })
+  assert.equal(shatter.status, 'done', JSON.stringify(shatter))
+  const shatterCard = useCard(shatter.id)
+  assert.deepEqual(shatterCard.flags.dnd5e.targets.map(({ name, uuid, ac }) => [name, uuid, ac]), [['Goblin', 'Actor.goblin', 13], ['Ogre', 'Actor.ogre', 11]], 'T176a: the flags as before')
+  gmOn('tok-hobgoblin')
+  const shattered = await damage(shatter.id, diceFor(shatter.damage, 4))
+  assert.equal(shattered.status, 'done', JSON.stringify(shattered))
+  const shatterDamage = rollOf(shatterCard, 'damage')
+  assert.deepEqual(shatterDamage.flags.dnd5e.targets.map(t => t.uuid), ['Actor.goblin', 'Actor.ogre'], 'T176c: the damage\'s flags as before')
+  if (DND5E6) {
+    assert.deepEqual(targetsOf(shatterCard), [sixth(goblin), sixth(ogre)], 'T176a: the card names the two picks in dnd5e 6\'s shape, not the Gamemaster\'s Vex')
+    assert.deepEqual(targetsOf(shatterDamage), [sixth(goblin), sixth(ogre)], 'T176c: the damage rolled later, the picks, not the Gamemaster\'s hobgoblin')
+  } else {
+    assert.equal(targetsOf(shatterCard), undefined, 'T176f: no system.targets on dnd5e 5\'s card')
+    assert.equal(targetsOf(shatterDamage), undefined, 'T176f: nor on its damage')
+  }
+
+  // T176c: a card from before 0.62.0, which kept no pickTokens, rolled as before: dnd5e 6's own
+  // targets, the Gamemaster's.
+  gmOn('tok-vex')
+  const older = await use('shatter', 'shatter-burst', { targets: [target('cb-gob')], slot: 'spell2' })
+  const olderCard = useCard(older.id)
+  assert.deepEqual(olderCard.flags['sending-stone'].usage.pickTokens, ['Scene.scene.Token.tok-goblin'], 'the pick\'s token kept with the use')
+  delete olderCard.flags['sending-stone'].usage.pickTokens
+  gmOn('tok-kobold')
+  assert.equal((await damage(older.id, diceFor(older.damage, 4))).status, 'done')
+  assert.deepEqual(targetsOf(rollOf(olderCard, 'damage')), DND5E6 ? [sixth(kobold)] : undefined, 'T176c: a card from before 0.62.0, the Gamemaster\'s targets, as before')
+
+  // T176b: Vex's spell attack at the goblin, hit and missed, the Gamemaster targeting the ogre; and
+  // Lyra's area attack at the goblin and the ogre, while they target Vex.
+  gmOn('tok-ogre')
+  for (const [roll, outcome] of [[19, 'hit'], [2, 'miss']]) {
+    const bolt = await attack('bolt', 'bolt-attack', { actorId: 'vex', target: target('cb-gob'), dice: [{ faces: 20, results: [roll] }] })
+    assert.deepEqual([bolt.status, bolt.attack?.outcome], ['done', outcome], JSON.stringify(bolt))
+    const boltCard = useCard(bolt.id)
+    assert.deepEqual([targetsOf(boltCard), targetsOf(rollOf(boltCard, 'attack'))], DND5E6 ? [[sixth(goblin)], [sixth(goblin)]] : [undefined, undefined],
+      `T176${DND5E6 ? 'b' : 'f'}: an attack ${outcome}, its card and its roll`)
+  }
+  gmOn('tok-vex')
+  const sprayed = await attack('spray', 'spray-attack', { targets: [target('cb-gob'), target('cb-ogre')] })
+  assert.equal(sprayed.status, 'done', JSON.stringify(sprayed))
+  const sprayCard = useCard(sprayed.id)
+  assert.deepEqual([targetsOf(sprayCard), targetsOf(rollOf(sprayCard, 'attack'))],
+    DND5E6 ? [[sixth(goblin), sixth(ogre)], [sixth(goblin), sixth(ogre)]] : [undefined, undefined], `T176${DND5E6 ? 'b' : 'f'}: an area attack at two`)
+  // T176c: its damage rolled later while the Gamemaster targets the hobgoblin: the picks again, read
+  // from its card as the attack kept them (pickTokens), not the Gamemaster's.
+  gmOn('tok-hobgoblin')
+  const sprayDamage = await damage(sprayed.id, diceFor(sprayed.damage, 4))
+  assert.equal(sprayDamage.status, 'done', JSON.stringify(sprayDamage))
+  assert.deepEqual(targetsOf(rollOf(sprayCard, 'damage')), DND5E6 ? [sixth(goblin), sixth(ogre)] : undefined,
+    `T176${DND5E6 ? 'c' : 'f'}: an attack's damage rolled later, the picks, not the Gamemaster's hobgoblin`)
+
+  // T176d: one used on its user alone names her by no token, her actor's uuid.
+  const ward = await use('ward', 'ward-self')
+  assert.equal(ward.status, 'done', JSON.stringify(ward))
+  const wardCard = useCard(ward.id)
+  assert.deepEqual(wardCard.flags.dnd5e.targets.map(t => t.uuid), ['Actor.lyra'], 'its card\'s flags name its user')
+  assert.deepEqual(targetsOf(wardCard), DND5E6 ? [{ ac: lyra.system.attributes?.ac?.value ?? null, actor: 'Actor.lyra', img: 'lyra.webp', name: 'Lyra', token: null }] : undefined,
+    `T176${DND5E6 ? 'd' : 'f'}: its user, by no token`)
+  game.user.targets = new Set()
+  ok(DND5E6
+    ? "under dnd5e 6 without Midi-QOL, a use's card, an attack's card and roll, an area attack's, and the damage rolled later, a use's and an attack's, name the player's picks in dnd5e 6's own shape, not the Gamemaster's targets, and one used on its user alone names her by no token; a card from before 0.62.0 rolls its damage as before (T176a to T176d)"
+    : "under dnd5e 5, no system.targets on a use's card, an attack's card or roll, or a damage roll, a use's or an attack's (T176f)")
+}
 
 // ---- Items 116 and 117: an area's Place Template, and its damage, under Midi-QOL ----
 // Each row: Midi's Auto Target as given, the template the Gamemaster would draw over the goblin
@@ -971,8 +1059,12 @@ const foes = [target('cb-gob'), target('cb-ogre'), target('cb-hob'), target('cb-
 // L1: the hello says the module takes more targets, last of its rolls; the item-114 block above, its
 // app older, was refused more, as before.
 // Changed on purpose (module 0.59.0, item 132): `transforms` after it, last.
+// Changed on purpose (module 0.62.0, item 135): and `gmCreatures` after that, last.
+// Changed on purpose (module 0.62.0, item 174): `asIsTargets` after that, last.
+// Changed on purpose (module 0.62.0, item 175): `areaCheck` after that, last.
 const rollsSaid = app.events.filter(e => (e.type === 'bridge.hello') && (e.campaign.id === 'camp-a')).at(-1).data.features.rolls
-assert.deepEqual([rollsSaid.moreTargets, Object.keys(rollsSaid).slice(-2)], [true, ['moreTargets', 'transforms']], 'the hello says moreTargets, then transforms last')
+assert.deepEqual([rollsSaid.moreTargets, Object.keys(rollsSaid).slice(-5)], [true, ['moreTargets', 'transforms', 'gmCreatures', 'asIsTargets', 'areaCheck']],
+  'the hello says moreTargets, then transforms, then gmCreatures, then asIsTargets, then areaCheck last')
 // L7, an older app: an area attack past its count refused.
 if (MIDI) fresh()
 refused(await attack('spray', 'spray-attack', { targets: foes.slice(0, 3), slot: 'spell1' }), 'an area attack at three, its count 2, from an older app')

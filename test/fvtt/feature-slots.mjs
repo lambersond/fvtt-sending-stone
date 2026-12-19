@@ -1,16 +1,19 @@
-// A feature's spell slot (module 0.59.0): the spell slot an activity of anything but a spell spends,
-// as a druid's Wild Companion's "Summon with Spell Slot" does, named on the sheets built for an app
-// that reads it (`spellSlot`), with the levels dnd5e's usage dialog lets it spend where its activity
-// scales by the slot's level; none to an app that doesn't, byte for byte as before; and the use from
-// the app at the level chosen, spent as dnd5e's dialog spends it, its card scaled to it, or refused
-// "slot" for one it can't spend, nothing spent. A slot given back, as Font of Magic's Regain Spell
-// Slot gives one, is never named, and one sent for it is ignored. An item at a fixed spell level, as
-// a scroll written above its spell's own, is named the slot dnd5e spends once it raises its use, and
-// spends it (item 145). The real module; dnd5e 5.3.3's real dice classes, or 6.0.5's with
-// DND5E6=1; dnd5e's actors, items and activities ported (actor5e.mjs, activity5e.mjs); scenes and
-// tokens as v14 has them (token-core.mjs); with MIDI=1, midi-fake.mjs's workflow; a stand-in Foundry
-// core and app. Run with --import ./unref-timers.mjs --import ./dnd5e-register.mjs, and SLIM_CHECK=1
-// (every full sheet posted slims and expands back).
+// A feature's spell slot (module 0.59.0): the spell slot an activity of anything but a spell
+// spends, as a druid's Wild Companion's "Summon with Spell Slot" does, named on the sheets built
+// for an app that reads it (`spellSlot`), with the levels dnd5e's usage dialog lets it spend where
+// its activity scales by the slot's level; none to an app that doesn't, byte for byte as before;
+// and the use from the app at the level chosen, spent as dnd5e's dialog spends it, its card scaled
+// to it, or refused "slot" for one it can't spend, nothing spent. A slot given back, as Font of
+// Magic's Regain Spell Slot gives one, is never named to an app at `featureSlots` 1, and one sent
+// for it is ignored; since module 0.62.0, to an app at 2, it's named (`slotBack`), with the levels
+// the character has slots of and what each costs, and one sent for it is given back at that level,
+// what else it spends worked out there, or refused, nothing spent (item 144). An item at a fixed
+// spell level, as a scroll written above its spell's own, is named the slot dnd5e spends once it
+// raises its use, and spends it (item 145). The real module; dnd5e 5.3.3's real dice classes, or
+// 6.0.5's with DND5E6=1; dnd5e's actors, items and activities ported (actor5e.mjs, activity5e.mjs);
+// scenes and tokens as v14 has them (token-core.mjs); with MIDI=1, midi-fake.mjs's workflow; a
+// stand-in Foundry core and app. Run with --import ./unref-timers.mjs --import
+// ./dnd5e-register.mjs, and SLIM_CHECK=1 (every full sheet posted slims and expands back).
 import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
 import { settings, user, users, actors } from './stub.mjs'
@@ -144,17 +147,30 @@ const slotFeature = (id, name, activity, consumption, scaling, more = {}) => ({
   id, name, type: 'feat', system: {}, activities: [{ id: activity, type: 'utility', affects: '', consumption, ...(scaling && { scaling }), ...more }],
 })
 // Font of Magic as dnd5e has it (classes24 font-of-magic.yml): Sorcery Points its uses; Regain Spell
-// Slot gives a slot back for points, its most 5; Regain Sorcery Points spends a slot for points, its
-// most 9. The points' formulas aren't the item's: the stand-in's `@scaling` is the bare increase.
-const fontOfMagic = {
-  id: 'fontOfMagic', name: 'Font of Magic', type: 'feat', system: { uses: { max: 10, spent: 5, recovery: [{ period: 'lr' }] } },
+// Slot gives a slot back for points, its most 5, the points dnd5e's `1 + @scaling + floor(@scaling / 3)`,
+// 2, 3, 5, 6 and 7 at the 1st to the 5th; Regain Sorcery Points spends a slot for points, its most 9.
+// The points' formulas aren't the item's: the stand-in's `@scaling` is the bare increase, not dnd5e's
+// one more, and its rolls take no floor(), so Regain Spell Slot's is written to the same numbers.
+const REGAIN_POINTS = '2 + @scaling + min(@scaling, 2) - min(@scaling, 1)'
+const FONT_SCALING = { allowed: true, max: '5' }
+/** Sorcery Points, as Font of Magic's uses: 10, 5 of them spent. */
+const sorceryPoints = () => ({ uses: { max: 10, spent: 5, recovery: [{ period: 'lr' }] } })
+const fontOfMagic = () => ({
+  id: 'fontOfMagic', name: 'Font of Magic', type: 'feat', system: sorceryPoints(),
   activities: [
-    { id: 'fmRegainSlot0000', name: 'Regain Spell Slot', type: 'utility', affects: '', scaling: { allowed: true, max: '5' },
-      consumption: [{ type: 'itemUses', value: '2', scaling: { mode: 'amount' } }, slotTarget({ value: '-1' })] },
+    { id: 'fmRegainSlot0000', name: 'Regain Spell Slot', type: 'utility', affects: '', scaling: FONT_SCALING,
+      consumption: [{ type: 'itemUses', value: REGAIN_POINTS }, slotTarget({ value: '-1' })] },
     { id: 'fmRegainPoints00', name: 'Regain Sorcery Points', type: 'utility', affects: '', scaling: { allowed: true, max: '9' },
       consumption: [slotTarget(), { type: 'itemUses', value: '-1', scaling: { mode: 'amount' } }] },
   ],
-}
+})
+/**
+ * Regain Spell Slot alone, the suite's own (since module 0.62.0; no dnd5e item is one): its points
+ * `points` of its own uses, as Font of Magic's, its activity's scaling `scaling` (none where null).
+ */
+const regainCopy = (id, name, activity, points, scaling) => ({
+  ...slotFeature(id, name, activity, [{ type: 'itemUses', value: points }, slotTarget({ value: '-1' })], scaling), system: sorceryPoints(),
+})
 /**
  * A scroll of the suite's own (since module 0.59.0's item 145; no dnd5e item is one), written at its
  * `value` from a spell of its `base` (the 3rd from the 1st unless given), flagged as dnd5e's
@@ -184,7 +200,16 @@ equip(thorin, {
     slotFeature('wardOfOdds', 'Ward of Odds', 'woWard', [slotTarget({ scaling: { mode: 'level', formula: '2' } })], ANY),
     slotFeature('wardOfPairs', 'Ward of Pairs', 'wpWard', [slotTarget({ value: '2' })], ANY),
     slotFeature('twinWard', 'Twin Ward', 'twWard', [slotTarget(), slotTarget({ target: '2' })], ANY),
-    fontOfMagic,
+    fontOfMagic(),
+    // Regain Spell Slot for a fixed 2 points; for dice; and not allowed to scale, a 1st alone.
+    regainCopy('fixedFont', 'Font of Even Magic', 'efRegain', '2', FONT_SCALING),
+    regainCopy('diceFont', 'Font of Wild Magic', 'wfRegain', '1d4 + @scaling', FONT_SCALING),
+    regainCopy('flatFont', 'Font of Plain Magic', 'pfRegain', REGAIN_POINTS, null),
+    // Regain Spell Slot spending nothing else; and spending two things, Sorcery Points first, then one
+    // of Wild Shape's uses: neither names what a level costs, as neither spends one other thing.
+    slotFeature('loneFont', 'Font of Lone Magic', 'lfRegain', [slotTarget({ value: '-1' })], FONT_SCALING),
+    { ...slotFeature('twinFont', 'Font of Twin Magic', 'tfRegain', [{ type: 'itemUses', value: REGAIN_POINTS },
+      { type: 'itemUses', target: 'shapeUses', value: '1' }, slotTarget({ value: '-1' })], FONT_SCALING), system: sorceryPoints() },
     // A scroll at a fixed 3rd whose way spends a 1st-level slot raised by the slot's level, which
     // dnd5e spends a 3rd, its activity not scaling, as a spell's copied to a scroll; one whose slot is
     // raised by amount, which dnd5e spends three 1sts; and one written at the 1st from a spell of the
@@ -225,24 +250,37 @@ equip(elowen, { spells: spells(), items: elowenItems() })
 const elowenWolf = add(new Actor5e({ id: 'elowenWolf', name: 'Elowen (Wolf)', owners: ['alice'], mods: { str: 2 }, flags: { isPolymorphed: true, originalActor: 'elowen' } }))
 equip(elowenWolf, { spells: spells(), items: elowenItems() })
 
-// ---- The arena, and Brakka, Alice's sidekick, with a ward of his own ----
+// ---- Ember, Bob's sorcerer, with slots to the 3rd alone; and Brom, his fighter, with none ----
+// Each holds Font of Magic (since module 0.62.0): Regain Spell Slot names only the levels its holder
+// has slots of.
+const pools = most => Object.fromEntries(LEVELS.map(level => [`spell${level}`, (level <= most) ? { value: 4, max: 4, level } : { value: 0, max: 0, level }]))
+const ember = add(new Actor5e({ id: 'ember', name: 'Ember', owners: ['bob'], mods: { cha: 3 } }))
+equip(ember, { spells: pools(3), items: [fontOfMagic()] })
+const brom = add(new Actor5e({ id: 'brom', name: 'Brom', owners: ['bob'], mods: { str: 3 } }))
+equip(brom, { spells: pools(0), items: [fontOfMagic()] })
+
+// ---- The arena, and Brakka, Alice's sidekick, with a ward of his own, and since module 0.62.0 a
+// Regain Spell Slot ----
 const arena = scene('arena', { active: true })
 globalThis.canvas ??= {}
 canvas.scene ??= arena
 const brakka = companionActor('brakka', 'Brakka', {
   owners: ['alice'], linked: true, spec: { mods: { str: 3 }, hp: { value: 30, max: 30, temp: 0 } },
-  gear: { spells: spells(), items: [slotFeature('brakkaWard', 'Primal Ward', 'pwWard', [slotTarget()], ANY)] },
+  gear: { spells: spells(), items: [slotFeature('brakkaWard', 'Primal Ward', 'pwWard', [slotTarget()], ANY),
+    regainCopy('brakkaFont', 'Primal Font', 'pfFont', REGAIN_POINTS, FONT_SCALING)] },
 })
 placeToken(arena, brakka, { id: 'brakkaToken00000', name: 'Brakka', actorLink: true })
 const scenesSync = globalThis.fromUuidSync
 globalThis.fromUuidSync = (uuid, options) => ((uuid === GONE) ? null : (scenesSync?.(uuid, options) ?? null))
 
 // ---- The app ----
-// Ashlands' app reads a feature's spell slot; Mirkwood's doesn't. Each reads summons and uses
-// finished in Foundry, and takes Wild Shape, as a shaped character's sheet is her form's.
+// Ashlands' app reads a feature's spell slot; Mirkwood's doesn't; since module 0.62.0 Cragmoor's
+// reads a slot given back too. Each reads summons and uses finished in Foundry, and takes Wild Shape,
+// as a shaped character's sheet is her form's.
 const OLDER = { commands: true, companions: 1, wildShape: 1, summons: 1, inFoundry: 1 }
 const READS = { ...OLDER, featureSlots: 1 }
-const app = { events: [], polls: [], waiting: new Map(), wake: null, answers: { 'camp-a': READS, 'camp-b': OLDER } }
+const BACK = { ...OLDER, featureSlots: 2 }
+const app = { events: [], polls: [], waiting: new Map(), wake: null, answers: { 'camp-a': READS, 'camp-b': OLDER, 'camp-c': BACK } }
 const json = body => ({ ok: true, status: 200, statusText: 'OK', headers: new Headers({ 'content-type': 'application/json' }), json: async () => body })
 globalThis.fetch = async (url, init) => {
   const body = JSON.parse(init.body)
@@ -285,20 +323,22 @@ const companionSheet = (key, campaign = 'camp-a', from = 0) => ofType(since(from
 await import(`${MODULE}/scripts/module.mjs`)
 await Hooks.callAll('init')
 settings.set('listenerUrl', 'https://stone.example')
-settings.set('campaignSecrets', { 'camp-a': 'a-secret', 'camp-b': 'b-secret' })
+settings.set('campaignSecrets', { 'camp-a': 'a-secret', 'camp-b': 'b-secret', 'camp-c': 'c-secret' })
 settings.set('campaigns', [
   { id: 'camp-a', title: 'Ashlands', characters: ['thorin', 'elowen'], rolls: true, attacks: true },
   { id: 'camp-b', title: 'Mirkwood', characters: ['thorin', 'elowen'], rolls: true, attacks: true },
+  { id: 'camp-c', title: 'Cragmoor', characters: ['thorin', 'ember', 'brom'], rolls: true, attacks: true },
 ])
 await Hooks.callAll('ready')
 const { diceStatus } = await import(`${MODULE}/scripts/dice-plan.mjs`)
 const { heartbeat } = await import(`${MODULE}/scripts/heartbeat.mjs`)
 const { characterSheet } = await import(`${MODULE}/scripts/sheet.mjs`)
-const { featureSlotReader, noteFeatureSlotFormat } = await import(`${MODULE}/scripts/feature-slots.mjs`)
+const { featureSlotFormat, featureSlotReader, noteFeatureSlotFormat } = await import(`${MODULE}/scripts/feature-slots.mjs`)
 await until(() => app.polls.length > 0, 'the first fetch')
 await until(() => sheetOf('thorin') && sheetOf('thorin', 'camp-b'), "Thorin's sheets")
 await until(() => sheetOf('elowen') && sheetOf('elowen', 'camp-b'), "Elowen's sheets")
 await until(() => companionSheet('brakka') && companionSheet('brakka', 'camp-b'), "Brakka's sheets")
+await until(() => ['thorin', 'ember', 'brom'].every(id => sheetOf(id, 'camp-c')), "Cragmoor's sheets")
 await settle()
 assert.equal(diceStatus.ready, true, `self-test: ${diceStatus.error}`)
 
@@ -326,19 +366,24 @@ function differences(a, b, path = '') {
   return [...keys].flatMap(key => differences(a[key], b[key], `${path}/${key}`))
 }
 const named = sheet => JSON.stringify(sheet ?? null).includes('spellSlot')
+const backOf = (sheet, item, activity) => wayOf(sheet, item, activity)?.slotBack ?? null
+const givesBack = sheet => JSON.stringify(sheet ?? null).includes('slotBack')
 
 /* -------------------------------------------- */
 /*  S0: which apps read it                       */
 /* -------------------------------------------- */
 
-for (const [said, reads] of [[1, true], [2, true], [true, false], ['1', false], [0, false], [1.5, false], [undefined, false]]) {
-  noteFeatureSlotFormat('probe', (said === undefined) ? {} : { featureSlots: said })
-  assert.equal(featureSlotReader('probe'), reads, `featureSlots ${JSON.stringify(said)}`)
+// Since module 0.62.0 kept as a format: 1, 2 and 3 as they are, anything else none.
+for (const [said, format] of [[1, 1], [2, 2], [3, 3], [true, 0], ['1', 0], [0, 0], [1.5, 0], [undefined, 0]]) {
+  const was = featureSlotFormat('probe')
+  assert.equal(noteFeatureSlotFormat('probe', (said === undefined) ? {} : { featureSlots: said }), was, `featureSlots ${JSON.stringify(said)}: the format before`)
+  assert.equal(featureSlotFormat('probe'), format, `featureSlots ${JSON.stringify(said)}: its format`)
+  assert.equal(featureSlotReader('probe'), format >= 1, `featureSlots ${JSON.stringify(said)}: a reader`)
 }
 noteFeatureSlotFormat('probe', null)
-assert.equal(featureSlotReader('probe'), false, 'an answer with no features')
-assert.deepEqual([featureSlotReader('camp-a'), featureSlotReader('camp-b')], [true, false], "Ashlands' app reads it, Mirkwood's doesn't")
-ok('S0: features.featureSlots read as a whole number of 1 or more; true, "1", 0, 1.5 and nothing are not')
+assert.deepEqual([featureSlotFormat('probe'), featureSlotReader('probe')], [0, false], 'an answer with no features')
+assert.deepEqual(['camp-a', 'camp-b', 'camp-c'].map(featureSlotFormat), [1, 0, 2], "Ashlands' app reads it at 1, Mirkwood's not, Cragmoor's at 2")
+ok('S0: features.featureSlots read as a whole number of 1 or more, kept as its format, 1, 2 and 3 as they are, each the format before returned; true, "1", 0, 1.5 and nothing are none')
 
 /* -------------------------------------------- */
 /*  S1-S2: the sheet                             */
@@ -358,7 +403,15 @@ const namedSheet = characterSheet(thorin, undefined, { ...TERMS, featureSlots: t
   assert.ok(changed.length > 0, 'some named')
   assert.deepEqual(changed.filter(path => !path.endsWith('/spellSlot')), [], 'only spellSlot added')
   assert.ok(changed.every(path => !path.split('/').includes('spends')), 'spends as before')
-  ok('S1: to an app that reads no featureSlots, the sheet is the one built with the option off, its posted sheets, a form\'s and a companion\'s naming no spellSlot; to one that does, nothing differs but each spellSlot added, spends as before')
+  // Since module 0.62.0: at 1, as true is read, no slotBack, its posted sheets too; at 2, nothing
+  // differs from 1 but each slotBack added.
+  assert.deepEqual(characterSheet(thorin, undefined, { ...TERMS, featureSlots: 1 }), namedSheet, 'true read as 1')
+  assert.deepEqual([givesBack(namedSheet), givesBack(sheetOf('thorin')), givesBack(sheetOf('elowen')), givesBack(companionSheet('brakka'))],
+    [false, false, false, false], 'no slotBack at 1')
+  const added = differences(namedSheet, characterSheet(thorin, undefined, { ...TERMS, featureSlots: 2 }))
+  assert.ok(added.length > 0, 'some given back')
+  assert.deepEqual(added.filter(path => !path.endsWith('/slotBack')), [], 'only slotBack added at 2')
+  ok('S1: to an app that reads no featureSlots, the sheet is the one built with the option off, its posted sheets, a form\'s and a companion\'s naming no spellSlot; to one that does, nothing differs but each spellSlot added, spends as before; at 1, as true is read, no slotBack, its posted sheets too; at 2, nothing differs from 1 but each slotBack added')
 }
 {
   // S2: what a reader's sheet names.
@@ -443,7 +496,28 @@ const namedSheet = characterSheet(thorin, undefined, { ...TERMS, featureSlots: t
   await until(() => sheetOf('thorin', 'camp-b', from), 'the sheet again, without')
   await settle()
   assert.equal(featureSlotReader('camp-b'), false)
-  ok("S3: a heartbeat's answer that starts featureSlots sends Thorin's, Elowen's and Brakka's sheets again, each once, named; the same answer again nothing; one that stops it, again without; a hello's answer that starts it sends nothing of its own, the hello's sheets each once")
+  // Since module 0.62.0: from 1 to 2, Thorin's and Brakka's again once, each giving a slot back, and
+  // Elowen's, the Wolf's, as it was told, not again; from 2 to 1, Thorin's and Brakka's again once,
+  // none given back.
+  const again = async (answer, why) => {
+    const at = await beat(answer, why)
+    await until(() => sheetOf('thorin', 'camp-b', at) && companionSheet('brakka', 'camp-b', at), `the sheets again, ${why}`)
+    await settle()
+    return at
+  }
+  await again(READS, 'at 1')
+  from = await again(BACK, 'from 1 to 2')
+  assert.equal(featureSlotFormat('camp-b'), 2)
+  assert.deepEqual(counts(from), [1, 0, 1], 'from 1 to 2, once, Elowen\'s not again')
+  assert.deepEqual([givesBack(sheetOf('thorin', 'camp-b', from)), givesBack(companionSheet('brakka', 'camp-b', from)), named(sheetOf('thorin', 'camp-b', from))],
+    [true, true, true], 'each giving a slot back')
+  from = await again(READS, 'from 2 to 1')
+  assert.deepEqual(counts(from), [1, 0, 1], 'from 2 to 1, once')
+  assert.deepEqual([givesBack(sheetOf('thorin', 'camp-b', from)), givesBack(companionSheet('brakka', 'camp-b', from)), named(sheetOf('thorin', 'camp-b', from))],
+    [false, false, true], 'none given back')
+  await again(OLDER, 'stopping it once more')
+  assert.equal(featureSlotReader('camp-b'), false)
+  ok("S3: a heartbeat's answer that starts featureSlots sends Thorin's, Elowen's and Brakka's sheets again, each once, named; the same answer again nothing; one that stops it, again without; a hello's answer that starts it sends nothing of its own, the hello's sheets each once; one from 1 to 2 sends Thorin's and Brakka's sheets again once, each giving a slot back, Elowen's unchanged not again, and one from 2 to 1 theirs again once, none")
 }
 
 /* -------------------------------------------- */
@@ -474,20 +548,22 @@ const setSlots = (values = {}) => {
 /** The slots a use spent, by level: each pool's fall, where it fell or rose. */
 const spentBy = (before, after = slots(thorin)) => Object.fromEntries(Object.entries(before)
   .filter(([key, value]) => after[key] !== value).map(([key, value]) => [key, value - after[key]]))
+/** Who a use from the app is made by: Thorin, or since module 0.62.0 the character it names. */
+const userOf = fields => actors.get(fields.actorId ?? 'thorin')
 /** A use from the app, which should be made: its result, what it spent, its card and, under Midi-QOL, its usage. */
 async function made(item, activity, fields = {}, campaign = 'camp-a') {
-  const before = slots(thorin)
+  const before = slots(userOf(fields))
   const usages = midi.usages.length
   const result = await use(item, activity, fields, campaign)
   assert.equal(result.status, 'done', `${item} ${JSON.stringify(fields)}: ${JSON.stringify(result)}`)
-  return { result, spent: spentBy(before), card: useCard(result.id), usage: midi.usages.slice(usages).at(-1)?.usage ?? null }
+  return { result, spent: spentBy(before, slots(userOf(fields))), card: useCard(result.id), usage: midi.usages.slice(usages).at(-1)?.usage ?? null }
 }
 /** A use from the app, which should be refused with nothing spent or posted: why. */
 async function refused(item, activity, fields = {}, campaign = 'camp-a') {
-  const before = slots(thorin)
+  const before = slots(userOf(fields))
   const cards = messages.size
   const result = await use(item, activity, fields, campaign)
-  assert.deepEqual([slots(thorin), messages.size], [before, cards], `${item} ${JSON.stringify(fields)}: nothing spent or posted`)
+  assert.deepEqual([slots(userOf(fields)), messages.size], [before, cards], `${item} ${JSON.stringify(fields)}: nothing spent or posted`)
   return refusalOf(result)
 }
 {
@@ -570,6 +646,8 @@ async function refused(item, activity, fields = {}, campaign = 'camp-a') {
   const winded = await made('secondWind', 'swUse', { slot: 'spell3' })
   assert.deepEqual([winded.spent, usesOf(thorin, 'secondWind')], [{}, wind + 1], 'Second Wind: its use, no slot')
   assert.deepEqual((await made('wildCompanion', 'wcSlot', { slot: 'spell3' }, 'camp-b')).spent, { spell1: 1 }, 'from Mirkwood, its 1st')
+  // Ashlands' app reads format 1, to which a slot given back is never named: the slot chosen is
+  // ignored, as before; since module 0.62.0, from an app at 2, it's taken (S14).
   setSlots({ 1: 2 })
   assert.deepEqual((await made('fontOfMagic', 'fmRegainSlot0000', { slot: 'spell3' })).spent, { spell1: -1 }, 'Regain Spell Slot gives a 1st back')
   // Through the forward, which spends none, unscaled: dnd5e scales nothing with a forward that can't
@@ -613,6 +691,95 @@ async function refused(item, activity, fields = {}, campaign = 'camp-a') {
   assert.match(String(thinError), /Warning\.NotEnough/, "dnd5e's message")
   setSlots()
   ok('S12: a scroll at a fixed 3rd, with no slot or at "spell3", spends a 3rd, its card scaled 2; at "spell1" it\'s refused "slot"; with 1sts left but no 3rd, "consume", nothing spent; one raised by amount spends three 1sts, and with two left is refused "consume"')
+}
+
+/* -------------------------------------------- */
+/*  S13: a slot given back (module 0.62.0)       */
+/* -------------------------------------------- */
+
+{
+  // To Cragmoor's app, at 2: Regain Spell Slot names the levels it gives back, those its holder has
+  // slots of, and what each costs, never with spellSlot; Regain Sorcery Points its spellSlot as before.
+  await settle()
+  const thorinSheet = sheetOf('thorin', 'camp-c')
+  const FIVE = [1, 2, 3, 4, 5]
+  assert.deepEqual(backOf(thorinSheet, 'fontOfMagic', 'fmRegainSlot0000'), { levels: FIVE, costs: [2, 3, 5, 6, 7] }, "Thorin's Regain Spell Slot")
+  assert.equal(slotOf(thorinSheet, 'fontOfMagic', 'fmRegainSlot0000'), null, 'no spellSlot with it')
+  assert.deepEqual(backOf(sheetOf('ember', 'camp-c'), 'fontOfMagic', 'fmRegainSlot0000'), { levels: [1, 2, 3], costs: [2, 3, 5] }, "Ember's, to her 3rd")
+  assert.deepEqual(backOf(thorinSheet, 'fixedFont', 'efRegain'), { levels: FIVE }, 'a fixed cost, no costs')
+  assert.deepEqual(backOf(thorinSheet, 'diceFont', 'wfRegain'), { levels: FIVE, costs: FIVE.map(() => null) }, 'a cost of dice, each null')
+  assert.deepEqual(backOf(thorinSheet, 'flatFont', 'pfRegain'), { levels: [1] }, 'not allowed to scale, the 1st alone')
+  assert.deepEqual(backOf(thorinSheet, 'loneFont', 'lfRegain'), { levels: FIVE }, 'spending nothing else, no costs')
+  assert.deepEqual(backOf(thorinSheet, 'twinFont', 'tfRegain'), { levels: FIVE }, 'spending two things, no costs')
+  assert.deepEqual(backOf(companionSheet('brakka', 'camp-c'), 'brakkaFont', 'pfFont'), { levels: FIVE, costs: [2, 3, 5, 6, 7] }, "Brakka's, a companion's")
+  assert.ok(wayOf(sheetOf('brom', 'camp-c'), 'fontOfMagic', 'fmRegainSlot0000'), "Brom's listed")
+  assert.equal(givesBack(sheetOf('brom', 'camp-c')), false, "Brom's, with no slots, none")
+  assert.deepEqual([slotOf(thorinSheet, 'fontOfMagic', 'fmRegainPoints00'), backOf(thorinSheet, 'fontOfMagic', 'fmRegainPoints00')],
+    [{ level: 1, amount: 1, levels: LEVELS }, null], 'Regain Sorcery Points as before')
+  // Nothing else of Thorin's gives one back.
+  const backs = new Set(rowsOf(thorinSheet).flatMap(row => [row.activity, ...(row.activities ?? []).map(each => each.activity)]
+    .filter(way => way?.slotBack).map(way => `${row.id}.${way.id}`)))
+  assert.deepEqual([...backs].sort(), ['diceFont.wfRegain', 'fixedFont.efRegain', 'flatFont.pfRegain', 'fontOfMagic.fmRegainSlot0000',
+    'loneFont.lfRegain', 'twinFont.tfRegain'], 'only the six')
+  assert.deepEqual([givesBack(sheetOf('thorin')), givesBack(sheetOf('thorin', 'camp-b'))], [false, false], 'none to Ashlands or Mirkwood')
+  ok(`S13: to an app at featureSlots 2, Thorin's Regain Spell Slot names slotBack {levels 1-5, costs 2, 3, 5, 6, 7} and no spellSlot; Ember's, with slots to her 3rd, {1-3, 2, 3, 5}; a companion's alike; a fixed cost no costs; a cost of dice each null; one not allowed to scale the 1st alone; one spending nothing else, or two things, no costs; Brom's, with no slots, none; Regain Sorcery Points its spellSlot as before; nothing else gives one back, and none to an app at 1 or none${process.env.SLIM_CHECK ? ', each sheet slimming and expanding back' : ''}`)
+}
+
+/* -------------------------------------------- */
+/*  S14-S16: a slot given back, used (0.62.0)    */
+/* -------------------------------------------- */
+
+/** Font of Magic's Sorcery Points spent, of its 10, Thorin's or the character's given. */
+const pointsOf = (actorId = 'thorin') => usesOf(actors.get(actorId), 'fontOfMagic')
+const setPoints = (spent, actorId = 'thorin') => actors.get(actorId).items.get('fontOfMagic').update({ 'system.uses.spent': spent })
+{
+  // S14: from Cragmoor's app, at 2, Regain Spell Slot at "spell3" gives a 3rd back for 5 points, its
+  // card scaled 2, as dnd5e scales it; under Midi-QOL, Midi's usage carries it. With just the 5 it
+  // costs left, it's given back all the same, none left: the cost is checked at the 3rd, not above.
+  // At "spell1", with the 1st full, it goes to 5 of 4, as dnd5e gives it, for 2 points.
+  setSlots({ 3: 2 })
+  await setPoints(0)
+  const { spent, card, usage } = await made('fontOfMagic', 'fmRegainSlot0000', { slot: 'spell3' }, 'camp-c')
+  assert.deepEqual([spent, pointsOf(), card?.system?.scaling], [{ spell3: -1 }, 5, 2], 'a 3rd back for 5 points, its card scaled 2')
+  if (MIDI) assert.equal(usage?.scaling, 2, "Midi's usage scaled 2")
+  setSlots({ 3: 2 })
+  const exact = await made('fontOfMagic', 'fmRegainSlot0000', { slot: 'spell3' }, 'camp-c')
+  assert.deepEqual([exact.spent, pointsOf()], [{ spell3: -1 }, 10], 'a 3rd back for the 5 points left, none left')
+  setSlots()
+  await setPoints(0)
+  const full = await made('fontOfMagic', 'fmRegainSlot0000', { slot: 'spell1' }, 'camp-c')
+  assert.deepEqual([full.spent, thorin.system.spells.spell1.value, pointsOf()], [{ spell1: -1 }, 5, 2], 'a full 1st to 5 of 4 for 2 points')
+  setSlots()
+  ok(`S14: from an app at featureSlots 2, Regain Spell Slot at "spell3" gives a 3rd back for 5 points, its card scaled 2${MIDI ? ", Midi-QOL's usage too" : ''}, and again with just those 5 left, none left; at a full "spell1" the 1st goes to 5 of 4 for 2 points`)
+}
+{
+  // S15: refused "slot", nothing spent, given back or posted: past its 5th, Ember's 4th, which she has
+  // no slots of, "pact" and "spell0"; at "spell3" with 4 points left, "consume", as dnd5e spends 5
+  // there, its own 2 notwithstanding.
+  setSlots({ 1: 2, 3: 2 })
+  await setPoints(0)
+  for (const [actorId, slot, why] of [['thorin', 'spell6', 'past its 5th'], ['ember', 'spell4', "Ember's 4th"],
+    ['thorin', 'pact', '"pact"'], ['thorin', 'spell0', '"spell0"']]) {
+    const points = pointsOf(actorId)
+    assert.deepEqual([...await refused('fontOfMagic', 'fmRegainSlot0000', { actorId, slot }, 'camp-c'), pointsOf(actorId)],
+      ['failed', 'slot', null, points], why)
+  }
+  await setPoints(6)
+  const [status, reason] = await refused('fontOfMagic', 'fmRegainSlot0000', { slot: 'spell3' }, 'camp-c')
+  assert.deepEqual([status, reason, pointsOf()], ['failed', 'consume', 6], '4 points left at the 3rd')
+  setSlots()
+  ok('S15: from an app at featureSlots 2, Regain Spell Slot is refused "slot", nothing spent or given back: past its 5th, at Ember\'s 4th, "pact" and "spell0"; at "spell3" with 4 points left, "consume"')
+}
+{
+  // S16: with no slot, or null, a 1st given back for 2 points, as dnd5e's own.
+  for (const fields of [{ slot: undefined }, { slot: null }]) {
+    setSlots({ 1: 2 })
+    await setPoints(0)
+    const { spent } = await made('fontOfMagic', 'fmRegainSlot0000', fields, 'camp-c')
+    assert.deepEqual([spent, pointsOf()], [{ spell1: -1 }, 2], `${JSON.stringify(fields)}: a 1st back for 2 points`)
+  }
+  setSlots()
+  ok('S16: from an app at featureSlots 2, Regain Spell Slot with no slot, or null, gives a 1st back for 2 points')
 }
 console.log(`feature-slots${MIDI ? ' (Midi)' : ''}${DND5E6 ? ' (dnd5e 6)' : ''}: done, ${oks} ok`)
 process.exit(0)

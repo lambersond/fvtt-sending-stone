@@ -1190,5 +1190,221 @@ if (MIDI) {
   ok('ammunition: the Longbow with Arrows of Fire and consume, 1d8 + 2 + 1 and 1d4 on the card, one arrow fewer, [ammunition], "· Arrows of Fire · ammunition spent"; its last destroying itself deleted; plain arrows at 0 with consume "ammo", without rolled; ammunition not the bow\'s, or on Burning Hands, "ammo"; returning arrows kept, spent []')
 }
 
+{
+  // 15. A held spell's later part (module 0.62.0): Flame Pillar, a 1st-level concentration
+  // spell whose first part, a save, casts it, and whose second burns each turn, each 2d6 and a die
+  // a level, held at the 3rd, two levels above its own, as dnd5e notes it on the concentration
+  // effect; under Midi-QOL, which notes none there, also as the casting's card names it. Each part
+  // takes the spell's concentration, as dnd5e's do that don't override its duration. Its third, a
+  // flare, spends uses of its own, one and one more for each level it's cast above its own, as
+  // dnd5e's consumption scales by amount. Thorin has a 3rd-level slot as one who cast it there has,
+  // one left. Cast again, by its first part on its own, at the 2nd and then at its own level, it's
+  // held there; and Wren, whose one slot is a pact slot at the 3rd, holds her own at the 3rd.
+  const pillarParts = () => [
+    { id: 'pillar-save', type: 'save', save: ['dex'], dc: 13, duration: { override: false }, damage: [{ number: 2, denomination: 6, types: ['fire'], scaling: 1 }] },
+    { id: 'pillar-burn', type: 'damage', duration: { override: false }, damage: [{ number: 2, denomination: 6, types: ['fire'], scaling: 1 }] },
+    { id: 'pillar-flare', type: 'damage', duration: { override: false }, damage: [{ number: 2, denomination: 6, types: ['fire'], scaling: 1 }],
+      uses: { max: 6, spent: 0, recovery: [] }, consumption: [{ type: 'activityUses', value: '1', scaling: { mode: 'amount' } }] },
+  ]
+  thorin.items.set('pillar', new Item5e(thorin, { id: 'pillar', name: 'Flame Pillar', type: 'spell', system: { level: 1, method: 'spell', properties: ['concentration'] }, activities: pillarParts() }))
+  thorin.system.spells.spell3 = { type: 'leveled', label: 'spell3', value: 1, max: 1, level: 3 }
+  setSlot(thorin, 'spell1', 2)
+  setSlot(thorin, 'spell2', 1)
+  const slotsNow = () => ['spell1', 'spell2', 'spell3'].map(key => slotOf(thorin, key))
+  const SLOTS = slotsNow()
+  const concentrations = () => [...thorin.concentration.effects.values()].map(effect => effect.id)
+  for (const id of concentrations()) await thorin.endConcentration(id)
+  const pillarSave = thorin.items.get('pillar').system.activities.get('pillar-save')
+  assert.ok(thorin.items.get('pillar').system.activities.get('pillar-burn').requiresConcentration, "its burn takes the spell's concentration")
+  const plans = (whole = sheetOf()) => ({ save: rowIn(whole, 'pillar-save').tableDamage, later: rowIn(whole, 'pillar-burn').tableDamage })
+  const levelsOf = plan => plan.choices.map(each => [each.level, formulasOf(each.normal)])
+  const burn = fields => aloneOf({ item: 'pillar', activity: 'pillar-burn', ...fields })
+  const HELD = [d(6, 1, 2, 3, 4)]
+  const OWN = [d(6, 1, 2)]
+  const LEVELS = [[2, ['3d6']], [3, ['4d6']]]
+  const THIRD = 'Flame Pillar - Damage Roll · 3rd Level · nothing spent'
+
+  // Not held: as before, its own 2d6, a level's choices, a slot to spend.
+  let { save, later } = plans()
+  assert.deepEqual([formulasOf(later.normal), levelsOf(later), later.spends], [['2d6'], LEVELS, ['slot']], 'not held: 2d6, the 2nd and 3rd to choose, a slot')
+
+  // Held at the 3rd: its later part at the 3rd, 4d6, to every app; nothing to choose of a level, no
+  // slot to spend. Its first part, which casts it, as before.
+  const cast = await thorin.beginConcentrating(pillarSave, { 'flags.dnd5e.scaling': 2 })
+  ;({ save, later } = plans())
+  assert.deepEqual([formulasOf(later.normal), later.choices, later.spends], [['4d6'], [], []], 'held at the 3rd: 4d6, no level to choose, no slot')
+  assert.deepEqual([formulasOf(save.normal), levelsOf(save), save.spends], [['2d6'], LEVELS, ['slot']], 'its first part as before')
+  assert.deepEqual(formulasOf(rowIn(characterSheet(thorin), 'pillar-burn').tableDamage.normal), ['4d6'], 'to an app reading no choices too')
+
+  // Damage on its own at the 3rd held, whatever slot is named, spending none and beginning nothing.
+  let made = await burn({ dice: HELD })
+  let card = doneOf(made)
+  assert.deepEqual([card.rolls[0].formula, card.flavor, chosenOf(card)], ['4d6', THIRD, { level: 3, consume: false }], 'no slot named: the 3rd held, its card naming it')
+  card = doneOf(await burn({ slot: 'spell1', dice: HELD }))
+  assert.deepEqual([card.rolls[0].formula, card.flavor, chosenOf(card)], ['4d6', THIRD, { level: 3, consume: false }], 'a lower slot named: the 3rd all the same, its card naming it')
+  card = doneOf(await burn({ slot: 'spell9', dice: HELD }))
+  assert.deepEqual([card.rolls[0].formula, card.flavor, chosenOf(card)], ['4d6', THIRD, { level: 3, consume: false }], 'a slot dnd5e offers none of: neither checked nor used')
+  failedAs(await burn({ dice: OWN }), 'invalid', 'dice')
+  failedAs(await burn({ slot: 'spell1', dice: OWN }), 'invalid', 'dice')
+  made = await burn({ consume: true, dice: HELD })
+  card = doneOf(made)
+  assert.deepEqual([made.alone, slotsNow(), concentrations()], [{ spent: [] }, SLOTS, [cast.id]], 'with consume: no slot spent, its concentration the same one')
+  assert.deepEqual([card.flavor, chosenOf(card)], [THIRD, { level: 3, consume: true, spent: [] }])
+  made = await burn({ slot: 'spell2', consume: true, dice: HELD })
+  card = doneOf(made)
+  assert.deepEqual([made.alone, slotsNow(), concentrations()], [{ spent: [] }, SLOTS, [cast.id]], 'a slot named with consume: none spent all the same')
+  assert.deepEqual([card.flavor, chosenOf(card)], [THIRD, { level: 3, consume: true, spent: [] }], 'its card naming the 3rd, not the slot named')
+
+  // Its flare, whose uses spent scale by level, spends them at the 3rd held, three, with a lower
+  // slot named: what it spends is worked out at the level held, never at the slot named.
+  const flarePlan = rowIn(sheetOf(), 'pillar-flare').tableDamage
+  assert.deepEqual([formulasOf(flarePlan.normal), flarePlan.choices, flarePlan.spends], [['4d6'], [], ['uses']], 'its flare held at the 3rd: 4d6, its uses to spend, no slot')
+  made = await aloneOf({ item: 'pillar', activity: 'pillar-flare', slot: 'spell1', consume: true, dice: HELD })
+  card = doneOf(made)
+  const flareSpent = thorin.items.get('pillar').system.activities.get('pillar-flare').uses.spent
+  assert.deepEqual([made.alone, flareSpent, slotsNow(), concentrations()], [{ spent: ['uses'] }, 3, SLOTS, [cast.id]],
+    'its flare with a lower slot named and consume: three uses spent, as at the 3rd, no slot, its concentration the same one')
+  assert.deepEqual([card.flavor, chosenOf(card)], ['Flame Pillar - Damage Roll · 3rd Level · use spent', { level: 3, consume: true, spent: ['uses'] }])
+
+  if (MIDI) {
+    // Begun as Midi-QOL begins it, with no scaling on the effect: the 3rd as the casting's card
+    // names it.
+    await thorin.endConcentration(cast.id)
+    const bare = await thorin.beginConcentrating(pillarSave)
+    await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor: thorin }), system: { concentration: bare.id, scaling: 2 } })
+    ;({ later } = plans())
+    assert.deepEqual([formulasOf(later.normal), later.choices, later.spends], [['4d6'], [], []], "Midi-QOL's: the 3rd as its card has it")
+    made = await burn({ consume: true, dice: HELD })
+    card = doneOf(made)
+    assert.deepEqual([card.rolls[0].formula, chosenOf(card).level, made.alone, slotsNow(), concentrations()], ['4d6', 3, { spent: [] }, SLOTS, [bare.id]],
+      "Midi-QOL's: rolled at the 3rd, nothing spent, its concentration kept")
+  }
+
+  // Its first part, which casts it, as before while it's held: rolled on its own at its own level,
+  // or a slot's named; with consume, that slot spent and concentration begun again, as casting it
+  // again begins it, the one held ended.
+  const holding = concentrations()
+  const first = fields => aloneOf({ item: 'pillar', activity: 'pillar-save', ...fields })
+  const SECOND = [d(6, 1, 2, 3)]
+  card = doneOf(await first({ dice: OWN }))
+  assert.deepEqual([card.rolls[0].formula, card.flavor, chosenOf(card)], ['2d6', 'Flame Pillar - Damage Roll · nothing spent', { consume: false }], 'its first part held: its own level, as before')
+  failedAs(await first({ dice: HELD }), 'invalid', 'dice')
+  card = doneOf(await first({ slot: 'spell2', dice: SECOND }))
+  assert.deepEqual([card.rolls[0].formula, card.flavor, chosenOf(card)], ['3d6', 'Flame Pillar - Damage Roll · 2nd Level · nothing spent', { level: 2, consume: false }], 'its first part held: the slot named, as before')
+  made = await first({ slot: 'spell2', consume: true, dice: SECOND })
+  card = doneOf(made)
+  assert.deepEqual([made.alone, slotsNow(), [...thorin.concentration.effects.values()].map(effect => effect.flags.dnd5e.item.data), concentrations().some(id => holding.includes(id))],
+    [{ spent: ['slot'], concentrating: true }, [2, 0, 1], ['pillar-save'], false], 'its first part held, with consume: the slot spent, concentration begun again, the one held ended')
+  assert.deepEqual([card.flavor, chosenOf(card)], ['Flame Pillar - Damage Roll · 2nd Level · spell slot spent · concentrating', { level: 2, consume: true, spent: ['slot'], concentrating: true }])
+  setSlot(thorin, 'spell2', 1)
+
+  // Cast again so, at the 2nd, its burn is held there: 3d6, nothing to choose of a level, no slot
+  // to spend; on its own at the 2nd with a higher slot named, its card naming it; the 3rd's dice
+  // refused.
+  ;({ later } = plans())
+  assert.deepEqual([formulasOf(later.normal), later.choices, later.spends], [['3d6'], [], []], 'cast again at the 2nd: its burn held there, 3d6')
+  card = doneOf(await burn({ slot: 'spell3', dice: SECOND }))
+  assert.deepEqual([card.rolls[0].formula, card.flavor, chosenOf(card)], ['3d6', 'Flame Pillar - Damage Roll · 2nd Level · nothing spent', { level: 2, consume: false }], 'on its own at the 2nd held, a higher slot named')
+  failedAs(await burn({ dice: HELD }), 'invalid', 'dice')
+
+  // Cast again at its own level, by its first part with no slot named and consume, dnd5e's default
+  // 1st-level slot spent: its burn held there, 2d6, nothing to choose, no slot to spend; on its own
+  // at the 1st with a slot named and consume, its card naming the 1st, nothing spent, its
+  // concentration kept; the 2nd's dice refused.
+  made = await first({ consume: true, dice: OWN })
+  assert.deepEqual([made.alone, slotsNow(), chosenOf(doneOf(made)).level], [{ spent: ['slot'], concentrating: true }, [1, 1, 1], 1], 'cast again at its own level, a 1st-level slot spent')
+  const ownCast = concentrations()
+  ;({ later } = plans())
+  assert.deepEqual([formulasOf(later.normal), later.choices, later.spends], [['2d6'], [], []], 'held at its own level: 2d6, nothing to choose, no slot')
+  made = await burn({ slot: 'spell2', consume: true, dice: OWN })
+  card = doneOf(made)
+  assert.deepEqual([card.rolls[0].formula, card.flavor, chosenOf(card), made.alone, slotsNow(), concentrations()],
+    ['2d6', 'Flame Pillar - Damage Roll · 1st Level · nothing spent', { level: 1, consume: true, spent: [] }, { spent: [] }, [1, 1, 1], ownCast],
+    'on its own at its own level held, a slot named with consume: the 1st, nothing spent, its concentration kept')
+  failedAs(await burn({ dice: SECOND }), 'invalid', 'dice')
+  setSlot(thorin, 'spell1', 2)
+
+  // No longer held: as before, the level a slot's, a slot's choices kept.
+  for (const id of concentrations()) await thorin.endConcentration(id)
+  ;({ later } = plans())
+  assert.deepEqual([formulasOf(later.normal), levelsOf(later), later.spends], [['2d6'], LEVELS, ['slot']], 'no longer held: as before')
+  card = doneOf(await burn({ dice: OWN }))
+  assert.deepEqual([card.rolls[0].formula, card.flavor], ['2d6', 'Flame Pillar - Damage Roll · nothing spent'], 'its own level')
+  failedAs(await burn({ dice: HELD }), 'invalid', 'dice')
+  assert.equal(doneOf(await burn({ slot: 'spell3', dice: HELD })).flavor, THIRD, 'the 3rd by its slot')
+  thorin.items.delete('pillar')
+  delete thorin.system.spells.spell3
+
+  // Wren casts her own Flame Pillar with her pact slot at the 3rd, by its first part on its own:
+  // her burn held at the 3rd, though she has no slot of the 3rd's own key, 4d6, nothing to choose,
+  // no slot to spend; on its own with her pact slot named, none left, and consume, at the 3rd, its
+  // card naming it, nothing spent, her concentration kept; with none named, at the 3rd; its own
+  // 2d6 refused.
+  wren.items.set('pillar', new Item5e(wren, { id: 'pillar', name: 'Flame Pillar', type: 'spell', system: { level: 1, method: 'pact', properties: ['concentration'] }, activities: pillarParts() }))
+  const wrens = fields => send({ id: `alone-${++ids}`, actorId: 'wren', kind: 'itemDamage', item: 'pillar', ...plain, ...fields })
+  const wrenHolds = () => [...wren.concentration.effects.values()].map(effect => effect.id)
+  setSlot(wren, 'pact', 1)
+  made = await wrens({ activity: 'pillar-save', slot: 'pact', consume: true, dice: HELD })
+  assert.deepEqual([made.alone, slotOf(wren, 'pact'), chosenOf(doneOf(made)).level], [{ spent: ['slot'], concentrating: true }, 0, 3], 'Wren casts it with her pact slot, at the 3rd')
+  const pact = rowIn(sheetOf(wren), 'pillar-burn').tableDamage
+  assert.deepEqual([formulasOf(pact.normal), pact.choices, pact.spends], [['4d6'], [], []], 'her burn held at the 3rd: 4d6, nothing to choose, no slot')
+  const pactCast = wrenHolds()
+  made = await wrens({ activity: 'pillar-burn', slot: 'pact', consume: true, dice: HELD })
+  card = doneOf(made)
+  assert.deepEqual([card.rolls[0].formula, card.flavor, chosenOf(card), made.alone, slotOf(wren, 'pact'), wrenHolds()],
+    ['4d6', THIRD, { level: 3, consume: true, spent: [] }, { spent: [] }, 0, pactCast], 'her burn on its own, her pact slot named, none left, and consume: the 3rd, nothing spent, her concentration kept')
+  assert.equal(doneOf(await wrens({ activity: 'pillar-burn', dice: HELD })).rolls[0].formula, '4d6', 'none named: the 3rd')
+  failedAs(await wrens({ activity: 'pillar-burn', dice: OWN }), 'invalid', 'dice')
+  for (const id of wrenHolds()) await wren.endConcentration(id)
+  setSlot(wren, 'pact', 1)
+  wren.items.delete('pillar')
+  ok(`a held spell's later part: Flame Pillar held at the 3rd${MIDI ? ", by its effect's scaling and, as Midi-QOL begins it, by its card's" : ''}, its burn's plan 4d6 to every app, no level to choose, no slot to spend, its save's 2d6 and levels as before; damage on its own at the 3rd with no slot named, a lower one (with consume too), or one dnd5e offers none of, its card's "· 3rd Level" and chosen level 3; its own 2d6 invalid dice; with consume no slot spent, spent [], its concentration the same one; its flare's uses, which scale by level, spent at the 3rd, three, with a lower slot named; its save on its own as before while held, its own 2d6, a slot's level, and with consume the slot spent and concentration begun again; cast again so at the 2nd, its burn held there, 3d6, a higher slot named; cast again at its own level, held there, 2d6, nothing to choose, on its own "· 1st Level", nothing spent; no longer held, as before; Wren's held at the 3rd by her pact slot, 4d6, nothing to choose, on its own at the 3rd with her pact slot named and none left, nothing spent, her concentration kept`)
+}
+
+{
+  // 16. Never held (module 0.62.0): a later part of a cantrip, or of the copy of a spell an item
+  // casts, while its first part's concentration is kept up, used as before, as heldLevelOf has it.
+  // Flicker, a concentration cantrip, its save beginning it and its burn following, each 1d6; and
+  // Flame Pillar as a rod casts it, at 1st level for a charge, its copy on Thorin as dnd5e keeps it,
+  // held two levels above its own by the scaling on its effect. Each part takes the spell's
+  // concentration.
+  const effects = () => [...thorin.concentration.effects.values()]
+  const parts = (prefix, number) => [
+    { id: `${prefix}-save`, type: 'save', save: ['dex'], dc: 13, duration: { override: false }, damage: [{ number, denomination: 6, types: ['fire'], scaling: 1 }] },
+    { id: `${prefix}-burn`, type: 'damage', duration: { override: false }, damage: [{ number, denomination: 6, types: ['fire'], scaling: 1 }] },
+  ]
+  thorin.items.set('flicker', new Item5e(thorin, { id: 'flicker', name: 'Flicker', type: 'spell', system: { level: 0, method: 'spell', properties: ['concentration'] }, activities: parts('flicker', 1) }))
+  thorin.items.set('rod', new Item5e(thorin, { id: 'rod', name: 'Rod of Pillars', type: 'equipment', system: { properties: [], quantity: 1, uses: { max: 3, spent: 0, recovery: [] } },
+    activities: [{ id: 'rod-cast', type: 'cast', spell: { level: 1 }, consumption: [{ type: 'itemUses', value: '1' }] }] }))
+  thorin.items.set('rod-pillar', new Item5e(thorin, { id: 'rod-pillar', name: 'Flame Pillar', type: 'spell', flags: { dnd5e: { cachedFor: '.Item.rod.Activity.rod-cast' } },
+    system: { level: 1, method: 'spell', properties: ['concentration'] }, activities: parts('rod', 2) }))
+  for (const effect of effects()) await thorin.endConcentration(effect.id)
+
+  // Flicker kept up by its save: its burn's plan its own 1d6, no level to choose; on its own with
+  // consume, no level named, and concentration begun again, as dnd5e's use begins it, the one kept
+  // up ended.
+  const lit = await thorin.beginConcentrating(thorin.items.get('flicker').system.activities.get('flicker-save'))
+  const flicker = rowIn(sheetOf(), 'flicker-burn').tableDamage
+  assert.deepEqual([formulasOf(flicker.normal), flicker.choices], [['1d6'], []], "Flicker's burn: its own 1d6, no level to choose")
+  let made = await aloneOf({ item: 'flicker', activity: 'flicker-burn', consume: true, dice: [d(6, 4)] })
+  let card = doneOf(made)
+  assert.deepEqual([card.rolls[0].formula, card.flavor, chosenOf(card), made.alone], ['1d6', 'Flicker - Damage Roll · nothing spent · concentrating', { consume: true, spent: [], concentrating: true }, { spent: [], concentrating: true }],
+    "Flicker's burn with consume: no level named, concentration begun")
+  assert.deepEqual([effects().map(effect => effect.flags.dnd5e.item.data), effects().some(effect => effect.id === lit.id)], [['flicker-burn'], false], 'begun again, the one kept up ended')
+  for (const effect of effects()) await thorin.endConcentration(effect.id)
+
+  // The rod's Flame Pillar kept up at the 3rd by its save: its burn's plan its own 2d6, as the rod
+  // casts it, no level to choose; on its own, its own 2d6, no level named, the 3rd's dice refused.
+  await thorin.beginConcentrating(thorin.items.get('rod-pillar').system.activities.get('rod-save'), { 'flags.dnd5e.scaling': 2 })
+  const rodBurn = rowIn(sheetOf(), 'rod-burn').tableDamage
+  assert.deepEqual([formulasOf(rodBurn.normal), rodBurn.choices], [['2d6'], []], "the rod's copy's burn: its own 2d6, no level to choose")
+  card = doneOf(await aloneOf({ item: 'rod-pillar', activity: 'rod-burn', dice: [d(6, 1, 2)] }))
+  assert.deepEqual([card.rolls[0].formula, card.flavor, chosenOf(card)], ['2d6', 'Flame Pillar - Damage Roll · nothing spent', { consume: false }], "the rod's copy's burn on its own: its own level")
+  failedAs(await aloneOf({ item: 'rod-pillar', activity: 'rod-burn', dice: [d(6, 1, 2, 3, 4)] }), 'invalid', 'dice')
+  for (const effect of effects()) await thorin.endConcentration(effect.id)
+  for (const id of ['flicker', 'rod', 'rod-pillar']) thorin.items.delete(id)
+  ok('never held: concentrating on a cantrip, Flicker, its burn\'s plan 1d6 with no level to choose, on its own with consume no level named and concentration begun again, the one kept up ended; on the copy of Flame Pillar a rod casts, held two levels up, its burn\'s plan its own 2d6 with no level to choose, on its own 2d6 with no level named, the 3rd\'s 4d6 invalid dice')
+}
+
 console.log(`alone${MIDI ? ' (Midi)' : ''}${DND5E6 ? ' (dnd5e 6)' : ''}: done, ${oks} ok`)
 process.exit(0)

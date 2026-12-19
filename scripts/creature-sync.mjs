@@ -3,9 +3,10 @@ import { canSend } from "./bridge-role.mjs";
 import { anyAbilityReader } from "./check-abilities.mjs";
 import { summonFormat } from "./sheet-summon.mjs";
 import { moreTargetReader } from "./target-counts.mjs";
-import { inFoundryReader } from "./in-foundry.mjs";
-import { featureSlotReader } from "./feature-slots.mjs";
-import { transformReader } from "./sheet-transform.mjs";
+import { inFoundryFormat } from "./in-foundry.mjs";
+import { featureSlotFormat } from "./feature-slots.mjs";
+import { heldAtReader } from "./held-at.mjs";
+import { SET_FORMAT, transformFormat, transformReader } from "./sheet-transform.mjs";
 import { recheckCombats } from "./campaign-combats.mjs";
 import { getCampaigns } from "./campaigns.mjs";
 import { combatEnabled } from "./config.mjs";
@@ -336,19 +337,27 @@ function sendCompanion(campaign, entry, actor) {
       const summons = Math.min(summonFormat(campaign.id), 1);
       // Since 0.56.0 each use the game holds to its count marked, to an app that sends more.
       const capped = moreTargetReader(campaign.id);
-      // Since 0.58.0 the uses it may use as they are marked, to an app that reads them.
-      const inFoundry = inFoundryReader(campaign.id);
-      // Since 0.59.0 the spell slot a feature of its spends named, to an app that reads it.
-      const featureSlots = featureSlotReader(campaign.id);
+      // Since 0.58.0 the uses it may use as they are marked, to an app that reads them, at the format
+      // it reads them in.
+      const inFoundry = inFoundryFormat(campaign.id);
+      // Since 0.59.0 the spell slot a feature of its spends named, to an app that reads it; since
+      // 0.62.0 one a feature of its gives back too, to an app that reads it at 2 or more.
+      const featureSlots = featureSlotFormat(campaign.id);
       // Since 0.59.0 the transformations with a choice it may cast, to an app that reads them, never
       // marked `choosable`: a companion's transformation asks its profile only.
       const transforms = transformReader(campaign.id) ? 1 : 0;
+      // Since 0.62.0 which of them are into set creatures, and the creature of one used as it is, to
+      // an app that reads them at 2 or more.
+      const namedTransforms = transformFormat(campaign.id) >= SET_FORMAT;
+      // Since 0.62.0 the level a held spell's later parts are used at named, to an app that reads it.
+      const heldAt = heldAtReader(campaign.id);
       return {
         texts,
         data: {
           companion: { ...entry },
           sheet: sheet ? characterSheet(actor, texts, {
-            secrets, ops: false, aloneChoices, anyAbility, summons, capped, inFoundry, featureSlots, transforms
+            secrets, ops: false, aloneChoices, anyAbility, summons, capped, inFoundry, featureSlots, transforms,
+            namedTransforms, heldAt
           }) : null
         }
       };

@@ -409,6 +409,16 @@
       "TransformCreatureChoice": "Chosen on Sending Stone: {creature} for {choice}",
       "TransformCreatureShift": "Shift-click Transform to pick another."
     },
+    "Area": {
+      "Place": "Place area",
+      "Again": "Place again",
+      "Select": "Select those inside",
+      "Placed": "Area placed at {time}.",
+      "In": "In it: {names}.",
+      "Outside": "Outside it: {names}.",
+      "Elsewhere": "Elsewhere: {names}.",
+      "Which": "Place area checks who the area catches; Place Measured Template only draws it."
+    },
     "DiceAsk": {
       "Title": "Waiting for a player's dice",
       "Waiting": "Waiting for {name}'s player: {label}, {dice}",

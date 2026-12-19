@@ -1058,14 +1058,13 @@ function checkWildShapeCommand(command) {
  * Why a fetched listing of a summoning's creatures isn't one to make, if it isn't, since 0.58.0: it
  * names exactly `{ item, activity, profile, level }`, the first three by id, and `level` the level it
  * would be cast at, a whole number from 0 to 9, or null for anything but a leveled spell; and nothing
- * else, nothing another kind names, as OWN_FIELDS has them, and throws no dice. Only its player lists
- * them from the app, as only they choose the creature: the Gamemaster chooses in Foundry. A
- * companion's is refused before, as one never takes it.
+ * else, nothing another kind names, as OWN_FIELDS has them, and throws no dice. Listed for its player
+ * or, since 0.62.0, its Gamemaster (`by` `"gm"`), each choosing the creature. A companion's is refused
+ * before, as one never takes it.
  * @param {object} command
  * @returns {string|null}
  */
 function checkSummonCreaturesCommand(command) {
-  if ( command.by === "gm" ) return "by";
   const listing = command.summonCreatures;
   if ( namesOtherKinds(command) || !isObject(listing) ) return "summonCreatures";
   if ( Object.keys(listing).sort().join() !== "activity,item,level,profile" ) return "summonCreatures";

@@ -338,7 +338,8 @@ an attack hit only where the game shows players.
 - **Without Midi-QOL**, dnd5e's own cards are posted, as the character's player: the use's card,
   naming the targets, the attack and the damage, linked to it. You roll the targets' saving throws
   and apply the damage, healing and effects from the cards, as usual. Self-only features, such as
-  Second Wind, name their user.
+  Second Wind, name their user. Since 0.62.0, under dnd5e 6, the card, its attack and its damage
+  name the player's targets in dnd5e 6's own list of them too, not your targets of the moment.
 - **At themselves.** A use whose range is Self that still names a creature, such as a potion or
   Wild Shape, lets the player pick themselves, Self, among its targets, first for healing and the
   like. It's then made at their token in the combat, or else at their token on the scene you're
@@ -360,13 +361,26 @@ an attack hit only where the game shows players.
   from the card. Since 0.57.0 the same for an area's damage under Midi's Auto Target off, where Midi
   takes the area's targets from yours as it's rolled: refused while a target it was used at is on a
   level or scene you aren't viewing, and its player can send it again once you're back.
-- **Areas are picked, not placed.** The module places no template, and an area's targets are the
-  combatants the player ticked. Since 0.55.0, under Midi-QOL, a spell whose area spreads from the
-  caster is used only at those ticked too, though Midi still draws its circle around the caster
-  where it places one. An area attack is one roll, and the app shows whether it hit each target,
-  where the game shows players. Since 0.57.0, under Midi-QOL with Auto Target on as it's cast, the
-  card of an area Midi doesn't place or target itself has no Place Template button: a template
-  placed from it would have Midi target whoever is in it and count none of them hit.
+- **Areas are picked, not placed.** The module places no template as an area is used (you may place
+  it from the card: Place area, below), and its targets are the combatants the player ticked.
+  Since 0.55.0, under Midi-QOL, a spell whose area spreads from the caster is used only at those
+  ticked too, though Midi still draws its circle around the caster where it places one. An area
+  attack is one roll, and the app shows whether it hit each target, where the game shows players.
+  Since 0.57.0, under Midi-QOL with Auto Target on as it's cast, the card of an area Midi doesn't
+  place or target itself has no Place Template button: a template placed from it would have Midi
+  target whoever is in it and count none of them hit.
+- **Place area.** Since 0.62.0 such a use's or area attack's card has **Place area** for you, in
+  place of dnd5e's Place Template: it places the area as dnd5e does, then says on the card who it
+  catches, any part of a token's space counting, each pick in it, outside it or elsewhere, or, for a
+  use at no one, everyone on the scene in it. **Select those inside** targets them; **Place again**
+  places it anew, and moving it checks again. The damage stays on the player's picks: put right by
+  hand who it lands on. Under Midi-QOL with Auto Target on it waits until the damage is rolled,
+  unless the app rolls none of it; where the card still has Midi's own Place Measured Template, as
+  where Auto Target was off as it was cast, it's beside it, and a line says which does what. Under
+  Midi-QOL with Auto Target on, your targets are put back after it's placed. It isn't offered on a
+  use made as it is (Finished in Foundry, below), whose card keeps dnd5e's or Midi's Place Measured
+  Template, nor where dnd5e wouldn't offer you its own Place Template, nor under Midi-QOL for an
+  area Midi places itself around the caster.
 - **Spell slots.** A spell is cast with the slot the player chose, from those dnd5e's usage dialog
   offers, or else with its own level's, or the first one left at a higher level, as the dialog
   picks it. Upcast spells scale their damage as in Foundry, and their number of targets where
@@ -379,13 +393,23 @@ an attack hit only where the game shows players.
   is cast at a level, not with a slot, as below. Since 0.59.0, to an app that reads it, a feature's
   or an item's use that spends a spell slot, such as Wild Companion's, names the slot, and where its
   activity scales by the slot's level, the player may choose a higher one, spent as dnd5e's usage
-  dialog spends it; any other level is refused, with nothing spent.
+  dialog spends it; any other level is refused, with nothing spent. Since 0.62.0, to an app that
+  reads it, one that gives a slot back, such as Font of Magic's Regain Spell Slot, names the levels
+  it may give one back at, of those the character has slots of, and what each costs where that
+  differs; the slot is given back at the level the player chose, and what else the use spends is
+  worked out at that level, as dnd5e scales it, and refused where it's more than is left, with
+  nothing spent. What else a feature's or an item's use spends with a higher slot is checked at that
+  level alike.
 - **Items with several activities.** Each of an item's activities can be used, as Foundry's
   activity dialog offers them: Hex's curse and its Bonus Hex Damage, Channel Divinity's choices, an
   unarmed strike's grapple. The app shows an item as its first activity, which for a spell is how
   it's cast, with the rest beneath it. An activity used after a spell is cast without spending a
   slot, such as Spirit Guardians' save each turn, is used at the level the player picks, slots left
-  or not, as dnd5e uses it.
+  or not, as dnd5e uses it. Since 0.62.0, while the character concentrates on a leveled spell, not
+  one an item casts, each of its activities after the first, such as Conjure Animals' save while its
+  creatures fight, is used at the level the spell was cast at instead, whatever the player picks,
+  spending no slot and beginning no concentration, under Midi-QOL too; an app that reads it shows
+  that level. Its damage on its own is rolled at that level too, for every app, offering no other.
 - **Midi-QOL's names, since 0.55.0.** Midi-QOL's own names for an activity's kind, such as
   "Midi Attack", aren't sent where an activity has no name of its own: players see dnd5e's, and a
   free casting that dnd5e named from Midi's word reads as dnd5e names it without Midi, as a
@@ -417,8 +441,9 @@ an attack hit only where the game shows players.
   it's cast, even where dnd5e lists them first; the 2014 Silent Image's and Disguise Self's checks
   to see through them, and Entangle's, spend no slot, not being the spell cast, though they're used
   at the level the player picks, as in Foundry. One whose DC scales with the level it's used at,
-  and every check activity under dnd5e 6 for now, are left to Foundry; with Midi-QOL, the targets'
-  checks are Midi's, rolled as Midi rolls them, and one Midi would have its user make at
+  and every check activity under dnd5e 6 for now, are left to Foundry (since 0.62.0 a spell's is
+  used as it is, from an app that reads that: Finished in Foundry, below); with Midi-QOL, the
+  targets' checks are Midi's, rolled as Midi rolls them, and one Midi would have its user make at
   themselves, as a tool's, is refused in the app, Midi rolling it with Foundry's dice. Since 0.52.0
   one on any ability your game has, such as Sanity, is offered to an app that reads them; to an
   older app, one with a check on any but dnd5e's six is left to Foundry whole.
@@ -430,7 +455,9 @@ an attack hit only where the game shows players.
   listed. A forward to a transformation, an enchantment or a Cast activity, or one
   whose level may be chosen, is left to Foundry (or Wild Shape from the app, where the campaign
   allows it), and so is a free casting of a check that isn't the
-  spell cast, as the 2014 Silent Image's.
+  spell cast, as the 2014 Silent Image's. Since 0.62.0 a free casting of a spell's activity used as
+  it is, below, is used so too, from an app that reads it, except one whose level may be chosen, or
+  one of a check that isn't the spell cast, as above.
 - **Enchantments.** An enchant activity, such as Magic Weapon, Shillelagh, True Strike, Sacred
   Weapon or Pact of the Blade, is used from the app on one of the character's own items: the player
   picks the profile, from those dnd5e offers at the level it's cast at, such as Magic Weapon's +2 at
@@ -474,7 +501,9 @@ an attack hit only where the game shows players.
   many as the profile summons, without its compendium browser: Shift-click Summon to pick another,
   as the card reminds you. Another band picked in dnd5e's dialog, or a creature no longer in its
   compendium, opens the browser as before. A companion's summoning, one cast from an item and one
-  used through another feature ask how many only: you pick the creature.
+  used through another feature ask how many only: you pick the creature. Since 0.62.0 you may
+  choose the creature alike from an app that offers it to you, from the same compendiums, its card
+  saying so as for a player's; those that ask how many only still do.
 - **Finished in Foundry.** Since 0.58.0, to an app that reads them, a summoning whose creature can't
   be found in Foundry, which dnd5e's Summon button couldn't find either, such as the 2024 Conjure
   Animals where its Spectral Animals aren't in your compendiums, and a transformation into one set
@@ -489,7 +518,17 @@ an attack hit only where the game shows players.
   to use in Foundry, as under dnd5e 6 one into one of its user's own forms does, and one offering
   several only at a higher level is used as it is. A spell's transformation used as it is at a level
   where it offers anything but one creature is refused, with nothing spent; a summoning dnd5e offers
-  no creature at its own level stays yours too.
+  no creature at its own level stays yours too. Since 0.62.0, to an app that reads it, any spell's
+  activity the app doesn't use itself, of any kind, dnd5e's or another module's, such as a check
+  under dnd5e 6 or an enchantment the app doesn't offer, and a free casting of one or an item's Cast
+  activity of a spell that leads with one, such as a wand's, is used from the app as it is too,
+  nothing chosen: dnd5e takes the first profile or enchantment it offers, and a transformation into
+  one of several creatures turns into the first. Its card keeps Place Measured Template, for you to
+  finish it with. A forward to a Cast activity, or one whose level may be chosen, and a free casting
+  of a check that isn't the spell cast are still left to Foundry, above. Attacks and Midi-QOL's own
+  transformations by Challenge Rating stay as they were. And since 0.62.0 one used as it is, from
+  any app that sends them, is used at the targets the player picked, or themselves, named on its
+  card, as any use is.
 - **Transformations.** Since 0.59.0, to an app that reads them, a transformation with a choice is
   cast from the app: one by Challenge Rating, such as Polymorph, or one into one of several
   creatures at a level it's cast at, and where Midi-QOL makes the uses, its own, into one creature
@@ -511,6 +550,9 @@ an attack hit only where the game shows players.
   it, or it has none. One cast from an item, and a companion's, are cast with the way chosen, never
   the creature, and Midi's own by Challenge Rating not at all; a free casting of one stays yours.
   Its form is then as any other transformation's: the app shows it, and you return it in Foundry.
+  Since 0.62.0, to an app that reads them, the sheet says which transformations are into set
+  creatures, and names the creature one finished in Foundry becomes; and you may choose the
+  creature of one by Challenge Rating from an app that offers it to you, as for a summoning.
 - **Changed damage.** A right-click or long-press on damage in the app lets a player roll it at its
   highest, or add more of its first die, or make that die another size, as a versatile weapon or
   Toll the Dead has, as dnd5e's damage dialog would. The game rolls it so, with their dice, a
@@ -530,7 +572,10 @@ an attack hit only where the game shows players.
   concentration begins, and under Midi-QOL's Enforce settings a used Bonus Action or reaction
   refuses it, in a fight (the encounter you have up, or since 0.53.0 one you don't that has begun
   and is its scene's chosen one), and it marks one used. Foundry's damage card names the level, the
-  mode and the ammunition, and what was spent, or "nothing spent".
+  mode and the ammunition, and what was spent, or "nothing spent". Since 0.62.0 a held spell's later
+  part, such as the 2024 Conjure Animals' save's damage while its creatures fight, is rolled at the
+  level the spell was cast at, whatever slot the player names, spending no slot and beginning no
+  concentration, as its use is.
 - **Nothing asks you, where it can be helped.** An enchantment's profile and item are chosen in the
   app, so dnd5e's usage dialog never opens. Area attacks Midi targets itself around their user,
   placing a summoned creature, transforming (but Wild Shape from the app where the campaign allows
@@ -1470,14 +1515,15 @@ workflow checks the archive, and fails the release where it holds any of them, o
 | `scripts/sheet-favorites.mjs` | A character's favorites, as dnd5e's sheet shows them under Favorites; and the feature each old-style resource stands for; whether one would be listed, for the app's to be added |
 | `scripts/sheet-enchant.mjs` | Which enchant activities the app may use, with their profiles and the items each may enchant, as dnd5e's rules have it; and the enchantments an item carries, and which of them its player may end |
 | `scripts/sheet-summon.mjs` | From 0.54.0, which summon activities may be cast from the app, and the creatures, creature types and sizes each offers, labelled at each level as dnd5e's usage dialog labels them; whether dnd5e's card would ask which; and which campaigns' apps read them, from 0.58.0 in which format: a summoning by Challenge Rating marked choosable for an app that reads 2, and the most Challenge Rating a profile summons at a level; the profiles dnd5e offers an activity at its level, and an activity as it's cast at a spell level, which from 0.59.0 `sheet-transform.mjs` reads for a transformation too |
-| `scripts/sheet-transform.mjs` | From 0.59.0, which transformations with a choice may be cast from the app, one by Challenge Rating or into one of several creatures, and under Midi-QOL its own; the ways each offers, labelled at each level as dnd5e's usage dialog labels them; the most Challenge Rating a way transforms into at a level, and whether a compendium's creature fits it, as dnd5e's compendium browser filters them; and which campaigns' apps read them |
-| `scripts/sheet-rolls.mjs` | What an action, spell, feature or inventory item rolls, and each activity it's used through; the levels an item may cast its spell at, and their cost; the checks a check activity calls for, and what a forward is used through and spends; what each use spends; from 0.59.0, for an app that reads them, the spell slot an activity of a feature or an item spends and the levels it may spend it at, and a transformation with a choice, as `sheet-transform.mjs` describes it |
+| `scripts/sheet-transform.mjs` | From 0.59.0, which transformations with a choice may be cast from the app, one by Challenge Rating or into one of several creatures, and under Midi-QOL its own; the ways each offers, labelled at each level as dnd5e's usage dialog labels them; the most Challenge Rating a way transforms into at a level, and whether a compendium's creature fits it, as dnd5e's compendium browser filters them; and which campaigns' apps read them, and from 0.62.0 in which format: for an app that reads 2, whether a transformation is into set creatures, and the one creature one used as it is becomes |
+| `scripts/sheet-rolls.mjs` | What an action, spell, feature or inventory item rolls, and each activity it's used through; the levels an item may cast its spell at, and their cost; the checks a check activity calls for, and what a forward is used through and spends; what each use spends; from 0.59.0, for an app that reads them, the spell slot an activity of a feature or an item spends and the levels it may spend it at, and a transformation with a choice, as `sheet-transform.mjs` describes it; from 0.62.0, for an app that reads them, a transformation's `set` and `form`, the levels an activity of anything but a spell gives a spell slot back at, and their costs (`slotBack`), any spell's activity of any kind it doesn't use itself, marked to be used as it is, and the level a held spell's later parts are used at, spending none (`heldAt`) |
 | `scripts/sheet-texts.mjs` | Sheets' descriptions: enriched, their links marked, hashed, and sent only when a campaign lacks them; a group's without secrets and without links to act on, under hashes of their own |
 | `scripts/sheet-links.mjs` | The links in a description the app can act on, marked as its own spans, and one read back from a description by its number; from 0.60.0 the words plain text is read by, the names of the game's abilities, skills, damage types and conditions, which a description's hash holds |
 | `scripts/check-abilities.mjs` | Which abilities a check sent to a campaign's app may be made with, from 0.52.0: dnd5e's six to an app before 0.52.0, and any the game has, by a key the app takes, to one that reads them. It imports nothing: every script that sends a check, from the sheets up, asks it |
 | `scripts/target-counts.mjs` | How many targets a use is made at past its count, from 0.56.0: which campaigns' apps send more and read which counts the game holds, and where Midi-QOL holds a use to its count, a formula as Midi reads one or any count while its Requires Targets is "always"; and, from 0.57.0, whether Midi-QOL reads a creature as in a fight for its Requires Targets, as its own `isInCombat` does. It imports only midi-economy.mjs: the sheets mark those uses, and the uses refuse past them |
-| `scripts/in-foundry.mjs` | Which campaigns' apps read uses finished in Foundry, from 0.58.0: a summoning whose creature isn't found, or a transformation into one set creature, used from the app as it is, its card left for the Gamemaster to finish. It imports nothing: the sheets mark those uses for those apps, and the uses take them from them |
-| `scripts/feature-slots.mjs` | Which campaigns' apps read the spell slot a feature's or an item's activity spends, from 0.59.0, such as Wild Companion's, and may choose a higher one where its activity scales by the slot's level. It imports nothing: the sheets name the slot for those apps, and the uses take the level chosen from them |
+| `scripts/in-foundry.mjs` | Which campaigns' apps read uses finished in Foundry, from 0.58.0: a summoning whose creature isn't found, or a transformation into one set creature, used from the app as it is, its card left for the Gamemaster to finish; and from 0.62.0 in which format: for an app that reads 2, any spell's activity of any kind it doesn't use itself, read by its structure. It imports nothing: the sheets mark those uses for those apps, and the uses take them from them |
+| `scripts/feature-slots.mjs` | Which campaigns' apps read the spell slot a feature's or an item's activity spends, from 0.59.0, such as Wild Companion's, and may choose a higher one where its activity scales by the slot's level; and from 0.62.0 in which format: for an app that reads 2, the levels one that gives a slot back, such as Font of Magic's, may give it back at, and their costs. It imports nothing: the sheets name the slot for those apps, and the uses take the level chosen from them |
+| `scripts/held-at.mjs` | Which campaigns' apps read the level a held spell's later parts are used at, from 0.62.0: while a character concentrates on a leveled spell, not one an item casts, each of its activities after the first, used at the level the spell was cast at and spending no slot, is named so on the sheet (`heldAt`). It imports nothing: the sheets name the level for those apps |
 | `scripts/sheet-values.mjs` | Helpers for describing a sheet as plain JSON; which counter a count is, and whether its player may spend it; whether a spell is the copy an item casts, and whether an item is a leveled spell; the kinds of item the inventory lists, and its sections |
 | `scripts/groups.mjs` | A campaign's groups (party sheets): the world's Group actors to pick from, the primary party first, and which of the campaign's characters see each, by their players' ownership |
 | `scripts/sheet-group.mjs` | A group's sheet: its members' names and portraits, its description, and its inventory without what items roll or are used through |
@@ -1502,12 +1548,13 @@ workflow checks the archive, and fails the release where it holds any of them, o
 | `scripts/command-checks.mjs` | What the kinds' checks of a command ask in common: from 0.60.0 each kind's own fields, of every kind that isn't a roll, the plain roll and a dice ask's answer, and whether a command names any field a roll or another kind names; whether it throws no dice, whether a value is a plain object or an id; and hit points' check whole, with the paths its two fields are kept at; a script below `command-rolls.mjs`, which asks it that check as it asks `journals.mjs` a note's |
 | `scripts/command-links.mjs` | Finding the link a player's command names in its character's descriptions, as the module sent them: above the sheet and its texts, which it imports, and in no script that calls it, so that the harness can wrap it (`test/fvtt/texts-hooks.mjs`) with no caller going round the wrapper |
 | `scripts/command-texts.mjs` | Asking the table for a description's save or check, and rolling a description's damage, healing or roll with a player's dice |
-| `scripts/command-uses.mjs` | Making a player's attack, spell or feature and its damage or healing, through dnd5e's cards or Midi-QOL's workflow; a spell an item casts at the level chosen; check activities, and forwards used through the activity they name; an enchant activity used, by dnd5e's card or Midi-QOL's workflow, with what `command-enchant.mjs` chose and applies; from 0.54.0 a summon activity cast with nothing placed; from 0.58.0 a summoning whose creature isn't found, or a transformation into one set creature, used as it is, its card left for the Gamemaster to finish; from 0.59.0 an activity of a feature or an item spending a spell slot at the level of the slot chosen, and a transformation with a choice cast at the targets picked, with the way and creature chosen, as `command-transform.mjs` checks and answers them, under Midi-QOL one whose target is Self at its user's token |
-| `scripts/command-alone.mjs` | An action's damage or healing on its own, dnd5e's card with no targets for the Gamemaster to apply, and a spent recharge rolled, each with the player's dice, outside Midi-QOL's workflow; from 0.41.0, at the level, in the attack mode and with the ammunition chosen, spending what its use would where asked |
+| `scripts/command-uses.mjs` | Making a player's attack, spell or feature and its damage or healing, through dnd5e's cards or Midi-QOL's workflow; a spell an item casts at the level chosen; check activities, and forwards used through the activity they name; an enchant activity used, by dnd5e's card or Midi-QOL's workflow, with what `command-enchant.mjs` chose and applies; from 0.54.0 a summon activity cast with nothing placed; from 0.58.0 a summoning whose creature isn't found, or a transformation into one set creature, used as it is, its card left for the Gamemaster to finish; from 0.59.0 an activity of a feature or an item spending a spell slot at the level of the slot chosen (from 0.62.0 giving one back at it too, and what else it spends checked at that level), and a transformation with a choice cast at the targets picked, with the way and creature chosen, as `command-transform.mjs` checks and answers them, under Midi-QOL one whose target is Self at its user's token; from 0.62.0 any spell's activity of any kind used as it is, for an app that reads it, through a free casting too, dnd5e taking the first profile or enchantment it offers, and one used as it is, from any app, at the player's targets; a held spell's later part at the level the spell was cast at, spending no slot and beginning no concentration, under Midi-QOL too; under dnd5e 6, the picks named in the card's own `system.targets` and in its attack's and its later damage's; the card of an area use or attack from the app, not used as it is, left without dnd5e's Place Template, Place area's place (`area-check.mjs`), the picks kept on it; and for `area-check.mjs`, the activity a card was made with and the use kept on it, whether Midi-QOL is making a use and what its Auto Target and its own area around a use's user are, and the Gamemaster's targets, read and set |
+| `scripts/area-check.mjs` | From 0.62.0, Place area on the card of an area use or attack from the app, for the Gamemaster, where dnd5e's rules would show Place Template, read from the activity and never from a list of spells: the area placed as dnd5e places it, unlinked under Midi-QOL and, where Midi's Auto Target is on, offered once the use's damage is rolled, or at once where the app rolls none of it, and the Gamemaster's targets put back after it; who it catches, by any part of each token's space, written on the card as a line with Select those inside and Place again, and checked again when the area moves; and, under Midi-QOL where the card keeps Midi's Place Measured Template, as where Auto Target was off as it was cast, the line telling the two apart |
+| `scripts/command-alone.mjs` | An action's damage or healing on its own, dnd5e's card with no targets for the Gamemaster to apply, and a spent recharge rolled, each with the player's dice, outside Midi-QOL's workflow; from 0.41.0, at the level, in the attack mode and with the ammunition chosen, spending what its use would where asked; from 0.62.0, a held spell's later part at the level the spell was cast at, spending no slot |
 | `scripts/midi-economy.mjs` | Midi-QOL's Bonus Actions and reactions, from 0.41.0: whether Midi makes uses and enforces them for an actor, whether one is used, and marking one used, for uses, damage on its own and Wild Shape; from 0.53.0, which encounter a creature fights in, which a use at its user reads too, and taking off at its next turn there a mark written in an encounter you don't have up; and from 0.56.0 which activities are Midi's, read by the uses and the sheets' marks alike |
 | `scripts/dnd5e-generation.mjs` | Which generation of dnd5e the world runs, 5 or 6, by the first number of the system's version: from 0.60.0 for every script that asks, among them damage on its own, a plain roll, the dishes, how hurt a creature is and which of a chat card's uuids dnd5e stores, for a Wild Shape form's cards |
 | `scripts/command-enchant.mjs` | Enchant activities (Magic Weapon, Shillelagh, Flame Tongue…) on the character's own items: the profile and item a use is made with, as the player chose them, the enchantment applied as the card's tray would, and enchantments ended; sending a character's sheet ahead of what a command changed |
-| `scripts/command-summon.mjs` | Summoning from the app, from 0.54.0: the creature, type and size a use names, checked at the level it's cast at; written on its card where dnd5e would ask; and chosen beforehand in dnd5e's dialog when that card's Summon button is clicked; from 0.58.0 the creatures a summoning by Challenge Rating may summon, listed from the campaign's Summoned and transformed creatures come from, the one a use names checked and noted on its card, and placed from its Summon button without dnd5e's compendium browser; from 0.59.0, by the same kind, a transformation's by Challenge Rating, through `command-transform.mjs` |
+| `scripts/command-summon.mjs` | Summoning from the app, from 0.54.0: the creature, type and size a use names, checked at the level it's cast at; written on its card where dnd5e would ask; and chosen beforehand in dnd5e's dialog when that card's Summon button is clicked; from 0.58.0 the creatures a summoning by Challenge Rating may summon, listed for its player or, from 0.62.0, the Gamemaster, from the campaign's Summoned and transformed creatures come from, the one a use names checked and noted on its card, and placed from its Summon button without dnd5e's compendium browser; from 0.59.0, by the same kind, a transformation's by Challenge Rating, through `command-transform.mjs` |
 | `scripts/command-transform.mjs` | Transformations with a choice from the app, from 0.59.0: the way and creature a use names, checked at the level it's cast at; noted on its card, and answered to dnd5e or Midi-QOL as it's cast in place of dnd5e's compendium browser; whether a card notes its creature as it should, by a compendium Actor's uuid and a name of 1 to 200 characters, which `command-summon.mjs` asks of a summoning's card too; the creatures one by Challenge Rating may become, listed for `command-summon.mjs`; and a Shift-click on its card's Transform, which opens the browser for another |
 | `scripts/command-concentration.mjs` | Ending a character's concentration from the app, through dnd5e |
 | `scripts/command-turn.mjs` | Ending the current turn from the app, the character's or one of its companions', where it's still the turn the app was shown, by Foundry's own Next Turn; and taking back the turn one just ended, with Foundry's turn events off |
