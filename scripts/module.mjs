@@ -19,6 +19,7 @@ import { registerDishHooks, renderDishCard } from "./dish-card.mjs";
 import { registerEffectHooks } from "./command-effects.mjs";
 import { registerSummonHooks } from "./command-summon.mjs";
 import { registerTransformHooks } from "./command-transform.mjs";
+import { registerAreaCheckHooks } from "./area-check.mjs";
 import { registerSheetSenders } from "./wild-shape.mjs";
 import { registerWildShapeHooks } from "./wild-shape-hooks.mjs";
 import { topUpAfterRest } from "./dish-effects.mjs";
@@ -62,6 +63,7 @@ Hooks.once("init", () => {
   registerEffectHooks();
   registerSummonHooks();
   registerTransformHooks();
+  registerAreaCheckHooks();
   registerWildShapeHooks();
 });
 

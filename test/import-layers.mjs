@@ -94,6 +94,7 @@ const LAYERS = [
       'target-counts.mjs',          // imports only midi-economy.mjs: more targets than a count, read from Sheets up
       'in-foundry.mjs',             // imports nothing: which apps read uses finished in Foundry, read from Sheets up
       'feature-slots.mjs',          // imports nothing: which apps read the spell slot a feature spends, read from Sheets up
+      'held-at.mjs',                // imports nothing: which apps read the level a held spell's later parts are used at, read from Sheets up
     ],
   },
   {
@@ -185,6 +186,7 @@ const LAYERS = [
       'command-hit-points.mjs',
       'command-prepare.mjs',
       'command-uses.mjs',
+      'area-check.mjs',             // Place area on an area use's card, and who it catches
       'command-wildshape.mjs',
       'command-alone.mjs',
       'command-transfers.mjs',

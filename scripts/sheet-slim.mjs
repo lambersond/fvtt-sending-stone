@@ -64,13 +64,15 @@ const ROLL_GROUPS = {
 /**
  * The keys of an action an app takes from its row, where the action doesn't have its own. Since
  * 0.36.0 `tableDamage` too, which an action has as its row does, so that a spellbook's damage on
- * its own goes once, not again with each action.
+ * its own goes once, not again with each action. Since 0.62.0 `heldAt`, beside `consumesSlot`,
+ * which folds nothing today: a row is its item's first activity's, never held, so has none, and an
+ * action a held part leads keeps its own.
  * @type {string[]}
  */
 const ACTION_KEYS = [
   "name", "img", "type", "activityName", "activation", "activationType", "range", "target", ...ROLLS, "damage",
-  "tableDamage", "attackArea", "rollFormula", "check", "consumesSlot", "cast", "spellId", "forward", "activities",
-  "uses", "level", "castFrom", "concentration", "identified", "consumable", "enchantments", "text"
+  "tableDamage", "attackArea", "rollFormula", "check", "consumesSlot", "heldAt", "cast", "spellId", "forward",
+  "activities", "uses", "level", "castFrom", "concentration", "identified", "consumable", "enchantments", "text"
 ];
 
 /**

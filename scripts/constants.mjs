@@ -527,9 +527,9 @@ export const MOST_COMPANIONS_EACH = 20;
  * turn or taking one back, which the character's command does for the companion's turn too (round
  * 0.36.0 §2.8), or since 0.44.0 a plain roll of the dice tray, which is the character's player's and
  * names no one's sheet, or since 0.49.0 coins added or taken away, which are a character's own, or
- * since 0.58.0 charges restored, as charges spent are, and a summoning's creatures listed, which only
- * a character's player chooses. But not hit points, which since 0.44.0 a player sets for their
- * companion as they could on its sheet.
+ * since 0.58.0 charges restored, as charges spent are, and a summoning's creatures listed, which are
+ * chosen for a character, not a companion (item 177). But not hit points, which since 0.44.0 a
+ * player sets for their companion as they could on its sheet.
  */
 export const COMPANION_UNTAKEN = Object.freeze([
   "inspiration", "hitDie", "hitDice", "spend", "restore", "spellSlot", "transfer", "remove", "favorite", "dish",

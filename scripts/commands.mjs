@@ -30,8 +30,8 @@ import { isId } from "./command-checks.mjs";
 import { attacksUnavailable, errorText, failedResult, HIT_DICE_KINDS, runRollCommand } from "./command-rolls.mjs";
 import { runAskCommand, runTextDamageCommand, runTextRollCommand, textKinds } from "./command-texts.mjs";
 import {
-  noteAloneReader, noteAnyAbilityReader, noteFeatureSlotReader, noteInFoundryReader, noteMoreTargetReader,
-  noteSummonReader, noteTransformReader
+  noteAloneReader, noteAnyAbilityReader, noteFeatureSlotReader, noteHeldAtReader, noteInFoundryReader,
+  noteMoreTargetReader, noteSummonReader, noteTransformReader
 } from "./character-sync.mjs";
 import { gmRollOf } from "./chat-data.mjs";
 import { healthReader, noteHealthReader } from "./creature-health.mjs";
@@ -259,14 +259,20 @@ const made = new Map();
  * Challenge Rating may summon listed, for an app that answers `summons` 2 or later, whose sheets mark
  * such a summoning `choosable`. And since 0.59.0 `transforms`, always true, as `summons` is: a
  * transformation with a choice is cast from the app, its creature listed by `"summonCreatures"`, for
- * an app that answers `transforms` 1 or later.
+ * an app that answers `transforms` 1 or later. And since 0.62.0 `gmCreatures`, always true, as
+ * `transforms` is: the creatures of a summoning or transformation by Challenge Rating are listed for
+ * the Gamemaster's seat too, and the creature chosen there taken. And since 0.62.0 `asIsTargets`,
+ * always true, as `transforms` is: a use finished in Foundry takes the player's targets, and `self`,
+ * as any use does. And since 0.62.0, last, `areaCheck`, always true: an area use's card from the app
+ * gets Place area for the Gamemaster.
  * @param {Campaign} campaign
  * @returns {{enabled: boolean, kinds: string[], reason: string|null, modifiers: boolean,
  *   areaAttacks: boolean, prompts: boolean, activityChecks: boolean, signedDice: boolean,
  *   selfTargets: boolean, gmRolls: boolean, gmRollMessages: boolean, manualDice: boolean,
  *   midiPrompts: boolean, aloneChoices: boolean, companionPrompts: boolean, effectDice: boolean,
  *   keptRerolls: boolean, diceAsks: boolean, diceAsksReason: string|null, anyAbility: boolean,
- *   summons: boolean, moreTargets: boolean, transforms: boolean}}
+ *   summons: boolean, moreTargets: boolean, transforms: boolean, gmCreatures: boolean,
+ *   asIsTargets: boolean, areaCheck: boolean}}
  */
 export function rollFeatures(campaign) {
   const asks = diceAskFeatures(campaign);
@@ -275,7 +281,7 @@ export function rollFeatures(campaign) {
     signedDice: false, selfTargets: false, gmRolls: false, gmRollMessages: false, manualDice: false,
     midiPrompts: false, aloneChoices: false, companionPrompts: false, effectDice: false, keptRerolls: false,
     diceAsks: false, diceAsksReason: asks.diceAsksReason, anyAbility: true, summons: true, moreTargets: false,
-    transforms: true
+    transforms: true, gmCreatures: true, asIsTargets: true, areaCheck: true
   };
   if ( !campaign.rolls ) return { ...off, reason: "off" };
   if ( !diceStatus.ready ) return { ...off, reason: diceStatus.reason };
@@ -314,7 +320,10 @@ export function rollFeatures(campaign) {
     anyAbility: true,
     summons: true,
     moreTargets: attacks,
-    transforms: true
+    transforms: true,
+    gmCreatures: true,
+    asIsTargets: true,
+    areaCheck: true
   };
 }
 
@@ -393,7 +402,10 @@ export function registerCommandHooks() {
  * the campaign's sheets, its companions' too, are sent again where it starts or stops in a
  * heartbeat's answer; and since 0.59.0 whether it reads the spell slot a feature spends and sends a
  * higher one, `featureSlots` (feature-slots.mjs), and whether it reads transformations with a choice,
- * `transforms` (sheet-transform.mjs), to which they're sent again alike. A hello's
+ * `transforms` (sheet-transform.mjs), to which they're sent again alike; and since 0.62.0 whether it
+ * reads the level a held spell's later parts are used at, `heldAt` (held-at.mjs), read after
+ * `inFoundry`, to which they're sent again alike, and whether it reads, at `featureSlots` 2, a slot
+ * a feature gives back, sent again where the number changes. A hello's
  * answer wakes the campaign's fetching, which may be waiting as an answer given before the hello
  * was taken asked; since 0.50.0 it fetches in full at its usual pace again, for two minutes at
  * least.
@@ -421,6 +433,7 @@ export function noteListenerFeatures(campaignId, features, type) {
   noteSummonReader(campaignId, features, type);
   noteMoreTargetReader(campaignId, features, type);
   noteInFoundryReader(campaignId, features, type);
+  noteHeldAtReader(campaignId, features, type);
   noteFeatureSlotReader(campaignId, features, type);
   noteTransformReader(campaignId, features, type);
   noteNotesReader(campaignId, features, type);

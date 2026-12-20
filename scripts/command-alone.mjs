@@ -15,7 +15,7 @@ import {
 import {
   aloneSubject, criticalAdditions, DND5E_ACTIVITIES, eligibleSlots, ownDamageConfig, previewDamage, slotChoice
 } from "./sheet-links.mjs";
-import { REACTIONS } from "./sheet-rolls.mjs";
+import { heldLevelOf, REACTIONS } from "./sheet-rolls.mjs";
 import { finite, localize } from "./sheet-values.mjs";
 
 /**
@@ -32,6 +32,9 @@ import { finite, localize } from "./sheet-values.mjs";
  * ask, spends what using it would, as dnd5e spends it, after the roll: the spell slot and the use's
  * other consumption, the ammunition fired and a weapon thrown, beginning concentration and counting
  * Midi-QOL's Bonus Action or reaction as a use would; the card says what was chosen and spent.
+ *
+ * Since 0.62.0 a held spell's later part, as `heldLevelOf` has it, is rolled at the level the spell
+ * was cast at and spends no slot, beginning and ending no concentration, as its use is made.
  */
 
 /**
@@ -62,6 +65,11 @@ const SPENDS = ["slot", "uses", "ammunition", "thrown"];
  * spends them; beginning concentration as dnd5e's use begins it; and, where Midi-QOL makes uses and
  * enforces them, in a fight, refused where its Bonus Action or reaction is used, and marking one
  * used. Foundry's card names the level, mode and ammunition, and once spent what was spent.
+ *
+ * Since 0.62.0, for every app, a held spell's later part, as `heldLevelOf` has it, at the level the
+ * spell was cast at, as its use is made (`prepareUse`), whatever slot is named, which is neither
+ * checked nor used: spending no slot and, where they asked, beginning no concentration and ending
+ * none, its spell's held still. Its dice are those its plan has at that level; the card names it.
  * @param {object} command      `{item, activity, critical?, slot?, attackMode?, ammunition?,
  *                              consume?, dice, types?, modifiers?}`, as fetched.
  * @param {Campaign} campaign
@@ -87,13 +95,15 @@ export async function runItemDamageCommand(command, campaign) {
   const consume = command.consume === true;
 
   // The level: a slot dnd5e offers the spell; with none named, what spending casts with, or else the
-  // spell's own level, as before 0.41.0.
-  const offered = eligibleSlots(activity);
-  if ( given(command.slot) && !offered?.some(each => each.key === command.slot) ) return failed("slot");
-  const slot = command.slot ?? ((consume && offered) ? defaultSlot(activity) : null);
-  const level = slot ? (finite(actor.system?.spells?.[slot]?.level) ?? null) : null;
+  // spell's own level, as before 0.41.0. Since 0.62.0 a held spell's later part's is the level the
+  // spell was cast at, whatever slot is named, spending none.
+  const held = heldLevelOf(item, activity);
+  const offered = (held === null) ? eligibleSlots(activity) : null;
+  if ( (held === null) && given(command.slot) && !offered?.some(each => each.key === command.slot) ) return failed("slot");
+  const slot = (held !== null) ? `spell${held}` : (command.slot ?? ((consume && offered) ? defaultSlot(activity) : null));
+  const level = (held !== null) ? held : (slot ? (finite(actor.system?.spells?.[slot]?.level) ?? null) : null);
   const scaling = (level !== null) ? Math.max(0, level - (finite(item.system?.level) ?? 0)) : 0;
-  const spendsSlot = consume && (slotChoice(activity)?.consumes === true);
+  const spendsSlot = consume && (held === null) && (slotChoice(activity)?.consumes === true);
 
   // The attack mode and ammunition, the weapon's own, and whether it's thrown.
   const weapon = weaponOf(command, item, activity, consume);
@@ -130,11 +140,13 @@ export async function runItemDamageCommand(command, campaign) {
   // left out of one; and concentration begun, at the limit the one dnd5e names ended. Since 0.44.0
   // its spending names the roll it's made for, so that a typed roll's run's dice costs are told by
   // it (later-dice.mjs), and a dice cost rolled for this check, thrown away, is Foundry's computer
-  // dice, asked of no one.
+  // dice, asked of no one. Since 0.62.0 a held spell's later part begins no concentration, ending
+  // none, as its use begins none.
   let usage = null;
   if ( consume ) {
     usage = activity._prepareUsageConfig({
-      consume: { action: false, spellSlot: spendsSlot }, ...(slot && { spell: { slot } }), [ROLL_TAG]: command.id
+      consume: { action: false, spellSlot: spendsSlot }, ...(slot && { spell: { slot } }),
+      ...((held !== null) && { concentration: { begin: false, end: null } }), [ROLL_TAG]: command.id
     });
     scaleAsUsed(usage, activity);
     try {

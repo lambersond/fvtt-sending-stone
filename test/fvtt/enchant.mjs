@@ -6,7 +6,8 @@
 // module, dnd5e 5.3.3's real dice classes, its items and activities ported (activity5e.mjs) and its
 // enchantments (enchant5e.mjs), a stand-in Foundry core and app. MIDI=1 puts a stand-in Midi-QOL
 // workflow in the world (midi-fake.mjs). Run with --import ./unref-timers.mjs --import
-// ./dnd5e-register.mjs.
+// ./dnd5e-register.mjs. Since module 0.62.0 too, a held spell's enchantment, Spirit Edge's: used at
+// the level it was cast at, spending no slot and beginning no concentration, Midi-QOL's own refused.
 import assert from 'node:assert/strict'
 import { combat, combatant, settings, user, actors } from './stub.mjs'
 
@@ -1161,6 +1162,77 @@ assert.ok((item('spark').system.uses.spent >= 1) && (item('spark').system.uses.s
 assert.deepEqual([prompts.splice(0), midi.consumeChecks.length - consumeChecks], [['0 + 1d4'], MIDI ? 1 : 0],
   "the cost the Gamemaster's manual dice once; its checks beforehand Foundry's computer dice")
 ok(`an enchantment from the app spending 1d4 charges: its cost rolled once by the Gamemaster's own manual dice, as before; the module's own check of it${MIDI ? ", and Midi-QOL's own as its use began," : ''} thrown away, Foundry's computer dice (ROADMAP item 22)`)
+
+// Since module 0.62.0 (Q2), a held spell's later part: Spirit Edge, a 2nd-level spell taking
+// concentration, a utility first, then an enchantment on a weapon, +1 to 3rd level, +2 from 4th, its
+// profiles made as Magic Weapon's. Cast at the 4th, its utility begins Ari's one concentration; its
+// enchantment, sent at the 2nd with the +2, is used at the 4th, held: no slot spent, the +2 applied,
+// her one concentration the same, its card naming none and the enchantment tied to none, as dnd5e
+// ties only a concentration its use began. Under Midi-QOL, through its workflow, told to begin and
+// end none: its own beginning asked of Ari and refused by the module's hook, which is off again
+// after.
+{
+  const SPIRIT = ['spiritedgeplus01', 'spiritedgeplus02']
+  ari.items.set('spiritedge', new Item5e(ari, {
+    id: 'spiritedge', name: 'Spirit Edge', sort: 41, type: 'spell', system: { level: 2, method: 'spell', properties: ['concentration'] },
+    activities: [
+      { id: 'se-call', type: 'utility', name: 'Call the Spirit', concentration: true },
+      { id: 'se-edge', type: 'enchant', name: 'Spirit Edge', concentration: true, restrictionType: 'weapon', allowMagical: false,
+        profiles: [{ _id: SPIRIT[0], level: { max: 3 } }, { _id: SPIRIT[1], level: { min: 4 } }] },
+    ],
+    effects: SPIRIT.map((_id, index) => enchantment(_id, `Spirit Edge, +${index + 1}`, [rename(`{}, +${index + 1}`), mgc, bonus(index + 1)])),
+  }))
+  for (const focus of concentration()) await ari.endConcentration(focus)
+  assert.equal(concentration().length, 0, 'concentrating on nothing')
+  const before = slots()
+  const call = await use('spiritedge', 'se-call', { slot: 'spell4' })
+  assert.equal(call.status, 'done', JSON.stringify(call))
+  const focus = concentration()
+  assert.deepEqual([focus.length, slots().spell4], [1, before.spell4 - 1], 'her one concentration begun, a 4th-level slot spent')
+  const held = slots()
+  const begun = []
+  const begin = ari.beginConcentrating
+  ari.beginConcentrating = async (...args) => {
+    const effect = await begin(...args)
+    begun.push(effect?.id ?? null)
+    return effect
+  }
+  let edge
+  try {
+    edge = await use('spiritedge', 'se-edge', { slot: 'spell2', enchant: { profile: SPIRIT[1], item: 'longsword' } })
+  } finally {
+    ari.beginConcentrating = begin
+  }
+  assert.equal(edge.status, 'done', JSON.stringify(edge))
+  assert.deepEqual(slots(), held, 'no slot spent')
+  const applied = enchantmentsOn('longsword', 'Actor.ari.Item.spiritedge.Activity.se-edge')
+  assert.deepEqual([applied.length, applied[0]?.getFlag('dnd5e', 'enchantmentProfile'), item('longsword').name], [1, SPIRIT[1], 'Longsword, +2'],
+    'the +2 applied, held at the 4th')
+  assert.deepEqual(concentration().map(effect => effect.id), focus.map(effect => effect.id), 'her one concentration the same')
+  assert.deepEqual([useCard(edge.id)?.system?.concentration ?? null, applied[0].getFlag('dnd5e', 'dependentOn') ?? null], [null, null],
+    'its card naming no concentration, the enchantment tied to none')
+  if (MIDI) {
+    assert.deepEqual(midi.usages.at(-1).usage.concentration, { begin: false, end: null }, "Midi's usage")
+    assert.deepEqual(begun, [null], "Midi's own beginning asked and refused")
+    assert.equal((registry.get('dnd5e.preBeginConcentrating') ?? []).length, 0, 'no hook left on')
+    // Held again, and stopped before Midi's checks, as a module's dnd5e.preUseActivity stops it:
+    // Midi begins nothing, and the hook is off again as the use ends.
+    const stop = Hooks.once('dnd5e.preUseActivity', () => false)
+    try {
+      const stopped = await use('spiritedge', 'se-edge', { slot: 'spell2', enchant: { profile: SPIRIT[1], item: 'longsword' } })
+      assert.deepEqual([stopped.status, stopped.reason], ['failed', 'midi'], JSON.stringify(stopped))
+    } finally {
+      Hooks.off('dnd5e.preUseActivity', stop)
+    }
+    assert.equal((registry.get('dnd5e.preBeginConcentrating') ?? []).length, 0, "none left on by a use stopped before Midi's checks")
+  } else {
+    assert.deepEqual(begun, [], 'none asked')
+  }
+  await applied[0].delete()
+  for (const effect of concentration()) await ari.endConcentration(effect)
+  ari.items.delete('spiritedge')
+  ok(`Spirit Edge cast from the app at the 4th, its utility beginning Ari's one concentration; its enchantment, sent at the 2nd with the +2, held: no slot spent, the +2 applied, her concentration the same, its card naming none and the enchantment tied to none${MIDI ? "; through Midi-QOL told to begin and end none, its own beginning refused by the module's hook, none left on, nor by one stopped before Midi's checks" : ''} (module 0.62.0)`)
+}
 
 const stranger = await send({ id: `end-${++ids}`, actorId: 'bryn', kind: 'endEnchantment', mode: 0, explicit: false, extras: [], dice: [], enchantment: { item: 'club', effect: 'brynmwonclub0001' } })
 assert.deepEqual([stranger.status, stranger.reason], ['failed', 'item'], 'Bryn has no club')
