@@ -89,6 +89,7 @@ for v in X=1 "X=1 DND5E6=1"; do run tidy-journal $v; done
 # with the ammunition chosen, spending what its use would, Midi's Bonus Action or reaction counted.
 # Module 0.51.0: on every scene, each saying whether it's away, to an app at 3. Module 0.61.0:
 # damage on its own of a held spell's later part at the level held, Midi-QOL's as its card names it.
+# Since module 0.62.0, such a part's row damage at the level held too, a forward's at its cast's.
 for v in "X=1 SLIM_CHECK=1" MIDI=1 "X=1 DND5E6=1"; do run companions $v; done
 for v in X=1 MIDI=1 "X=1 DND5E6=1"; do run alone $v; done
 # Module 0.41.0: the saves the game asks of companions, by dnd5e's cards and Midi-QOL's (dnd5e 5.3.3 and 6.0.5).

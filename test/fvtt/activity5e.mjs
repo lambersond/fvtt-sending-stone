@@ -235,6 +235,23 @@ class DamageData {
 }
 
 /**
+ * A part of an activity's damage labelled at a scaling, as dnd5e's prepareDamageLabel labels it
+ * (5.3.3 base-activity.mjs:648-685, 6.0.5 :668-705), in the fields the module reads: its formula
+ * with the dice its scaling adds; its type, where it has one alone; and its label, the formula and
+ * the names of its types. Since module 0.62.0.
+ * @param {DamageData} part
+ * @param {number} scaling
+ * @returns {{formula: string, damageType: string|null, label: string}}
+ */
+function scaledLabel(part, scaling) {
+  const formula = part.scaledFormula(scaling)
+  const types = [...part.types]
+  const names = types.map(type => CONFIG.DND5E?.damageTypes?.[type]?.label ?? CONFIG.DND5E?.healingTypes?.[type]?.label).filter(Boolean)
+  const label = names.length ? `${formula} ${new Intl.ListFormat('en', { type: 'conjunction' }).format(names)}` : formula
+  return { formula, damageType: (types.length === 1) ? types[0] : null, label }
+}
+
+/**
  * A count as dnd5e's prepareFormulaValue works it out: a number, or a sum of numbers, @scaling and
  * @item.level, the spell's level as it's cast (spell.mjs:650-654).
  * @param {number|string|undefined} formula
@@ -596,6 +613,14 @@ export class Activity {
       critical: { bonus: data.criticalBonus ?? '', allow: data.criticalAllow === true },
       onSave: data.onSave ?? 'half',
     }
+    // Since module 0.62.0, as dnd5e prepares the labels of any item at its scalingIncrease
+    // (5.3.3 item.mjs:405-406, 6.0.5 :418-419, by prepareDamageLabel): an item whose
+    // flags.dnd5e.scaling is above 0, such as a scroll written at a level or a copy scaled to the
+    // level a spell is held at, has each part of its damage labelled at that scaling, in place of
+    // the labels given. At 0 the labels given stand, none derived. Healing is labelled so too, by
+    // the heal activity's own.
+    const scaling = Number(item.flags?.dnd5e?.scaling) || 0
+    if ((scaling > 0) && this.damage.parts.length) this.labels.damage = this.damage.parts.map(part => scaledLabel(part, scaling))
     this.consumption = {
       targets: (data.consumption ?? []).map(target => new ConsumptionTarget(this, target)),
       spellSlot: data.spellSlot !== false,
@@ -1372,6 +1397,11 @@ export class HealActivity extends Activity {
   constructor(item, data) {
     super(item, data)
     this.healing = new DamageData({ types: ['healing'], ...(data.healing ?? {}) })
+    // Since module 0.62.0, as dnd5e labels a heal activity's healing at the item's scaling, by
+    // prepareDamageLabel (5.3.3 heal-data.mjs:41 and base-activity.mjs:648-685, 6.0.5
+    // heal-data.mjs:47 and :668-705): above 0, labelled at it in place of the labels given.
+    const scaling = Number(item.flags?.dnd5e?.scaling) || 0
+    if ((scaling > 0) && this.healing.formula) this.labels.damage = [scaledLabel(this.healing, scaling)]
   }
 
   get damageFlavor() { return 'Healing Roll' }
