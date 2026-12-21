@@ -13,12 +13,12 @@
 // midi-fake.mjs's workflow and Midi's own Transform activity, and at the end dnd5e's own beside it,
 // as with Midi's Replace dnd5e activities off; a stand-in Foundry core and app. Run with --import
 // ./unref-timers.mjs --import ./dnd5e-register.mjs, and SLIM_CHECK=1 (every full sheet posted slims
-// and expands back). Since module 0.62.0, to an app that reads `inFoundry` 2, any spell's activity
+// and expands back). Since module 0.61.0, to an app that reads `inFoundry` 2, any spell's activity
 // the app doesn't use itself, marked by its structure, never by its kind (F16-F20, F22): an Order
 // activity, another module's, an enchantment with nothing to enchant with, a check not made here, a
 // transformation into the first of two creatures or by Challenge Rating, and a forward to any of
 // them, each posted as it is from the app, its card's Place Template kept; and any such use made at
-// the player's picks, its user among them, as any use is (F10, F19-F22). And since module 0.62.0 a
+// the player's picks, its user among them, as any use is (F10, F19-F22). And since module 0.61.0 a
 // held spell's later parts: while Thorin concentrates on Conjure Animals its save spends no slot
 // (`consumesSlot: false`), named at the level it was cast at to an app that reads `heldAt`, read
 // from the effect or, under Midi-QOL, from the casting's card; used from the app at that level,
@@ -156,7 +156,7 @@ const summonSpell = (id, name, level, activity, system = {}, more = []) => ({
   id, name, type: 'spell', system: { level, method: 'spell', properties: [], ...system },
   activities: [{ type: 'summon', affects: '', duration: { override: false }, ...activity }, ...more],
 })
-/** Since module 0.62.0, a 1st-level spell with the activities given. */
+/** Since module 0.61.0, a 1st-level spell with the activities given. */
 const plainSpell = (id, name, activities) => ({ id, name, type: 'spell', system: { level: 1, method: 'spell', properties: [] }, activities })
 const transformItem = (id, name, activity, fields = {}) => ({
   id, name, type: 'feat', system: { uses: { max: 2, spent: 0, recovery: [{ period: 'lr' }] } },
@@ -216,7 +216,7 @@ equip(thorin, {
       activities: [{ id: 'flCall', type: 'summon', affects: '', profiles: [profile('lostProfile00000', { uuid: GONE })] },
         { id: 'flFree', type: 'forward', name: 'Cast (free casting)', activity: { id: 'flCall' },
           consumption: [{ type: 'activityUses', value: '1' }], uses: { max: 1, spent: 0, recovery: [{ period: 'lr' }] } }] },
-    // Since module 0.62.0, spells of kinds the app doesn't use, each posted as it is to an app that
+    // Since module 0.61.0, spells of kinds the app doesn't use, each posted as it is to an app that
     // reads inFoundry 2: an Order activity at a creature; another module's kind at two, with its free
     // casting, a forward to it spending its own use; an enchantment with nothing to enchant with; a
     // check, made here under dnd5e 5 alone; an attack, then another module's kind at one creature;
@@ -253,7 +253,7 @@ globalThis.canvas ??= {}
 canvas.scene ??= arena
 const brakka = companionActor('brakka', 'Brakka', {
   owners: ['alice'], linked: true, spec: { mods: { str: 3 }, hp: { value: 30, max: 30, temp: 0 } },
-  // Since module 0.62.0 a spell of another module's kind too, marked to an app that reads inFoundry 2;
+  // Since module 0.61.0 a spell of another module's kind too, marked to an app that reads inFoundry 2;
   // and a 2nd-level spell taking concentration, whose save after its first activity is held while
   // she concentrates on it.
   gear: { items: [oneFormItem({ id: 'brakkaWolfShape' }),
@@ -369,7 +369,7 @@ noteInFoundryFormat('probe', null)
 assert.equal(inFoundryReader('probe'), false, 'an answer with no features')
 assert.deepEqual([inFoundryReader('camp-a'), inFoundryReader('camp-b')], [true, false], "Ashlands' app reads them, Mirkwood's doesn't")
 ok('F1: features.inFoundry read as a whole number of 1 or more, 2 among them; true, "1", 0, 1.5 and nothing are not')
-// Since module 0.62.0 features.heldAt alike.
+// Since module 0.61.0 features.heldAt alike.
 const { heldAtReader, noteHeldAtFormat } = await import(`${MODULE}/scripts/held-at.mjs`)
 for (const [said, reads] of [[1, true], [2, true], [true, false], ['1', false], [0, false], [1.5, false], [undefined, false]]) {
   noteHeldAtFormat('probe', (said === undefined) ? {} : { heldAt: said })
@@ -646,7 +646,7 @@ if (!MIDI) {
   ok(`F9: Call the Lost cast from the app at the 4th${MIDI ? ', through Midi-QOL\'s workflow' : ''}: summons false, a 4th-level slot spent, nothing placed, its card posted with no choice; done, a summon's use`)
 }
 {
-  // F10: what a use made as it is refuses. Since module 0.62.0 it takes the player's picks and
+  // F10: what a use made as it is refuses. Since module 0.61.0 it takes the player's picks and
   // `self`, as any use with targets does (F21), and so at its user is made, its user on its card
   // (F19): a target that isn't there is still refused, by the targets' own check.
   const cards = messages.size
@@ -713,7 +713,7 @@ if (!MIDI) {
   ok(`F15: Elowen as her Wolf: the form's sheet marks Call the Lost${MIDI ? '' : ' and Shape of the Wolf'} for an app that reads inFoundry, none for one that doesn't; cast as her Wolf, the form's slot spent, hers untouched, its card posted, nothing placed`)
 }
 /* -------------------------------------------- */
-/*  F16-F22: any kind, at format 2 (0.62.0)      */
+/*  F16-F22: any kind, at format 2 (0.61.0)      */
 /* -------------------------------------------- */
 
 const { HELLO_WANTED_HOOK } = await import(`${MODULE}/scripts/constants.mjs`)
@@ -922,7 +922,7 @@ const MARKED = (type, fields = {}) => ({ type, inFoundry: true, ...fields })
   assert.equal(familiar.status, 'done', JSON.stringify(familiar))
   const flags = useCard(familiar.id)?.flags['sending-stone'] ?? {}
   assert.deepEqual([flags.summon?.profile, flags.usage?.asIs], ['owlProfile000000', undefined], 'Find Familiar, as the app uses it')
-  // Since module 0.62.0 at its user too, `self` taken as on any use with targets: Call the Lost, whose
+  // Since module 0.61.0 at its user too, `self` taken as on any use with targets: Call the Lost, whose
   // activity takes any number, made with Thorin on its card.
   const thorinTarget = { name: 'Thorin', img: thorin.img, uuid: thorin.uuid, ac: 15 }
   const atUser = await use('lostCall', 'lcSummon', { slot: 'spell2', self: true })
@@ -963,7 +963,7 @@ const uuidsOn = card => (card?.flags?.dnd5e?.targets ?? []).map(target => target
 {
   // F20: Shapes of the Pack at the 3rd, which offers two creatures: dnd5e's use takes the first,
   // the Wolf, flagged on its card, as dnd5e would unasked. Under Midi-QOL, whose own transforms only
-  // its targets, at no one: "target", nothing spent or posted; since module 0.62.0 at the Kobold,
+  // its targets, at no one: "target", nothing spent or posted; since module 0.61.0 at the Kobold,
   // through Midi's workflow, its target the Kobold.
   const before = slots(thorin)
   const cards = messages.size
@@ -1004,7 +1004,7 @@ const uuidsOn = card => (card?.flags?.dnd5e?.targets ?? []).map(target => target
   ok('F20: at format 2, Shapes of the Pack at the 4th, offering no creature there for this row, at the Kobold is refused "activity", nothing spent or posted')
 }
 {
-  // F21: a use made as it is takes the player's picks, as any use does, since module 0.62.0
+  // F21: a use made as it is takes the player's picks, as any use does, since module 0.61.0
   // (`asIsTargets`): Hedge Charm at the Goblin and the Ogre, both on its card; at all three, more than
   // its two, "target", nothing posted or spent; at the Goblin and its user, both.
   const before = slots(thorin)
@@ -1049,7 +1049,7 @@ if (MIDI) {
 if (MIDI) {
   // F22: Midi-QOL's Requires Targets "always": Riddle of Stone, a check Midi makes, marked (under
   // dnd5e 5 its DC read at the level it's cast at for these rows, so that it isn't made here), at no
-  // one refused as Midi would refuse it, "target", nothing posted; since module 0.62.0 at the Ogre,
+  // one refused as Midi would refuse it, "target", nothing posted; since module 0.61.0 at the Ogre,
   // through Midi's workflow, the Ogre its target.
   const riddle = thorin.items.get('riddleStone0000')
   const rule = midi.settings.requiresTargets
@@ -1071,7 +1071,7 @@ if (MIDI) {
   ok('F22: with Midi-QOL\'s Requires Targets "always", Riddle of Stone, marked, at no one refused "target", nothing posted; at the Ogre, through Midi\'s workflow')
 }
 {
-  // F19 for a marked use that carries damage, since module 0.62.0: Thorn Burst, another module's
+  // F19 for a marked use that carries damage, since module 0.61.0: Thorn Burst, another module's
   // kind built on dnd5e's damage activity (Midi's, under Midi, so that its workflow waits for the
   // damage), used as it is, at no one: its card finished in Foundry, stored asIs with no damage
   // preview, and the result with none, through Midi's workflow as through dnd5e's use.
@@ -1100,7 +1100,7 @@ for (const [id, { token }] of Object.entries(foes)) {
 combats.delete('castFight')
 
 /* -------------------------------------------- */
-/*  F23-F25: a held spell's later parts (0.62.0) */
+/*  F23-F25: a held spell's later parts (0.61.0) */
 /* -------------------------------------------- */
 
 const heldEffects = item => [...thorin.concentration.effects.values()].filter(effect => effect.flags.dnd5e.item.id === item)

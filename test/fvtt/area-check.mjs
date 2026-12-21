@@ -1,4 +1,4 @@
-// Place area on an area use's card from the app (module 0.62.0, item 175): the hello's areaCheck;
+// Place area on an area use's card from the app (module 0.61.0, item 175): the hello's areaCheck;
 // Place area for the Gamemaster in place of dnd5e's Place Template, once, and none for a player, an
 // Assistant who may not make one or a Gamemaster viewing no scene; dnd5e's own placing of the
 // activity as cast, linked to it without Midi-QOL and not under it; who it catches, each pick in

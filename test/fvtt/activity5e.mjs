@@ -25,7 +25,7 @@
 // number of targets taken from its item's unless it overrides them (base-activity.mjs:829-839), with
 // Midi-QOL's "-self" in `special`; and under DND5E6=1 a use's card naming the Gamemaster's targets in
 // `system.targets`, as 6.0.5's mixin.mjs:239-243 has them, by dnd5e 6's TargetsField
-// (targets-field.mjs:32-48), set up where dnd5e keeps it (`targetsField`). Since module 0.62.0, under
+// (targets-field.mjs:32-48), set up where dnd5e keeps it (`targetsField`). Since module 0.61.0, under
 // DND5E6=1, an attack's roll and a damage roll naming them too, as 6.0.5's attack.mjs:84, :163 and
 // mixin.mjs:884 have them, unless the message names its own.
 
@@ -106,7 +106,7 @@ export function targetsField() {
  * Gamemaster's targets, as mixin.mjs:136-142's getTargetDescriptors does. And of core, since module
  * 0.53.0, `storedActorId`: an actor's `inCombat` by the actor id its combatant stored when it was
  * made, core's other reading, as transform5e.mjs's `port.faults.storedActorId` [core, unverified].
- * And since module 0.62.0, `placeTemplate`: dnd5e's Place Template on the card of an activity with a
+ * And since module 0.61.0, `placeTemplate`: dnd5e's Place Template on the card of an activity with a
  * template type (`_usageChatButtons`), which area-check.mjs's harness turns on.
  */
 export const port = { targets: false, storedActorId: false, placeTemplate: false }
@@ -573,7 +573,7 @@ export class Activity {
     // out; `special` holds Midi-QOL's "-self".
     const override = data.targetOverride === true
     const merged = (!override && item.system?.target?.affects) ? item.system.target.affects : null
-    // Since module 0.62.0 the template's size and width too, in feet, which dnd5e's placing reads
+    // Since module 0.61.0 the template's size and width too, in feet, which dnd5e's placing reads
     // (`templateSize`, `templateWidth`): numbers, as target-field.mjs:47-68 prepares them, or null
     // where none is given; and how many templates (`templateCount`), 1 where it has a type and none
     // is given, null where it has none (target-field.mjs:56-65).
@@ -926,7 +926,7 @@ export class Activity {
 
   /**
    * mixin.mjs:732-758 [6.0.5 722-745], without the buttons to spend what wasn't spent; and the one to
-   * place a template only where a harness turns on `port.placeTemplate` (since module 0.62.0), for an
+   * place a template only where a harness turns on `port.placeTemplate` (since module 0.61.0), for an
    * activity with a template type, in the release's shape (5.3.3 :734-740; 6.0.5 :725-729).
    */
   _usageChatButtons(message) {
@@ -967,7 +967,7 @@ export class Activity {
 
   /** mixin.mjs:787-824, the card's buttons rendered as activity-card.hbs:18-25 renders them. */
   async _createUsageMessage(message) {
-    // Since module 0.62.0, under dnd5e 6, Place Template listed in `system.buttons`, as 6.0.5 lists
+    // Since module 0.61.0, under dnd5e 6, Place Template listed in `system.buttons`, as 6.0.5 lists
     // every button (mixin.mjs:779-781), not drawn in the content; any other drawn as before.
     const drawn = this._usageChatButtons(message)
     const listed = sixth() ? drawn.filter(button => button.action === 'placeTemplate') : []
@@ -1059,7 +1059,7 @@ export class Activity {
         flavor: `${this.item.name} - ${this.damageFlavor}`,
         flags: { dnd5e: { ...this.messageFlags, messageType: 'roll', roll: { type: 'damage' } } },
         speaker: ChatMessage.getSpeaker({ actor: this.actor }),
-        // 6.0.5's mixin.mjs:884, since module 0.62.0: the Gamemaster's targets, unless the message names its own.
+        // 6.0.5's mixin.mjs:884, since module 0.61.0: the Gamemaster's targets, unless the message names its own.
         ...(sixth() && { system: { targets: targetsField().getDescriptors() } }),
       },
     }, message)
@@ -1213,7 +1213,7 @@ export class AttackActivity extends Activity {
         flavor: `${this.item.name} - Attack Roll`,
         flags: { dnd5e: { ...this.messageFlags, messageType: 'roll', roll: { type: 'attack' } } },
         speaker: ChatMessage.getSpeaker({ actor: this.actor }),
-        // 6.0.5's attack.mjs:84, :163, since module 0.62.0: the Gamemaster's targets, unless the message names its own.
+        // 6.0.5's attack.mjs:84, :163, since module 0.61.0: the Gamemaster's targets, unless the message names its own.
         ...(sixth() && { system: { targets: targetsField().getDescriptors() } }),
       },
     }, message)
@@ -1559,7 +1559,7 @@ export class SummonActivity extends Activity {
     return [button].concat(super._usageChatButtons(message))
   }
 
-  /** summon.mjs:101-104 [92-95]: since module 0.62.0 any other button as the activity's. */
+  /** summon.mjs:101-104 [92-95]: since module 0.61.0 any other button as the activity's. */
   shouldHideChatButton(button, message) {
     return ((button.action ?? button.dataset?.action) === 'placeSummons') ? !this.canSummon : super.shouldHideChatButton(button, message)
   }

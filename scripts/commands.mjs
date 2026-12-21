@@ -259,11 +259,11 @@ const made = new Map();
  * Challenge Rating may summon listed, for an app that answers `summons` 2 or later, whose sheets mark
  * such a summoning `choosable`. And since 0.59.0 `transforms`, always true, as `summons` is: a
  * transformation with a choice is cast from the app, its creature listed by `"summonCreatures"`, for
- * an app that answers `transforms` 1 or later. And since 0.62.0 `gmCreatures`, always true, as
+ * an app that answers `transforms` 1 or later. And since 0.61.0 `gmCreatures`, always true, as
  * `transforms` is: the creatures of a summoning or transformation by Challenge Rating are listed for
- * the Gamemaster's seat too, and the creature chosen there taken. And since 0.62.0 `asIsTargets`,
+ * the Gamemaster's seat too, and the creature chosen there taken. And since 0.61.0 `asIsTargets`,
  * always true, as `transforms` is: a use finished in Foundry takes the player's targets, and `self`,
- * as any use does. And since 0.62.0, last, `areaCheck`, always true: an area use's card from the app
+ * as any use does. And since 0.61.0, last, `areaCheck`, always true: an area use's card from the app
  * gets Place area for the Gamemaster.
  * @param {Campaign} campaign
  * @returns {{enabled: boolean, kinds: string[], reason: string|null, modifiers: boolean,
@@ -402,7 +402,7 @@ export function registerCommandHooks() {
  * the campaign's sheets, its companions' too, are sent again where it starts or stops in a
  * heartbeat's answer; and since 0.59.0 whether it reads the spell slot a feature spends and sends a
  * higher one, `featureSlots` (feature-slots.mjs), and whether it reads transformations with a choice,
- * `transforms` (sheet-transform.mjs), to which they're sent again alike; and since 0.62.0 whether it
+ * `transforms` (sheet-transform.mjs), to which they're sent again alike; and since 0.61.0 whether it
  * reads the level a held spell's later parts are used at, `heldAt` (held-at.mjs), read after
  * `inFoundry`, to which they're sent again alike, and whether it reads, at `featureSlots` 2, a slot
  * a feature gives back, sent again where the number changes. A hello's

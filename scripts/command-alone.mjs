@@ -33,7 +33,7 @@ import { finite, localize } from "./sheet-values.mjs";
  * other consumption, the ammunition fired and a weapon thrown, beginning concentration and counting
  * Midi-QOL's Bonus Action or reaction as a use would; the card says what was chosen and spent.
  *
- * Since 0.62.0 a held spell's later part, as `heldLevelOf` has it, is rolled at the level the spell
+ * Since 0.61.0 a held spell's later part, as `heldLevelOf` has it, is rolled at the level the spell
  * was cast at and spends no slot, beginning and ending no concentration, as its use is made.
  */
 
@@ -66,7 +66,7 @@ const SPENDS = ["slot", "uses", "ammunition", "thrown"];
  * enforces them, in a fight, refused where its Bonus Action or reaction is used, and marking one
  * used. Foundry's card names the level, mode and ammunition, and once spent what was spent.
  *
- * Since 0.62.0, for every app, a held spell's later part, as `heldLevelOf` has it, at the level the
+ * Since 0.61.0, for every app, a held spell's later part, as `heldLevelOf` has it, at the level the
  * spell was cast at, as its use is made (`prepareUse`), whatever slot is named, which is neither
  * checked nor used: spending no slot and, where they asked, beginning no concentration and ending
  * none, its spell's held still. Its dice are those its plan has at that level; the card names it.
@@ -95,7 +95,7 @@ export async function runItemDamageCommand(command, campaign) {
   const consume = command.consume === true;
 
   // The level: a slot dnd5e offers the spell; with none named, what spending casts with, or else the
-  // spell's own level, as before 0.41.0. Since 0.62.0 a held spell's later part's is the level the
+  // spell's own level, as before 0.41.0. Since 0.61.0 a held spell's later part's is the level the
   // spell was cast at, whatever slot is named, spending none.
   const held = heldLevelOf(item, activity);
   const offered = (held === null) ? eligibleSlots(activity) : null;
@@ -140,7 +140,7 @@ export async function runItemDamageCommand(command, campaign) {
   // left out of one; and concentration begun, at the limit the one dnd5e names ended. Since 0.44.0
   // its spending names the roll it's made for, so that a typed roll's run's dice costs are told by
   // it (later-dice.mjs), and a dice cost rolled for this check, thrown away, is Foundry's computer
-  // dice, asked of no one. Since 0.62.0 a held spell's later part begins no concentration, ending
+  // dice, asked of no one. Since 0.61.0 a held spell's later part begins no concentration, ending
   // none, as its use begins none.
   let usage = null;
   if ( consume ) {

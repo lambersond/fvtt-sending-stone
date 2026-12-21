@@ -44,7 +44,7 @@ export const USES = new Set(["save", "damage", "heal", "utility", "check", "ench
  * whose creature isn't found, and a transformation into one set creature. No others: a check, an
  * enchantment or an Order activity left to Foundry would be rolled with Foundry's dice for whoever
  * clicks, or take a choice dnd5e asks of the one who uses it, and another module's kind does what
- * the module can't know. Since 0.62.0 it holds for format 1 and for features alone: at format 2
+ * the module can't know. Since 0.61.0 it holds for format 1 and for features alone: at format 2
  * (`ANY_KIND`) a spell's activity is marked by its structure, as `marksAnyKind` has it, whatever its
  * kind, since a player asks to cast any spell from the app and have the Gamemaster finish it.
  * @type {Set<string>}
@@ -52,7 +52,7 @@ export const USES = new Set(["save", "damage", "heal", "utility", "check", "ench
 const AS_IS_KINDS = new Set(["summon", "transform"]);
 
 /**
- * The kinds of activity never marked at format 2, since 0.62.0, as `marksAnyKind` has it: by their
+ * The kinds of activity never marked at format 2, since 0.61.0, as `marksAnyKind` has it: by their
  * structure, not by what they do. An attack, which the app makes; a forward, marked where the
  * activity it names is (`forwardRolls`); and a Cast, the nested casting, which is used as its
  * spell's lead, and carries its mark where that lead is marked.
@@ -208,7 +208,7 @@ let tablingCapped = false;
 /**
  * Does the sheet being built mark, since 0.58.0, the activities the app may use as they are, its
  * card finished in Foundry (`inFoundry`), for an app that reads them? The format it reads them in:
- * 0 for none, 1, or since 0.62.0 2 or more (`ANY_KIND`), where any spell's activity the app doesn't
+ * 0 for none, 1, or since 0.61.0 2 or more (`ANY_KIND`), where any spell's activity the app doesn't
  * use itself is marked.
  * @type {number}
  */
@@ -217,7 +217,7 @@ let tablingInFoundry = 0;
 /**
  * Does the sheet being built name, since 0.59.0, the spell slot an activity of anything but a spell
  * spends (`spellSlot`), with the levels it may spend, for an app that reads it? The format it reads
- * it in: 0 for none, 1, or since 0.62.0 2 or more (`SLOT_BACK`), where one that gives a slot back is
+ * it in: 0 for none, 1, or since 0.61.0 2 or more (`SLOT_BACK`), where one that gives a slot back is
  * named too (`slotBack`).
  * @type {number}
  */
@@ -232,7 +232,7 @@ let tablingFeatureSlots = 0;
 let tablingTransforms = 0;
 
 /**
- * Does the sheet being built say, since 0.62.0, which transformations are into set creatures (`set`)
+ * Does the sheet being built say, since 0.61.0, which transformations are into set creatures (`set`)
  * and the one creature a transformation used as it is turns into (`form`), for an app that reads
  * them? Its own term, not worked out from `tablingTransforms`: a companion's sheet, built at 1, and a
  * Cast row are told them too.
@@ -241,7 +241,7 @@ let tablingTransforms = 0;
 let tablingNamedTransforms = false;
 
 /**
- * Does the sheet being built name, since 0.62.0, the level a held spell's later parts are used at
+ * Does the sheet being built name, since 0.61.0, the level a held spell's later parts are used at
  * (`heldAt`), for an app that reads it?
  * @type {boolean}
  */
@@ -253,7 +253,7 @@ let tablingHeldAt = false;
  * summon activities where asked, and since 0.56.0 each use the game holds to its count marked where
  * asked, and since 0.58.0 the activities the app may use as they are marked where asked, and since
  * 0.59.0 the spell slot a feature spends named where asked, and its transformations with a choice
- * where asked, and since 0.62.0 which are into set creatures and the creature of one used as it is
+ * where asked, and since 0.61.0 which are into set creatures and the creature of one used as it is
  * where asked, and the level a held spell's later parts are used at named where asked. A sheet built
  * within another on other terms works out its own damage; its checks, summons, marks, slots,
  * transformations and held levels, which aren't kept, need not.
@@ -267,18 +267,18 @@ let tablingHeldAt = false;
  *                                         summoning's creature.
  * @param {boolean} [options.capped]       With each use the game holds to its count marked?
  * @param {number} [options.inFoundry]     The format of the activities the app may use as they are,
- *                                         marked: 0 for none, 1, or since 0.62.0 2 or more, any
+ *                                         marked: 0 for none, 1, or since 0.61.0 2 or more, any
  *                                         spell's activity the app doesn't use itself among them.
  * @param {number} [options.featureSlots]  The format of the spell slot an activity of anything but a
  *                                         spell spends named, with the levels it may spend: 0 for
- *                                         none, 1, or since 0.62.0 2 or more, a slot one gives back
+ *                                         none, 1, or since 0.61.0 2 or more, a slot one gives back
  *                                         named too.
  * @param {number} [options.transforms]    Since 0.59.0, the format of the transformations with a
  *                                         choice the app may cast: 0 for none, 1, or 2 or more, its
  *                                         player choosing a transformation's creature.
- * @param {boolean} [options.namedTransforms] Since 0.62.0, with which transformations are into set
+ * @param {boolean} [options.namedTransforms] Since 0.61.0, with which transformations are into set
  *                                         creatures, and the creature of one used as it is, said?
- * @param {boolean} [options.heldAt]       Since 0.62.0, with the level a held spell's later parts are
+ * @param {boolean} [options.heldAt]       Since 0.61.0, with the level a held spell's later parts are
  *                                         used at named?
  * @returns {T}
  */
@@ -430,7 +430,7 @@ export function usageOf(item) {
  * A spell's activity that spends no spell slot, as one used after the spell is cast does, such as
  * Hex's Bonus Hex Damage, says so. A forward rolls as the activity it's used through. Since 0.32.0
  * an attack dnd5e would give Elven Accuracy says so, for its player to type in a third d20. Since
- * 0.62.0, while its character concentrates on its spell, a spell's activity after the first spends
+ * 0.61.0, while its character concentrates on its spell, a spell's activity after the first spends
  * no slot either, and names the level it's used at, the spell's as it was cast, for an app that
  * reads it (`heldAt`).
  * @param {Item} item
@@ -466,7 +466,7 @@ function activityRolls(item, activity, texts) {
     // The checks it calls for, which the app can have the table asked for, or the player roll.
     ...(check && { check }),
     ...(spendsNoSlot(item, activity) && { consumesSlot: false }),
-    // The level it's used at while its spell is held, the spell's as it was cast (since 0.62.0).
+    // The level it's used at while its spell is held, the spell's as it was cast (since 0.61.0).
     ...(held && { heldAt: held })
   };
 }
@@ -488,7 +488,7 @@ function activityRolls(item, activity, texts) {
  * `"uses"`, `"ammunition"`, `"thrown"`. Each is left out where dnd5e or a module can't work it out,
  * so that the row rolls as it would without them, its own plan kept, and the sheet is still sent.
  *
- * Since 0.62.0, to every app, a held spell's later part's, as `heldLevelOf` has it, at the level
+ * Since 0.61.0, to every app, a held spell's later part's, as `heldLevelOf` has it, at the level
  * the spell was cast at, as its use is made: its own plan and each of its `choices`, none of them
  * by a slot's level, the level being the one held.
  * @param {Item} item
@@ -532,7 +532,7 @@ function tableDamageOf(item, activity) {
 /**
  * Damage on its own's plan, its dice and a critical hit's where the activity allows one, never a
  * heal's, as `previewDamage` makes them: at its own level, or a spell slot's `scaling` levels above
- * it, or since 0.62.0 a held spell's, in an attack mode, with ammunition, as dnd5e would roll it
+ * it, or since 0.61.0 a held spell's, in an attack mode, with ammunition, as dnd5e would roll it
  * there. Null for dice that can't be planned.
  * @param {Activity} activity
  * @param {object} [pick]
@@ -555,14 +555,14 @@ function alonePlanOf(activity, { scaling=0, attackMode, ammunition }={}) {
  * Damage on its own's plans that differ from its own, since 0.41.0: at each level of the spell slots
  * dnd5e offers above the spell's own; and of a weapon's attack, in each of its modes, where it has
  * more than one, as the app picks one only then, with each of its ammunition, and in each mode with
- * each. Since 0.62.0, of a held spell's later part, none by level, as it's rolled only at the level
+ * each. Since 0.61.0, of a held spell's later part, none by level, as it's rolled only at the level
  * held, and each of the rest at that level. One that's the same as its own is left out, as is one
  * that fails to be worked out; and all of them where there would be more than `MOST_ALONE_CHOICES`,
  * as null.
  * @param {Item} item
  * @param {Activity} activity
  * @param {{normal: object, critical: object|null}} base
- * @param {number|null} [held]    The level a held spell's later part is used at, since 0.62.0.
+ * @param {number|null} [held]    The level a held spell's later part is used at, since 0.61.0.
  * @returns {object[]|null}
  */
 function aloneChoicesOf(item, activity, base, held=null) {
@@ -585,7 +585,7 @@ function aloneChoicesOf(item, activity, base, held=null) {
 /**
  * What damage on its own may be picked by, each as the app names it and as it's previewed: each
  * spell slot level above the spell's own; and of an attack, each mode, each ammunition, and each mode
- * with each ammunition. Since 0.62.0, of a held spell's later part, no level, and each of the rest
+ * with each ammunition. Since 0.61.0, of a held spell's later part, no level, and each of the rest
  * at the level held.
  * @param {Item} item
  * @param {Activity} activity
@@ -683,7 +683,7 @@ function tablingFormats() {
  * targets it's used at as it's used (dnd5e's own where Midi's Replace dnd5e activities is off). It
  * reads none of the sheet being built: the Commands ask it the same of a use. Since 0.59.0, to an app
  * that reads them, a transformation with a choice is used from the app (`usedHere`), asked first, and
- * so is never marked. Since 0.62.0, to an app that reads format 2 (`ANY_KIND`), a spell's activity
+ * so is never marked. Since 0.61.0, to an app that reads format 2 (`ANY_KIND`), a spell's activity
  * the app doesn't use itself, of any kind, as `marksAnyKind` has it, at the formats given; a
  * feature's still as at format 1.
  * @param {Item} item
@@ -702,7 +702,7 @@ export function usedAsIs(item, activity, format=1, here={}) {
 }
 
 /**
- * Is this a spell's activity of any kind the app may use as it is, since 0.62.0, at format 2
+ * Is this a spell's activity of any kind the app may use as it is, since 0.61.0, at format 2
  * (`ANY_KIND`): one its player sees and may use, but doesn't use from the app, as `usableHere` has
  * it at the formats given. Read by its structure, never by a list of kinds, so that another module's
  * kind is marked as dnd5e's are: never an attack, a forward or a Cast (`NOT_AS_IS`), nor Midi-QOL's
@@ -738,7 +738,7 @@ function usedHere(item, activity) {
  * is, as `enchantInPlay` has it; or since 0.54.0, to an app that reads them, a summoning, as
  * `summonInPlay` has it; or since 0.59.0, to an app that reads them, a transformation with a choice,
  * as `transformInPlay` has it, its player choosing the creature on a character's own sheet? Since
- * 0.62.0 at the formats given, so that the Commands ask it the same of a use the sheet asked it of.
+ * 0.61.0 at the formats given, so that the Commands ask it the same of a use the sheet asked it of.
  * @param {Item} item
  * @param {Activity} activity
  * @param {object} [formats]
@@ -1123,7 +1123,7 @@ export function spentSlotOf(item, activity) {
 
 /**
  * The spell slot an activity of anything but a spell gives back, as Font of Magic's Regain Spell Slot
- * gives one for Sorcery Points, as the sheet names it since 0.62.0 (`slotBack`) for an app that
+ * gives one for Sorcery Points, as the sheet names it since 0.61.0 (`slotBack`) for an app that
  * reads `featureSlots` 2: the levels it may give back, as `slotSteps` has them, those the character
  * has slots of, lowest first; and where its activity spends one other thing, what that costs at
  * each level, `costs`, as `stepCost` works it out, left out where every level costs the same whole
@@ -1156,7 +1156,7 @@ export function slotBackOf(item, activity) {
  * the activity is used at that step: on a copy of its item scaled to it, as `_prepareUsageScaling`
  * scales the use (raised as `fixedScaling` raises it), its numbers the copy's, as `@scaling`; a whole
  * number, or null for one that throws dice, isn't a whole number, or can't be worked out. Since
- * 0.62.0.
+ * 0.61.0.
  * @param {Item} item
  * @param {Activity} activity
  * @param {number} index     The target's place among the activity's consumption targets.
@@ -1350,7 +1350,7 @@ function rollsAnything(rolls) {
  * used at, which its damage may scale with. Of the copy of a spell an item casts, a cantrip's too:
  * it spends none of the item's uses either. A forward, such as a spell's free casting, spends what
  * the forward spends instead, never a slot; and a check called for once the spell is cast, as
- * `freeCheck` has it, spends none. Since 0.62.0, while its character concentrates on its spell, nor
+ * `freeCheck` has it, spends none. Since 0.61.0, while its character concentrates on its spell, nor
  * does any of its activities after the first, as `heldLevelOf` has it.
  * @param {Item} item
  * @param {Activity} activity
@@ -1365,7 +1365,7 @@ function spendsNoSlot(item, activity) {
 }
 
 /**
- * The level a held spell's later part is used at, since 0.62.0: while its character concentrates on
+ * The level a held spell's later part is used at, since 0.61.0: while its character concentrates on
  * a leveled spell, each of its activities after the first the sheet lists, as `visibleActivities`
  * has them, is used at the level the spell was cast at, spending no slot and beginning nothing, as
  * Moonbeam's damage each turn or a summoning's save while its creatures fight. The spell's own level
@@ -1390,7 +1390,7 @@ export function heldLevelOf(item, activity) {
 
 /**
  * How much higher than its own level a held spell was cast, as the card of its casting has it, since
- * 0.62.0: the newest message that names the concentration effect, as dnd5e and Midi-QOL name it, and
+ * 0.61.0: the newest message that names the concentration effect, as dnd5e and Midi-QOL name it, and
  * its scaling, none at the spell's own level.
  * @param {ActiveEffect} effect
  * @returns {number|null}
@@ -1543,7 +1543,7 @@ export function forwardTarget(forward) {
  * as a Cast, or a check called for once the spell is cast, as `followUpCheck` has it, which a free
  * casting would spend the day's use on for nothing; or lets the level be chosen, which is left to
  * Foundry. Since 0.54.0 a summoning is sent, to an app that reads them, what it summons at the
- * level the forward casts it at, which is never another. Since 0.62.0, to an app that reads format 2
+ * level the forward casts it at, which is never another. Since 0.61.0, to an app that reads format 2
  * (`ANY_KIND`), one used through an activity the app may use only as it is, of any kind, as
  * `usedAsIs` has it, is marked as that activity is, `inFoundry`, by the forward's id, at its count;
  * at format 1 none is.
@@ -1556,10 +1556,10 @@ function forwardRolls(item, forward, texts) {
   const target = forwardTarget(forward);
   if ( !target || !forwardsTo(item, target) || followUpCheck(item, target)
     || (forward.consumption?.scaling?.allowed === true) ) return { ...NO_ROLLS, damage: [] };
-  // Never held: a forward spends its own, never a slot (since 0.62.0, `heldAt` too).
+  // Never held: a forward spends its own, never a slot (since 0.61.0, `heldAt` too).
   const { consumesSlot, heldAt, ...rolls } = activityRolls(item, target, texts);
   // Since 0.58.0 none used through one the app may use only as it is, at format 1: a forward never
-  // is. Since 0.62.0 one is at format 2, marked as the activity it's used through.
+  // is. Since 0.61.0 one is at format 2, marked as the activity it's used through.
   if ( !rolls.attackId && !rolls.activity ) return { ...NO_ROLLS, damage: [] };
   if ( rolls.activity?.inFoundry && (tablingInFoundry < ANY_KIND) ) return { ...NO_ROLLS, damage: [] };
   // A summoning offers what it summons at the level the forward casts it at, and no other.
@@ -1595,7 +1595,7 @@ function forwardRolls(item, forward, texts) {
 
 /**
  * May a forward be used from the app through this activity, as the sheet being built has it: one of
- * a kind it may be used through (`FORWARDED`), or since 0.62.0, to an app that reads format 2
+ * a kind it may be used through (`FORWARDED`), or since 0.61.0, to an app that reads format 2
  * (`ANY_KIND`), one the app may use only as it is, as `usedAsIs` has it, of any kind?
  * @param {Item} item
  * @param {Activity} target    The activity the forward is used through.
@@ -1690,7 +1690,7 @@ function forwardCount(item, forward, target) {
  * chosen of it. Since 0.59.0, to an app that reads it, the spell slot an activity of anything but a
  * spell spends, `spellSlot`, as `spentSlotOf` has it, never among `spends`; and to an app that reads
  * them, a transformation with a choice what it may transform into, `transform`, as
- * `describeTransform` has it, with `choosable` on a character's own sheet; since 0.62.0, to an app
+ * `describeTransform` has it, with `choosable` on a character's own sheet; since 0.61.0, to an app
  * that reads them, with `set` on one into set creatures, and on a transformation used as it is the
  * one creature it turns into, `form`, as `setCreatureOf` has it, where there's one; and to an app
  * that reads `featureSlots` 2, the spell slot one of anything but a spell gives back, `slotBack`, as

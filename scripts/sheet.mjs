@@ -43,7 +43,7 @@ import { combinedMode, finite, localize, rollMode } from "./sheet-values.mjs";
  * for an app that reads them (`inFoundry`), the uses it may use as they are are marked; and since
  * 0.59.0, for an app that reads it (`featureSlots`), the spell slot a feature spends is named, and
  * for an app that reads them (`transforms`), the transformations with a choice it may cast. Since
- * 0.62.0, for an app that reads them (`namedTransforms`), which are into set creatures and the
+ * 0.61.0, for an app that reads them (`namedTransforms`), which are into set creatures and the
  * creature of one used as it is; for an app that reads `inFoundry` 2, any spell's activity it
  * doesn't use itself is marked; for an app that reads it (`heldAt`), the level a held spell's
  * later parts are used at named; and for an app that reads `featureSlots` 2, a slot a feature gives
@@ -60,17 +60,17 @@ import { combinedMode, finite, localize, rollMode } from "./sheet-values.mjs";
  *                                          creature its player chooses.
  * @param {boolean} [options.capped]        Does each use the game holds to its count say so?
  * @param {number} [options.inFoundry]      Since 0.58.0, the format of the uses the app may use as they
- *                                          are, marked: 0 for none, 1, or since 0.62.0 2 or more, any
+ *                                          are, marked: 0 for none, 1, or since 0.61.0 2 or more, any
  *                                          spell's activity it doesn't use itself among them.
  * @param {number} [options.featureSlots]   Since 0.59.0, the format of the spell slot a feature
- *                                          spends named: 0 for none, 1, or since 0.62.0 2 or more,
+ *                                          spends named: 0 for none, 1, or since 0.61.0 2 or more,
  *                                          a slot one gives back named too.
  * @param {number} [options.transforms]     Since 0.59.0, the format of the transformations with a
  *                                          choice the app may cast: 0 for none, 1, or 2, its player
  *                                          choosing a transformation's creature.
- * @param {boolean} [options.namedTransforms] Since 0.62.0, are the transformations into set
+ * @param {boolean} [options.namedTransforms] Since 0.61.0, are the transformations into set
  *                                          creatures, and the creature of one used as it is, said?
- * @param {boolean} [options.heldAt]        Since 0.62.0, is the level a held spell's later parts are
+ * @param {boolean} [options.heldAt]        Since 0.61.0, is the level a held spell's later parts are
  *                                          used at named?
  * @returns {object|null}
  */

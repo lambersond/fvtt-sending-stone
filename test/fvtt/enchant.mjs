@@ -6,7 +6,7 @@
 // module, dnd5e 5.3.3's real dice classes, its items and activities ported (activity5e.mjs) and its
 // enchantments (enchant5e.mjs), a stand-in Foundry core and app. MIDI=1 puts a stand-in Midi-QOL
 // workflow in the world (midi-fake.mjs). Run with --import ./unref-timers.mjs --import
-// ./dnd5e-register.mjs. Since module 0.62.0 too, a held spell's enchantment, Spirit Edge's: used at
+// ./dnd5e-register.mjs. Since module 0.61.0 too, a held spell's enchantment, Spirit Edge's: used at
 // the level it was cast at, spending no slot and beginning no concentration, Midi-QOL's own refused.
 import assert from 'node:assert/strict'
 import { combat, combatant, settings, user, actors } from './stub.mjs'
@@ -1163,7 +1163,7 @@ assert.deepEqual([prompts.splice(0), midi.consumeChecks.length - consumeChecks],
   "the cost the Gamemaster's manual dice once; its checks beforehand Foundry's computer dice")
 ok(`an enchantment from the app spending 1d4 charges: its cost rolled once by the Gamemaster's own manual dice, as before; the module's own check of it${MIDI ? ", and Midi-QOL's own as its use began," : ''} thrown away, Foundry's computer dice (ROADMAP item 22)`)
 
-// Since module 0.62.0 (Q2), a held spell's later part: Spirit Edge, a 2nd-level spell taking
+// Since module 0.61.0 (Q2), a held spell's later part: Spirit Edge, a 2nd-level spell taking
 // concentration, a utility first, then an enchantment on a weapon, +1 to 3rd level, +2 from 4th, its
 // profiles made as Magic Weapon's. Cast at the 4th, its utility begins Ari's one concentration; its
 // enchantment, sent at the 2nd with the +2, is used at the 4th, held: no slot spent, the +2 applied,
@@ -1231,7 +1231,7 @@ ok(`an enchantment from the app spending 1d4 charges: its cost rolled once by th
   await applied[0].delete()
   for (const effect of concentration()) await ari.endConcentration(effect)
   ari.items.delete('spiritedge')
-  ok(`Spirit Edge cast from the app at the 4th, its utility beginning Ari's one concentration; its enchantment, sent at the 2nd with the +2, held: no slot spent, the +2 applied, her concentration the same, its card naming none and the enchantment tied to none${MIDI ? "; through Midi-QOL told to begin and end none, its own beginning refused by the module's hook, none left on, nor by one stopped before Midi's checks" : ''} (module 0.62.0)`)
+  ok(`Spirit Edge cast from the app at the 4th, its utility beginning Ari's one concentration; its enchantment, sent at the 2nd with the +2, held: no slot spent, the +2 applied, her concentration the same, its card naming none and the enchantment tied to none${MIDI ? "; through Midi-QOL told to begin and end none, its own beginning refused by the module's hook, none left on, nor by one stopped before Midi's checks" : ''} (module 0.61.0)`)
 }
 
 const stranger = await send({ id: `end-${++ids}`, actorId: 'bryn', kind: 'endEnchantment', mode: 0, explicit: false, extras: [], dice: [], enchantment: { item: 'club', effect: 'brynmwonclub0001' } })

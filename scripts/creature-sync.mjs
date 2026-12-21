@@ -341,15 +341,15 @@ function sendCompanion(campaign, entry, actor) {
       // it reads them in.
       const inFoundry = inFoundryFormat(campaign.id);
       // Since 0.59.0 the spell slot a feature of its spends named, to an app that reads it; since
-      // 0.62.0 one a feature of its gives back too, to an app that reads it at 2 or more.
+      // 0.61.0 one a feature of its gives back too, to an app that reads it at 2 or more.
       const featureSlots = featureSlotFormat(campaign.id);
       // Since 0.59.0 the transformations with a choice it may cast, to an app that reads them, never
       // marked `choosable`: a companion's transformation asks its profile only.
       const transforms = transformReader(campaign.id) ? 1 : 0;
-      // Since 0.62.0 which of them are into set creatures, and the creature of one used as it is, to
+      // Since 0.61.0 which of them are into set creatures, and the creature of one used as it is, to
       // an app that reads them at 2 or more.
       const namedTransforms = transformFormat(campaign.id) >= SET_FORMAT;
-      // Since 0.62.0 the level a held spell's later parts are used at named, to an app that reads it.
+      // Since 0.61.0 the level a held spell's later parts are used at named, to an app that reads it.
       const heldAt = heldAtReader(campaign.id);
       return {
         texts,

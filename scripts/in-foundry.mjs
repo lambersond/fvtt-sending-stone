@@ -2,7 +2,7 @@
  * Which campaigns' apps read uses finished in Foundry, since 0.58.0: an activity the app doesn't use
  * itself that it may use as it is, dnd5e's own use on the Gamemaster's client with nothing chosen,
  * its card left for the Gamemaster to finish, as a summoning whose creature isn't found or a
- * transformation into one set creature (`inFoundry`). Since 0.62.0, at format 2, any spell's
+ * transformation into one set creature (`inFoundry`). Since 0.61.0, at format 2, any spell's
  * activity the app doesn't use itself, read by its structure, not its kind. A script of its own, as
  * target-counts.mjs is: the Sheets mark those uses for these apps, and the Commands take them from
  * them; sheet-rolls.mjs, character-sync.mjs, creature-sync.mjs and command-uses.mjs read it.
@@ -10,7 +10,7 @@
 
 /**
  * The format of `inFoundry` at which any spell's activity the app doesn't use itself is marked, not
- * only a summoning's or a transformation's, since 0.62.0.
+ * only a summoning's or a transformation's, since 0.61.0.
  * @type {number}
  */
 export const ANY_KIND = 2;

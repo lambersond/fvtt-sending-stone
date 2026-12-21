@@ -18,7 +18,7 @@
 // again as it's cast, its card naming it; and U26, the card's Summon button placing that creature
 // without dnd5e's compendium browser, which a Shift-click, another band, or a creature no longer
 // found opens as before.
-// Since module 0.62.0 (item 135), U29: the Gamemaster's listing answered as the player's, and their
+// Since module 0.61.0 (item 135), U29: the Gamemaster's listing answered as the player's, and their
 // cast with the creature chosen there placed from its card.
 import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
@@ -516,9 +516,9 @@ const activityOf = (sheet, id) => rowOf(sheet, id)?.activity ?? null
   // The hello's rolls end with summons, true whatever the rolls.
   // Changed on purpose (module 0.56.0, item 121): `moreTargets` after it, last.
   // Changed on purpose (module 0.59.0, item 132): `transforms` after that, last.
-  // Changed on purpose (module 0.62.0, item 135): and `gmCreatures` after it, last.
-  // Changed on purpose (module 0.62.0, item 174): `asIsTargets` after that, last.
-  // Changed on purpose (module 0.62.0, item 175): `areaCheck` after that, last.
+  // Changed on purpose (module 0.61.0, item 135): and `gmCreatures` after it, last.
+  // Changed on purpose (module 0.61.0, item 174): `asIsTargets` after that, last.
+  // Changed on purpose (module 0.61.0, item 175): `areaCheck` after that, last.
   const hello = app.events.filter(e => (e.type === 'bridge.hello') && (e.campaign.id === 'camp-a')).at(-1)
   assert.deepEqual(Object.keys(hello.data.features.rolls).slice(-7), ['anyAbility', 'summons', 'moreTargets', 'transforms', 'gmCreatures', 'asIsTargets', 'areaCheck'],
     'summons, then moreTargets, then transforms, then gmCreatures, then asIsTargets, then areaCheck last')
@@ -1407,7 +1407,7 @@ const lineWords = async (made, { asGm = true } = {}) => linesOf(await renderCard
   // U24: refused, nothing written: a companion's; a listing of another shape, a level past the 9th or
   // below the spell's own, or one for a feature; not a summoning by Challenge Rating; a profile not
   // offered there. Under Midi-QOL with its integration off, as a use is.
-  // Changed on purpose (module 0.62.0, item 135): the Gamemaster's no longer refused (U29).
+  // Changed on purpose (module 0.61.0, item 135): the Gamemaster's no longer refused (U29).
   const cards = cardsMade()
   const before = slots(thorin)
   const listing = { ...CA, profile: CR1, level: 3 }
@@ -1667,7 +1667,7 @@ const lineWords = async (made, { asGm = true } = {}) => linesOf(await renderCard
 }
 
 /* -------------------------------------------- */
-/*  U29 (module 0.62.0, item 135): the Gamemaster's */
+/*  U29 (module 0.61.0, item 135): the Gamemaster's */
 /* -------------------------------------------- */
 
 {
@@ -1693,7 +1693,7 @@ const lineWords = async (made, { asGm = true } = {}) => linesOf(await renderCard
   await summonThrough(card, { profile: CR1, type: null }, "the Gamemaster's Conjure Animals with the Brown Bear")
   assert.deepEqual([{ browsed: screen.browsed, fetched: screen.fetched.length }, screen.fetched.at(-1)], [{ ...before, fetched: before.fetched + 1 },
     { uuid: POOL_UUID('Brown Bear'), count: 2, item: 'conjureAnimals', activity: 'caSummon' }], 'two Brown Bears placed from its card, no browser')
-  ok("U29 (module 0.62.0): the Gamemaster's listing of Conjure Animals at the 3rd answered as the player's, U22's Beasts, nothing posted or spent, its messages none; their cast with the Brown Bear made as the player's, a slot spent, its card naming it, among the result's messages, and its Summon placing two Brown Bears without the browser")
+  ok("U29 (module 0.61.0): the Gamemaster's listing of Conjure Animals at the 3rd answered as the player's, U22's Beasts, nothing posted or spent, its messages none; their cast with the Brown Bear made as the player's, a slot spent, its card naming it, among the result's messages, and its Summon placing two Brown Bears without the browser")
 }
 
 console.log(`summons${MIDI ? ' (Midi)' : ''}${DND5E6 ? ' (dnd5e 6)' : ''}: done, ${oks} ok`)

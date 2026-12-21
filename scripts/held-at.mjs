@@ -1,5 +1,5 @@
 /**
- * Which campaigns' apps read the level a held spell's later parts are used at, since 0.62.0: while a
+ * Which campaigns' apps read the level a held spell's later parts are used at, since 0.61.0: while a
  * character concentrates on a spell, each of its activities after the first is free, used at the
  * level the spell was cast at, and named so on the sheet (`heldAt`). A script of its own, as
  * feature-slots.mjs is: the Sheets name the level for these apps; character-sync.mjs and
@@ -8,7 +8,7 @@
 
 /**
  * The campaigns whose app reads the level a held spell's later parts are used at, by id, as their
- * latest answer to a hello or heartbeat said: `heldAt` 1 or later, since 0.62.0.
+ * latest answer to a hello or heartbeat said: `heldAt` 1 or later, since 0.61.0.
  * @type {Set<string>}
  */
 const readers = new Set();

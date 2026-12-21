@@ -16,7 +16,7 @@ const GROUPS = {
   item: ['activation', 'range', 'target', 'concentration', ...ROLLS],
   feature: ['range', 'target', 'concentration', ...ROLLS],
 }
-// Since 0.36.0 with tableDamage, after damage; since 0.62.0 with heldAt, after consumesSlot.
+// Since 0.36.0 with tableDamage, after damage; since 0.61.0 with heldAt, after consumesSlot.
 export const ACTION_KEYS = ['name', 'img', 'type', 'activityName', 'activation', 'activationType', 'range', 'target',
   ...ROLLS, 'damage', 'tableDamage', 'attackArea', 'rollFormula', 'check', 'consumesSlot', 'heldAt', 'cast', 'spellId',
   'forward', 'activities', 'uses', 'level', 'castFrom', 'concentration', 'identified', 'consumable', 'enchantments', 'text']

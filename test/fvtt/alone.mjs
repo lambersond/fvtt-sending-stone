@@ -1191,7 +1191,7 @@ if (MIDI) {
 }
 
 {
-  // 15. A held spell's later part (module 0.62.0): Flame Pillar, a 1st-level concentration
+  // 15. A held spell's later part (module 0.61.0): Flame Pillar, a 1st-level concentration
   // spell whose first part, a save, casts it, and whose second burns each turn, each 2d6 and a die
   // a level, held at the 3rd, two levels above its own, as dnd5e notes it on the concentration
   // effect; under Midi-QOL, which notes none there, also as the casting's card names it. Each part
@@ -1362,7 +1362,7 @@ if (MIDI) {
 }
 
 {
-  // 16. Never held (module 0.62.0): a later part of a cantrip, or of the copy of a spell an item
+  // 16. Never held (module 0.61.0): a later part of a cantrip, or of the copy of a spell an item
   // casts, while its first part's concentration is kept up, used as before, as heldLevelOf has it.
   // Flicker, a concentration cantrip, its save beginning it and its burn following, each 1d6; and
   // Flame Pillar as a rod casts it, at 1st level for a charge, its copy on Thorin as dnd5e keeps it,

@@ -3,7 +3,7 @@
  * of anything but a spell with one spell-slot consumption target, such as Wild Companion's "Summon
  * with Spell Slot", named on the sheet (`spellSlot`), with the levels it may spend where its activity
  * scales by the slot's level, and a use's `slot` taken for it, spent at that level as dnd5e's usage
- * dialog would. Since 0.62.0, at format 2, one that gives a slot back, such as Font of Magic's
+ * dialog would. Since 0.61.0, at format 2, one that gives a slot back, such as Font of Magic's
  * "Regain Spell Slot", is named too (`slotBack`), with the levels it may give back and what each
  * costs, and a use's `slot` taken for it. A script of its own, as in-foundry.mjs is: the Sheets name
  * the slot for these apps, and the Commands take the level chosen from them; sheet-rolls.mjs,
@@ -12,7 +12,7 @@
 
 /**
  * The format of `featureSlots` at which an activity that gives a spell slot back is named, and its
- * use's `slot` taken, since 0.62.0.
+ * use's `slot` taken, since 0.61.0.
  * @type {number}
  */
 export const SLOT_BACK = 2;
