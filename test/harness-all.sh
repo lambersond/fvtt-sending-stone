@@ -60,7 +60,7 @@ for v in X=1 "X=1 DND5E6=1"; do run groups $v SLIM_CHECK=1; done
 for v in X=1 MIDI=1; do run foundry-settings $v; run verdict $v; done
 for v in X=1 MIDI=1; do run outcomes $v; done          # existing run, cases extended
 for v in X=1 MIDI=1; do run gmrolls $v; done           # §3.7 F6: a Gamemaster's rolls on Midi's cards
-run chat6 X=1 DND5E6=1
+run chat6 X=1 DND5E6=1   # Since module 0.62.0, the module's own attacks and damage by their kind
 # Module 0.31.0: moving items and coins (dnd5e 5.3.3 and 6.0.5 stand-ins), and Hit/miss and save
 # results in the app, Always.
 for v in X=1 "X=1 DND5E6=1"; do run transfers $v SLIM_CHECK=1; done
@@ -180,6 +180,7 @@ for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "M
 # creatures listed for the Gamemaster too, and Polymorph cast by them with the creature chosen.
 for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "MIDI=1 DND5E6=1"; do run transforms $v; done
 # Module 0.61.0: Place area on an area use's card from the app, its check and its line, and none where
-# it mustn't be (dnd5e 5.3.3 and 6.0.5 stand-ins, with and without Midi-QOL's).
+# it mustn't be (dnd5e 5.3.3 and 6.0.5 stand-ins, with and without Midi-QOL's). Since module 0.62.0,
+# under dnd5e 6, the card as the app was told it by its kind, its targets the module's own picks.
 for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "MIDI=1 DND5E6=1"; do run area-check $v; done
 exit $fail

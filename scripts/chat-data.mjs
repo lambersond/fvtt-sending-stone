@@ -766,7 +766,8 @@ function systemData(message, rules) {
 
 /**
  * Where D&D Fifth Edition records what a message is: dnd5e 5's flags, or since 0.30.0 dnd5e 6's
- * typed message, which keeps it in `system` (D6 data/chat-message/_module.mjs).
+ * typed message, which keeps it in `system` (D6 data/chat-message/_module.mjs), and since 0.62.0
+ * so whatever dnd5e flags are on it.
  * @typedef {object} Dnd5eSource
  * @property {"flags"|"system"} from
  * @property {string|null} messageType
@@ -780,16 +781,26 @@ function systemData(message, rules) {
  */
 
 /**
- * What D&D Fifth Edition records of a message: from dnd5e 5's flags where they say what it is, from
- * dnd5e 6's typed message otherwise, and from such flags as there are else. Null for none.
+ * What D&D Fifth Edition records of a message: from dnd5e 6's typed message, since 0.62.0 whatever
+ * dnd5e flags are on it, as the module's own are on its cards, attacks and damage from the app,
+ * which give only the targets where they're an array, the player's picks or none, and the item and
+ * activity where `system` names none; from dnd5e 5's flags otherwise. Null for none.
  * @param {ChatMessage} message
  * @returns {Dnd5eSource|null}
  */
 function dnd5eSource(message) {
   const flags = message.flags?.dnd5e;
   const own = (flags && (typeof flags === "object")) ? flags : null;
-  const said = own && ["roll", "messageType", "targets"].some(key => own[key] !== undefined);
-  if ( !said && systemTyped(message) ) return systemSource(message);
+  if ( systemTyped(message) ) {
+    const src = systemSource(message);
+    if ( !own ) return src;
+    return {
+      ...src,
+      item: src.item ?? own.item ?? null,
+      activity: src.activity ?? own.activity ?? null,
+      targets: Array.isArray(own.targets) ? own.targets : src.targets
+    };
+  }
   if ( !own ) return null;
   const originatingMessage = (typeof own.originatingMessage === "string") ? own.originatingMessage : null;
   return {

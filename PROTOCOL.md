@@ -1271,10 +1271,10 @@ The `dnd5e` object:
 
 | Field | Meaning |
 | --- | --- |
-| `messageType` | dnd5e's own classification, such as `"roll"` or `"usage"`; under dnd5e 6, the message's `type`, such as `"attack"` or `"save"`. |
-| `roll` | What was rolled, exactly as dnd5e records it. `type` is one of `"skill"` (with `skillId`), `"tool"` (with `toolId`), `"ability"` or `"save"` (with `ability`), `"attack"`, `"damage"`, `"death"`, `"hitDie"`, `"concentration"` or `"generic"`. `null` if not a roll. Under dnd5e 6, since module 0.30.0, made from the message's `type` and `system` as dnd5e 5 names it: `"attack"`, `"damage"`, `"healing"` and `"hitDie"` as they are; a save `"save"`, a concentration save's among them, and a death save `"death"`; a check `"skill"`, `"tool"` or `"ability"`, by its `system.skill` and `system.tool`, never initiative; each with `ability`, `skillId` and `toolId` where `system` has them; `null` for any other. |
+| `messageType` | dnd5e's own classification, such as `"roll"` or `"usage"`; under dnd5e 6, the message's `type`, such as `"attack"` or `"save"`. Since module 0.62.0, under dnd5e 6, read from the message's own type even where the module's own dnd5e flags are on it, as on its attacks, damage and cards from the app: so its use cards have `"usage"`, whether they name the player's picks or no targets (an enchantment's card, Midi-QOL's enchantment card), its attacks and damage `"attack"`, `"damage"` or `"healing"`, a roll on which it names no targets (a utility's formula roll) `"generic"`, and a hit die from the app `"hitDie"`, where each had none. |
+| `roll` | What was rolled, exactly as dnd5e records it. `type` is one of `"skill"` (with `skillId`), `"tool"` (with `toolId`), `"ability"` or `"save"` (with `ability`), `"attack"`, `"damage"`, `"death"`, `"hitDie"`, `"concentration"` or `"generic"`. `null` if not a roll. Under dnd5e 6, since module 0.30.0, made from the message's `type` and `system` as dnd5e 5 names it: `"attack"`, `"damage"`, `"healing"` and `"hitDie"` as they are; a save `"save"`, a concentration save's among them, and a death save `"death"`; a check `"skill"`, `"tool"` or `"ability"`, by its `system.skill` and `system.tool`, never initiative; each with `ability`, `skillId` and `toolId` where `system` has them; `null` for any other. Since module 0.62.0 so made even where the module's own dnd5e flags are on the message, as on its attacks and damage from the app, which have their `"attack"`, `"damage"` or `"healing"` where they had none. |
 | `item`, `activity` | The item and activity used, or `null`. Since module 0.55.0, `activity.name` is `null` where the item has but one activity, whatever that activity stores, as dnd5e's 2014 Bless's `"Cast"`; and where it has several, `null` for an activity with no name of its own, named only by its kind (dnd5e's title or Midi-QOL's, such as `"Midi Use"`), a name of its own kept, such as `"Bonus Hex Damage"`: so that the app labels the card by its item. |
-| `targets` | What was targeted when the item was used, each `{ name, uuid }`, `uuid` the target's actor's; under dnd5e 6 from `system.targets`, `uuid` their `actor`. `ac` is added only when Gamemaster-only information is on. Since module 0.29.0 each may have `outcome` and `save`, as below. |
+| `targets` | What was targeted when the item was used, each `{ name, uuid }`, `uuid` the target's actor's; under dnd5e 6, the module's own `flags.dnd5e.targets` where they're an array (on its cards, attacks and damage from the app: the player's picks, or `[]` where it names none), else `system.targets`, `uuid` their `actor`. `ac` is added only when Gamemaster-only information is on. Since module 0.29.0 each may have `outcome` and `save`, as below. |
 | `originatingMessage` | For a roll made from an item's chat card, the id of that card's message; under dnd5e 6, `system.origin`'s, else dnd5e's flag. |
 | `save` | Since module 0.29.0, on a saving throw rolled from a save activity's card of dnd5e's, and since 0.30.0 on any saving throw but a death save, from any origin (`roll.type` `"save"` or `"concentration"`): `{ target, outcome, readers }`, as below. Left out on any other message. |
 | `check` | Since module 0.30.0, on an ability, skill or tool check, from any origin (`roll.type` `"ability"`, `"skill"` or `"tool"`): `{ target, outcome, readers }`, as `save`. Left out on any other message. |
@@ -3077,6 +3077,14 @@ An ask:
   its user alone, by `token: null`, rather than leaving dnd5e 6 to fill them with the Gamemaster's
   targets of the moment ([Spells and features](#spells-and-features)). Nothing sent to the app
   changes: its chat reads `flags.dnd5e.targets` first, which named the picks before.
+- Module 0.62.0, under dnd5e 6, tells a chat message by its own type and data even where the
+  module's own `flags.dnd5e` are on it ([`dnd5e`](#chat-message)), so the module's use cards,
+  attacks and damage from the app now have their `messageType`, `"usage"`, `"attack"`, `"damage"` or
+  `"healing"`, as a formula roll that names no targets has its `"generic"`; an attack from the app
+  its `roll` and its hit or miss, total cover a miss; its damage its `roll`; and a hit die from the
+  app its `"hitDie"`, as both. Its `targets` stay the module's where its flags hold a `targets`
+  array, the player's picks or none, and are `system.targets` where they hold none, as on a hit die
+  from the app, whose `system` names none either. Nothing new is sent or read: only values change.
 
 ## Changes from protocol 1
 
