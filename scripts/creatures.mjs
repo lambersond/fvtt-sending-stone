@@ -159,13 +159,13 @@ export function companionPart(entry) {
  * Its copy is one of its tokens, hidden or not, of the marked actor or of dnd5e's copy of it (a world
  * actor flagged `isAutoImported`, or the older `summonedCopy`, whose `_stats.duplicateSource` is the
  * marked actor's uuid or whose `_stats.compendiumSource` is the marked actor's own): the active
- * scene's first, then each scene's in Foundry's order, each scene's tokens in order. A token whose
- * creature is a summon counts only where one of its characters, or her form, summoned it. A token of
- * no such actor is passed over by its actor's id alone, its creature never made up. With no token,
- * its copy is dnd5e's linked copy of it kept for a summon by one of its characters, where there is
- * one (dnd5e's `fetchExisting` makes one of a linked world actor, and `getTokenData` writes the
- * summon's flags and bonuses onto it, which it keeps between summons, with its hit points and uses);
- * else the marked actor.
+ * scene's first, then each scene's in Foundry's order, each scene's tokens in order (since 0.62.0,
+ * in the order below). A token whose creature is a summon counts only where one of its characters,
+ * or her form, summoned it. A token of no such actor is passed over by its actor's id alone, its
+ * creature never made up. With no token, its copy is dnd5e's linked copy of it kept for a summon by
+ * one of its characters, where there is one (dnd5e's `fetchExisting` makes one of a linked world
+ * actor, and `getTokenData` writes the summon's flags and bonuses onto it, which it keeps between
+ * summons, with its hit points and uses); else the marked actor.
  *
  * Each copy is one mark's only, as the Gamemaster may mark both an NPC and dnd5e's copy of it: a
  * token goes to the mark of its own actor first, then to the first in the campaign's order it counts
@@ -179,9 +179,13 @@ export function companionPart(entry) {
  *
  * Since 0.62.0 an unlinked token whose own delta gives Owner to a user, not a Gamemaster, who plays
  * none of a mark's characters, as one the Gamemaster gave another player on the token, is that
- * mark's only where no other token of it is. And each copy says its `lineage`: the world actors its
- * tokens may be of, by id, the marked actor and dnd5e's copies of it, whose other tokens
- * `companionsOf` folds into it.
+ * mark's only where no other token of it is. Among those and among the rest, its tokens go in one
+ * order: one not summoned among several at once (`manyAtOnce`) before one that is; then the active
+ * scene's, then each scene's in Foundry's order; within a scene, one in view before a hidden one,
+ * then the scene's tokens from its last, the newest placed first where Foundry holds them in the
+ * order placed. The order reads a token's `hidden`, its delta's summon flag and its world actor's,
+ * never its creature. And each copy says its `lineage`: the world actors its tokens may be of, by
+ * id, the marked actor and dnd5e's copies of it, whose other tokens `companionsOf` folds into it.
  * @param {Campaign} campaign
  * @returns {Map<string, {marked: Actor, characters: Actor[], token: TokenDocument|null,
  *   actor: Actor, lineage: Set<string>}>}
@@ -235,11 +239,26 @@ export function constantCopies(campaign) {
   // Since 0.62.0 each mark's lineage, every world actor whose tokens may be its.
   for ( const [id, markedIds] of bases ) for ( const markedId of markedIds ) copies.get(markedId).lineage.add(id);
 
-  // Its token, the first that passes, the active scene's first: each token one mark's, its own
-  // actor's mark first (`bases` lists it first), then the first in the campaign's order it counts for.
+  // Its token, the first that passes in the order below, since 0.62.0, another player's passed by
+  // until a second pass (before, the active scene's first): each token one mark's, its own actor's
+  // mark first (`bases` lists it first), then the first in the campaign's order it counts for.
   const active = game.scenes?.active ?? null;
   const scenes = [active, ...Array.from(game.scenes ?? []).filter(scene => scene !== active)].filter(Boolean);
   const origin = source => foundry.utils.getProperty(source, "flags.dnd5e.summon.origin");
+  // Since 0.62.0 the tokens of the marks' actors, from every scene, in one order: one not summoned
+  // among several at once before one that is; then the active scene's, then each scene's in
+  // Foundry's order; within a scene, one in view before a hidden one, then the scene's tokens from
+  // its last, the newest placed first where Foundry holds them in the order placed. Read from each
+  // token's `hidden`, its delta's summon flag and its world actor's, as `claim` reads them, its
+  // creature never made up; the sort keeps that order within each rank.
+  const summonFlag = token => {
+    const own = token.actorLink ? null : foundry.utils.getProperty(token.delta, "flags.dnd5e.summon");
+    return ((own?.origin ?? null) !== null) ? own : foundry.utils.getProperty(game.actors.get(token.actorId), "flags.dnd5e.summon");
+  };
+  const candidates = scenes.flatMap((scene, at) => Array.from(scene.tokens ?? []).reverse()
+    .filter(token => bases.has(token.actorId))
+    .map(token => ({ token, at, several: Number(manyAtOnce(summonFlag(token))), hidden: Number(token.hidden === true) })));
+  candidates.sort((a, b) => (a.several - b.several) || (a.at - b.at) || (a.hidden - b.hidden));
   // Since 0.62.0, an unlinked token whose own delta gives Owner to a user, not a Gamemaster, who
   // plays none of a mark's characters, as one the Gamemaster gave another player on the token, is
   // that mark's only where no other token is. Its world actor's owners never count, being the same
@@ -268,15 +287,12 @@ export function constantCopies(campaign) {
   // First, a marked actor whose tokens may be another mark's too, as dnd5e's copy of a marked NPC's
   // may, takes its own linked token, wherever it is: that is its world actor, then never the other
   // mark's while its own takes an unlinked token of it. Any other mark, the active scene's first:
-  // since 0.62.0 in two passes, the first passing another player's token by, the second taking it.
+  // since 0.62.0 in two passes, the first passing another player's token by, the second taking it,
+  // each, as the first, in the order above.
   const shared = id => copies.has(id) && (bases.get(id).length > 1);
-  for ( const scene of scenes ) {
-    for ( const token of scene.tokens ?? [] ) if ( token.actorLink && shared(token.actorId) ) claim(token, [token.actorId], true);
-  }
+  for ( const { token } of candidates ) if ( token.actorLink && shared(token.actorId) ) claim(token, [token.actorId], true);
   for ( const othersToo of [false, true] ) {
-    for ( const scene of scenes ) {
-      for ( const token of scene.tokens ?? [] ) claim(token, bases.get(token.actorId) ?? [], othersToo);
-    }
+    for ( const { token } of candidates ) claim(token, bases.get(token.actorId), othersToo);
   }
 
   // With no token, dnd5e's linked copy kept for a summon by one of its characters, else the NPC
@@ -316,7 +332,8 @@ export function constantCopies(campaign) {
  * `placed`. Since 0.62.0 it is one creature, listed once: no other token of its lineage, nor a
  * linked world actor of it, is listed for the characters it's marked for, wherever it is; one that
  * is also another character's, a summon of hers or a token her player owns, is listed for her
- * alone. Without `constant` nothing is folded.
+ * alone; and one summoned among several at once (`manyAtOnce`) is listed as its summoner's own, as
+ * before. Without `constant` nothing is folded.
  * @param {Campaign} campaign
  * @param {object} [options]
  * @param {boolean} [options.everywhere]   Every scene, each with `away`: as the campaign's app reads them.
@@ -390,7 +407,9 @@ export function companionsOf(campaign, { everywhere=awayReader(campaign.id), con
       const key = creatureKey(token);
       const summoner = summonerOf(foundry.utils.getProperty(actor, "flags.dnd5e.summon.origin"), characters, forms);
       if ( summoner ) {
-        note(key, "summoned", actor, token.actorLink ? null : token, rest(token.actorId, [summoner]));
+        // Since 0.62.0 one summoned among several at once stays its summoner's own, never folded.
+        const several = folded.has(token.actorId) && manyAtOnce(foundry.utils.getProperty(actor, "flags.dnd5e.summon"));
+        note(key, "summoned", actor, token.actorLink ? null : token, several ? [summoner] : rest(token.actorId, [summoner]));
         continue;
       }
       if ( token.actorLink || !ownable(actor) ) continue;
@@ -569,6 +588,26 @@ function summonerOf(origin, characters, forms) {
   if ( typeof origin !== "string" ) return null;
   const by = id => Boolean(id) && origin.startsWith(`Actor.${id}.Item.`);
   return characters.find(character => by(character.id) || by(forms.get(character.id))) ?? null;
+}
+
+/**
+ * Was a creature summoned among several at once, since 0.62.0: does the profile its summon names
+ * place more than one? dnd5e writes `flags.dnd5e.summon` as `{ level, mod, origin, activity,
+ * profile }`, `origin` its summoning item's uuid, and places `profile.count || "1"` of it; so the
+ * item from `origin` (`Actor.<id>.Item.<id>`), its activity by `activity`, the profile by
+ * `profile`, and a count other than "" or "1" is several, a formula among them, though it may roll
+ * one. Anything not found is one.
+ * @param {unknown} flag   A creature's `flags.dnd5e.summon`.
+ * @returns {boolean}
+ */
+function manyAtOnce(flag) {
+  const origin = (typeof flag?.origin === "string") ? flag.origin : "";
+  const [, actorId, itemId] = /^Actor\.([^.]+)\.Item\.([^.]+)$/.exec(origin) ?? [];
+  if ( !itemId ) return false;
+  const activity = game.actors?.get(actorId)?.items?.get(itemId)?.system?.activities?.get?.(flag.activity);
+  const profile = Array.from(activity?.profiles ?? []).find(each => each?._id === flag.profile);
+  const count = String(profile?.count ?? "").trim();
+  return (count !== "") && (count !== "1");
 }
 
 /**

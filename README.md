@@ -177,19 +177,22 @@ character's next, whatever else you save in Manage Campaigns, and through a relo
 choose it with **Add companions**, to keep it beside that character in the app whether or not a
 token of it is on a scene: a sidekick, a Steel Defender or a familiar summoned every session. While
 a token of it is on any scene, hidden or not, the app uses that token (from 0.62.0, one not given
-another player on the token first, then the active scene's; before 0.62.0, the active scene's
-first); with none, dnd5e's linked copy of it kept for a summon, where a character summoned one, with
-the summon's bonuses and its last hit points and uses, else the actor itself. From 0.62.0 its other
-tokens fold into it, the app showing no tab of their own for its characters. Its player rolls for it
-and uses its features with no token, its attacks and spells going without a target; its initiative
-needs a token in a fight, and it's asked its concentration saves as dnd5e's card asks the actor; the
-save cards that target tokens need a token. **Remove** takes it off; deleting the actor, or taking
-its character out of the campaign, does too. Nothing is kept until you **Save Changes**. Mark an NPC
-or dnd5e's copy of it for a summon, not both: marked both, they're two companions, the copy's row
-and its **Remove** saying it's dnd5e's copy for a summon; a token of the copy goes to the copy
-first, its linked token before any unlinked one, whatever the scene, and the NPC takes a token of
-its own or an unlinked one of the copy's. A mark the app doesn't show, as a linked token of it is
-another mark's copy, says so on its row, with whose that token is.
+another player on the token first, then one not of several summoned at once, then the active
+scene's, then Foundry's order of scenes; within a scene, one in view before a hidden one, then the
+newest placed, where Foundry holds a scene's tokens in the order placed; before 0.62.0, the active
+scene's first); with none, dnd5e's linked copy of it kept for a summon, where a character summoned
+one, with the summon's bonuses and its last hit points and uses, else the actor itself. From 0.62.0
+its other tokens fold into it, the app showing no tab of their own for its characters, but for a
+summon of several, each its own tab. Its player rolls for it and uses its features with no token,
+its attacks and spells going without a target; its initiative needs a token in a fight, and it's
+asked its concentration saves as dnd5e's card asks the actor; the save cards that target tokens need
+a token. **Remove** takes it off; deleting the actor, or taking its character out of the campaign,
+does too. Nothing is kept until you **Save Changes**. Mark an NPC or dnd5e's copy of it for a
+summon, not both: marked both, they're two companions, the copy's row and its **Remove** saying it's
+dnd5e's copy for a summon; a token of the copy goes to the copy first, its linked token before any
+unlinked one, whatever the scene, and the NPC takes a token of its own or an unlinked one of the
+copy's. A mark the app doesn't show, as a linked token of it is another mark's copy, says so on its
+row, with whose that token is.
 
 ### Players' rolls
 
