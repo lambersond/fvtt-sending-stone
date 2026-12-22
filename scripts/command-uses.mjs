@@ -27,7 +27,7 @@ import {
   slotSteps, spentSlotOf, usedAsIs, USES
 } from "./sheet-rolls.mjs";
 import { castCopy, finite } from "./sheet-values.mjs";
-import { midiRequiresTargets, midiScalesCount, moreTargetReader } from "./target-counts.mjs";
+import { midiRequiresTargets, midiScalesCount, midiTransformsTargets, moreTargetReader } from "./target-counts.mjs";
 import { ANY_KIND, inFoundryFormat } from "./in-foundry.mjs";
 import { featureSlotFormat, SLOT_BACK } from "./feature-slots.mjs";
 import { dnd5eGeneration } from "./dnd5e-generation.mjs";
@@ -218,7 +218,9 @@ export async function runUseCommand(command, campaign, { signal }={}) {
  * at, whatever slot the player chose, spending none and beginning no concentration (`held`). And
  * since 0.61.0, for an app that reads `featureSlots` 2, one that gives a slot back, as Font of Magic's
  * Regain Spell Slot, used directly, at the level of the slot the player chose, as `featureScaling`
- * has it, what else it spends checked at that level, as dnd5e spends it.
+ * has it, what else it spends checked at that level, as dnd5e spends it. And since 0.62.0, under
+ * Midi-QOL, its own transformation used as it is on its user alone, of any mode, at their token, as
+ * one chosen as it's cast is.
  * @param {object} command
  * @param {Actor} actor
  * @param {object} [options]
@@ -240,7 +242,9 @@ export async function runUseCommand(command, campaign, { signal }={}) {
  *                                        and since 0.59.0 a transformation's.
  * @returns {Promise<object>}   `{refusal, error}`, or what the use is made with: since 0.56.0 with
  *                              `most`, how many it takes at the level it's cast at; since 0.61.0
- *                              with `held`, the level a held spell's later part is used at, or null.
+ *                              with `held`, the level a held spell's later part is used at, or
+ *                              null; since 0.62.0 with `atUser`, whether it's Midi-QOL's own
+ *                              transformation on its user alone, cast at their token.
  */
 async function prepareUse(command, actor, {
   pastCount=false, inFoundry=0, featureSlots=0, transforms=false, summonsFormat=0, campaign=null
@@ -359,8 +363,10 @@ async function prepareUse(command, actor, {
   if ( transforming?.refusal ) return transforming;
 
   // Since 0.59.0 Midi-QOL's own transformation on its user alone is cast at them, by their token: Midi
-  // transforms only the targets it's given. They aren't counted among those it takes, none.
-  const atUser = Boolean(transforming) && isMidiActivity(activity) && (mostTargets(activity) === 0);
+  // transforms only the targets it's given. They aren't counted among those it takes, none. Since
+  // 0.62.0 one used as it is too, of any mode, as one chosen as it's cast is.
+  const atUser = (Boolean(transforming) || (asIs && (activity.type === "transform")))
+    && isMidiActivity(activity) && (mostTargets(activity) === 0);
   const targets = (self || atUser) ? [{ ...selfTarget(actor), picked: { self: true } }] : [];
   for ( const picked of ((attack && !command.targets) ? [command.target] : (command.targets ?? [])) ) {
     if ( !picked ) continue;
@@ -410,7 +416,7 @@ async function prepareUse(command, actor, {
   return {
     attack, area, item, activity, targets, most, usage, prepared, attackMode: weapon.attackMode,
     ammunition: weapon.ammunition, cast: linked ? cast : null, forward, enchanting, summoning, transforming, asIs,
-    held
+    held, atUser
   };
 }
 
@@ -1171,8 +1177,11 @@ function midiRefusal(use, actor) {
   }
   // Since 0.56.0, more targets than it takes where Midi-QOL refuses them itself: past a count written
   // as a formula, always (its AoETargetConfirmation), and past any count while its Requires Targets
-  // applies (its postChatCardChecks). The sheet marks those it can tell beforehand.
-  if ( (drawn.length > use.most) && (midiScalesCount(activity) || midiRequiresTargets(actor, settings)) ) {
+  // applies (its postChatCardChecks). The sheet marks those it can tell beforehand. Since 0.62.0
+  // its own transformation on its user alone isn't held to its none by its user's token, which
+  // `prepareUse` gives it (`atUser`) and doesn't count either.
+  const counted = drawn.filter(target => !(use.atUser && target.picked?.self)).length;
+  if ( (counted > use.most) && (midiScalesCount(activity) || midiRequiresTargets(actor, settings)) ) {
     return "target";
   }
   if ( !drawn.length && midiNeedsTargets(activity, actor, settings) ) return targets.length ? "scene" : "target";
@@ -1319,15 +1328,18 @@ function midiPicksTargets(activity, settings) {
  * Would Midi-QOL refuse to use this activity at no one, as its *Requires Targets* setting has it:
  * one with targets of its own to pick, not its user or an area, that does something to them? Since
  * 0.59.0 a transformation, whatever that setting says: Midi transforms only the targets it's given,
- * and at none would spend it for nothing.
+ * and at none would spend it for nothing. Since 0.62.0 only one Midi makes only at its targets, as
+ * `midiTransformsTargets` has it: under dnd5e 6 one of mode "form", which dnd5e puts on its user
+ * whoever is targeted, is asked as any use is.
  * @param {Activity} activity
  * @param {Actor} actor
  * @param {object} settings   Midi's settings.
  * @returns {boolean}
  */
 function midiNeedsTargets(activity, actor, settings) {
-  // Since 0.59.0 a transformation, whatever Requires Targets says: Midi transforms only its targets.
-  if ( activity.type === "transform" ) return true;
+  // Since 0.59.0 a transformation, whatever Requires Targets says: Midi transforms only its
+  // targets; since 0.62.0 one Midi makes only at them.
+  if ( midiTransformsTargets(activity) ) return true;
   const needed = midiRequiresTargets(actor, settings);
   const affects = activity.target?.affects?.type ?? "";
   if ( !needed || !affects || (affects === "self") || activity.target?.template?.type ) return false;

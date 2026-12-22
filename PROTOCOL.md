@@ -3092,6 +3092,14 @@ An ask:
   `damage` at the level the forward casts its spell at, its own or a Pact Magic spell's pact slots',
   never the level held. Nothing new is sent or read: only values change. A module before 0.62.0
   sends each at the spell's own level.
+- Module 0.62.0, under Midi-QOL, refuses one of Midi's own transformations used as it is at no one
+  (`"target"`) only where Midi makes it only at its targets ([Uses finished in
+  Foundry](#uses-finished-in-foundry)): under dnd5e 6 one of mode `"form"`, which dnd5e puts on its
+  user, is posted at no one as any use is, and one on its user alone, of any mode, is cast at the
+  user's token, as one with a choice is; and neither on its user alone is refused where Midi's
+  *Requires Targets* applies, its user's token not counted against its count. Nothing new is sent
+  or read: fewer uses are refused. A module before 0.62.0 refuses each at no one, and either on its
+  user alone where *Requires Targets* applies.
 
 ## Changes from protocol 1
 
@@ -4067,6 +4075,16 @@ and, under Midi-QOL, at no one where Midi's *Requires Targets* wants some, or a 
 Midi's own, which transforms only its targets. `self` on one used on its user alone is ignored, as
 on any use. A listener that doesn't read `asIsTargets` sends none, as before.
 
+Since module 0.62.0, under Midi-QOL, one of Midi's own transformations is refused at no one
+(`"target"`) only where Midi makes it only at its targets. Under dnd5e 6 one of mode `"form"`,
+which dnd5e puts on its user whoever is targeted, is posted at no one as any use is, refused only
+where *Requires Targets* wants some, its form left to its card's Transform; under dnd5e 5, where
+that mode is a creature's, it's refused as before. One on its user alone, of any mode, is cast at
+the user's token, as `self` finds it, never counted among `targets` nor against its count,
+whatever *Requires Targets* says, as one with a choice is ([Transformations](#transformations)),
+where before it was refused. dnd5e's own transformation, where Midi's activities don't replace
+dnd5e's, was never refused so and isn't now.
+
 Since module 0.61.0, from a listener that answers `"inFoundry": 2` or more, a use of any activity
 marked so is made the same way, none of its kind's own refusals asked, and `command.result`'s
 `use` is `{ type }`, its kind. Where dnd5e would ask which profile or enchantment, it takes the
@@ -4103,7 +4121,9 @@ permissions don't matter.
 - **Midi-QOL's own** (`atOnce`): Midi transforms the targets as it's cast, on the Gamemaster's
   client, as when a player casts it in Foundry, each returned first where already transformed,
   into the profile's set creature, or by Challenge Rating the creature chosen, which it needs. One
-  on its user alone is cast at the user's token, as `self` finds it, never counted among `targets`.
+  on its user alone is cast at the user's token, as `self` finds it, never counted among `targets`
+  nor, since module 0.62.0, against its count where Midi's _Requires Targets_ applies, which
+  refused it before (`"target"`).
 
 Refused beforehand, spending nothing: `"activity"` (one the sheet doesn't send so, a profile not
 offered at the level it's cast at, through a forward, or, from a listener whose latest answer

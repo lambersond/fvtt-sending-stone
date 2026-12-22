@@ -101,7 +101,7 @@ const { Actor5e } = await import('./actor5e.mjs')
 const {
   Activity, AttackActivity, SaveActivity, DamageActivity, HealActivity, activityTypes, equip, screen, Item5e,
 } = await import('./activity5e.mjs')
-const { installMidi, placeables } = await import('./midi-fake.mjs')
+const { installMidi, midi, placeables } = await import('./midi-fake.mjs')
 const {
   PackStandIn, clickTransform, getSceneTargets, installTransformActivity, oneFormItem, packShapesItem, packs, polymorphItem, port,
   simplifyBonus, twoFormsItem, TransformActivity,
@@ -727,7 +727,8 @@ if (MIDI) {
   assert.deepEqual([made.status, transformed.at(-1)?.slice(0, 2)], ['done', ['gorrak', 'Wolf']], 'Shape of the Wolf, at him too')
   // Shape of the Self, Midi's own on its user alone: at someone else, refused "target"; with Thorin's
   // token off the Gamemaster's canvas, "scene", nothing spent; else cast at his token, Midi
-  // transforming him.
+  // transforming him; since module 0.62.0 under Midi's Requires Targets at "always" too, his token
+  // not counted among the none it takes.
   const self = { item: 'selfShape000000', activity: 'selfShape000Form' }
   const spent = () => thorin.items.get(self.item).system.uses.spent
   assert.deepEqual(refusalOf(await use(self.item, self.activity, { targets: AT_GORRAK })), ['failed', 'target', null], 'on its user alone, at Gorrak')
@@ -743,7 +744,18 @@ if (MIDI) {
   assert.deepEqual([made.status, transformed.slice(count).map(each => each.slice(0, 2)), spent()], ['done', [['thorin', 'Wolf']], 1],
     'Shape of the Self, at Thorin\'s token')
   thorin.shapedInto = null
-  ok("T7: under Midi-QOL, Polymorph cast with the Wolf at Gorrak transforms him as it's cast, its card flagged, no browser opened, a slot spent; again with the Panther, reverted first; Shape of the Wolf, Midi's own, at him too; on its user alone, cast at Thorin's token, Midi transforming him, refused \"target\" at another and \"scene\" with his token off the canvas")
+  const rule = midi.settings.requiresTargets
+  midi.settings.requiresTargets = 'always'
+  thorin.items.get(self.item).updateSource({ 'system.uses.spent': 0 })
+  try {
+    made = await use(self.item, self.activity)
+    assert.deepEqual([made.status, made.reason ?? null, transformed.slice(count + 1).map(each => each.slice(0, 2)), spent()],
+      ['done', null, [['thorin', 'Wolf']], 1], 'Shape of the Self, at Thorin\'s token, under Requires Targets "always"')
+  } finally {
+    midi.settings.requiresTargets = rule
+    thorin.shapedInto = null
+  }
+  ok("T7: under Midi-QOL, Polymorph cast with the Wolf at Gorrak transforms him as it's cast, its card flagged, no browser opened, a slot spent; again with the Panther, reverted first; Shape of the Wolf, Midi's own, at him too; on its user alone, cast at Thorin's token, Midi transforming him, under Requires Targets \"always\" too, refused \"target\" at another and \"scene\" with his token off the canvas")
 
   // T8: with Replace dnd5e activities off, dnd5e's own Polymorph: cast from the app as without Midi,
   // its card flagged, nothing transformed as it's cast.

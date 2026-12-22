@@ -1,4 +1,5 @@
 import { isMidiActivity } from "./midi-economy.mjs";
+import { dnd5eGeneration } from "./dnd5e-generation.mjs";
 
 /**
  * How many targets a use is made at past its count, since 0.56.0: which campaigns' apps send a use,
@@ -6,7 +7,9 @@ import { isMidiActivity } from "./midi-economy.mjs";
  * (`moreTargets`); and where Midi-QOL holds a use to its count, as its own checks read it, which the
  * sheets mark for those apps (`capped`) and the uses refuse past; and, since 0.57.0, whether Midi
  * reads a creature as in a fight for its Requires Targets "combat" (`isInMidiFight`), as its own
- * `isInCombat` does. A script of its own, as check-abilities.mjs is: the Sheets and the Commands
+ * `isInCombat` does; and, since 0.62.0, which transformations Midi makes only at their targets
+ * (`midiTransformsTargets`), which the uses refuse at no one, dnd5e's generation read from
+ * dnd5e-generation.mjs. A script of its own, as check-abilities.mjs is: the Sheets and the Commands
  * both ask it, and it keeps which apps send more, which character-sync.mjs, creature-sync.mjs and
  * command-uses.mjs read.
  */
@@ -113,4 +116,21 @@ export function midiRequiresTargets(actor, settings) {
  */
 export function midiHoldsCount(activity, settings=globalThis.MidiQOL?.configSettings?.() ?? {}) {
   return isMidiActivity(activity) && (midiScalesCount(activity) || (settings.requiresTargets === "always"));
+}
+
+/**
+ * Does Midi-QOL make this transformation only at its targets, since 0.62.0: one of its own
+ * activities (`isMidiActivity`) of type "transform", as Midi transforms only the targets it's
+ * given; but, under dnd5e 6, not one of mode "form", which dnd5e 6 puts on its user whoever is
+ * targeted (6.0.5 transform.mjs:216-225, reached from its card's Transform), Midi leaving it to
+ * dnd5e. Under dnd5e 5.3.3 a mode "form" is nothing of its own: a creature's, as any mode but "" is,
+ * which Midi transforms its targets into. The mode is read from the activity itself. The uses refuse
+ * one at no one ("target"); dnd5e's own, where Midi's activities don't replace dnd5e's, is never
+ * Midi's.
+ * @param {Activity} activity
+ * @returns {boolean}
+ */
+export function midiTransformsTargets(activity) {
+  if ( !isMidiActivity(activity) || (activity.type !== "transform") ) return false;
+  return !((dnd5eGeneration() >= 6) && (activity.transform?.mode === "form"));
 }

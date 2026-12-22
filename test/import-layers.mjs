@@ -91,7 +91,7 @@ const LAYERS = [
       'bridge-role.mjs',            // which client sends, asked from far below bridge.mjs
       'command-checks.mjs',         // imports only constants.mjs; journals.mjs, below the commands, asks it
       'check-abilities.mjs',        // imports nothing: which abilities checks are sent on, read from Sheets up
-      'target-counts.mjs',          // imports only midi-economy.mjs: more targets than a count, read from Sheets up
+      'target-counts.mjs',          // imports midi-economy.mjs and dnd5e-generation.mjs: more targets than a count, midiTransformsTargets, read from Sheets up
       'in-foundry.mjs',             // imports nothing: which apps read uses finished in Foundry, read from Sheets up
       'feature-slots.mjs',          // imports nothing: which apps read the spell slot a feature spends, read from Sheets up
       'held-at.mjs',                // imports nothing: which apps read the level a held spell's later parts are used at, read from Sheets up
