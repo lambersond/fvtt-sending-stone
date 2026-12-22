@@ -176,8 +176,15 @@ export function companionPart(entry) {
  * no token, a linked copy marked itself is left to its own mark, and one whose linked token is
  * another mark's copy to that one; a mark left with its own actor alone, while a linked token of that
  * is another mark's copy, is left out while it is.
+ *
+ * Since 0.62.0 an unlinked token whose own delta gives Owner to a user, not a Gamemaster, who plays
+ * none of a mark's characters, as one the Gamemaster gave another player on the token, is that
+ * mark's only where no other token of it is. And each copy says its `lineage`: the world actors its
+ * tokens may be of, by id, the marked actor and dnd5e's copies of it, whose other tokens
+ * `companionsOf` folds into it.
  * @param {Campaign} campaign
- * @returns {Map<string, {marked: Actor, characters: Actor[], token: TokenDocument|null, actor: Actor}>}
+ * @returns {Map<string, {marked: Actor, characters: Actor[], token: TokenDocument|null,
+ *   actor: Actor, lineage: Set<string>}>}
  */
 export function constantCopies(campaign) {
   const copies = new Map();
@@ -196,7 +203,7 @@ export function constantCopies(campaign) {
   }
   for ( const [markedId, ids] of chosen ) {
     const theirs = characters.filter(character => ids.has(character.id));
-    if ( theirs.length ) copies.set(markedId, { marked: game.actors.get(markedId), characters: theirs, token: null, actor: null });
+    if ( theirs.length ) copies.set(markedId, { marked: game.actors.get(markedId), characters: theirs, token: null, actor: null, lineage: new Set() });
   }
   if ( !copies.size ) return copies;
 
@@ -225,17 +232,29 @@ export function constantCopies(campaign) {
       }
     }
   }
+  // Since 0.62.0 each mark's lineage, every world actor whose tokens may be its.
+  for ( const [id, markedIds] of bases ) for ( const markedId of markedIds ) copies.get(markedId).lineage.add(id);
 
   // Its token, the first that passes, the active scene's first: each token one mark's, its own
   // actor's mark first (`bases` lists it first), then the first in the campaign's order it counts for.
   const active = game.scenes?.active ?? null;
   const scenes = [active, ...Array.from(game.scenes ?? []).filter(scene => scene !== active)].filter(Boolean);
   const origin = source => foundry.utils.getProperty(source, "flags.dnd5e.summon.origin");
+  // Since 0.62.0, an unlinked token whose own delta gives Owner to a user, not a Gamemaster, who
+  // plays none of a mark's characters, as one the Gamemaster gave another player on the token, is
+  // that mark's only where no other token is. Its world actor's owners never count, being the same
+  // for every unlinked token of it.
+  const owner = CONST.DOCUMENT_OWNERSHIP_LEVELS?.OWNER ?? 3;
+  const playersOf = new Map(Array.from(copies, ([markedId, copy]) => [markedId,
+    new Set(copy.characters.flatMap(character => characterPlayers(character).map(user => user.id)))]));
+  const isOthers = (token, markedId) => !token.actorLink && Object.entries(token.delta?.ownership ?? {})
+    .some(([id, level]) => (level === owner) && (game.users.get(id)?.isGM === false) && !playersOf.get(markedId).has(id));
   const taken = new Set();
-  const claim = (token, markedIds) => {
+  const used = new Set();
+  const claim = (token, markedIds, othersToo) => {
     // A linked token is its world actor: once one is a mark's copy, its others are that one too.
-    if ( token.actorLink && taken.has(token.actorId) ) return;
-    const waiting = markedIds.filter(markedId => !copies.get(markedId).token);
+    if ( used.has(token) || (token.actorLink && taken.has(token.actorId)) ) return;
+    const waiting = markedIds.filter(markedId => !copies.get(markedId).token && (othersToo || !isOthers(token, markedId)));
     if ( !waiting.length ) return;
     const summon = (token.actorLink ? null : origin(token.delta)) ?? origin(game.actors.get(token.actorId));
     const markedId = waiting.find(id => (typeof summon !== "string") || summonerOf(summon, copies.get(id).characters, forms));
@@ -243,17 +262,21 @@ export function constantCopies(campaign) {
     const actor = token.actor;
     if ( !actor || (actor.type !== "npc") || transformed(actor) ) return;
     Object.assign(copies.get(markedId), { token, actor });
+    used.add(token);
     if ( token.actorLink ) taken.add(token.actorId);
   };
   // First, a marked actor whose tokens may be another mark's too, as dnd5e's copy of a marked NPC's
   // may, takes its own linked token, wherever it is: that is its world actor, then never the other
-  // mark's while its own takes an unlinked token of it. Any other mark, the active scene's first.
+  // mark's while its own takes an unlinked token of it. Any other mark, the active scene's first:
+  // since 0.62.0 in two passes, the first passing another player's token by, the second taking it.
   const shared = id => copies.has(id) && (bases.get(id).length > 1);
   for ( const scene of scenes ) {
-    for ( const token of scene.tokens ?? [] ) if ( token.actorLink && shared(token.actorId) ) claim(token, [token.actorId]);
+    for ( const token of scene.tokens ?? [] ) if ( token.actorLink && shared(token.actorId) ) claim(token, [token.actorId], true);
   }
-  for ( const scene of scenes ) {
-    for ( const token of scene.tokens ?? [] ) claim(token, bases.get(token.actorId) ?? []);
+  for ( const othersToo of [false, true] ) {
+    for ( const scene of scenes ) {
+      for ( const token of scene.tokens ?? [] ) claim(token, bases.get(token.actorId) ?? [], othersToo);
+    }
   }
 
   // With no token, dnd5e's linked copy kept for a summon by one of its characters, else the NPC
@@ -290,7 +313,10 @@ export function constantCopies(campaign) {
  * characters' and those whose players own its copy; its copy's token isn't looked at again, nor,
  * where it's linked, any other token of its actor, which is the same creature. Each character's
  * come last, after its summoned ones, and both cuts keep them first. Each entry of one ends with
- * `placed`.
+ * `placed`. Since 0.62.0 it is one creature, listed once: no other token of its lineage, nor a
+ * linked world actor of it, is listed for the characters it's marked for, wherever it is; one that
+ * is also another character's, a summon of hers or a token her player owns, is listed for her
+ * alone. Without `constant` nothing is folded.
  * @param {Campaign} campaign
  * @param {object} [options]
  * @param {boolean} [options.everywhere]   Every scene, each with `away`: as the campaign's app reads them.
@@ -318,7 +344,11 @@ export function companionsOf(campaign, { everywhere=awayReader(campaign.id), con
 
   // Since 0.54.0 the constant companions, first, so that nothing else takes their copies: each
   // claimed by its creature's key, a linked token's by its actor's id, as all its tokens are it.
+  // Since 0.62.0, by each world actor of a constant companion's lineage, the characters it's marked
+  // for, never its `of`, which adds those whose players own it: any other token of that actor is it
+  // for them, and isn't listed again for them.
   const claimed = new Set();
+  const folded = new Map();
   if ( constant ) {
     for ( const [markedId, copy] of constantCopies(campaign) ) {
       const owners = ownable(copy.actor) ? ownersOf(copy.actor) : [];
@@ -326,8 +356,14 @@ export function companionsOf(campaign, { everywhere=awayReader(campaign.id), con
       const token = (copy.token && !copy.token.actorLink) ? copy.token : null;
       note(markedId, "constant", copy.actor, token, of, { marked: copy.marked, placedOn: copy.token?.parent ?? null });
       if ( copy.token ) claimed.add(creatureKey(copy.token));
+      for ( const id of copy.lineage ) {
+        if ( !folded.has(id) ) folded.set(id, new Set());
+        for ( const character of copy.characters ) folded.get(id).add(character);
+      }
     }
   }
+  // The characters given, but those a constant companion of the actor's lineage is marked for.
+  const rest = (actorId, of) => of.filter(character => !folded.get(actorId)?.has(character));
 
   // The active scene's tokens, or since 0.51.0 every scene's: summoned ones of every kind, and owned
   // unlinked ones; and, on every scene, where each linked actor's tokens are, hidden or not.
@@ -354,19 +390,19 @@ export function companionsOf(campaign, { everywhere=awayReader(campaign.id), con
       const key = creatureKey(token);
       const summoner = summonerOf(foundry.utils.getProperty(actor, "flags.dnd5e.summon.origin"), characters, forms);
       if ( summoner ) {
-        note(key, "summoned", actor, token.actorLink ? null : token, [summoner]);
+        note(key, "summoned", actor, token.actorLink ? null : token, rest(token.actorId, [summoner]));
         continue;
       }
       if ( token.actorLink || !ownable(actor) ) continue;
-      note(key, "owned", actor, token, ownersOf(actor));
+      note(key, "owned", actor, token, rest(token.actorId, ownersOf(actor)));
     }
   }
 
   // The world's linked NPCs its players own, wherever their tokens are.
   const linked = game.actors.filter(actor => (actor.type === "npc") && (actor.prototypeToken?.actorLink === true));
   for ( const actor of linked ) {
-    if ( campaign.characters.has(actor.id) || transformed(actor) || !ownable(actor) ) continue;
-    note(actor.id, "owned", actor, null, ownersOf(actor));
+    if ( claimed.has(actor.id) || campaign.characters.has(actor.id) || transformed(actor) || !ownable(actor) ) continue;
+    note(actor.id, "owned", actor, null, rest(actor.id, ownersOf(actor)));
   }
 
   // Since 0.51.0, where each is: a token's creature by its token's scene, a world actor's by its

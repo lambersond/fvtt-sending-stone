@@ -2520,10 +2520,14 @@ const placedAt = async (on, id, flags = BY_THORIN, system = {}, { name = 'Steel 
 }
 
 // K5. A second token, on the arena: the active scene's first, whatever the order of scenes; deleted,
-// the den's again; both deleted, no token, its sheet the NPC's again.
+// the den's again; both deleted, no token, its sheet the NPC's again. Since module 0.62.0 the token
+// it doesn't use, Thorin's summon too, is no tab of its own, in the list or any posted (item 188).
 {
+  const from = app.events.length
+  const leftovers = list => keysOf(list).filter(key => ['den-sd1', 'arena-sd2'].includes(key))
   await placedAt(arena, 'sd2')
   assert.deepEqual(copyOf(steelOf()).slice(1, 3), ['sd2', 'arena'], "the arena's")
+  assert.deepEqual(leftovers(companionList(keepwatch())), [], "(188) the den's token no tab of its own")
   await activate(den)
   await settle(); await settle()
   assert.deepEqual(copyOf(steelOf()).slice(1, 3), ['sd1', 'den'], "the den made the active scene: the den's, though the arena is first")
@@ -2537,6 +2541,7 @@ const placedAt = async (on, id, flags = BY_THORIN, system = {}, { name = 'Steel 
   await den.tokens.get('sd1').delete()
   await until(() => sheetsOf('steelDef', at).length, 'its sheet again')
   assert.deepEqual(copyOf(steelOf(listed(at, 'camp-k').at(-1).data.companions)), ['steelDef', null, null, 'Actor.steelDef', false, false], 'no token')
+  assert.deepEqual(listed(from, 'camp-k').flatMap(each => leftovers(each.data.companions)), [], '(188) nor in any companions.listed posted')
   ok("K5. a second token on the arena is its copy over the den's, and the den's once the den is the active scene, though the arena comes first; the arena's deleted, the den's; both deleted, the NPC itself, placed false, its sheet sent again")
 }
 
@@ -3261,12 +3266,14 @@ await saveKeep({ constantCompanions: [] })
 
 // K30. With no token of it on the active scene, the first scene's in Foundry's order, whichever was
 // placed first: Thorin's summons of dnd5e's copy, one on the Moor, a scene after the den, then one on
-// the den: the den's; the den's deleted, the Moor's.
+// the den: the den's; the den's deleted, the Moor's. Since module 0.62.0 (item 188) the Moor's, the
+// token it doesn't use, is no tab of its own.
 {
   const moor = scene('kMoor')
   placeToken(moor, steelCopy, { id: 'sdm1', name: 'Steel Defender', delta: { flags: BY_THORIN } })
   placeToken(den, steelCopy, { id: 'sdd1', name: 'Steel Defender', delta: { flags: BY_THORIN } })
   assert.deepEqual(copyOf(steelOf()).slice(1, 3), ['sdd1', 'den'], "the den's, first in Foundry's order of scenes, though placed second")
+  assert.ok(!keysOf(companionList(keepwatch())).some(key => ['kMoor-sdm1', 'den-sdd1'].includes(key)), "(188) the Moor's token no tab of its own")
   den.tokens.delete('sdd1')
   assert.deepEqual(copyOf(steelOf()).slice(1, 3), ['sdm1', 'kMoor'], "the den's gone, the Moor's")
   scenes.delete(moor.id)
@@ -3470,6 +3477,142 @@ await saveKeep({ constantCompanions: [] })
     await saveKeep({ constantCompanions: [STEEL] }, 'steelDef')
   }
   ok("K34. a mark left out while a linked token of its actor is another mark's copy says on its row whose that token is, by scene, the other mark's characters and name, and that it isn't shown while it is; the other mark's row names the scene; listed with an unlinked token of its own, its row names that token's scene; with another mark on an unlinked token of it, the row names the mark on the linked one; the tokens gone, the copy's row says no token")
+}
+
+/* -------------------------------------------- */
+/*  A constant companion's one tab (0.62.0)     */
+/* -------------------------------------------- */
+
+// The app's ROADMAP item 188: to an app that answers companions: 4, a constant companion is one
+// creature, listed once. No other token of its lineage, the marked actor and dnd5e's copies of it,
+// nor a linked world actor of it, is listed for the characters it's marked for, wherever it is; one
+// that is also another character's is listed for her alone. Read at once from the campaign given.
+
+// K35, K41. An unlinked Owl Alice owns, marked for Thorin, a token of it on the den, then one on
+// the arena: its copy the arena's, the active scene's, and no owned entry of either, where each was
+// Thorin's owned companion before; at 3, both owned entries, as before. A third token, on the den,
+// its delta giving Bob Owner: listed, owned, of Vex alone, as Bob's player plays Vex.
+{
+  const owl = companionActor('kOwlU', 'Owl', { owners: ['alice'], linked: false, spec: creature({ dex: 2 }) })
+  const marked = () => ({ ...keepwatch(), constantCompanions: [STEEL, { actorId: 'kOwlU', characterId: 'thorin' }] })
+  const owlKeys = list => keysOf(list).filter(key => /-ow\d$/.test(key))
+  placeToken(den, owl, { id: 'ow1', name: 'Owl' })
+  placeToken(arena, owl, { id: 'ow2', name: 'Owl' })
+  const list = companionList(marked())
+  assert.deepEqual([copyOf(list.find(each => each.key === 'kOwlU')).slice(1, 3), owlKeys(list)], [['ow2', 'arena'], []], "K35. the arena's its copy, and the den's no owned entry of Thorin's")
+  const at3 = companionList(marked(), { everywhere: true, constant: false })
+  assert.deepEqual(at3.filter(each => /-ow\d$/.test(each.key)).map(each => [each.key, each.kind, each.of]), [['arena-ow2', 'owned', ['thorin']], ['den-ow1', 'owned', ['thorin']]], 'K35. at 3, both owned entries, as before')
+  placeToken(den, owl, { id: 'ow3', name: 'Owl', delta: { ownership: { bob: 3 } } })
+  const third = companionList(marked())
+  assert.deepEqual(third.filter(each => /-ow\d$/.test(each.key)).map(each => [each.key, each.kind, each.of]), [['den-ow3', 'owned', ['vex']]], "K41. one Bob is given Owner of on the token: owned, of Vex alone")
+  assert.deepEqual(copyOf(third.find(each => each.key === 'kOwlU')).slice(1, 3), ['ow2', 'arena'], "K41. the arena's still its copy")
+  for (const [on, id] of [[den, 'ow1'], [arena, 'ow2'], [den, 'ow3']]) on.tokens.delete(id)
+  actors.delete(owl.id)
+  ok("K35, K41. an unlinked Owl Alice owns, marked for Thorin, with a token on the den and one on the arena: its copy the arena's and no owned entry of either, and at 3 both owned entries as before; a third token, on the den, its delta giving Bob Owner, listed owned of Vex alone, the arena's still its copy")
+}
+
+// K37. The Hawk, linked, marked for Thorin, its own linked token, and a linked token of dnd5e's
+// linked clone of it that Thorin's Summon Dragon made (flagged isAutoImported, its duplicateSource
+// the Hawk's): two world actors of one lineage, two keys before 0.62.0. On either scene, the Hawk
+// listed once, constant, its actor the active scene's token's, and no entry of the clone's.
+{
+  const clone = companionActor('hawkClone2', 'Hawk (Thorin)', {
+    linked: true, flags: { dnd5e: { isAutoImported: true, summon: { origin: 'Actor.thorin.Item.summonDragon', activity: 'sd-summon' } } },
+    stats: { duplicateSource: 'Actor.hawk' }, spec: creature({ dex: 3 }),
+  })
+  const marked = () => ({ ...keepwatch(), constantCompanions: [STEEL, { actorId: 'hawk', characterId: 'thorin' }] })
+  const hawks = () => companionList(marked()).filter(each => ['hawk', 'hawkClone2'].includes(each.key) || ['hawk', 'hawkClone2'].includes(each.actorId))
+    .map(each => [each.key, each.kind, each.tokenId, each.actorId])
+  placeToken(arena, actors.get('hawk'), { id: 'hka', actorLink: true, name: 'Hawk' })
+  placeToken(den, clone, { id: 'hkd', actorLink: true, name: 'Hawk (Thorin)' })
+  assert.deepEqual(hawks(), [['hawk', 'constant', null, 'hawk']], "the Hawk's own token on the arena its copy, the clone's on the den no entry of its own")
+  arena.tokens.delete('hka')
+  den.tokens.delete('hkd')
+  placeToken(den, actors.get('hawk'), { id: 'hka', actorLink: true, name: 'Hawk' })
+  placeToken(arena, clone, { id: 'hkd', actorLink: true, name: 'Hawk (Thorin)' })
+  assert.deepEqual(hawks(), [['hawk', 'constant', null, 'hawkClone2']], "the clone's token on the arena its copy, the Hawk's on the den no entry of its own")
+  den.tokens.delete('hka')
+  arena.tokens.delete('hkd')
+  actors.delete(clone.id)
+  ok("K37. the linked Hawk marked for Thorin, its own linked token and one of dnd5e's linked clone of it that Thorin summoned, on either scene: listed once, hawk, constant, its actor the active scene's token's, and never an entry of the clone's")
+}
+
+// K37b. dnd5e's older linked copy of the Hawk, flagged summonedCopy alone, with no summon flag, its
+// duplicateSource the Hawk's, Alice and Bob its owners; the Hawk marked for Thorin. With the Hawk's
+// own token on the arena and the copy's on the den, the Hawk its own copy, of Thorin, and the copy
+// listed owned of Vex alone, Thorin folded out of it as its lineage's; swapped, the copy's token
+// the Hawk's copy, of Thorin and Vex, and no entry of the copy's own.
+{
+  const clone = companionActor('hawkClone3', 'Hawk (Thorin)', {
+    owners: ['alice', 'bob'], linked: true, flags: { dnd5e: { summonedCopy: true } },
+    stats: { duplicateSource: 'Actor.hawk' }, spec: creature({ dex: 3 }),
+  })
+  const marked = () => ({ ...keepwatch(), constantCompanions: [STEEL, { actorId: 'hawk', characterId: 'thorin' }] })
+  const theirs = () => companionList(marked()).filter(each => ['hawk', 'hawkClone3'].includes(each.key))
+    .map(each => [each.key, each.kind, each.actorId, each.of]).sort()
+  placeToken(arena, actors.get('hawk'), { id: 'hka', actorLink: true, name: 'Hawk' })
+  placeToken(den, clone, { id: 'hkd', actorLink: true, name: 'Hawk (Thorin)' })
+  assert.deepEqual(theirs(), [['hawk', 'constant', 'hawk', ['thorin']], ['hawkClone3', 'owned', 'hawkClone3', ['vex']]],
+    "the Hawk's own token on the arena its copy; the copy's on the den listed owned of Vex alone")
+  arena.tokens.delete('hka')
+  den.tokens.delete('hkd')
+  placeToken(den, actors.get('hawk'), { id: 'hka', actorLink: true, name: 'Hawk' })
+  placeToken(arena, clone, { id: 'hkd', actorLink: true, name: 'Hawk (Thorin)' })
+  assert.deepEqual(theirs(), [['hawk', 'constant', 'hawkClone3', ['thorin', 'vex']]],
+    "the copy's token on the arena the Hawk's copy, of Thorin and Vex; no entry of the copy's own")
+  den.tokens.delete('hka')
+  arena.tokens.delete('hkd')
+  actors.delete(clone.id)
+  ok("K37b. dnd5e's older linked copy of the Hawk, summonedCopy alone, Alice and Bob its owners, the Hawk marked for Thorin: with the Hawk's own token on the arena, the copy listed owned of Vex alone; with the copy's on the arena, it the Hawk's copy, of Thorin and Vex, and no entry of its own")
+}
+
+// K42. A world Owl Alice and Bob both own, marked for Thorin: a summon of it by Thorin and one by
+// Vex on the arena. Vex's is Vex's summoned companion, of Vex, beside the constant, as the fold is
+// by the characters it's marked for, never by those whose players own it; still so with Thorin's
+// deleted, the Owl then itself; and with Thorin's placed again by a drag, no summon flag, its copy
+// that token.
+{
+  const owl = companionActor('kOwlS', 'Owl', { owners: ['alice', 'bob'], linked: false, spec: creature({ dex: 2 }) })
+  const marked = () => ({ ...keepwatch(), constantCompanions: [STEEL, { actorId: 'kOwlS', characterId: 'thorin' }] })
+  const now = () => {
+    const list = companionList(marked())
+    return [list.find(each => each.key === 'kOwlS')?.tokenId, list.filter(each => /-bo[tv]$/.test(each.key)).map(each => [each.key, each.kind, each.of])]
+  }
+  placeToken(arena, owl, { id: 'bot', name: 'Owl', delta: { flags: BY_THORIN } })
+  placeToken(arena, owl, { id: 'bov', name: 'Owl', delta: { flags: BY_VEX } })
+  assert.deepEqual(now(), ['bot', [['arena-bov', 'summoned', ['vex']]]], "Thorin's summon its copy, Vex's his own summoned companion")
+  arena.tokens.delete('bot')
+  assert.deepEqual(now(), [null, [['arena-bov', 'summoned', ['vex']]]], "Thorin's summon deleted: the Owl itself, Vex's still his own")
+  placeToken(arena, owl, { id: 'bot', name: 'Owl' })
+  assert.deepEqual(now(), ['bot', [['arena-bov', 'summoned', ['vex']]]], "Thorin's placed again by a drag: its copy, Vex's still his own")
+  for (const id of ['bot', 'bov']) arena.tokens.delete(id)
+  actors.delete(owl.id)
+  ok("K42. a world Owl Alice and Bob both own, marked for Thorin, summoned by Thorin and by Vex on the arena: Vex's summon listed summoned of Vex beside the constant, still so with Thorin's deleted, and with Thorin's placed again by a drag, its copy then that token")
+}
+
+// K43. An unlinked Owl Alice owns, marked for Thorin, a token of it and one whose delta gives Bob
+// Owner, as the Gamemaster gives another player a token: Bob's placed later, both on the arena, the
+// copy Alice's, and Bob's listed owned, of Vex alone; Alice's on the den and Bob's on the active
+// arena, the same, Bob's left for last whatever its scene; Bob's alone, his the copy, listed once,
+// as before.
+{
+  const owl = companionActor('kOwlA', 'Owl', { owners: ['alice'], linked: false, spec: creature({ dex: 2 }) })
+  const marked = () => ({ ...keepwatch(), constantCompanions: [STEEL, { actorId: 'kOwlA', characterId: 'thorin' }] })
+  const now = () => {
+    const list = companionList(marked())
+    return [copyOf(list.find(each => each.key === 'kOwlA')).slice(1, 3), list.filter(each => /-bw[ab]$/.test(each.key)).map(each => [each.key, each.kind, each.of])]
+  }
+  placeToken(arena, owl, { id: 'bwa', name: 'Owl' })
+  placeToken(arena, owl, { id: 'bwb', name: 'Owl', delta: { ownership: { bob: 3 } } })
+  assert.deepEqual(now(), [['bwa', 'arena'], [['arena-bwb', 'owned', ['vex']]]], "Bob's placed later: Alice's the copy, Bob's of Vex alone")
+  arena.tokens.delete('bwa')
+  placeToken(den, owl, { id: 'bwa', name: 'Owl' })
+  assert.deepEqual(now(), [['bwa', 'den'], [['arena-bwb', 'owned', ['vex']]]], "Bob's on the active arena, Alice's on the den: Alice's the copy, Bob's of Vex alone")
+  den.tokens.delete('bwa')
+  assert.deepEqual(now(), [['bwb', 'arena'], []], "Bob's alone: his the copy, listed once")
+  arena.tokens.delete('bwb')
+  actors.delete(owl.id)
+  ok("K43. an unlinked Owl Alice owns, marked for Thorin, a token of it and one whose delta gives Bob Owner: Alice's the copy with Bob's placed later on the arena, and with Bob's on the active arena and Alice's on the den, Bob's listed owned of Vex alone; Bob's alone, his the copy, listed once")
 }
 
 console.log(`companions${MIDI ? ' (Midi)' : ''}${DND5E6 ? ' (dnd5e 6)' : ''}: done, ${oks} ok`)

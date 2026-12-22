@@ -176,17 +176,19 @@ character's next, whatever else you save in Manage Campaigns, and through a relo
 **Companions** tab in Manage Campaigns, drop an NPC from the Actors sidebar onto a character, or
 choose it with **Add companions**, to keep it beside that character in the app whether or not a
 token of it is on a scene: a sidekick, a Steel Defender or a familiar summoned every session. While
-a token of it is on any scene, hidden or not, the app uses that token, the active scene's first;
-with none, dnd5e's linked copy of it kept for a summon, where a character summoned one, with the
-summon's bonuses and its last hit points and uses, else the actor itself. Its player rolls for it
+a token of it is on any scene, hidden or not, the app uses that token (from 0.62.0, one not given
+another player on the token first, then the active scene's; before 0.62.0, the active scene's
+first); with none, dnd5e's linked copy of it kept for a summon, where a character summoned one, with
+the summon's bonuses and its last hit points and uses, else the actor itself. From 0.62.0 its other
+tokens fold into it, the app showing no tab of their own for its characters. Its player rolls for it
 and uses its features with no token, its attacks and spells going without a target; its initiative
-needs a token in a fight, and it's asked its concentration saves as dnd5e's card asks the actor;
-the save cards that target tokens need a token. **Remove** takes it off; deleting the actor, or
-taking its character out of the campaign, does too. Nothing is kept until you **Save Changes**.
-Mark an NPC or dnd5e's copy of it for a summon, not both: marked both, they're two companions, the
-copy's row and its **Remove** saying it's dnd5e's copy for a summon; a token of the copy goes to the
-copy first, its linked token before any unlinked one, whatever the scene, and the NPC takes a token
-of its own or an unlinked one of the copy's. A mark the app doesn't show, as a linked token of it is
+needs a token in a fight, and it's asked its concentration saves as dnd5e's card asks the actor; the
+save cards that target tokens need a token. **Remove** takes it off; deleting the actor, or taking
+its character out of the campaign, does too. Nothing is kept until you **Save Changes**. Mark an NPC
+or dnd5e's copy of it for a summon, not both: marked both, they're two companions, the copy's row
+and its **Remove** saying it's dnd5e's copy for a summon; a token of the copy goes to the copy
+first, its linked token before any unlinked one, whatever the scene, and the NPC takes a token of
+its own or an unlinked one of the copy's. A mark the app doesn't show, as a linked token of it is
 another mark's copy, says so on its row, with whose that token is.
 
 ### Players' rolls
@@ -1529,7 +1531,7 @@ workflow checks the archive, and fails the release where it holds any of them, o
 | `scripts/sheet-group.mjs` | A group's sheet: its members' names and portraits, its description, and its inventory without what items roll or are used through |
 | `scripts/sheet-slim.mjs` | A sheet in the smaller shape the app expands: actions by reference, defaults left out, and since 0.41.0 damage on its own's choices with only what isn't their row's own |
 | `scripts/character-sync.mjs` | The hello's roster of a campaign's characters; sending each character's sheet after its campaign's hello, in a post of its own, and again when it changes, then each of the campaign's groups, again when it, its members' names or portraits, or its characters' ownership change, or one of its characters is deleted, and its removal when deleted, after the hello if one was on its way; withholding a sheet too large to post or a group's no player sees; sending again what was lost; from 0.41.0, which apps read damage on its own's choices |
-| `scripts/creatures.mjs` | A campaign's characters' companions, from 0.36.0: the creatures each summoned, while their tokens are on the active scene (from 0.51.0, for an app that reads them there, on every scene, each saying whether it's away), and the NPCs its players own by name, its players from 0.45.0 those who own it by name, else those it's assigned to, each read as its live actor, a token's synthetic actor for an unlinked token; from 0.54.0, for an app that reads them, the Gamemaster's constant companions, each with its copy now: a token of it, else dnd5e's linked copy of it kept for a summon, else the NPC marked; their keys, the characters each is a companion of, and the creature a command names; and the format each campaign's app reads them in, as its latest answer said |
+| `scripts/creatures.mjs` | A campaign's characters' companions, from 0.36.0: the creatures each summoned, while their tokens are on the active scene (from 0.51.0, for an app that reads them there, on every scene, each saying whether it's away), and the NPCs its players own by name, its players from 0.45.0 those who own it by name, else those it's assigned to, each read as its live actor, a token's synthetic actor for an unlinked token; from 0.54.0, for an app that reads them, the Gamemaster's constant companions, each with its copy now: a token of it, else dnd5e's linked copy of it kept for a summon, else the NPC marked, from 0.62.0 each listed once, its other tokens folded into it; their keys, the characters each is a companion of, and the creature a command names; and the format each campaign's app reads them in, as its latest answer said |
 | `scripts/creature-sync.mjs` | Sending each campaign's companions to an app that reads them: the list in its hello and in `companions.listed` when it changes, each companion's sheet in `companion.updated` after the hello and when it changes, without secrets where its players don't own it in Foundry; from 0.41.0, whether the app reads what the game asks of companions (by the format `creatures.mjs` keeps), and who left the list, for the prompts; from 0.54.0, for an app that reads them, the constant companions too, a sheet sent again, and its prompts told, as its copy changes |
 | `scripts/chat.mjs` | Chat hooks, and which campaigns a message belongs to: from 0.45.0, not a public one that's another campaign's alone as it's made, nor its edits |
 | `scripts/chat-data.mjs` | Chat message serialization and audience, its GM roll, and each roll's damage marks: whether it's damage, its type's label, its part of Midi-QOL's card and a bonus's name, and whether it's the attack; whether an attack hit each target, who saved and whether a save or check succeeded, by the rules of `results.mjs`; dnd5e 6's typed messages, and their data without what players don't see; its content without what cards keep from players; the Gamemaster's rolls on Midi-QOL's cards trimmed as Midi shows them to players |

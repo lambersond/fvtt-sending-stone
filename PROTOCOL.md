@@ -1034,7 +1034,9 @@ through `default` too, so a character shared with *All Players: Owner* had every
    0.51.0, or to a listener that answers less than 3); an NPC owned
    only through `default`; a summon's template; a token with no live actor yet.
 4. **Once each:** a token both summoned by `C` and owned by `U` is listed once, as summoned. Since
-   module 0.54.0 a constant companion's copy is listed once, as constant (rule 9).
+   module 0.54.0 a constant companion's copy is listed once, as constant (rule 9). Since
+   module 0.62.0, to a listener that answers 4, the other tokens of its lineage that rule 9 folds
+   into it are listed in it, for the characters it's marked for.
 5. **Whose:** `of`, every campaign character it's a companion of: a summon's summoner; an owned
    NPC's every character played by a user who owns it.
 6. **Order:** per character, owned first, then summoned, then since module 0.54.0 constant, each by
@@ -1051,7 +1053,8 @@ through `default` too, so a character shared with *All Players: Owner* had every
    away as any other, and its rolls are made on its own live actor; under Midi-QOL a target the
    Gamemaster's canvas doesn't draw is refused [`"scene"`](#commandresult) as ever, unless they
    allow targets off their screen. A token left on an old map is a companion until it's deleted or
-   hidden.
+   hidden. Since module 0.62.0, to a listener that answers 4, it's no companion of its own for a
+   character whose constant companion rule 9 folds it into.
 9. **Constant:** since module 0.54.0, to a listener that answers `"companions": 4`, each NPC the
    Gamemaster marks as a campaign character's constant companion, on the campaign's Companions tab
    in Manage Campaigns, is listed as that character's, `kind` `"constant"`, whether or not a token
@@ -1061,12 +1064,14 @@ through `default` too, so a character shared with *All Players: Owner* had every
      `_stats.duplicateSource` is the marked actor's uuid, or whose `_stats.compendiumSource` is the
      marked actor's own). Where that token's creature is a summon (`flags.dnd5e.summon.origin`),
      only one summoned by one of its characters counts. The active scene's comes first, then the
-     first in Foundry's order of scenes, then of tokens. With no token, its copy is dnd5e's linked
-     copy of it kept for a summon by one of its characters, where there is one: a world actor
-     flagged as above, linked (`prototypeToken.actorLink`), whose `_stats.duplicateSource` is the
-     marked actor's uuid and whose own `flags.dnd5e.summon.origin` names one of its characters, the
-     first in their order, with the summon's bonuses and its last hit points and uses; else the
-     marked actor.
+     first in Foundry's order of scenes, then of tokens. Since module 0.62.0 an unlinked token whose
+     own delta gives Owner to a user, not a Gamemaster, who plays none of its characters, as one
+     given to another player on the token, is its copy only where no other token is. With no token,
+     its copy is dnd5e's linked copy of it kept for a summon by one of its characters, where there
+     is one: a world actor flagged as above, linked (`prototypeToken.actorLink`), whose
+     `_stats.duplicateSource` is the marked actor's uuid and whose own `flags.dnd5e.summon.origin`
+     names one of its characters, the first in their order, with the summon's bonuses and its last
+     hit points and uses; else the marked actor.
    - Each copy is one constant companion's, as both an NPC and dnd5e's copy of it may be marked: a
      token goes to the mark of its own actor first, then to the first mark in the campaign's order
      it counts for, and the others go on to their next token. A linked token is its world actor, so
@@ -1081,8 +1086,12 @@ through `default` too, so a character shared with *All Players: Owner* had every
    - Its `actorId`, `tokenId`, `sceneId` and `uuid` are its copy's, as any companion's. Its `name`
      and `img` are the marked actor's; its `summon` is `null`; its `away` is rule 8's, by its copy's
      token. It ends with `placed`, whether its copy is a token.
-   - The token its copy is isn't listed again, nor, where it's linked, any other linked token of
-     the same actor, the same creature; any other token of it is listed by rules 1 and 2.
+   - The token its copy is isn't listed again, nor, where it's linked, any other linked token of the
+     same actor, the same creature; since module 0.62.0, to a listener that answers 4, no other
+     token of its lineage (the marked actor and dnd5e's copies of it, above), nor any linked actor
+     of that lineage its players own, is listed for the characters it's marked for, one also listed
+     for other characters being listed for those alone; before 0.62.0, any other token of it is
+     listed by rules 1 and 2.
    - One marked for several characters, or whose copy a player owns by rule 2, is listed once, its
      `of` each of those characters in the roster's order.
    - Not listed: a mark whose actor is deleted, isn't an NPC, is transformed or is a campaign
@@ -3107,6 +3116,13 @@ An ask:
   those it refuses at no one but for *Requires Targets*; never without Midi-QOL. A heartbeat's
   answer that changes `inFoundry` sends the sheets again. A listener that answers 2 or less is sent
   no `someone`, nor is any listener by a module before 0.62.0.
+- Module 0.62.0 lists a constant companion once, to a listener that answers `"companions": 4`: no
+  other token of its lineage, nor any linked actor of that lineage its players own, is listed for
+  the characters it's marked for, and one also listed for others is listed for those alone; an
+  unlinked token given Owner on it to a player of none of its characters is its copy only where no
+  other token is ([Companions](#companions), rules 4, 8 and 9). Nothing new is sent: a token listed
+  beside it as summoned or owned leaves the list. A listener that answers 3 or less is listed as
+  before.
 
 ## Changes from protocol 1
 
