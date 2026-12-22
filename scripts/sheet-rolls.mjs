@@ -9,10 +9,10 @@ import {
   previewDamage, slotChoice
 } from "./sheet-links.mjs";
 import { isMidiActivity } from "./midi-economy.mjs";
-import { ANY_KIND } from "./in-foundry.mjs";
+import { ANY_KIND, TARGET_NEEDED } from "./in-foundry.mjs";
 import { SLOT_BACK } from "./feature-slots.mjs";
 import { castCopy, countedUses, finite, limitedUses, localize, RESOURCES } from "./sheet-values.mjs";
-import { midiHoldsCount } from "./target-counts.mjs";
+import { midiHoldsCount, midiTransformsTargets } from "./target-counts.mjs";
 
 /**
  * What an item rolls, or is used through, as the sheet tells the app: its bonus to hit and the
@@ -209,7 +209,8 @@ let tablingCapped = false;
  * Does the sheet being built mark, since 0.58.0, the activities the app may use as they are, its
  * card finished in Foundry (`inFoundry`), for an app that reads them? The format it reads them in:
  * 0 for none, 1, or since 0.61.0 2 or more (`ANY_KIND`), where any spell's activity the app doesn't
- * use itself is marked.
+ * use itself is marked, and since 0.62.0 3 or more (`TARGET_NEEDED`), where one the game makes only
+ * at someone says so.
  * @type {number}
  */
 let tablingInFoundry = 0;
@@ -1727,13 +1728,17 @@ function forwardCount(item, forward, target) {
  * that reads them, with `set` on one into set creatures, and on a transformation used as it is the
  * one creature it turns into, `form`, as `setCreatureOf` has it, where there's one; and to an app
  * that reads `featureSlots` 2, the spell slot one of anything but a spell gives back, `slotBack`, as
- * `slotBackOf` has it, never with `spellSlot`.
+ * `slotBackOf` has it, never with `spellSlot`. Since 0.62.0, to an app that reads `inFoundry` 3
+ * (`TARGET_NEEDED`), one used as it is that the game makes only at someone says so, `someone`:
+ * under Midi-QOL, its own transformation, as `midiTransformsTargets` has it, not on its user alone,
+ * which is used at them; left out otherwise, never false, and always without Midi-QOL. The uses
+ * refuse it at no one ("target"), asking the same.
  * @param {Item} item
  * @param {Activity} activity
  * @param {object} [options]
  * @param {boolean} [options.asIs]   Used as it is, its card finished in Foundry?
  * @returns {{id: string, type: string, targets: {self: boolean, area: boolean, count: number|null,
- *   perLevel: number|null, affects: string|null, fromSelf: boolean, capped?: true},
+ *   perLevel: number|null, affects: string|null, fromSelf: boolean, capped?: true, someone?: true},
  *   inFoundry?: true, form?: string, spellSlot?: {level: number, amount: number, levels?: number[]},
  *   slotBack?: {levels: number[], costs?: (number|null)[]}, enchant?: object,
  *   summon?: object, transform?: object, spends?: {counter: object, amount: number|null}[]}}
@@ -1757,7 +1762,8 @@ function describeUse(item, activity, { asIs=false }={}) {
       perLevel: (count > 0) ? countPerLevel(item, activity, count) : null,
       affects,
       fromSelf: activity.range?.units === "self",
-      ...((tablingCapped && !self && (count > 0) && midiHoldsCount(activity)) && { capped: true })
+      ...((tablingCapped && !self && (count > 0) && midiHoldsCount(activity)) && { capped: true }),
+      ...(asIs && !self && (tablingInFoundry >= TARGET_NEEDED) && midiTransformsTargets(activity) && { someone: true })
     },
     ...(asIs && { inFoundry: true }),
     ...(form && { form }),

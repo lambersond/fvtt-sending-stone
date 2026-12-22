@@ -164,7 +164,9 @@ for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "M
 # later parts, free and used at the level it was cast at, beginning no concentration (heldAt).
 # Since module 0.62.0, under Midi-QOL, its own transformation refused at no one only where Midi
 # makes it only at its targets: dnd5e 6's mode "form" posted at no one as any use, refused under
-# dnd5e 5; one on its user alone, made as it is, of any mode, cast at its user's token.
+# dnd5e 5; one on its user alone, made as it is, of any mode, cast at its user's token. And to an
+# app that reads format 3, such a use says so (someone), as the refusal at no one has it, never on
+# its user alone, never what Requires Targets alone refuses, never without Midi-QOL.
 for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "MIDI=1 DND5E6=1"; do run in-foundry $v; done
 # Module 0.59.0: the spell slot a feature's activity spends, named to an app that reads it with the
 # levels dnd5e's usage dialog lets it spend, and none to an older app; resent as a heartbeat's answer
