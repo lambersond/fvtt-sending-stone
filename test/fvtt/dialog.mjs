@@ -307,6 +307,7 @@ console.log('ok - 0.26.0: Allow Players to enter dice results manually, a switch
 tick(win, 'campaign.rolls', false)
 assert.ok(allow().disabled)
 assert.equal(find(win, '[data-needs="campaign.rolls"]').hidden, false)
+assert.equal(find(win, '[data-needs="campaign.rolls"]').previousElementSibling, settingRow(win, 'manualDice'), 'right under the last of those that need it')
 await redraw()
 assert.ok(allow().disabled, 'drawn with rolls off')
 tick(win, 'campaign.rolls')

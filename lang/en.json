@@ -222,7 +222,7 @@
         "SummonPacks": "Summoned and transformed creatures come from",
         "SummonPacksHint": "For summons and transformations by Challenge Rating, such as Conjure Animals or Polymorph. Players see these creatures' names and statistics.",
         "HitPointsPlayers": "Allow Players to change their hit points from the app",
-        "HitPointsHint": "Their character's, Wild Shape form's and companions', temporary ones too. Just the numbers: no damage types or resistances.",
+        "HitPointsHint": "Hit points and temporary ones, of their character, its Wild Shape form and companions. Just the numbers: no damage types or resistances.",
         "HitPointsApp": "The app this campaign sends to doesn't let players change hit points yet.",
         "Creatures": "Companions, summons and Wild Shape",
         "CompanionInitiative": "Companions' initiative",
