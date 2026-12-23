@@ -2,7 +2,7 @@
 // shows, and Test, used as the Gamemaster would, drawn from its own templates (settings-app.mjs).
 import assert from 'node:assert/strict'
 import { actor, actors, settings, user, users } from './stub.mjs'
-import { click, find, openSettings, save, tick, type, view } from './settings-app.mjs'
+import { click, find, openSettings, save, settingRow, tick, type, view, warningsOf } from './settings-app.mjs'
 const MODULE = process.env.MODULE_DIR
 user('gm', 'Gamemaster', true); user('alice', 'Alice'); user('bob', 'Bob')
 actor('thorin', 'Thorin', ['alice']); actor('vex', 'Vex', ['bob'])
@@ -281,32 +281,37 @@ const switches = () => [...win.element.querySelectorAll('[data-filter-list="play
 assert.equal(lang.Actions.DicePlayers, 'Allow Players to enter dice results manually')
 win = await openSettings()
 await view(win, 'campaign', { campaignId: a, tab: 'actions' })
-assert.equal(find(win, '.sending-stone-dice label[for="sending-stone-manual-dice"]').textContent.trim(), 'SENDINGSTONE.Config.Actions.DicePlayers')
-assert.equal(find(win, '.sending-stone-dice legend').textContent.trim(), 'SENDINGSTONE.Config.Actions.Dice', 'where Who rolls the dice was')
+assert.equal(settingRow(win, 'manualDice').querySelector('label[for="sending-stone-manual-dice"]').textContent.trim(), 'SENDINGSTONE.Config.Actions.DicePlayers')
+// Changed on purpose (module 0.62.0, item 194): nested under Players roll in the app, in no box of its own.
+assert.ok(settingRow(win, 'manualDice').classList.contains('sending-stone-nested'), 'nested under Players roll in the app')
 assert.equal(allow().type, 'checkbox')
 assert.equal(win.element.querySelector('[name="diceEntry"]'), null, 'the radios are gone')
-assert.equal(win.element.querySelector('.sending-stone-dice .sending-stone-pill'), null, 'no Coming soon chip on it')
+assert.equal(settingRow(win, 'manualDice').querySelector('.sending-stone-pill'), null, 'no Coming soon chip on it')
 tick(win, 'campaign.rolls')
 for (const state of ['missing', 'inactive', 'off', 'active']) {
   manualDice(state)
   await redraw()
   assert.equal(allow().disabled, state !== 'active', state)
   assert.equal(allow().closest('.form-group').classList.contains('disabled'), state !== 'active', state)
-  assert.match(find(win, '.sending-stone-dice-note').textContent, new RegExp(`SENDINGSTONE\\.Config\\.Actions\\.ManualDice\\.${state}\\b`))
+  // Changed on purpose (module 0.62.0, item 194): nothing to say of it once it's on.
+  const note = win.element.querySelector('.sending-stone-dice-note')
+  assert.equal(note?.textContent.replace(/\s+/g, ' ').trim() ?? null,
+    (state === 'active') ? null : `SENDINGSTONE.Config.Actions.ManualDice.${state} SENDINGSTONE.Config.Actions.ViewModules`, state)
+  if (note) assert.equal(note.previousElementSibling, settingRow(win, 'manualDice'), 'right under the switch it is about')
   assert.equal(!!win.element.querySelector('.sending-stone-dice-note [data-action="view"][data-section="modules"]'), state !== 'active', state)
 }
-console.log('ok - 0.26.0: Allow Players to enter dice results manually, a switch where Who rolls the dice was, disabled with its hint and View modules unless Manual Dice is active')
+console.log('ok - 0.26.0: Allow Players to enter dice results manually, a switch under Players roll in the app, disabled, with why and View modules under it, unless Manual Dice is active')
 
 // It needs Players roll in the app: unticked, it's disabled, and ticked again, enabled; but
 // without Manual Dice, ticking rolls leaves it disabled.
 tick(win, 'campaign.rolls', false)
 assert.ok(allow().disabled)
-assert.equal(find(win, '.sending-stone-dice [data-needs="campaign.rolls"]').hidden, false)
+assert.equal(find(win, '[data-needs="campaign.rolls"]').hidden, false)
 await redraw()
 assert.ok(allow().disabled, 'drawn with rolls off')
 tick(win, 'campaign.rolls')
 assert.equal(allow().disabled, false)
-assert.equal(find(win, '.sending-stone-dice [data-needs="campaign.rolls"]').hidden, true)
+assert.equal(find(win, '[data-needs="campaign.rolls"]').hidden, true)
 manualDice('off')
 tick(win, 'campaign.rolls', false)
 await redraw()
@@ -443,8 +448,8 @@ assert.deepEqual(lang.Players.TypedDice, {
   none: '{name} has no player to enter its dice results in the app',
 })
 assert.ok(!('ManualDice' in lang.Players) && !('Soon' in lang.Players), 'the switch and Coming soon gone')
-assert.equal(lang.Actions.DicePlayersHint, "They type in what their own dice show, once each turns it on in the app's settings. A character's player needs Make Manual Rolls, which Manual Dice's roles set.")
-assert.equal(lang.Actions.ManualDice.active, 'Manual Dice is on. Players with Make Manual Rolls may enter their dice results in the app.')
+assert.equal(lang.Actions.DicePlayersHint, "Each player turns it on in the app's settings, and needs Make Manual Rolls in Foundry.")
+assert.deepEqual(Object.keys(lang.Actions.ManualDice), ['off', 'inactive', 'missing'], 'why it can\'t be ticked, and nothing once Manual Dice is on')
 // Nor while players' rolls can't be made here, under another system or after a failed self-test,
 // when the hello says it's off.
 for (const reason of ['self-test', 'system']) {
@@ -570,36 +575,71 @@ settings.set('chatEvents', chatOn)
 settings.set('chatResults', 'foundry')
 console.log("ok - 0.31.0: Hit/miss and save results in the app is a choice nested under Chat messages, disabled while chat is off, an unsaved change once chosen, saved as the string chosen")
 
-// Players move items and coins: its own fieldset on the Player actions tab, saved with the campaign.
+// Module 0.62.0 (item 194): the Player actions tab is one list, each setting in it once, those that need
+// another nested right under it, and one box after them, of companions, summons and Wild Shape. Every
+// field a campaign's settings are saved from is here, so none is lost by where it's drawn.
+{
+  const packs = game.packs
+  // A Collection, as Foundry's: read by id, and in turn as its values.
+  game.packs = new (class extends Map { [Symbol.iterator]() { return this.values() } })([['dnd5e.monsters',
+    { collection: 'dnd5e.monsters', documentName: 'Actor', title: 'Monsters (SRD)', metadata: { packageType: 'system', packageName: 'dnd5e' } }]])
+  win = await openSettings()
+  await view(win, 'campaign', { campaignId: a, tab: 'actions' })
+  const tab = find(win, '.sending-stone-scroll')
+  const setting = field => field.name.replace(/^campaign\./, '').replace(/^(wildShapePacks|summonPacks)\..*$/, '$1')
+  const drawn = [...tab.querySelectorAll('[name]')].map(field => [setting(field), {
+    nested: field.closest('.form-group').classList.contains('sending-stone-nested'),
+    box: field.closest('fieldset')?.querySelector('legend').textContent.trim() ?? null,
+  }]).filter(([name], index, all) => all.findIndex(([each]) => each === name) === index)
+  const alone = { nested: false, box: null }
+  const nested = { nested: true, box: null }
+  const creatures = 'SENDINGSTONE.Config.Actions.Creatures'
+  assert.deepEqual(drawn, [
+    ['rolls', alone], ['attacks', nested], ['prompts', nested], ['manualDice', nested],
+    ['transfers', alone], ['coins', alone], ['coinChange', alone], ['dishes', alone], ['effects', alone], ['hitPoints', alone],
+    ['health', alone], ['healthHitPoints', nested],
+    ['companionInitiative', { nested: false, box: creatures }], ['summonPacks', { nested: false, box: creatures }],
+    ['wildShape', { nested: false, box: creatures }], ['wildShapePacks', { nested: true, box: creatures }],
+  ], 'every setting once, in order, those that need another under it')
+  assert.deepEqual([...tab.querySelectorAll('fieldset')].map(each => each.className), ['sending-stone-creatures'], 'one box')
+  assert.equal(lang.Actions.Creatures, 'Companions, summons and Wild Shape')
+  // Each has a name and one hint, its label pointing at its own field, or its list named by its label.
+  for (const row of tab.querySelectorAll('.form-group')) {
+    const label = row.querySelector(':scope > label')
+    const list = row.querySelector(':scope > [role="group"]')
+    if (list) assert.equal(list.getAttribute('aria-labelledby'), label.id)
+    else assert.equal(row.querySelector('.form-fields > :is(input, select)').id, label.getAttribute('for'))
+    assert.equal(row.querySelectorAll(':scope > .hint:not(.sending-stone-warning)').length, 1, `${label.textContent.trim()}: one hint`)
+  }
+  // Short enough to take in at a glance: no hint on the tab runs past 150 characters.
+  const hints = Object.entries(lang.Actions).filter(([key]) => key.endsWith('Hint'))
+  assert.equal(hints.length, drawn.length, 'one for each setting')
+  assert.deepEqual(hints.filter(([, words]) => words.length > 150).map(([key]) => key), [], 'each short')
+  await win.close()
+  game.packs = packs
+}
+console.log("ok - 0.62.0: the Player actions tab is one list, each of its settings there once, those that need another nested right under it, then one box of companions, summons and Wild Shape; each with its label and one short hint")
+
+// Players move items and coins, on the Player actions tab, saved with the campaign.
 win = await openSettings()
 await view(win, 'campaign', { campaignId: a, tab: 'actions' })
-const transfers = find(win, 'fieldset.sending-stone-transfers')
-assert.equal(transfers.querySelector('legend').textContent.trim(), 'SENDINGSTONE.Config.Actions.Transfers')
-assert.equal(transfers.querySelector('[name="campaign.transfers"]').checked, false)
+assert.equal(settingRow(win, 'transfers').querySelector('label').textContent.trim(), 'SENDINGSTONE.Config.Actions.TransfersPlayers')
+assert.equal(settingRow(win, 'transfers').querySelector('.hint').textContent.trim(), 'SENDINGSTONE.Config.Actions.TransfersHint')
+assert.equal(find(win, '[name="campaign.transfers"]').checked, false)
 tick(win, 'campaign.transfers')
 await save(win)
 assert.equal(settings.get('campaigns').find(c => c.id === a).transfers, true, 'saved')
 assert.equal(settings.get('campaigns').find(c => c.id === b).transfers, false, "the other's as it was")
 settings.set('campaigns', settings.get('campaigns').map(c => ({ ...c, transfers: false })))
-console.log("ok - 0.31.0: Players move items and coins has its own fieldset on the Player actions tab, and saves with its campaign")
+console.log("ok - 0.31.0: Players move items and coins is on the Player actions tab, and saves with its campaign")
 
-// Module 0.38.0 (round 0.38.0 §D8.3): Dishes from the Magical Recipe Book, its own fieldset on the
-// Player actions tab between Items and coins and Companions, not greyed by the rolls, saved with its
-// campaign.
+// Module 0.38.0 (round 0.38.0 §D8.3): Dishes from the Magical Recipe Book, on the Player actions tab,
+// not greyed by the rolls, saved with its campaign.
 win = await openSettings()
 await view(win, 'campaign', { campaignId: a, tab: 'actions' })
-const dishes = find(win, 'fieldset.sending-stone-dishes')
-assert.equal(dishes.querySelector('legend').textContent.trim(), 'SENDINGSTONE.Config.Actions.Dishes')
+const dishes = settingRow(win, 'dishes')
 assert.equal(dishes.querySelector('label').textContent.trim(), 'SENDINGSTONE.Config.Actions.DishesPlayers')
 assert.equal(dishes.querySelector('.hint').textContent.trim(), 'SENDINGSTONE.Config.Actions.DishesHint')
-const order = [...win.element.querySelectorAll('fieldset')].map(each => each.className)
-// Changed on purpose (round 0.39.0 §1.9): Active effects between it and Companions.
-// Changed on purpose (round 0.40.0 §10.2): and Wild Shape after Active effects.
-// Changed on purpose (module 0.44.0, the v0.44 plan's item 4): and Hit points after Wild Shape.
-// Changed on purpose (module 0.49.0): and Coins right after Items and coins.
-// Changed on purpose (module 0.58.0, item 130): and Summoning after Wild Shape.
-assert.deepEqual(order.slice(order.indexOf('sending-stone-transfers'), order.indexOf('sending-stone-transfers') + 8),
-  ['sending-stone-transfers', 'sending-stone-coins', 'sending-stone-dishes', 'sending-stone-effects', 'sending-stone-wild-shape', 'sending-stone-summoning', 'sending-stone-hit-points', 'sending-stone-companions'], 'between Coins and Active effects')
 assert.equal(find(win, '[name="campaign.dishes"]').checked, false)
 assert.equal(find(win, '[name="campaign.dishes"]').disabled, false, 'whatever the rolls')
 tick(win, 'campaign.dishes')
@@ -607,10 +647,10 @@ await save(win)
 assert.equal(settings.get('campaigns').find(c => c.id === a).dishes, true, 'saved')
 assert.equal(settings.get('campaigns').find(c => c.id === b).dishes, false, "the other's as it was")
 settings.set('campaigns', settings.get('campaigns').map(c => ({ ...c, dishes: false })))
-console.log("ok - 0.38.0: Dishes from the Magical Recipe Book has its own fieldset on the Player actions tab, between Items and coins and Companions, and saves with its campaign")
+console.log("ok - 0.38.0: Dishes from the Magical Recipe Book is on the Player actions tab, and saves with its campaign")
 
-// Module 0.44.0 (the v0.44 plan's item 4): Hit points, its own fieldset on the Player actions tab
-// between Wild Shape and Companions, not greyed by the rolls, ticked for a campaign saved before it,
+// Module 0.44.0 (the v0.44 plan's item 4): Allow Players to change their hit points from the app, on the
+// Player actions tab, not greyed by the rolls, ticked for a campaign saved before it,
 // which has no such key, saved off and on again with its campaign.
 {
   const without = settings.get('campaigns')
@@ -618,11 +658,9 @@ console.log("ok - 0.38.0: Dishes from the Magical Recipe Book has its own fields
   assert.ok(settings.get('campaigns').every(c => !Object.hasOwn(c, 'hitPoints')), 'saved before 0.44.0, without the key')
   win = await openSettings()
   await view(win, 'campaign', { campaignId: a, tab: 'actions' })
-  const fieldset = find(win, 'fieldset.sending-stone-hit-points')
-  assert.equal(fieldset.querySelector('legend').textContent.trim(), 'SENDINGSTONE.Config.Actions.HitPoints')
-  assert.equal(fieldset.querySelector('label[for="sending-stone-hit-points"]').textContent.trim(), 'SENDINGSTONE.Config.Actions.HitPointsPlayers')
-  assert.equal(fieldset.querySelector('.hint').textContent.trim(), 'SENDINGSTONE.Config.Actions.HitPointsHint')
-  assert.equal(fieldset.querySelectorAll('.sending-stone-warning').length, 0, 'no warning under dnd5e, with no app heard from')
+  assert.equal(settingRow(win, 'hitPoints').querySelector('label[for="sending-stone-hit-points"]').textContent.trim(), 'SENDINGSTONE.Config.Actions.HitPointsPlayers')
+  assert.equal(settingRow(win, 'hitPoints').querySelector('.hint').textContent.trim(), 'SENDINGSTONE.Config.Actions.HitPointsHint')
+  assert.deepEqual(warningsOf(win, 'hitPoints'), [], 'no warning under dnd5e, with no app heard from')
   const box = () => find(win, '[name="campaign.hitPoints"]')
   assert.deepEqual([box().checked, box().disabled], [true, false], 'ticked, read as on, whatever the rolls')
   tick(win, 'campaign.hitPoints', false)
@@ -637,14 +675,14 @@ console.log("ok - 0.38.0: Dishes from the Magical Recipe Book has its own fields
   game.system.id = 'pf2e'
   win = await openSettings()
   await view(win, 'campaign', { campaignId: a, tab: 'actions' })
-  assert.equal(find(win, 'fieldset.sending-stone-hit-points .sending-stone-warning')?.textContent.trim().startsWith('SENDINGSTONE.Config.Actions.Unavailable'), true, 'under another system')
+  assert.deepEqual(warningsOf(win, 'hitPoints').map(each => each.startsWith('SENDINGSTONE.Config.Actions.Unavailable')), [true], 'under another system')
   await win.close()
   game.system.id = 'dnd5e'
 }
-console.log("ok - 0.44.0: Hit points has its own fieldset on the Player actions tab, between Wild Shape and Companions, ticked for a campaign saved without it and for a new one, never greyed by the rolls, saved off and on with its campaign; not available under another system")
+console.log("ok - 0.44.0: Allow Players to change their hit points from the app is on the Player actions tab, ticked for a campaign saved without it and for a new one, never greyed by the rolls, saved off and on with its campaign; not available under another system")
 
-// Module 0.49.0: Coins, its own fieldset on the Player actions tab right after Items and coins, with
-// two switches, neither greyed by the rolls, both ticked for a campaign saved before it, which has
+// Module 0.49.0: coins added and taken away, and other coins paying, on the Player actions tab: two
+// switches, neither greyed by the rolls, both ticked for a campaign saved before them, which has
 // neither key, each saved off and on again with its campaign; a warning where the campaign's app has
 // commands but takes no coins, and under another system.
 {
@@ -655,14 +693,14 @@ console.log("ok - 0.44.0: Hit points has its own fieldset on the Player actions 
   assert.ok(settings.get('campaigns').every(c => !Object.hasOwn(c, 'coins') && !Object.hasOwn(c, 'coinChange')), 'saved before 0.49.0, without the keys')
   win = await openSettings()
   await view(win, 'campaign', { campaignId: a, tab: 'actions' })
-  const fieldset = () => find(win, 'fieldset.sending-stone-coins')
-  assert.equal(fieldset().querySelector('legend').textContent.trim(), 'SENDINGSTONE.Config.Actions.Coins')
-  assert.deepEqual([...fieldset().querySelectorAll('label')].map(label => [label.getAttribute('for'), label.textContent.trim()]), [
+  const rows = () => ['coins', 'coinChange'].map(name => settingRow(win, name))
+  assert.deepEqual(rows().map(row => [row.querySelector('label').getAttribute('for'), row.querySelector('label').textContent.trim()]), [
     ['sending-stone-coins', 'SENDINGSTONE.Config.Actions.CoinsPlayers'], ['sending-stone-coin-change', 'SENDINGSTONE.Config.Actions.CoinChange'],
   ])
-  assert.deepEqual([...fieldset().querySelectorAll('.hint')].map(hint => hint.textContent.trim()), ['SENDINGSTONE.Config.Actions.CoinsHint', 'SENDINGSTONE.Config.Actions.CoinChangeHint'])
-  assert.equal(lang.Actions.CoinsHint, "On by default. From the app, a player adds coins to their own character or takes them away, as when they are paid or buy something. You can do the same for any of its characters, at the character's page in the app. Each change posts a line in chat, such as “Thorin paid 5 gp”.")
-  assert.equal(fieldset().querySelectorAll('.sending-stone-warning').length, 0, 'no warning under dnd5e, with no app heard from')
+  assert.deepEqual(rows().flatMap(row => [...row.querySelectorAll('.hint')]).map(hint => hint.textContent.trim()), ['SENDINGSTONE.Config.Actions.CoinsHint', 'SENDINGSTONE.Config.Actions.CoinChangeHint'])
+  const warned = () => ['coins', 'coinChange'].map(name => warningsOf(win, name))
+  assert.equal(lang.Actions.CoinsHint, "Their own character's, as when paid or buying. Each change posts a line in chat.")
+  assert.deepEqual(warned(), [[], []], 'no warning under dnd5e, with no app heard from')
   const box = name => find(win, `[name="campaign.${name}"]`)
   assert.deepEqual(['coins', 'coinChange'].map(name => [box(name).checked, box(name).disabled]), [[true, false], [true, false]], 'both ticked, read as on, whatever the rolls')
   // Either switch changed alone is an unsaved change, and changed back is none.
@@ -692,15 +730,14 @@ console.log("ok - 0.44.0: Hit points has its own fieldset on the Player actions 
   noteListenerFeatures(a, { commands: true })
   win = await openSettings()
   await view(win, 'campaign', { campaignId: a, tab: 'actions' })
-  assert.deepEqual([...fieldset().querySelectorAll('.sending-stone-warning')].map(each => each.textContent.trim()), ['SENDINGSTONE.Config.Actions.CoinsApp'], "an app that doesn't take coins")
-  assert.equal(fieldset().querySelector('.sending-stone-warning').closest('.form-group').querySelector('input').name, 'campaign.coins', 'under the switch it is about')
+  assert.deepEqual(warned(), [['SENDINGSTONE.Config.Actions.CoinsApp'], []], "an app that doesn't take coins, under the switch it is about")
   await view(win, 'campaign', { campaignId: b, tab: 'actions' })
-  assert.equal(fieldset().querySelectorAll('.sending-stone-warning').length, 0, "none for a campaign whose app wasn't heard from")
+  assert.deepEqual(warned(), [[], []], "none for a campaign whose app wasn't heard from")
   await win.close()
   noteCoinReader(a, { coins: 1 })
   win = await openSettings()
   await view(win, 'campaign', { campaignId: a, tab: 'actions' })
-  assert.equal(fieldset().querySelectorAll('.sending-stone-warning').length, 0, 'none once its app says it takes them')
+  assert.deepEqual(warned(), [[], []], 'none once its app says it takes them')
   await win.close()
   noteListenerFeatures(a, null)
   // With the switch off there is nothing to warn of.
@@ -708,22 +745,21 @@ console.log("ok - 0.44.0: Hit points has its own fieldset on the Player actions 
   settings.set('campaigns', settings.get('campaigns').map(c => ({ ...c, coins: c.id !== a })))
   win = await openSettings()
   await view(win, 'campaign', { campaignId: a, tab: 'actions' })
-  assert.equal(fieldset().querySelectorAll('.sending-stone-warning').length, 0, 'none with the switch off')
+  assert.deepEqual(warned(), [[], []], 'none with the switch off')
   await win.close()
   noteListenerFeatures(a, null)
   settings.set('campaigns', settings.get('campaigns').map(c => ({ ...c, coins: true })))
   game.system.id = 'pf2e'
   win = await openSettings()
   await view(win, 'campaign', { campaignId: a, tab: 'actions' })
-  assert.equal(fieldset().querySelector('.sending-stone-warning')?.textContent.trim().startsWith('SENDINGSTONE.Config.Actions.Unavailable'), true, 'under another system')
+  assert.deepEqual(warned().map(each => each.map(words => words.startsWith('SENDINGSTONE.Config.Actions.Unavailable'))), [[true], []], 'under another system')
   await win.close()
   game.system.id = 'dnd5e'
 }
-console.log("ok - 0.49.0: Coins has its own fieldset on the Player actions tab, right after Items and coins, with Allow Players to add and take away coins from the app and Pay with other coins when a character is short of one: both ticked for a campaign saved without them and for a new one, never greyed by the rolls, each an unsaved change when changed alone and saved off and on with its campaign; a warning where the campaign's app has commands but takes no coins, none once it does or with the switch off; not available under another system")
+console.log("ok - 0.49.0: the Player actions tab has Allow Players to add and take away coins from the app and Pay with other coins when a character is short of one: both ticked for a campaign saved without them and for a new one, never greyed by the rolls, each an unsaved change when changed alone and saved off and on with its campaign; a warning where the campaign's app has commands but takes no coins, none once it does or with the switch off; not available under another system")
 
-// Module 0.50.0 (item 58): Other creatures' health, the last fieldset on the Player actions tab, after
-// Companions, with two switches: the permission, and nested under it Show their hit points too,
-// greyed while the first is off; both unticked for a campaign saved before them, which has neither
+// Module 0.50.0 (item 58): other creatures' health, on the Player actions tab: two switches, the
+// permission, and nested right under it Show their hit points too, greyed while the first is off; both unticked for a campaign saved before them, which has neither
 // key, and for a new one; saved off and on with their campaign; a warning where the campaign's app has
 // commands but doesn't read health, and under another system.
 {
@@ -734,20 +770,18 @@ console.log("ok - 0.49.0: Coins has its own fieldset on the Player actions tab, 
   assert.ok(settings.get('campaigns').every(c => !Object.hasOwn(c, 'health') && !Object.hasOwn(c, 'healthHitPoints')), 'saved before 0.50.0, without the keys')
   win = await openSettings()
   await view(win, 'campaign', { campaignId: a, tab: 'actions' })
-  const fieldset = () => find(win, 'fieldset.sending-stone-health')
-  const order = [...win.element.querySelectorAll('fieldset')].map(each => each.className)
-  assert.equal(order.at(-1), 'sending-stone-health', 'the last fieldset on the tab')
-  assert.equal(order.at(-2), 'sending-stone-companions', 'right after Companions')
-  assert.equal(fieldset().querySelector('legend').textContent.trim(), 'SENDINGSTONE.Config.Actions.Health')
-  assert.deepEqual([...fieldset().querySelectorAll('label')].map(label => [label.getAttribute('for'), label.textContent.trim()]), [
+  const rows = () => ['health', 'healthHitPoints'].map(name => settingRow(win, name))
+  const warned = () => ['health', 'healthHitPoints'].map(name => warningsOf(win, name))
+  assert.equal(settingRow(win, 'health').nextElementSibling, settingRow(win, 'healthHitPoints'), 'the second right under the first')
+  assert.deepEqual(rows().map(row => [row.querySelector('label').getAttribute('for'), row.querySelector('label').textContent.trim()]), [
     ['sending-stone-health', 'SENDINGSTONE.Config.Actions.HealthPlayers'], ['sending-stone-health-hit-points', 'SENDINGSTONE.Config.Actions.HealthHitPoints'],
   ])
-  assert.deepEqual([...fieldset().querySelectorAll('.hint')].map(hint => hint.textContent.trim()), ['SENDINGSTONE.Config.Actions.HealthHint', 'SENDINGSTONE.Config.Actions.HealthHitPointsHint'])
-  assert.deepEqual([lang.Actions.Health, lang.Actions.HealthPlayers, lang.Actions.HealthHitPoints], ["Other creatures' health", "Allow Players to see other creatures' health in the app", 'Show their hit points too'])
-  assert.equal(lang.Actions.HealthHint, "Off by default. On the app's Combat tab, each creature in a fight that isn't the party's shows how hurt it is: Unhurt, Hurt, Bloodied (at dnd5e's Bloodied threshold, usually half its hit points) or Down (at 0). The party is this campaign's characters, their companions and any creature a player owns. Never a hidden combatant, nor one whose token is hidden or Secret. Where dnd5e's Bloodied Status is Never Display, Bloodied isn't used. Changes reach the app within a few seconds.")
-  assert.equal(lang.Actions.HealthHitPointsHint, "Off by default, as it gives away how much each creature can still take. On: those creatures show their hit points instead, out of their maximum and with any temporary hit points, as the party's do.")
+  assert.deepEqual(rows().flatMap(row => [...row.querySelectorAll('.hint')]).map(hint => hint.textContent.trim()), ['SENDINGSTONE.Config.Actions.HealthHint', 'SENDINGSTONE.Config.Actions.HealthHitPointsHint'])
+  assert.deepEqual([lang.Actions.HealthPlayers, lang.Actions.HealthHitPoints], ["Allow Players to see other creatures' health in the app", 'Show their hit points too'])
+  assert.equal(lang.Actions.HealthHint, "On the app's Combat tab: Unhurt, Hurt, Bloodied or Down. Never a hidden or Secret creature's.")
+  assert.equal(lang.Actions.HealthHitPointsHint, 'Shown in place of the word, giving away how much each can still take.')
   assert.equal(lang.Actions.HealthApp, "The app this campaign sends to doesn't show other creatures' health yet.")
-  assert.equal(fieldset().querySelectorAll('.sending-stone-warning').length, 0, 'no warning under dnd5e, with no app heard from')
+  assert.deepEqual(warned(), [[], []], 'no warning under dnd5e, with no app heard from')
   const box = name => find(win, `[name="campaign.${name}"]`)
   const nested = () => box('healthHitPoints').closest('.form-group')
   assert.ok(nested().classList.contains('sending-stone-nested'), 'Show their hit points too is nested under it')
@@ -780,27 +814,26 @@ console.log("ok - 0.49.0: Coins has its own fieldset on the Player actions tab, 
   noteListenerFeatures(a, { commands: true })
   win = await openSettings()
   await view(win, 'campaign', { campaignId: a, tab: 'actions' })
-  assert.deepEqual([...fieldset().querySelectorAll('.sending-stone-warning')].map(each => each.textContent.trim()), ['SENDINGSTONE.Config.Actions.HealthApp'], "an app that doesn't read health")
-  assert.equal(fieldset().querySelector('.sending-stone-warning').closest('.form-group').querySelector('input').name, 'campaign.health', 'under the switch it is about')
+  assert.deepEqual(warned(), [['SENDINGSTONE.Config.Actions.HealthApp'], []], "an app that doesn't read health, under the switch it is about")
   await view(win, 'campaign', { campaignId: b, tab: 'actions' })
-  assert.equal(fieldset().querySelectorAll('.sending-stone-warning').length, 0, "none for a campaign whose app wasn't heard from")
+  assert.deepEqual(warned(), [[], []], "none for a campaign whose app wasn't heard from")
   await win.close()
   noteHealthReader(a, { health: 1 })
   win = await openSettings()
   await view(win, 'campaign', { campaignId: a, tab: 'actions' })
-  assert.equal(fieldset().querySelectorAll('.sending-stone-warning').length, 0, 'none once its app says it reads it')
+  assert.deepEqual(warned(), [[], []], 'none once its app says it reads it')
   await win.close()
   noteListenerFeatures(a, { commands: true })
   settings.set('campaigns', settings.get('campaigns').map(c => ({ ...c, health: false })))
   win = await openSettings()
   await view(win, 'campaign', { campaignId: a, tab: 'actions' })
-  assert.equal(fieldset().querySelectorAll('.sending-stone-warning').length, 0, 'none with the switch off')
+  assert.deepEqual(warned(), [[], []], 'none with the switch off')
   await win.close()
   noteListenerFeatures(a, null)
   game.system.id = 'pf2e'
   win = await openSettings()
   await view(win, 'campaign', { campaignId: a, tab: 'actions' })
-  assert.equal(fieldset().querySelector('.sending-stone-warning')?.textContent.trim().startsWith('SENDINGSTONE.Config.Actions.Unavailable'), true, 'under another system')
+  assert.deepEqual(warned().map(each => each.map(words => words.startsWith('SENDINGSTONE.Config.Actions.Unavailable'))), [[true], []], 'under another system')
   await win.close()
   game.system.id = 'dnd5e'
   // A new campaign has both off.
@@ -818,17 +851,14 @@ console.log("ok - 0.49.0: Coins has its own fieldset on the Player actions tab, 
   }
   settings.set('campaigns', kept)
 }
-console.log("ok - 0.50.0: Other creatures' health is the last fieldset on the Player actions tab, after Companions, with Allow Players to see other creatures' health in the app and, nested under it and greyed while it's off, Show their hit points too: both unticked for a campaign saved without them and for a new one, saved off and on with their campaign; a warning where the campaign's app has commands but doesn't read health, none once it does or with the switch off; not available under another system")
+console.log("ok - 0.50.0: the Player actions tab has Allow Players to see other creatures' health in the app and, nested under it and greyed while it's off, Show their hit points too: both unticked for a campaign saved without them and for a new one, saved off and on with their campaign; a warning where the campaign's app has commands but doesn't read health, none once it does or with the switch off; not available under another system")
 
-// Module 0.36.0 (round 0.36.0 §6.12): Companions' initiative, its own fieldset on the Player actions
-// tab after Items and coins, a choice never disabled, saved with its campaign; a new campaign's its
-// own roll; the field in the campaigns setting's schema.
+// Module 0.36.0 (round 0.36.0 §6.12): Companions' initiative, on the Player actions tab, a choice never
+// disabled, saved with its campaign; a new campaign's its own roll; the field in the campaigns
+// setting's schema.
 win = await openSettings()
 await view(win, 'campaign', { campaignId: a, tab: 'actions' })
-const companions = find(win, 'fieldset.sending-stone-companions')
-assert.equal(companions.querySelector('legend').textContent.trim(), 'SENDINGSTONE.Config.Actions.Companions')
-const fieldsets = [...win.element.querySelectorAll('fieldset')].map(each => each.className)
-assert.ok(fieldsets.indexOf('sending-stone-companions') > fieldsets.indexOf('sending-stone-transfers'), 'after Items and coins')
+const companions = settingRow(win, 'companionInitiative')
 const initiative = () => find(win, 'select[name="campaign.companionInitiative"]')
 assert.equal(companions.querySelector('label').textContent.trim(), 'SENDINGSTONE.Config.Actions.CompanionInitiative')
 assert.deepEqual([...initiative().options].map(option => [option.value, option.textContent.trim(), option.selected]), [
@@ -863,8 +893,8 @@ settings.set('campaigns', kept.map(c => ({ ...c, companionInitiative: 'own' })))
   assert.deepEqual([fields.companionInitiative.choices, fields.companionInitiative.initial, fields.companionInitiative.blank], [['own', 'after'], 'own', false])
 }
 const en = JSON.parse((await import('node:fs')).readFileSync(`${MODULE}/lang/en.json`, 'utf8')).SENDINGSTONE.Config.Actions
-assert.deepEqual([en.Companions, en.CompanionInitiative, en.CompanionInitiativeOwn, en.CompanionInitiativeAfter], ['Companions', "Companions' initiative", 'Its own roll', 'Right after its character'])
-console.log("ok - 0.36.0: Companions' initiative has its own fieldset on the Player actions tab after Items and coins, a choice of Its own roll, selected for a campaign saved before, and Right after its character, with its hint, never disabled; saved for its campaign alone as the choice, a new campaign's its own roll, a StringField in the schema")
+assert.deepEqual([en.CompanionInitiative, en.CompanionInitiativeOwn, en.CompanionInitiativeAfter], ["Companions' initiative", 'Its own roll', 'Right after its character'])
+console.log("ok - 0.36.0: Companions' initiative is on the Player actions tab, a choice of Its own roll, selected for a campaign saved before, and Right after its character, with its hint, never disabled; saved for its campaign alone as the choice, a new campaign's its own roll, a StringField in the schema")
 
 // Module 0.39.0 (round 0.39.0 §3.3, §3.6): the side list ends with Help, two links to the module's own
 // issue forms, the bug form's with this game's versions filled in; links, never a view the side's

@@ -85,7 +85,7 @@ campaign. Edits are kept as you move between sections, and nothing is saved unti
 | Modules | | Which of the author's other modules are installed and on, such as [Manual Dice](https://github.com/lambersond/fvtt-manual-dice) and [Combat Focus](https://github.com/lambersond/fvtt-combat-focus), and what each unlocks here; whether Midi-QOL and libWrapper are active, and a note naming Midi-QOL's version where it lacks what asking its saves in the app needs; since 0.44.0 whether Tidy 5e Sheets is active, turned off or not installed, none of which is a fault; and whether the game system is D&D Fifth Edition. |
 | A campaign's Players | | Its player characters, by player. **Add characters** lists the world's others, by player, to pick from, and a campaign with none can copy another's. While its players may enter their own dice results, each character shows whether its player may: its player's name where they have Make Manual Rolls, or that they need it, or that it has no player. |
 | A campaign's Companions | | Its constant companions, by character: drop an NPC from the Actors sidebar onto a character, or **Add companions**, and **Remove**. Under D&D Fifth Edition. |
-| A campaign's Player actions | Players roll in the app, Attacks, spells and features, Save and concentration prompts, Allow Players to enter dice results manually, Players move items and coins, Allow Players to add and take away coins from the app, Pay with other coins when a character is short of one, Dishes from the Magical Recipe Book, Allow Players to disable & remove their own active effects, Allow Players to use Wild Shape from the app, Summoned and transformed creatures come from, Allow Players to change their hit points from the app, Companions' initiative, Allow Players to see other creatures' health in the app, Show their hit points too | Whether its players' rolls, and attacks and spells, in the app are made here, and whether they're asked there for the saves the game asks of them, Midi-QOL's too while the character is open there. Under **Who rolls the dice**, whether its players may type in what their own dice show instead, which needs Players roll in the app and Manual Dice on; each player then turns it on for themselves in the app's settings, where their Foundry user has Make Manual Rolls, which Manual Dice's roles set. Under **Items and coins**, whether its players may [move items and coins](#moving-items-and-coins) from the app, apart from their rolls. Under **Coins**, whether its players may [add coins to their characters and take them away](#adding-and-taking-away-coins) from the app, on until you turn it off, and whether a character short of a coin pays with its other coins, on until you turn it off too. Under **Magical Recipe Book**, whether its players' [dishes](#dishes-from-the-magical-recipe-book) reach you, apart from their rolls. Under **Active effects**, whether its players may turn off and delete, from the app, the effects their party put on their own characters, and turn off their items' temporary ones ([Players' own effects](#players-own-effects)). Under **Wild Shape**, whether a 2024 druid's player may choose their known forms and change into them from the app, and which compendiums the Beasts come from ([Wild Shape](#wild-shape)). Under **Summoning**, since 0.58.0, which compendiums its players choose a summoning's creature from, and since 0.59.0 a transformation's, Monsters (SRD) and Actors until you choose ([Players' attacks and spells](#players-attacks-and-spells)). Under **Hit points**, whether its players may set their characters', forms' and companions' hit points and temporary hit points from the app, on by default ([Hit points](#hit-points)). Under **Companions**, whether its characters' companions roll their own initiative or act right after their character. Under **Other creatures' health**, whether its players see in the app how hurt the other creatures in a fight are, and their hit points too, both off by default ([Other creatures' health](#other-creatures-health)). |
+| A campaign's Player actions | Players roll in the app, Attacks, spells and features, Save and concentration prompts, Allow Players to enter dice results manually, Players move items and coins, Allow Players to add and take away coins from the app, Pay with other coins when a character is short of one, Dishes from the Magical Recipe Book, Allow Players to disable & remove their own active effects, Allow Players to change their hit points from the app, Allow Players to see other creatures' health in the app, Show their hit points too, Companions' initiative, Summoned and transformed creatures come from, Allow Players to use Wild Shape from the app, Beasts come from | Whether its players' rolls, and attacks and spells, in the app are made here, and whether they're asked there for the saves the game asks of them, Midi-QOL's too while the character is open there; and whether its players may type in what their own dice show instead, which needs Players roll in the app and Manual Dice on: each player then turns it on for themselves in the app's settings, where their Foundry user has Make Manual Rolls, which Manual Dice's roles set. Then, each apart from their rolls, whether its players may [move items and coins](#moving-items-and-coins) from the app; whether they may [add coins to their characters and take them away](#adding-and-taking-away-coins), and whether a character short of a coin pays with its other coins, both on until you turn them off; whether their [dishes](#dishes-from-the-magical-recipe-book) reach you; whether they may turn off and delete the effects their party put on their own characters, and turn off their items' temporary ones ([Players' own effects](#players-own-effects)); whether they may set their characters', forms' and companions' hit points and temporary hit points, on by default ([Hit points](#hit-points)); and whether they see how hurt the other creatures in a fight are, and their hit points too, both off by default ([Other creatures' health](#other-creatures-health)). Under **Companions, summons and Wild Shape**, whether its characters' companions roll their own initiative or act right after their character; since 0.58.0, which compendiums its players choose a summoning's creature from, and since 0.59.0 a transformation's, Monsters (SRD) and Actors until you choose ([Players' attacks and spells](#players-attacks-and-spells)); and whether a 2024 druid's player may choose their known forms and change into them from the app, and which compendiums the Beasts come from ([Wild Shape](#wild-shape)). |
 | A campaign's Connection | Title, Secret | Its title and its secret (sent as `Authorization: Bearer …` with its events), **Test**, and how its events and its players' rolls are going. |
 | Roster | | Every player character against every campaign, to tick who plays in which. |
 
@@ -509,16 +509,16 @@ an attack hit only where the game shows players.
   Summon does nothing, as in Foundry; each click places the creature again. Since 0.58.0, to an app
   that reads it, the player of a summoning by Challenge Rating, such as the 2014 Conjure Animals,
   Conjure Fey or Wild Companion, may choose its creature in the app, from the campaign's **Summoned
-  and transformed creatures come from**, under **Summoning** on its Player actions tab (dnd5e's
-  Monsters (SRD) and Actors until you choose): they see every creature there that fits, its name and
-  statistics, whatever the compendium's sharing. Its card says it, "Chosen on Sending Stone: Wolf
-  for 2 × Challenge Rating of 1 or lower", and its Summon button has dnd5e place that creature, as
-  many as the profile summons, without its compendium browser: Shift-click Summon to pick another,
-  as the card reminds you. Another band picked in dnd5e's dialog, or a creature no longer in its
+  and transformed creatures come from**, on its Player actions tab (dnd5e's Monsters (SRD) and
+  Actors until you choose): they see every creature there that fits, its name and statistics,
+  whatever the compendium's sharing. Its card says it, "Chosen on Sending Stone: Wolf for 2 ×
+  Challenge Rating of 1 or lower", and its Summon button has dnd5e place that creature, as many as
+  the profile summons, without its compendium browser: Shift-click Summon to pick another, as the
+  card reminds you. Another band picked in dnd5e's dialog, or a creature no longer in its
   compendium, opens the browser as before. A companion's summoning, one cast from an item and one
-  used through another feature ask how many only: you pick the creature. Since 0.61.0 you may
-  choose the creature alike from an app that offers it to you, from the same compendiums, its card
-  saying so as for a player's; those that ask how many only still do.
+  used through another feature ask how many only: you pick the creature. Since 0.61.0 you may choose
+  the creature alike from an app that offers it to you, from the same compendiums, its card saying
+  so as for a player's; those that ask how many only still do.
 - **Finished in Foundry.** Since 0.58.0, to an app that reads them, a summoning whose creature can't
   be found in Foundry, which dnd5e's Summon button couldn't find either, such as the 2024 Conjure
   Animals where its Spectral Animals aren't in your compendiums, and a transformation into one set
@@ -722,11 +722,11 @@ removed. An item in a container that hides what it holds isn't offered.
 Since 0.49.0 a player can add coins to their own character in the app, or take them away, as when
 you say "you're paid 5 gp" or "that costs 5 gp": **Add or remove**, on the Inventory tab's
 Currency row, then how many of each coin. **Allow Players to add and take away coins from the app**,
-under **Coins** on the campaign's Player actions tab, is **on by default**, for campaigns saved
-before 0.49.0 too, apart from players' rolls and moves, under D&D Fifth Edition 5 and 6; untick it
-to keep coins yours. You can do the same from a character's page in the app's Gamemaster view. The
-switch counts for your changes from the app too; in Foundry the sheet is yours as ever. A party's
-coins and a companion's aren't changed this way.
+on the campaign's Player actions tab, is **on by default**, for campaigns saved before 0.49.0 too,
+apart from players' rolls and moves, under D&D Fifth Edition 5 and 6; untick it to keep coins yours.
+You can do the same from a character's page in the app's Gamemaster view. The switch counts for your
+changes from the app too; in Foundry the sheet is yours as ever. A party's coins and a companion's
+aren't changed this way.
 
 - **A line in chat** for each change, as the character, for everyone: "Thorin received 5 gp",
   "Thorin paid 5 gp"; yours marked "GM".
@@ -822,34 +822,34 @@ what became of each dish. Tested with dnd5e 5.3.3; off under dnd5e 6 for now.
 
 ### Players' own effects
 
-Turn **Allow Players to disable & remove their own active effects** on for a campaign, under
-**Active effects** on its Player actions tab, and its players can turn off and delete, from their
-character's Effects tab in the app, the effects their party put on their own character: those from
-a spell or feature of a character a player owns, their own or an ally's, such as an ally's Bless or
-Invisibility, and a dish's. They can also turn off an item's temporary effect, such as Rage, but
-never delete it, which would change the item for good. They turn back on only what they turned off
-from the app: an effect you turned off stays off. Never an effect from a monster or an NPC, one made
-on the character's sheet, such as a boon or curse you gave them there, a condition, or a
-concentration, which they end with End as before, nor what their own concentration keeps up on them.
-It's off by default, apart from players' rolls, under D&D Fifth Edition 5 and 6. Nothing is posted
-in chat; the change shows on the character's sheet, in Foundry and in the app.
+Turn **Allow Players to disable & remove their own active effects** on for a campaign, on its Player
+actions tab, and its players can turn off and delete, from their character's Effects tab in the app,
+the effects their party put on their own character: those from a spell or feature of a character a
+player owns, their own or an ally's, such as an ally's Bless or Invisibility, and a dish's. They can
+also turn off an item's temporary effect, such as Rage, but never delete it, which would change the
+item for good. They turn back on only what they turned off from the app: an effect you turned off
+stays off. Never an effect from a monster or an NPC, one made on the character's sheet, such as a
+boon or curse you gave them there, a condition, or a concentration, which they end with End as
+before, nor what their own concentration keeps up on them. It's off by default, apart from players'
+rolls, under D&D Fifth Edition 5 and 6. Nothing is posted in chat; the change shows on the
+character's sheet, in Foundry and in the app.
 
 ### Wild Shape
 
-Turn **Allow Players to use Wild Shape from the app** on for a campaign, under **Wild Shape** on its
-Player actions tab, and a 2024 druid's player can, from the app, choose the Beasts their druid knows
-and change into one and back, a use of Wild Shape each time, by the 2024 rules: 4, 6 or 8 known
-forms by level, the Challenge Rating the druid's level (or the Circle of the Moon) allows, no Fly
-Speed before level 8, one known form replaced after each Long Rest. **Beasts come from** lists the
-world's Actor compendiums; the players see the names and statistics of the Beasts in those you tick,
-dnd5e's 2024 Actors by default. Known forms are kept on the druid's own Wild Shape feature, as
-dnd5e's linked forms ("By Direct Link"), so dnd5e's sheet and Tidy 5e offer the same ones in Foundry
-in place of their Challenge Rating browser. Since 0.54.0 a form put there in Foundry from anywhere
-else, another Actor compendium or one of the world's actors, is used from the app too, with its
-statistics, where each of the druid's players could use it in Foundry: the druid theirs, the form
-shared with them as Observer, dnd5e's **Allow Transformation** on, and their **Create New Actors**
-permission. Any other is shown by name with why, and used only in Foundry. One outside the rules,
-from anywhere, is used only in Foundry.
+Turn **Allow Players to use Wild Shape from the app** on for a campaign, on its Player actions tab,
+and a 2024 druid's player can, from the app, choose the Beasts their druid knows and change into one
+and back, a use of Wild Shape each time, by the 2024 rules: 4, 6 or 8 known forms by level, the
+Challenge Rating the druid's level (or the Circle of the Moon) allows, no Fly Speed before level 8,
+one known form replaced after each Long Rest. **Beasts come from** lists the world's Actor
+compendiums; the players see the names and statistics of the Beasts in those you tick, dnd5e's 2024
+Actors by default. Known forms are kept on the druid's own Wild Shape feature, as dnd5e's linked
+forms ("By Direct Link"), so dnd5e's sheet and Tidy 5e offer the same ones in Foundry in place of
+their Challenge Rating browser. Since 0.54.0 a form put there in Foundry from anywhere else, another
+Actor compendium or one of the world's actors, is used from the app too, with its statistics, where
+each of the druid's players could use it in Foundry: the druid theirs, the form shared with them as
+Observer, dnd5e's **Allow Transformation** on, and their **Create New Actors** permission. Any other
+is shown by name with why, and used only in Foundry. One outside the rules, from anywhere, is used
+only in Foundry.
 
 A change is dnd5e's own, with its Wild Shape preset, on your Foundry, with no dialog on your screen:
 the druid's linked tokens become the form on every scene, not only the one you're viewing, and a
@@ -876,33 +876,33 @@ character's whole self, as Appearance does, where before it named every one.
 Since 0.44.0 a campaign's players can set their character's hit points and temporary hit points from
 the app, as they could on its sheet here, for what happens outside any action ("you fall through the
 floor and take 4 damage"): their own character's, its Wild Shape form's while it's shaped, and their
-companions'. **Allow Players to change their hit points from the app**, under **Hit points** on the
-campaign's Player actions tab, is **on by default**, for campaigns saved before 0.44.0 too, apart from
-players' rolls, under D&D Fifth Edition 5 and 6; untick it to keep hit points yours. It's just the
-numbers, one update on your Foundry: no damage types, resistances, rolls or Midi-QOL workflow, and
-nothing posted in chat; the change shows on the sheet and in dnd5e's floating numbers over the token.
-A change is made only from the numbers the player saw: if they changed in Foundry meanwhile, it's
-refused and the app shows them as they are. dnd5e still does what it does for any change of hit
-points: it asks for a concentration check when they go down, asked in the app where the campaign asks
-its players for their saves, resets death saves on the way up from 0, and under dnd5e 6 applies its
-downed conditions in combat where its Auto-Apply Downed setting asks; and a Wild Shape form set to 0
-ends, as at 0 any other way. The Gamemaster's page in the app doesn't offer it: you change hit points
+companions'. **Allow Players to change their hit points from the app**, on the campaign's Player
+actions tab, is **on by default**, for campaigns saved before 0.44.0 too, apart from players' rolls,
+under D&D Fifth Edition 5 and 6; untick it to keep hit points yours. It's just the numbers, one
+update on your Foundry: no damage types, resistances, rolls or Midi-QOL workflow, and nothing posted
+in chat; the change shows on the sheet and in dnd5e's floating numbers over the token. A change is
+made only from the numbers the player saw: if they changed in Foundry meanwhile, it's refused and
+the app shows them as they are. dnd5e still does what it does for any change of hit points: it asks
+for a concentration check when they go down, asked in the app where the campaign asks its players
+for their saves, resets death saves on the way up from 0, and under dnd5e 6 applies its downed
+conditions in combat where its Auto-Apply Downed setting asks; and a Wild Shape form set to 0 ends,
+as at 0 any other way. The Gamemaster's page in the app doesn't offer it: you change hit points
 here.
 
 ### Other creatures' health
 
 Since 0.50.0 a campaign's players can see in the app how hurt the other creatures in a fight are.
-**Allow Players to see other creatures' health in the app**, under **Other creatures' health** on the
-campaign's Player actions tab, is **off by default**, for campaigns saved before 0.50.0 too, apart
-from players' rolls, under D&D Fifth Edition 5 and 6. With it on, each creature in a fight that isn't
-the party's shows one word on its row of the app's Combat tab, and in the turn panel on its turn:
-**Unhurt** at its maximum, **Hurt** below it, **Bloodied** at dnd5e's Bloodied threshold (half its
-hit points; under dnd5e 6 the creature's own, which an effect can change, and never a vehicle's) and
-**Down** at 0. Temporary hit points don't count, as in dnd5e. Where dnd5e's *Bloodied Status* is
-*Never Display*, Bloodied isn't used: Hurt instead. *Only Display for Allies* doesn't hide it: the
-switch is your own permission for the app. Tick **Show their hit points too**, nested under it and
-off by default too, and those creatures show their hit points instead, out of their maximum and with
-any temporary hit points, as the party's do; it gives away how much each can still take.
+**Allow Players to see other creatures' health in the app**, on the campaign's Player actions tab,
+is **off by default**, for campaigns saved before 0.50.0 too, apart from players' rolls, under D&D
+Fifth Edition 5 and 6. With it on, each creature in a fight that isn't the party's shows one word on
+its row of the app's Combat tab, and in the turn panel on its turn: **Unhurt** at its maximum,
+**Hurt** below it, **Bloodied** at dnd5e's Bloodied threshold (half its hit points; under dnd5e 6
+the creature's own, which an effect can change, and never a vehicle's) and **Down** at 0. Temporary
+hit points don't count, as in dnd5e. Where dnd5e's *Bloodied Status* is *Never Display*, Bloodied
+isn't used: Hurt instead. *Only Display for Allies* doesn't hide it: the switch is your own
+permission for the app. Tick **Show their hit points too**, nested under it and off by default too,
+and those creatures show their hit points instead, out of their maximum and with any temporary hit
+points, as the party's do; it gives away how much each can still take.
 
 The party is the campaign's characters, their companions and any creature a player owns: their rows
 show their hit points as before, never a word. Never shown: a hidden combatant, a creature whose

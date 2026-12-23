@@ -148,6 +148,24 @@ export function find(app, selector) {
   return element
 }
 
+/**
+ * The row a campaign's setting is drawn in, by its field's name: its label, its box or list, its
+ * hints and its warnings. For a list of compendiums, its prefix, as `summonPacks`.
+ * @param {object} app
+ * @param {string} name    As `transfers`, for the field `campaign.transfers`.
+ * @returns {HTMLElement}
+ */
+export function settingRow(app, name) {
+  const field = app.element.querySelector(`[name="campaign.${name}"], [name^="campaign.${name}."]`)
+  if (!field) throw new Error(`No campaign.${name} in the settings window`)
+  return field.closest('.form-group')
+}
+
+/** The warnings under a campaign's setting: why it can't be used in this game, or by its app. */
+export function warningsOf(app, name) {
+  return [...settingRow(app, name).querySelectorAll('.sending-stone-warning')].map(each => each.textContent.trim())
+}
+
 /** Click a button, and wait for what it does. */
 export async function click(app, selector) {
   const button = typeof selector === 'string' ? find(app, selector) : selector

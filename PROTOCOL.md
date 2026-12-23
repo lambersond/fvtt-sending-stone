@@ -4664,18 +4664,18 @@ Since module 0.49.0 a player can add coins to their own character from the app, 
 as when the Gamemaster says "you're paid 5 gp" or "that costs 5 gp"; and the campaign's Gamemaster
 can for any of its characters, at that character's page. Never a party's coins, which are
 [moved](#moving-items-and-coins), nor a companion's. The campaign's Gamemaster lets its players with
-**Allow Players to add and take away coins from the app**, under **Coins** on the campaign's Player
-actions tab, **on by default**, a campaign saved before 0.49.0 among them, apart from the campaign's
-rolls and moves. Under D&D Fifth Edition, 5 and 6 alike, the hello's
-[`features.coins`](#bridgehello) is then `{ enabled: true, kinds: ["coins"], reason: null, change }`;
-with the switch off it's `{ enabled: false, kinds: [], reason: "off", change: false }`, and with it
-on under another system `reason` `"system"`. `change` is the campaign's other setting there, **Pay
-with other coins when a character is short of one**, on by default too. It reads neither the rolls,
-nor the moves, nor the self-test. A coins command is fetched as a roll is, but for a campaign whose
-other switches are all off too, from a listener that says `"coins": 1` in the `features` of its
-answers to the campaign's hello or heartbeat, as an integer of 1 or more, besides `"commands": true`;
-one that stops saying it isn't fetched from for them. A roll fetched while only coins are is refused
-`"off"`, as while rolls are off.
+**Allow Players to add and take away coins from the app**, on the campaign's Player actions tab,
+**on by default**, a campaign saved before 0.49.0 among them, apart from the campaign's rolls and
+moves. Under D&D Fifth Edition, 5 and 6 alike, the hello's [`features.coins`](#bridgehello) is then
+`{ enabled: true, kinds: ["coins"], reason: null, change }`; with the switch off it's `{ enabled:
+false, kinds: [], reason: "off", change: false }`, and with it on under another system `reason`
+`"system"`. `change` is the campaign's other setting there, **Pay with other coins when a character
+is short of one**, on by default too. It reads neither the rolls, nor the moves, nor the self-test.
+A coins command is fetched as a roll is, but for a campaign whose other switches are all off too,
+from a listener that says `"coins": 1` in the `features` of its answers to the campaign's hello or
+heartbeat, as an integer of 1 or more, besides `"commands": true`; one that stops saying it isn't
+fetched from for them. A roll fetched while only coins are is refused `"off"`, as while rolls are
+off.
 
 ```json
 { "id": "r12", "actorId": "thorin", "kind": "coins",
@@ -6075,16 +6075,16 @@ answers `"off"` while the campaign's rolls are off, else `"invalid"` with `error
 
 Since module 0.39.0 a player can turn off, turn back on and delete effects on their own character
 from the app, as dnd5e's sheet toggles and deletes them, where the campaign's Gamemaster lets them:
-**Allow Players to disable & remove their own active effects**, under **Active effects** on the
-campaign's Player actions tab, off until the Gamemaster turns it on, apart from the campaign's
-rolls. Under D&D Fifth Edition, 5 and 6 alike, the hello's [`features.effects`](#bridgehello) is then
-`{ enabled: true, kinds: ["effect"], reason: null }`; with the switch off it's `{ enabled: false,
-kinds: [], reason: "off" }`, and with it on under another system `reason` `"system"`. An effect
-command is fetched as a roll is, but for a campaign whose rolls, moves, removals, notes, favorites
-and dishes are all off too, from a listener that says `"effects": 1` in the `features` of its answers
-to the campaign's hello or heartbeat, as an integer of 1 or more, besides `"commands": true`; one
-that stops saying it isn't fetched from for effects. A roll fetched while only effects are is
-refused `"off"`, as while rolls are off.
+**Allow Players to disable & remove their own active effects**, on the campaign's Player actions
+tab, off until the Gamemaster turns it on, apart from the campaign's rolls. Under D&D Fifth Edition,
+5 and 6 alike, the hello's [`features.effects`](#bridgehello) is then `{ enabled: true, kinds:
+["effect"], reason: null }`; with the switch off it's `{ enabled: false, kinds: [], reason: "off"
+}`, and with it on under another system `reason` `"system"`. An effect command is fetched as a roll
+is, but for a campaign whose rolls, moves, removals, notes, favorites and dishes are all off too,
+from a listener that says `"effects": 1` in the `features` of its answers to the campaign's hello or
+heartbeat, as an integer of 1 or more, besides `"commands": true`; one that stops saying it isn't
+fetched from for effects. A roll fetched while only effects are is refused `"off"`, as while rolls
+are off.
 
 **Which effects.** The module says, for each effect in the [sheet](#character-sheet), what its
 player may do to it from the app, `ops`: `"disable"`, `"enable"`, `"delete"`, in that order, or none.
@@ -6177,22 +6177,21 @@ command anyway, it refuses it `"off"` where the campaign's rolls are off, else `
 ### Wild Shape
 
 Since module 0.40.0 a 2024 druid's player can choose the Beasts the druid knows, change into one and
-back, from the app, where the campaign's Gamemaster lets them: **Allow Players to use Wild Shape from
-the app**, under **Wild Shape** on the campaign's Player actions tab, off until the Gamemaster turns
-it on, apart from the campaign's rolls, and **Beasts come from**, the world's Actor compendiums the
-campaign's druids learn Beasts from (`wildShapePacks`), dnd5e's 2024 Actors (`dnd5e.actors24`) until
-the Gamemaster chooses; one the world has no longer is left out. Under D&D Fifth Edition, 5 and 6
-alike, the hello's [`features.wildShape`](#bridgehello) is then `{ enabled: true, kinds:
-["wildShape"], reason: null }`; with the switch off `{ enabled: false, kinds: [], reason: "off" }`,
-and with it on under another system `reason` `"system"`. A Wild Shape command is fetched as a roll
-is, but for a campaign whose other switches are all off too, from a listener that says
-`"wildShape": 1` in the `features` of its answers to the campaign's hello or heartbeat, as an
-integer of 1 or more, besides `"commands": true`; since module 0.54.0, one that says `2` or more is
-also sent known forms from anywhere, as **Known forms** below says, and one that says `1` is sent
-them as before; a listener whose answer to a heartbeat changes the number is sent every character
-again; one that stops saying it isn't fetched from for Wild Shape, and is sent its characters' own
-sheets. A listener that starts or stops saying it in a
-heartbeat's answer is sent every character of the campaign again.
+back, from the app, where the campaign's Gamemaster lets them: **Allow Players to use Wild Shape
+from the app**, on the campaign's Player actions tab, off until the Gamemaster turns it on, apart
+from the campaign's rolls, and **Beasts come from**, the world's Actor compendiums the campaign's
+druids learn Beasts from (`wildShapePacks`), dnd5e's 2024 Actors (`dnd5e.actors24`) until the
+Gamemaster chooses; one the world has no longer is left out. Under D&D Fifth Edition, 5 and 6 alike,
+the hello's [`features.wildShape`](#bridgehello) is then `{ enabled: true, kinds: ["wildShape"],
+reason: null }`; with the switch off `{ enabled: false, kinds: [], reason: "off" }`, and with it on
+under another system `reason` `"system"`. A Wild Shape command is fetched as a roll is, but for a
+campaign whose other switches are all off too, from a listener that says `"wildShape": 1` in the
+`features` of its answers to the campaign's hello or heartbeat, as an integer of 1 or more, besides
+`"commands": true`; since module 0.54.0, one that says `2` or more is also sent known forms from
+anywhere, as **Known forms** below says, and one that says `1` is sent them as before; a listener
+whose answer to a heartbeat changes the number is sent every character again; one that stops saying
+it isn't fetched from for Wild Shape, and is sent its characters' own sheets. A listener that starts
+or stops saying it in a heartbeat's answer is sent every character of the campaign again.
 
 **The rules**, the 2024 ones, for a druid whose class has dnd5e's `known-forms` scale value and level
 2 or more: the druid knows 4, 6 or 8 Beasts by druid level (`known-forms`), each a Beast's stat
@@ -6546,16 +6545,16 @@ Since module 0.44.0 a player can set their character's hit points and temporary 
 app, directly, as dnd5e's sheet sets them from its two fields, for what happens outside any action,
 such as a fall: their own character's, its form's while it's in [Wild Shape](#wild-shape), and their
 character's [companions'](#companions), where the campaign's Gamemaster lets them: **Allow Players to
-change their hit points from the app**, under **Hit points** on the campaign's Player actions tab,
-**on by default**, a campaign saved before 0.44.0 among them, apart from the campaign's rolls. Under
-D&D Fifth Edition, 5 and 6 alike, the hello's [`features.hitPoints`](#bridgehello) is then
-`{ enabled: true, kinds: ["hitPoints"], reason: null }`; with the switch off it's `{ enabled: false,
-kinds: [], reason: "off" }`, and with it on under another system `reason` `"system"`. It reads neither
-the rolls nor the self-test. A hit points command is fetched as a roll is, but for a campaign whose
-other switches are all off too, from a listener that says `"hitPoints": 1` in the `features` of its
-answers to the campaign's hello or heartbeat, as an integer of 1 or more, besides `"commands": true`;
-one that stops saying it isn't fetched from for them. A roll fetched while only hit points are is
-refused `"off"`, as while rolls are off.
+change their hit points from the app**, on the campaign's Player actions tab, **on by default**, a
+campaign saved before 0.44.0 among them, apart from the campaign's rolls. Under D&D Fifth Edition, 5
+and 6 alike, the hello's [`features.hitPoints`](#bridgehello) is then `{ enabled: true, kinds:
+["hitPoints"], reason: null }`; with the switch off it's `{ enabled: false, kinds: [], reason: "off"
+}`, and with it on under another system `reason` `"system"`. It reads neither the rolls nor the
+self-test. A hit points command is fetched as a roll is, but for a campaign whose other switches are
+all off too, from a listener that says `"hitPoints": 1` in the `features` of its answers to the
+campaign's hello or heartbeat, as an integer of 1 or more, besides `"commands": true`; one that
+stops saying it isn't fetched from for them. A roll fetched while only hit points are is refused
+`"off"`, as while rolls are off.
 
 ```json
 { "id": "r9", "actorId": "thorin", "kind": "hitPoints",

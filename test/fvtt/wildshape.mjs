@@ -31,7 +31,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { JSDOM } from 'jsdom'
 import { settings, user, users, actors } from './stub.mjs'
-import { find, openSettings, save, tick, view } from './settings-app.mjs'
+import { find, openSettings, save, settingRow, tick, view, warningsOf } from './settings-app.mjs'
 
 const MODULE = process.env.MODULE_DIR
 const DND5E6 = Boolean(process.env.DND5E6)
@@ -4805,22 +4805,20 @@ ok(`the seat while shaped: a skill and a save rolled on the form, its card hers 
 const label = 'Allow Players to use Wild Shape from the app'
 let win = await openSettings()
 await view(win, 'campaign', { campaignId: 'camp-a', tab: 'actions' })
-const fieldset = () => find(win, 'fieldset.sending-stone-wild-shape')
-assert.equal(fieldset().querySelector('legend').textContent.trim(), 'Wild Shape')
-assert.equal(fieldset().querySelector('label[for="sending-stone-wild-shape"]').textContent.trim(), label)
-const order2 = [...win.element.querySelectorAll('fieldset')].map(each => each.className)
-// Changed on purpose (module 0.44.0, the v0.44 plan's item 4): Hit points between it and Companions.
-// Changed on purpose (module 0.58.0, item 130): Summoning between it and Hit points.
-assert.deepEqual(order2.slice(order2.indexOf('sending-stone-effects'), order2.indexOf('sending-stone-effects') + 5),
-  ['sending-stone-effects', 'sending-stone-wild-shape', 'sending-stone-summoning', 'sending-stone-hit-points', 'sending-stone-companions'], 'between Active effects and Summoning')
+assert.equal(settingRow(win, 'wildShape').querySelector('label[for="sending-stone-wild-shape"]').textContent.trim(), label)
+// Changed on purpose (module 0.62.0, item 194): in one box with companions and summons, its compendiums
+// right under it.
+assert.equal(settingRow(win, 'wildShape').closest('fieldset').querySelector('legend').textContent.trim(), 'Companions, summons and Wild Shape')
+assert.equal(settingRow(win, 'wildShape').nextElementSibling, settingRow(win, 'wildShapePacks'))
+assert.equal(settingRow(win, 'wildShapePacks').querySelector('#sending-stone-wild-shape-packs').textContent.trim(), 'Beasts come from')
 assert.equal(find(win, '[name="campaign.wildShape"]').checked, true, 'ticked, as saved')
-const boxes = () => [...fieldset().querySelectorAll('.sending-stone-wild-shape-packs input[type="checkbox"]')].map(box => [box.name, box.checked])
+const boxes = () => [...settingRow(win, 'wildShapePacks').querySelectorAll('.sending-stone-packs input[type="checkbox"]')].map(box => [box.name, box.checked])
 assert.deepEqual(boxes(), [
   ['campaign.wildShapePacks.dnd5e.actors24', true], ['campaign.wildShapePacks.dnd5e.monsters', false], ['campaign.wildShapePacks.world.secret-beasts', false],
 ], "the world's Actor compendiums, the system's first, the 2024 Actors ticked by default")
-const group = fieldset().querySelector('.sending-stone-wild-shape-packs')
+const group = settingRow(win, 'wildShapePacks').querySelector('.sending-stone-packs')
 assert.deepEqual([group.getAttribute('role'), group.getAttribute('aria-labelledby')], ['group', 'sending-stone-wild-shape-packs'])
-assert.equal(fieldset().querySelectorAll('.sending-stone-warning').length, 0, 'no warning: the app takes Wild Shape')
+assert.deepEqual(warningsOf(win, 'wildShape'), [], 'no warning: the app takes Wild Shape')
 tick(win, 'campaign.wildShapePacks.world.secret-beasts')
 await save(win)
 assert.deepEqual(settings.get('campaigns')[0].wildShapePacks, ['dnd5e.actors24', 'world.secret-beasts'], "saved by prefix, a pack id's dots kept")
@@ -4836,18 +4834,17 @@ assert.deepEqual([settings.get('campaigns')[0].wildShape, settings.get('campaign
 // saved by its own prefix, the Beasts' as they were; a pack it names that isn't an Actor compendium,
 // so shown no box, kept where it was.
 {
-  const summoning = () => find(win, 'fieldset.sending-stone-summoning')
-  const summonBoxes = () => [...summoning().querySelectorAll('.sending-stone-summon-packs input[type="checkbox"]')].map(box => [box.name, box.checked])
+  const summoning = () => settingRow(win, 'summonPacks')
+  const summonBoxes = () => [...summoning().querySelectorAll('.sending-stone-packs input[type="checkbox"]')].map(box => [box.name, box.checked])
   win = await openSettings()
   await view(win, 'campaign', { campaignId: 'camp-a', tab: 'actions' })
   // Changed on purpose (module 0.59.0, item 132): the setting names a transformation's creatures too.
-  assert.deepEqual([summoning().querySelector('legend').textContent.trim(), summoning().querySelector('#sending-stone-summon-packs').textContent.trim()],
-    ['Summoning', 'Summoned and transformed creatures come from'])
+  assert.equal(summoning().querySelector('#sending-stone-summon-packs').textContent.trim(), 'Summoned and transformed creatures come from')
   assert.equal(summoning().querySelector('.hint').textContent.trim(), words['SENDINGSTONE.Config.Actions.SummonPacksHint'])
   assert.deepEqual(summonBoxes(), [
     ['campaign.summonPacks.dnd5e.actors24', true], ['campaign.summonPacks.dnd5e.monsters', true], ['campaign.summonPacks.world.secret-beasts', false],
   ], "the world's Actor compendiums, the system's first, Monsters (SRD) and Actors ticked by default")
-  const summonGroup = summoning().querySelector('.sending-stone-summon-packs')
+  const summonGroup = summoning().querySelector('.sending-stone-packs')
   assert.deepEqual([summonGroup.getAttribute('role'), summonGroup.getAttribute('aria-labelledby')], ['group', 'sending-stone-summon-packs'])
   tick(win, 'campaign.summonPacks.dnd5e.monsters', false)
   tick(win, 'campaign.summonPacks.world.secret-beasts')
@@ -4868,7 +4865,7 @@ assert.deepEqual([settings.get('campaigns')[0].wildShape, settings.get('campaign
     const { summonPacks, ...rest } = campaign
     return rest
   }))
-  ok('U28 (module 0.58.0): Summoning in Manage Campaigns, after Wild Shape: Summoned and transformed creatures come from, every Actor compendium a box, Monsters (SRD) and Actors ticked by default; saved by its own prefix, the Beasts\' untouched; a pack it names with no box kept')
+  ok('U28 (module 0.58.0): Summoned and transformed creatures come from, every Actor compendium a box, Monsters (SRD) and Actors ticked by default; saved by its own prefix, the Beasts\' untouched; a pack it names with no box kept')
 }
 win = await openSettings()
 await view(win, 'campaign', { campaignId: 'camp-a', tab: 'actions' })
@@ -4882,18 +4879,18 @@ app.features.set('camp-a', { commands: true })
 await hello()
 win = await openSettings()
 await view(win, 'campaign', { campaignId: 'camp-a', tab: 'actions' })
-assert.deepEqual([...fieldset().querySelectorAll('.sending-stone-warning')].map(each => each.textContent.trim()), [words['SENDINGSTONE.Config.Actions.WildShapeApp']])
+assert.deepEqual(warningsOf(win, 'wildShape'), [words['SENDINGSTONE.Config.Actions.WildShapeApp']])
 await win.close()
 app.features.delete('camp-a')
 await hello()
 win = await openSettings()
 await view(win, 'campaign', { campaignId: 'camp-a', tab: 'actions' })
-assert.equal(fieldset().querySelectorAll('.sending-stone-warning').length, 0, "none once it says wildShape: 1")
+assert.deepEqual(warningsOf(win, 'wildShape'), [], 'none once it says wildShape: 1')
 await win.close()
 game.system.id = 'pf2e'
 win = await openSettings()
 await view(win, 'campaign', { campaignId: 'camp-a', tab: 'actions' })
-assert.ok([...fieldset().querySelectorAll('.sending-stone-warning')].some(each => each.textContent.trim() === 'Not available in this game: it needs the D&D Fifth Edition system.'), 'under another system')
+assert.ok(warningsOf(win, 'wildShape').includes('Not available in this game: it needs the D&D Fifth Edition system.'), 'under another system')
 await win.close()
 game.system.id = 'dnd5e'
 const rowsOf = () => helloOf().settings.sections.find(section => section.id === 'campaign').rows
@@ -4913,7 +4910,7 @@ assert.ok(formOf() && !candidateActors().includes(formOf()), 'a form is never of
 assert.ok(candidateActors().includes(elowen))
 assert.equal(campaignCharacterId(formOf(), campaign()), 'elowen', "a form stands for its character")
 assert.equal((await made(revert())).result.status, 'done')
-ok("Manage Campaigns: the Wild Shape fieldset, the user's words, between Active effects and Companions, ticked and saved either way; the packs' boxes for every Actor compendium, the 2024 Actors ticked by default, saved by prefix so a pack id's dots survive; WildShapeApp with an app that has commands but no wildShape, none once it says wildShape: 1; Not available under another system; the settings row after effects, with its note; a form is no candidate character")
+ok("Manage Campaigns: the Wild Shape switch, the user's words, with the compendiums its Beasts come from right under it, ticked and saved either way; the packs' boxes for every Actor compendium, the 2024 Actors ticked by default, saved by prefix so a pack id's dots survive; WildShapeApp with an app that has commands but no wildShape, none once it says wildShape: 1; Not available under another system; the settings row after effects, with its note; a form is no candidate character")
 
 /* -------------------------------------------- */
 /*  19. Midi-QOL's Bonus Actions (0.41.0)       */

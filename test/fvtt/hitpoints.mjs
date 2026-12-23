@@ -20,7 +20,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { JSDOM } from 'jsdom'
 import { settings, user, users, actors } from './stub.mjs'
-import { find, openSettings, save, tick, view } from './settings-app.mjs'
+import { find, openSettings, save, settingRow, tick, view, warningsOf } from './settings-app.mjs'
 import { DND5E5, DND5E6 as DND5E6_ROOT } from './paths.mjs'
 
 const MODULE = process.env.MODULE_DIR
@@ -575,13 +575,10 @@ if (DND5E6) {
   const label = 'Allow Players to change their hit points from the app'
   let win = await openSettings()
   await view(win, 'campaign', { campaignId: 'camp-a', tab: 'actions' })
-  const fieldset = () => find(win, 'fieldset.sending-stone-hit-points')
-  assert.equal(fieldset().querySelector('legend').textContent.trim(), 'Hit points')
-  assert.equal(fieldset().querySelector('label[for="sending-stone-hit-points"]').textContent.trim(), label)
-  assert.equal(fieldset().querySelector('.hint').textContent.trim(), words['SENDINGSTONE.Config.Actions.HitPointsHint'])
-  assert.ok(words['SENDINGSTONE.Config.Actions.HitPointsHint'].startsWith('On by default.'))
+  assert.equal(settingRow(win, 'hitPoints').querySelector('label[for="sending-stone-hit-points"]').textContent.trim(), label)
+  assert.equal(settingRow(win, 'hitPoints').querySelector('.hint').textContent.trim(), words['SENDINGSTONE.Config.Actions.HitPointsHint'])
   assert.equal(find(win, '[name="campaign.hitPoints"]').checked, true, 'ticked, as saved')
-  assert.equal(fieldset().querySelectorAll('.sending-stone-warning').length, 0, 'no warning: the app takes them')
+  assert.deepEqual(warningsOf(win, 'hitPoints'), [], 'no warning: the app takes them')
   tick(win, 'campaign.hitPoints', false)
   await save(win)
   assert.equal(settings.get('campaigns')[0].hitPoints, false, 'saved off')
@@ -597,14 +594,14 @@ if (DND5E6) {
   await hello()
   win = await openSettings()
   await view(win, 'campaign', { campaignId: 'camp-a', tab: 'actions' })
-  assert.deepEqual([...fieldset().querySelectorAll('.sending-stone-warning')].map(each => each.textContent.trim()), [words['SENDINGSTONE.Config.Actions.HitPointsApp']])
+  assert.deepEqual(warningsOf(win, 'hitPoints'), [words['SENDINGSTONE.Config.Actions.HitPointsApp']])
   await win.close()
   app.features.delete('camp-a')
   await hello()
   game.system.id = 'pf2e'
   win = await openSettings()
   await view(win, 'campaign', { campaignId: 'camp-a', tab: 'actions' })
-  assert.ok([...fieldset().querySelectorAll('.sending-stone-warning')].some(each => each.textContent.trim() === 'Not available in this game: it needs the D&D Fifth Edition system.'), 'under another system')
+  assert.ok(warningsOf(win, 'hitPoints').includes('Not available in this game: it needs the D&D Fifth Edition system.'), 'under another system')
   await win.close()
   game.system.id = 'dnd5e'
   // The campaign's row in the hello's settings, after Wild Shape's.
@@ -621,7 +618,7 @@ if (DND5E6) {
   assert.deepEqual(rowsOf().find(each => each.id === 'hitPoints'), { id: 'hitPoints', label, value: false, text: 'Off' })
   await campaignAs({ hitPoints: true })
 }
-ok("Manage Campaigns: the Hit points fieldset, the user's words, its hint saying it's on by default, ticked and saved either way, each save a hello; HitPointsApp with an app that has commands but no hitPoints; Not available under another system; the settings row after Wild Shape's, On or Off, with its note under another system")
+ok("Manage Campaigns: the hit points switch, the user's words, with its hint, ticked and saved either way, each save a hello; HitPointsApp with an app that has commands but no hitPoints; Not available under another system; the settings row after Wild Shape's, On or Off, with its note under another system")
 
 assert.equal(oks, DND5E6 ? 13 : 12)
 process.exit(0)

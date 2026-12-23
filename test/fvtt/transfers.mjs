@@ -12,7 +12,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { settings, user, users, actors } from './stub.mjs'
-import { click, find, openSettings, save, tick, view } from './settings-app.mjs'
+import { click, find, openSettings, save, settingRow, tick, view, warningsOf } from './settings-app.mjs'
 
 const MODULE = process.env.MODULE_DIR
 const DND5E6 = Boolean(process.env.DND5E6)
@@ -1298,13 +1298,11 @@ okay("a give into Vex fetched after Vex's spend (rolls and attacks on) starts on
 /* -------------------------------------------- */
 
 const box = win => win.element.querySelector('[name="campaign.transfers"]')
-const notes = win => [...win.element.querySelectorAll('.sending-stone-transfers .sending-stone-warning')].map(note => note.textContent.trim())
+const notes = win => warningsOf(win, 'transfers')
 let win = await openSettings()
 await view(win, 'campaign', { campaignId: 'camp-a', tab: 'actions' })
-const fieldset = find(win, 'fieldset.sending-stone-transfers')
-assert.equal(fieldset.querySelector('legend').textContent.trim(), 'Items and coins')
-assert.equal(fieldset.querySelector('label[for="sending-stone-transfers"]').textContent.trim(), 'Players move items and coins')
-assert.ok(fieldset.querySelector('.hint').textContent.startsWith('From the app, they take from and give to'))
+assert.equal(settingRow(win, 'transfers').querySelector('label[for="sending-stone-transfers"]').textContent.trim(), 'Players move items and coins')
+assert.equal(settingRow(win, 'transfers').querySelector('.hint').textContent.trim(), "They give to each other's characters, and give to and take from the parties they own in Foundry.")
 assert.equal(box(win).checked, true)
 assert.equal(box(win).disabled, false, 'not greyed, nor by the rolls, which are off')
 assert.deepEqual(notes(win), [], 'no note: dnd5e, an app that takes moves')
@@ -1340,7 +1338,7 @@ await view(win, 'campaign', { campaignId: 'camp-a', tab: 'actions' })
 assert.deepEqual(notes(win), ['Not available in this game: it needs the D&D Fifth Edition system.'])
 await win.close()
 game.system.id = 'dnd5e'
-okay("Manage Campaigns' Player actions tab has \"Players move items and coins\" in its own fieldset, not greyed by the rolls; ticked and unticked it shows the window changed or not, and saves; a new campaign's is off; a note where the app has commands but takes no moves, and under another system")
+okay("Manage Campaigns' Player actions tab has \"Players move items and coins\", not greyed by the rolls; ticked and unticked it shows the window changed or not, and saves; a new campaign's is off; a note where the app has commands but takes no moves, and under another system")
 
 // Changed on purpose (round 0.38.0 §D8.3): the dish switch's notes, as the moves' above. Under dnd5e 6,
 // or another system, that dishes need dnd5e 5; with the switch on, where the app has commands but takes
@@ -1350,7 +1348,7 @@ const NOT_YET = "Your Sending Stone doesn't take dishes yet."
 const dishNotes = async () => {
   const opened = await openSettings()
   await view(opened, 'campaign', { campaignId: 'camp-a', tab: 'actions' })
-  const found = [...opened.element.querySelectorAll('.sending-stone-dishes .sending-stone-warning')].map(note => note.textContent.trim())
+  const found = warningsOf(opened, 'dishes')
   await opened.close()
   return found
 }
