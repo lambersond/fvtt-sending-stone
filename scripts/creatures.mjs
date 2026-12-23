@@ -178,14 +178,15 @@ export function companionPart(entry) {
  * is another mark's copy, is left out while it is.
  *
  * Since 0.62.0 an unlinked token whose own delta gives Owner to a user, not a Gamemaster, who plays
- * none of a mark's characters, as one the Gamemaster gave another player on the token, is that
- * mark's only where no other token of it is. Among those and among the rest, its tokens go in one
- * order: one not summoned among several at once (`manyAtOnce`) before one that is; then the active
- * scene's, then each scene's in Foundry's order; within a scene, one in view before a hidden one,
- * then the scene's tokens from its last, the newest placed first where Foundry holds them in the
- * order placed. The order reads a token's `hidden`, its delta's summon flag and its world actor's,
- * never its creature. And each copy says its `lineage`: the world actors its tokens may be of, by
- * id, the marked actor and dnd5e's copies of it, whose other tokens `companionsOf` folds into it.
+ * none of a mark's characters, as one the Gamemaster gave another player on the token, is tried for
+ * that mark only after every token of it not so given. Among those and among the rest, its tokens
+ * go in one order: one not summoned among several at once (`manyAtOnce`) before one that is; then
+ * the active scene's, then each scene's in Foundry's order; within a scene, one in view before a
+ * hidden one, then the scene's tokens from its last, the newest placed first where Foundry holds
+ * them in the order placed. The order reads a token's `hidden`, its delta's summon flag and its
+ * world actor's, never its creature. And each copy says its `lineage`: the world actors its tokens
+ * may be of, by id, the marked actor and dnd5e's copies of it, whose other tokens `companionsOf`
+ * folds into it.
  * @param {Campaign} campaign
  * @returns {Map<string, {marked: Actor, characters: Actor[], token: TokenDocument|null,
  *   actor: Actor, lineage: Set<string>}>}
@@ -261,8 +262,8 @@ export function constantCopies(campaign) {
   candidates.sort((a, b) => (a.several - b.several) || (a.at - b.at) || (a.hidden - b.hidden));
   // Since 0.62.0, an unlinked token whose own delta gives Owner to a user, not a Gamemaster, who
   // plays none of a mark's characters, as one the Gamemaster gave another player on the token, is
-  // that mark's only where no other token is. Its world actor's owners never count, being the same
-  // for every unlinked token of it.
+  // tried for that mark only after every token of it not so given, in the second pass below. Its
+  // world actor's owners never count, being the same for every unlinked token of it.
   const owner = CONST.DOCUMENT_OWNERSHIP_LEVELS?.OWNER ?? 3;
   const playersOf = new Map(Array.from(copies, ([markedId, copy]) => [markedId,
     new Set(copy.characters.flatMap(character => characterPlayers(character).map(user => user.id)))]));
