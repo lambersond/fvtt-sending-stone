@@ -699,7 +699,7 @@ console.log("ok - 0.44.0: Allow Players to change their hit points from the app 
   ])
   assert.deepEqual(rows().flatMap(row => [...row.querySelectorAll('.hint')]).map(hint => hint.textContent.trim()), ['SENDINGSTONE.Config.Actions.CoinsHint', 'SENDINGSTONE.Config.Actions.CoinChangeHint'])
   const warned = () => ['coins', 'coinChange'].map(name => warningsOf(win, name))
-  assert.equal(lang.Actions.CoinsHint, "Their own character's, as when paid or buying. Each change posts a line in chat.")
+  assert.equal(lang.Actions.CoinsHint, "Their own character's, as when paid or buying. Each change posts a line in chat. Your own changes in the app need this too.")
   assert.deepEqual(warned(), [[], []], 'no warning under dnd5e, with no app heard from')
   const box = name => find(win, `[name="campaign.${name}"]`)
   assert.deepEqual(['coins', 'coinChange'].map(name => [box(name).checked, box(name).disabled]), [[true, false], [true, false]], 'both ticked, read as on, whatever the rolls')

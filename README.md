@@ -885,9 +885,9 @@ made only from the numbers the player saw: if they changed in Foundry meanwhile,
 the app shows them as they are. dnd5e still does what it does for any change of hit points: it asks
 for a concentration check when they go down, asked in the app where the campaign asks its players
 for their saves, resets death saves on the way up from 0, and under dnd5e 6 applies its downed
-conditions in combat where its Auto-Apply Downed setting asks; and a Wild Shape form set to 0 ends,
-as at 0 any other way. The Gamemaster's page in the app doesn't offer it: you change hit points
-here.
+conditions in combat where its Auto-Apply Downed setting asks; and, where **Allow Players to use
+Wild Shape from the app** is on, a 2024 druid's form set to 0 ends, as at 0 any other way. The
+Gamemaster's page in the app doesn't offer it: you change hit points here.
 
 ### Other creatures' health
 

@@ -286,7 +286,7 @@
    list long. */
 #sending-stone-settings .sending-stone-packs {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
   gap: 0.25rem 1rem;
   width: 100%;
   max-height: 8rem;
