@@ -603,7 +603,21 @@ console.log("ok - 0.31.0: Hit/miss and save results in the app is a choice neste
   ], 'every setting once, in order, those that need another under it')
   assert.deepEqual([...tab.querySelectorAll('fieldset')].map(each => each.className), ['sending-stone-creatures'], 'one box')
   assert.equal(lang.Actions.Creatures, 'Companions, summons and Wild Shape')
-  // Each has a name and one hint, its label pointing at its own field, or its list named by its label.
+  // Each says its own name and hint, not another's, its label pointing at its own field, or its list
+  // named by its label.
+  const said = name => [':scope > label', ':scope > .hint'].map(part =>
+    settingRow(win, name).querySelector(part).textContent.trim().replace('SENDINGSTONE.Config.Actions.', ''))
+  assert.deepEqual(drawn.map(([name]) => [name, ...said(name)]), [
+    ['rolls', 'Rolls', 'RollsHint'], ['attacks', 'Attacks', 'AttacksHint'], ['prompts', 'Prompts', 'PromptsHint'],
+    ['manualDice', 'DicePlayers', 'DicePlayersHint'], ['transfers', 'TransfersPlayers', 'TransfersHint'],
+    ['coins', 'CoinsPlayers', 'CoinsHint'], ['coinChange', 'CoinChange', 'CoinChangeHint'],
+    ['dishes', 'DishesPlayers', 'DishesHint'], ['effects', 'EffectsPlayers', 'EffectsHint'],
+    ['hitPoints', 'HitPointsPlayers', 'HitPointsHint'], ['health', 'HealthPlayers', 'HealthHint'],
+    ['healthHitPoints', 'HealthHitPoints', 'HealthHitPointsHint'],
+    ['companionInitiative', 'CompanionInitiative', 'CompanionInitiativeHint'],
+    ['summonPacks', 'SummonPacks', 'SummonPacksHint'], ['wildShape', 'WildShapePlayers', 'WildShapeHint'],
+    ['wildShapePacks', 'WildShapePacks', 'WildShapePacksHint'],
+  ], 'each in its own words')
   for (const row of tab.querySelectorAll('.form-group')) {
     const label = row.querySelector(':scope > label')
     const list = row.querySelector(':scope > [role="group"]')
@@ -615,10 +629,23 @@ console.log("ok - 0.31.0: Hit/miss and save results in the app is a choice neste
   const hints = Object.entries(lang.Actions).filter(([key]) => key.endsWith('Hint'))
   assert.equal(hints.length, drawn.length, 'one for each setting')
   assert.deepEqual(hints.filter(([, words]) => words.length > 150).map(([key]) => key), [], 'each short')
+  // Where attacks can't be made here, it says so under them; where no roll can, at the top of the tab.
+  const status = { ...diceStatus }
+  const because = reason => `SENDINGSTONE.Config.Actions.Unavailable {"reason":"SENDINGSTONE.Config.Actions.${reason}"}`
+  const why = async change => {
+    Object.assign(diceStatus, change)
+    await win.render()
+    const top = find(win, '.sending-stone-scroll').firstElementChild
+    return [top.matches('p.sending-stone-warning') ? top.textContent.trim() : null, ...drawn.map(([name]) => warningsOf(win, name)).flat(), warningsOf(win, 'attacks').length]
+  }
+  assert.deepEqual(await why({ ready: true, reason: null, attacks: true }), [null, 0], 'both can be made')
+  assert.deepEqual(await why({ attacks: false }), [null, because('AttacksReason.self-test'), 1], "attacks can't")
+  assert.deepEqual(await why({ ready: false, reason: 'self-test' }), [because('RollsReason.self-test'), 0], 'no roll can')
+  Object.assign(diceStatus, status)
   await win.close()
   game.packs = packs
 }
-console.log("ok - 0.62.0: the Player actions tab is one list, each of its settings there once, those that need another nested right under it, then one box of companions, summons and Wild Shape; each with its label and one short hint")
+console.log("ok - 0.62.0: the Player actions tab is one list, each of its settings there once, those that need another nested right under it, then one box of companions, summons and Wild Shape; each with its own label and one short hint, why attacks can't be made under them and why no roll can at the top")
 
 // Players move items and coins, on the Player actions tab, saved with the campaign.
 win = await openSettings()
