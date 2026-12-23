@@ -433,13 +433,15 @@ export function usageOf(item) {
  * an attack dnd5e would give Elven Accuracy says so, for its player to type in a third d20. Since
  * 0.61.0, while its character concentrates on its spell, a spell's activity after the first spends
  * no slot either, and names the level it's used at, the spell's as it was cast, for an app that
- * reads it (`heldAt`); and since 0.62.0, to every app, its damage or healing is at that level, as
- * `heldDamageOf` has it; through a forward, at the level the forward casts it at.
+ * reads it (`heldAt`); and to every app its damage or healing is at that level since 0.62.0, and a
+ * utility's own roll since 0.63.0, as `atRollLevel` has it for the command that makes that roll;
+ * through a forward, at the level the forward casts it at.
  * @param {Item} item
  * @param {Activity} [activity]
  * @param {SheetTexts} [texts]    Collects the description of a spell it casts.
  * @param {number|null} [forwardLevel]  The level a forward casts its spell at, for the activity
- *                                       it's used through: its damage at that level, not the held.
+ *                                       it's used through: its damage and own roll at that level,
+ *                                       not the held.
  * @returns {object}
  */
 function activityRolls(item, activity, texts, forwardLevel=null) {
@@ -448,9 +450,12 @@ function activityRolls(item, activity, texts, forwardLevel=null) {
   if ( activity.type === "forward" ) return forwardRolls(item, activity, texts);
   const attack = activity.type === "attack";
   const area = attack ? attackAreaOf(item, activity) : null;
-  const roll = formulaRoll(activity);
   const check = checkOf(item, activity, { anyAbility: tablingAbilities });
   const held = heldLevelOf(item, activity);
+  // As it is at the level held, or a forward's cast: one copy of its item, for both its damage and
+  // its own roll; itself at the spell's own level, or where the copy can't be had.
+  const atLevel = castAt(activity, forwardLevel ?? held);
+  const roll = formulaRoll(atLevel);
   return {
     toHit: attack ? toHitOf(activity) : null,
     // The attack the bonus is for, so the app can have it made here.
@@ -463,10 +468,11 @@ function activityRolls(item, activity, texts, forwardLevel=null) {
     ammunition: attack ? ammunitionOf(item) : null,
     save: saveOf(activity),
     // At the level held, for every app, as its plan is, or a forward's cast (since 0.62.0).
-    damage: heldDamageOf(item, activity, forwardLevel ?? held),
+    damage: damageOf(atLevel),
     tableDamage: tableDamageOf(item, activity),
     ...(area && { attackArea: area }),
-    // With the character's numbers in it, so the app can roll its dice and have it made here.
+    // With the character's numbers in it, so the app can roll its dice and have it made here; at
+    // the level held or a forward's cast, for every app, as it's made here (since 0.63.0).
     ...(roll && { rollFormula: { formula: roll.formula, name: activity.roll.name || null } }),
     // The checks it calls for, which the app can have the table asked for, or the player roll.
     ...(check && { check }),
@@ -477,29 +483,18 @@ function activityRolls(item, activity, texts, forwardLevel=null) {
 }
 
 /**
- * A spell's activity's damage or healing, as `damageOf` has it, at the level it's held at, since
- * 0.62.0: where `heldLevelOf` gives one above the spell's own, dnd5e's labels of the same activity
- * on a copy of its item scaled to it, as `stepCost` and `forwardCount` scale one, so that a held
- * part's damage is at the level its use is made and its `tableDamage` planned, for every app; and
- * so for one a forward is used through, at the level the forward casts it at. Its own, at the
- * spell's own level, where it isn't held above it, or where the copy or its activity can't be had.
- * @param {Item} item
- * @param {Activity} activity
- * @param {number|null} held   The level it's held at, as `heldLevelOf` has it, or a forward casts
- *                             it at, or null.
- * @returns {{formula: string, type: string|null, healing: boolean}[]}
+ * An activity at the level its damage and its own roll are at on the sheet, as `activityRolls` has
+ * them, since 0.63.0, for the command that makes a utility's own roll: a held spell's later part at
+ * the level held, as `heldLevelOf` has it; one used through a forward at the level the forward
+ * casts it at, never the level held; and any other, or one whose copy can't be had, as it is.
+ * @param {Activity|null} activity
+ * @param {Activity|null} [forward]   The forward it's used through, or null.
+ * @returns {Activity|null}
  */
-function heldDamageOf(item, activity, held) {
-  const scaling = (held ?? 0) - (finite(item.system?.level) ?? 0);
-  if ( scaling <= 0 ) return damageOf(activity);
-  let scaled = null;
-  try {
-    const copy = item.clone({ "flags.dnd5e.scaling": scaling }, { keepId: true });
-    scaled = copy.system.activities.get(activity.id) ?? null;
-  } catch {
-    scaled = null;
-  }
-  return damageOf(scaled ?? activity);
+export function atRollLevel(activity, forward=null) {
+  if ( !activity ) return null;
+  const { item } = activity;
+  return castAt(activity, forward ? forwardLevelOf(item, forward, activity) : heldLevelOf(item, activity));
 }
 
 /**
@@ -1577,8 +1572,9 @@ export function forwardTarget(forward) {
  * level the forward casts it at, which is never another. Since 0.61.0, to an app that reads format 2
  * (`ANY_KIND`), one used through an activity the app may use only as it is, of any kind, as
  * `usedAsIs` has it, is marked as that activity is, `inFoundry`, by the forward's id, at its count;
- * at format 1 none is. Since 0.62.0 its damage is at the level it casts the spell at, its own or a
- * warlock's Pact Magic's, never the level the spell is held at.
+ * at format 1 none is. Since 0.62.0 its damage, and since 0.63.0 a utility's own roll, is at the
+ * level it casts the spell at, its own or a warlock's Pact Magic's, never the level the spell is
+ * held at.
  * @param {Item} item
  * @param {Activity} forward
  * @param {SheetTexts} [texts]
@@ -1588,10 +1584,10 @@ function forwardRolls(item, forward, texts) {
   const target = forwardTarget(forward);
   if ( !target || !forwardsTo(item, target) || followUpCheck(item, target)
     || (forward.consumption?.scaling?.allowed === true) ) return { ...NO_ROLLS, damage: [] };
-  // The level dnd5e casts its spell at, its own or a warlock's Pact Magic's, never a held level.
-  const level = (finite(item.system?.level) ?? 0) + forwardScaling(item, forward, target);
+  const level = forwardLevelOf(item, forward, target);
   // Never held: a forward spends its own, never a slot (since 0.61.0, `heldAt` too), and its damage
-  // is at the level it casts at (since 0.62.0), with no copy of its item made for another level.
+  // (since 0.62.0) and own roll (since 0.63.0) are at the level it casts at, with no copy of its
+  // item made for another level.
   const { consumesSlot, heldAt, ...rolls } = activityRolls(item, target, texts, level);
   // Since 0.58.0 none used through one the app may use only as it is, at format 1: a forward never
   // is. Since 0.61.0 one is at format 2, marked as the activity it's used through.
@@ -1687,6 +1683,18 @@ function forwardScaling(item, forward, target) {
   } catch {
     return 0;
   }
+}
+
+/**
+ * The level dnd5e casts a spell at through a forward, its own or a warlock's Pact Magic's, as
+ * `forwardScaling` has it, never the level it's held at.
+ * @param {Item} item
+ * @param {Activity} forward
+ * @param {Activity} target
+ * @returns {number}
+ */
+function forwardLevelOf(item, forward, target) {
+  return (finite(item.system?.level) ?? 0) + forwardScaling(item, forward, target);
 }
 
 /**

@@ -21,7 +21,7 @@ import {
 } from "./midi-prompts.mjs";
 import { findPrompt, outcomeOf } from "./prompts.mjs";
 import { MOST_LINKS } from "./sheet-links.mjs";
-import { castSpellOf, checkOf, forwardTarget, shownActivity } from "./sheet-rolls.mjs";
+import { atRollLevel, castSpellOf, checkOf, forwardTarget, shownActivity } from "./sheet-rolls.mjs";
 import { castFrom } from "./sheet-spells.mjs";
 
 /**
@@ -1399,7 +1399,9 @@ function spentOf(actor, denomination) {
  * The utility activity whose own roll a player rolls, as the sheet lists it: of an item that's
  * identified, and for a spell an item casts, one the item can cast now; or the activity of the
  * spell a Cast activity casts, by the Cast activity's id; or the one a forward is used through, by
- * the forward's id. Its formula's dice must be ones a player can roll, and the ones they rolled.
+ * the forward's id. Since 0.63.0 it's at the level the sheet's formula is, as `atRollLevel` has it:
+ * a held spell's later part at the level held, or a forward's at the level it casts at. Its
+ * formula's dice must be ones a player can roll, and the ones they rolled.
  * @param {object} command
  * @param {Actor} actor
  * @returns {{refusal?: string, activity?: Activity}}
@@ -1408,7 +1410,8 @@ function formulaActivity(command, actor) {
   const item = actor.items?.get(command.item);
   // Nor of a spell an item casts while the item can't cast it, as a use of it is refused.
   if ( !item || (item.system?.identified === false) || (castFrom(item)?.usable === false) ) return { refusal: "item" };
-  const activity = activityNamed(command, item);
+  const used = item.system?.activities?.get?.(command.activity);
+  const activity = atRollLevel(activityNamed(command, item), (used?.type === "forward") ? used : null);
   const roll = formulaRoll(activity);
   const planned = roll ? plannedDice(roll) : null;
   if ( !planned?.plannable ) return { refusal: "activity" };

@@ -1495,5 +1495,88 @@ if (MIDI) {
   ok('never held: concentrating on a cantrip, Flicker, its burn\'s plan 1d6 with no level to choose, on its own with consume no level named and concentration begun again, the one kept up ended; on the copy of Flame Pillar a rod casts, held two levels up, its burn\'s plan its own 2d6 with no level to choose, on its own 2d6 with no level named, the 3rd\'s 4d6 invalid dice')
 }
 
+{
+  // 17. A held spell's later part with a roll of its own (module 0.63.0): Shifting Sands, a
+  // 1st-level concentration spell. Its first part, which casts it, and its shift, once it's held,
+  // each roll 1d8 and the level they're used at; its free shift is a forward to its shift; and its
+  // last part, a Cast, casts another spell from it, whose copy rolls the same. Held at the 3rd, its
+  // shift is 1d8 + 3 on its row, to every app, and as it's rolled from the app, as dnd5e's card's
+  // button rolls it, on a copy of its item scaled to the level it was used at; its first part, its
+  // forward and the copy of the spell it casts are at their own levels, on the row and as rolled
+  // alike. Wren holds hers at its own level, her forward at her pact slots' 3rd, the level it casts
+  // at.
+  const OWN = '1d8 + 1'
+  const HELD = '1d8 + 3'
+  const PARTS = ['sands-first', 'sands-shift', 'sands-free', 'sands-echo']
+  const utility = (id, fields = {}) => ({ id, type: 'utility', duration: { override: false }, formula: '1d8 + @item.level', ...fields })
+  const spell = (id, fields = {}) => ({ id, name: 'Shifting Sands', type: 'spell', system: { level: 1, method: 'spell', properties: ['concentration'] }, ...fields })
+  const sandsFor = (actor, method = 'spell') => {
+    actor.items.set('sands', new Item5e(actor, spell('sands', { system: { level: 1, method, properties: ['concentration'] }, activities: [
+      utility('sands-first'), utility('sands-shift', { rollName: 'Shift' }),
+      { id: 'sands-free', type: 'forward', activity: { id: 'sands-shift' } },
+      { id: 'sands-echo', type: 'cast', spell: { level: 1 } },
+    ] })))
+    actor.items.set('echo', new Item5e(actor, spell('echo', { name: 'Echo', flags: { dnd5e: { cachedFor: '.Item.sands.Activity.sands-echo' } }, activities: [utility('echo-first')] })))
+  }
+  const holds = actor => [...actor.concentration.effects.values()].map(effect => effect.id)
+  const endAll = async actor => { for (const id of holds(actor)) await actor.endConcentration(id) }
+  const formulas = (whole = sheetOf()) => PARTS.map(id => rowIn(whole, id).rollFormula?.formula)
+  /** Each part's own roll from the app, a 5 on its d8: its roll's formula and total. */
+  const rolled = async (actorId = 'thorin') => {
+    const rolls = []
+    for (const activity of PARTS) {
+      const made = await send({ id: `alone-${++ids}`, actorId, kind: 'formula', item: 'sands', activity, ...plain, dice: [d(8, 5)] })
+      assert.equal(made.status, 'done', `${activity}: ${JSON.stringify(made)}`)
+      rolls.push(...made.rolls.map(roll => [roll.formula, roll.total]))
+    }
+    return rolls
+  }
+  const asRolled = (...rows) => rows.map(formula => [formula, 5 + Number(formula.at(-1))])
+
+  await endAll(thorin)
+  sandsFor(thorin)
+  const slotsBefore = ['spell1', 'spell2'].map(key => slotOf(thorin, key))
+  const sands = thorin.items.get('sands')
+  const first = sands.system.activities.get('sands-first')
+  assert.deepEqual(formulas(), [OWN, OWN, OWN, OWN], "not held: each part's roll at the spell's own level")
+  assert.deepEqual(await rolled(), asRolled(OWN, OWN, OWN, OWN), 'not held: rolled so')
+
+  // Held at the 3rd, two levels above its own.
+  let held = await thorin.beginConcentrating(first, { 'flags.dnd5e.scaling': 2 })
+  const AT_THIRD = [OWN, HELD, OWN, OWN]
+  assert.deepEqual(formulas(), AT_THIRD, "held at the 3rd: its shift's roll 1d8 + 3, its first part's, its forward's and the spell it casts' their own")
+  assert.deepEqual(formulas(characterSheet(thorin)), AT_THIRD, 'to an app reading neither choices nor heldAt, the same')
+  assert.deepEqual(rowIn(characterSheet(thorin, undefined, { heldAt: true }), 'sands-shift').rollFormula, { formula: HELD, name: 'Shift' }, 'to an app reading heldAt too, its name its own')
+  assert.deepEqual(await rolled(), asRolled(...AT_THIRD), 'held at the 3rd: each rolled as its row has it')
+  assert.deepEqual([holds(thorin), ['spell1', 'spell2'].map(key => slotOf(thorin, key))], [[held.id], slotsBefore], 'its concentration the same one, no slot spent')
+  const shift = await send({ id: `alone-${++ids}`, actorId: 'thorin', kind: 'formula', item: 'sands', activity: 'sands-shift', ...plain, dice: [d(8, 5)] })
+  const card = doneOf(shift)
+  assert.deepEqual([card.flags.dnd5e.item.id, card.flags.dnd5e.activity.id, card.flags.dnd5e.activity.uuid], ['sands', 'sands-shift', sands.system.activities.get('sands-shift').uuid], "its card names the spell's own part, not a copy's")
+
+  // Where the scaled copy can't be had, its shift's roll its own, on its row and as rolled.
+  sands.clone = () => { throw new Error('no copy to be had') }
+  assert.deepEqual(formulas(), [OWN, OWN, OWN, OWN], 'no copy to be had: its own, the sheet still built')
+  assert.deepEqual(await rolled(), asRolled(OWN, OWN, OWN, OWN), 'no copy to be had: rolled so')
+  delete sands.clone
+
+  // Held at its own level, and no longer held: its own.
+  await endAll(thorin)
+  held = await thorin.beginConcentrating(first)
+  assert.deepEqual([formulas(), await rolled()], [[OWN, OWN, OWN, OWN], asRolled(OWN, OWN, OWN, OWN)], 'held at its own level: its own')
+  await endAll(thorin)
+  assert.deepEqual([formulas(), await rolled()], [[OWN, OWN, OWN, OWN], asRolled(OWN, OWN, OWN, OWN)], 'no longer held: its own')
+  for (const id of ['sands', 'echo']) thorin.items.delete(id)
+
+  // Wren's, her forward at the 3rd, held at the spell's own level or not held.
+  sandsFor(wren, 'pact')
+  const AT_PACT = [OWN, OWN, HELD, OWN]
+  assert.deepEqual([formulas(sheetOf(wren)), await rolled('wren')], [AT_PACT, asRolled(...AT_PACT)], "Wren's not held: her forward's at her pact slots' 3rd")
+  await wren.beginConcentrating(wren.items.get('sands').system.activities.get('sands-first'))
+  assert.deepEqual([formulas(sheetOf(wren)), await rolled('wren')], [AT_PACT, asRolled(...AT_PACT)], "Wren's held at its own level: her forward's at the 3rd still, never the level held")
+  await endAll(wren)
+  for (const id of ['sands', 'echo']) wren.items.delete(id)
+  ok("a held spell's later part with a roll of its own: Shifting Sands held at the 3rd, its shift 1d8 + 3 on its row to every app, named as it is, and rolled so from the app, its card naming the spell's own part, no slot spent, its concentration the same one; its first part, its forward and the spell it casts 1d8 + 1, on the row and as rolled; its own where the copy can't be had, held at its own level, and not held; Wren's forward at her pact slots' 3rd, 1d8 + 3, held at its own level or not held")
+}
+
 console.log(`alone${MIDI ? ' (Midi)' : ''}${DND5E6 ? ' (dnd5e 6)' : ''}: done, ${oks} ok`)
 process.exit(0)

@@ -524,7 +524,7 @@ activity also lists each in `activities`, its first first, so that each can be r
 | `form` | Since module 0.61.0, to a listener that also answers `"transforms": 2` or more: on a Transform activity with `inFoundry`, the name of the one creature it turns into, such as `"Wolf"`, where every profile it has names the same creature and that creature can be found, up to 200 characters ([Uses finished in Foundry](#uses-finished-in-foundry)). Left out otherwise. |
 | `spellSlot` | Since module 0.59.0, to a listener that answers `"featureSlots": 1`, on a use of anything but a spell with one spell-slot consumption target, spending 1 or more: `{ level, amount, levels? }`, the level it spends at by default and how many, and where its activity scales by the slot's level, the levels it may spend, two or more, rising, as dnd5e's usage dialog reaches them. Left out otherwise, and for a forward. |
 | `slotBack` | Since module 0.61.0, to a listener that answers `"featureSlots": 2`, on a use of anything but a spell whose one spell-slot consumption target gives one back, as Font of Magic's Regain Spell Slot does: `{ levels, costs? }`, the levels it may give back, as dnd5e's usage dialog reaches them, of those the character has slots of (`max` above 0), one or more, rising; and where its activity spends one other thing, such as Sorcery Points, what that costs at each of them, worked out as dnd5e scales the use to that level, a whole number, or `null` for one that throws dice, left out where every level costs the same. Never with `spellSlot`. Left out otherwise, for a forward, and where the character has slots of none of its levels. |
-| `heldAt` | Since module 0.61.0, to a listener that answers `"heldAt": 1`, on a leveled spell's activity after its first while its character concentrates on the spell: the level the spell was cast at, the spell's own and the casting's scaling, at which a use of it is made; its `consumesSlot` is `false`. Since module 0.62.0 its `damage` is at that level, to every listener, whether it reads `heldAt` or not, as its `tableDamage` is: dnd5e's labels of it on a copy of its item scaled to that level. Left out otherwise, and for a forward, a Cast activity or the copy of a spell an item casts. |
+| `heldAt` | Since module 0.61.0, to a listener that answers `"heldAt": 1`, on a leveled spell's activity after its first while its character concentrates on the spell: the level the spell was cast at, the spell's own and the casting's scaling, at which a use of it is made; its `consumesSlot` is `false`. Since module 0.62.0 its `damage` is at that level, to every listener, whether it reads `heldAt` or not, as its `tableDamage` is: dnd5e's labels of it on a copy of its item scaled to that level; and since module 0.63.0 so is its `rollFormula`. Left out otherwise, and for a forward, a Cast activity or the copy of a spell an item casts. |
 | `activation`, `activationType`, `range`, `target`, `uses` | As on an action, for this activity alone. A Cast activity's `uses` are those casting its spell spends, such as the item's charges. |
 | `toHit`, `attackId`, `activity`, `attackModes`, `ammunition`, `save`, `damage`, `attackArea`, `rollFormula`, `consumesSlot` | What it rolls, and what it's used through, as on an action. |
 | `check` | For a check activity, `{ checks, dc, own }`, the checks it calls for, as below. Module 0.21.0. |
@@ -593,7 +593,7 @@ that doesn't know them sees nothing new:
 | Field | Meaning |
 | --- | --- |
 | `attackArea` | For an attack made at an area, such as a breath weapon's cone: `{ count, perLevel, affects, capped }`, whom it's made at, as an `activity`'s `targets` say it: `count` the most targets it takes, or `null` for no limit, `perLevel` how many more for each level a spell is cast above its own, or `null`, for a spell cast from an item each level above its `cast`'s `level` (before module 0.20.0, always `null` on a Cast activity, and on its copy where the Cast activity is above the spell's own level), worked out only from a count written as a formula, a count written as a number taking that many at every level, as in Foundry, with `perLevel` `null`, and `affects` dnd5e's kind of target; and since module 0.56.0 `capped`, as an `activity`'s `targets` have it. The app has it [made at the targets the player picks](#attacks) in the area. |
-| `rollFormula` | For a utility activity with a roll of its own, such as a d4 of luck: `{ formula, name }`, its `formula` with the character's numbers in, such as `"1d4 + 3"` for `1d4 + @abilities.wis.mod`, and its `name` as dnd5e's card's button has it, or `null`. The app rolls its dice and has it [rolled in the game](#hit-dice-and-formulas). |
+| `rollFormula` | For a utility activity with a roll of its own, such as a d4 of luck: `{ formula, name }`, its `formula` with the character's numbers in, such as `"1d4 + 3"` for `1d4 + @abilities.wis.mod`, and its `name` as dnd5e's card's button has it, or `null`. Since module 0.63.0 a held spell's later part's `formula` is at the level held, to every listener, as its `damage` is (`heldAt`, above): `"1d8 + 3"` for `1d8 + @item.level` of a 1st-level spell held at the 3rd. The app rolls its dice and has it [rolled in the game](#hit-dice-and-formulas). |
 
 A Cast activity has its spell's first activity's, by its own id, as for its other fields.
 
@@ -631,14 +631,14 @@ Its `range`, `target` and `duration`, of which dnd5e gives a forward none, are t
 `activation` and `activationType` its own. A spell's is marked `consumesSlot` `false`, and never
 held (no `heldAt`): it's cast with no slot, at the level dnd5e casts it at, the spell's own, or for
 a Pact Magic spell its pact slots', so its `activity`'s `targets` and its `attackArea` have the
-`count` at that level and `perLevel` `null`, and since module 0.62.0 its `damage` is at that level,
-never the level its spell is held at; its `targets`, `capped` among them since module 0.56.0,
-are the activity's it's used through. Its `uses` are those it spends, and `forward`,
-`{ charges, short }`, says how many: `charges` `0` where it spends nothing (none to spend, or the
-activity it's used through is a spell's that spends no slot, for which dnd5e spends none of the
-forward's); a whole number of uses, the first of the item's uses, another item's or the forward's
-own it spends; or `null` where what it spends can't be counted, such as a formula; and `short`
-whether fewer are left, `false` for `0` and `null`. One used through a Cast activity, a
+`count` at that level and `perLevel` `null`, and since module 0.62.0 its `damage`, and since module
+0.63.0 its `rollFormula`, is at that level, never the level its spell is held at; its `targets`,
+`capped` among them since module 0.56.0, are the activity's it's used through. Its `uses` are those
+it spends, and `forward`, `{ charges, short }`, says how many: `charges` `0` where it spends nothing
+(none to spend, or the activity it's used through is a spell's that spends no slot, for which dnd5e
+spends none of the forward's); a whole number of uses, the first of the item's uses, another item's
+or the forward's own it spends; or `null` where what it spends can't be counted, such as a formula;
+and `short` whether fewer are left, `false` for `0` and `null`. One used through a Cast activity, a
 transformation, an enchantment or anything else the app doesn't use (a summoning too, but since
 module 0.54.0 to a listener that reads summons), or a spell's check with no activation of its own,
 as above;
@@ -3134,6 +3134,13 @@ An ask:
   several, one whose profile's count is written as a formula among them, being listed as before;
   then the active scene's, then Foundry's order of scenes; within a scene, one not hidden first,
   then a scene's tokens from its last ([Companions](#companions), rule 9). Only values change.
+- Module 0.63.0 sends a held spell's later part's `rollFormula` at the level held, to every
+  listener, as its `damage` already was ([What an item rolls](#what-an-item-rolls)): its formula
+  with the numbers of a copy of its item scaled to that level, as dnd5e's card's button rolls it, or
+  its own where that copy can't be had; and a forward's at the level the forward casts its spell at,
+  never the level held. A [formula](#hit-dice-and-formulas) of either is rolled at the same level.
+  Nothing new is sent or read: only values change. A module before 0.63.0 sends and rolls each at
+  the spell's own level.
 
 ## Changes from protocol 1
 
@@ -3469,10 +3476,13 @@ Shape](#wild-shape)).
   one. It has the dice the formula throws: one `{ faces, results }` for each of its dice terms, in
   order, with as many results as the term has dice. It's rolled as the card's button rolls it,
   without its dialog, as the character's player, its card naming none of the Gamemaster's targets;
-  even with Midi-QOL, it's the roll alone. Refused: `"item"` for no such item, one not
-  identified yet, or a spell an item casts while the item can't cast it; `"activity"` for no such activity, one without a roll of its own, or one whose
-  formula has a die no player rolls, such as a d3, or dice inside parentheses or a function; and
-  `"dice"` for dice that aren't the ones its formula throws.
+  even with Midi-QOL, it's the roll alone. Since module 0.63.0 it's rolled at the level its
+  `rollFormula` is at: a held spell's later part's at the level held, as the button of a card used
+  at that level rolls it, and a forward's at the level it casts its spell at. Refused: `"item"` for
+  no such item, one not identified yet, or a spell an item casts while the item can't cast it;
+  `"activity"` for no such activity, one without a roll of its own, or one whose formula has a die
+  no player rolls, such as a d3, or dice inside parentheses or a function; and `"dice"` for dice
+  that aren't the ones its formula throws.
 
 A module may change any of these rolls before it's made, as dnd5e's hooks allow, each of several
 hit dice too. Where the player's dice can then no longer reach it, as inside a function, the roll
