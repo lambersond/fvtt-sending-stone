@@ -1095,8 +1095,9 @@ through `default` too, so a character shared with *All Players: Owner* had every
      token of its lineage (the marked actor and dnd5e's copies of it, above), nor any linked actor
      of that lineage its players own, is listed for the characters it's marked for, one also listed
      for other characters being listed for those alone, but for one summoned among several at once,
-     whose summon's profile places more than one, listed by rules 1 and 2 as before; before 0.62.0,
-     any other token of it is listed by rules 1 and 2.
+     whose summon's profile's count is other than 1, one whose count is written as a formula among
+     them, though it may place one, listed by rules 1 and 2 as before; before 0.62.0, any other
+     token of it is listed by rules 1 and 2.
    - One marked for several characters, or whose copy a player owns by rule 2, is listed once, its
      `of` each of those characters in the roster's order.
    - Not listed: a mark whose actor is deleted, isn't an NPC, is transformed or is a campaign
@@ -3125,14 +3126,14 @@ An ask:
   other token of its lineage, nor any linked actor of that lineage its players own, is listed for
   the characters it's marked for, and one also listed for others is listed for those alone; an
   unlinked token given Owner on it to a player of none of its characters is its copy only where no
-  other token is ([Companions](#companions), rules 4, 8 and 9). Nothing new is sent: a token listed
-  beside it as summoned or owned leaves the list. A listener that answers 3 or less is listed as
-  before.
+  token of it not so given can be ([Companions](#companions), rules 4, 8 and 9). Nothing new is
+  sent: a token listed beside it as summoned or owned leaves the list. A listener that answers 3 or
+  less is listed as before.
 - Module 0.62.0 takes a constant companion's copy among its tokens in a new order: those not given
   another player first, and among each, one not summoned among several at once first, a summon of
-  several being listed as before; then the active scene's, then Foundry's order of scenes; within a
-  scene, one not hidden first, then a scene's tokens from its last ([Companions](#companions),
-  rule 9). Only values change.
+  several, one whose profile's count is written as a formula among them, being listed as before;
+  then the active scene's, then Foundry's order of scenes; within a scene, one not hidden first,
+  then a scene's tokens from its last ([Companions](#companions), rule 9). Only values change.
 
 ## Changes from protocol 1
 
