@@ -281,20 +281,27 @@
   margin: 0;
 }
 
-/* Since 0.40.0 the Beasts' compendiums, a box each, scroll in a region of their own: an adventure's
-   packs of NPCs can make the list long. */
-#sending-stone-settings .sending-stone-wild-shape-packs {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  max-height: 10rem;
+/* A campaign's compendiums, a box each, the summoned creatures' and the Beasts' alike: side by side
+   where they fit, and scrolling in a region of their own, as an adventure's packs of NPCs can make the
+   list long. */
+#sending-stone-settings .sending-stone-packs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
+  gap: 0.25rem 1rem;
+  width: 100%;
+  max-height: 8rem;
   overflow-y: auto;
 }
 
-#sending-stone-settings .sending-stone-wild-shape-packs > label {
+#sending-stone-settings .sending-stone-packs > label {
   display: flex;
   align-items: center;
   gap: 0.5rem;
+}
+
+/* A switch leaves its name the rest of the row, so that a long one stays on one line. */
+#sending-stone-settings .form-group:has(> .form-fields > input[type="checkbox"]) > .form-fields {
+  flex: none;
 }
 
 #sending-stone-settings .sending-stone-toolbar {
@@ -810,10 +817,9 @@
   opacity: 0.7;
 }
 
-/* Player actions: who rolls the dice ------------------------------------- */
-
-#sending-stone-settings .sending-stone-dice-note {
-  margin: 0.625rem 0 0;
+/* Player actions: what the settings nested above a line wait on, close under them. */
+#sending-stone-settings .sending-stone-scroll > .hint.sending-stone-nested {
+  margin-block: -0.375rem 0;
 }
 
 /* Connection ------------------------------------------------------------- */
@@ -987,7 +993,7 @@
   display: block;
 }
 
-/* Since module 0.62.0, on an area use's card from the app, for the Gamemaster: who the area placed
+/* Since module 0.61.0, on an area use's card from the app, for the Gamemaster: who the area placed
    from Place area catches, and under Midi-QOL with Auto Target off which button does what, as that
    line is written; and Select those inside and Place again beneath, one above the other, as a
    card's buttons are. */

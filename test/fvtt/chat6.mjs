@@ -4,9 +4,10 @@
 // system 6.0.5, and --import ./unref-timers.mjs --import ./dnd5e-register.mjs. The world is
 // results-world.mjs; each message stands in for dnd5e 6's data model: `system` with its getters and
 // `toObject()`, its origin a document as prepared, an id as stored. Module 0.31.0: with Hit/miss and
-// save results in the app Always, outcomes told and `system` as under Follow.
+// save results in the app Always, outcomes told and `system` as under Follow. Module 0.62.0 (item
+// 183): the module's own attack, damage and card, its dnd5e flags on each, told by their type.
 import assert from 'node:assert/strict'
-import { d20, DND5E6, ok, settings, speakerOf, start, thorin, vex, withSettings } from './results-world.mjs'
+import { d20, damage, descriptor, DND5E6, goblin, midiSettings, ok, settings, speakerOf, start, thorin, throwing, vex, withSettings } from './results-world.mjs'
 
 assert.ok(DND5E6, 'run with DND5E6=1')
 const { told } = await start()
@@ -182,6 +183,98 @@ await withSettings({ chatResults: 'always', attackRollVisibility: 'none', challe
 const follow = told(usage).system
 await withSettings({ chatResults: 'always' }, () => assert.deepEqual(told(usage).system, follow, '`system` as under Follow'))
 ok('dnd5e 6, with Hit/miss and save results in the app Always and GM-only details off: every attack target told, and saves and checks to everyone, under Hide all; `system` as under Follow, with no armor class or DC, prompts too')
+
+// ---- The module's own attack, damage and use card (item 183) ----
+// Under dnd5e 6 the module writes `flags.dnd5e` on a use's card and on its attack and damage from
+// the app, the player's picks in `targets` and the card in `originatingMessage` (command-uses.mjs's
+// dnd5eUse, dnd5eAttack and dnd5eDamage), and the picks in `system.targets` too (sixthData), as
+// dnd5e 6 types each. Since module 0.62.0 each is told by its type, as dnd5e 6's own are, whatever
+// its flags; its targets the flags', where they're an array.
+{
+  const sources = {
+    activity: { id: 'atk', img: 'atk.webp', name: 'Attack', type: 'attack', uuid: 'Actor.thorin.Item.axe.Activity.atk' },
+    item: { id: 'axe', img: 'axe.webp', name: 'Battleaxe', type: 'weapon', uuid: 'Actor.thorin.Item.axe' },
+  }
+  const picks = [target(vex, 14), target(thorin, 20), target(vex, null)]
+  const flagged = [descriptor(vex, 14), descriptor(thorin, 20), descriptor(vex, null)]
+  const named = [{ name: 'Vex', uuid: 'Actor.vex' }, { name: 'Thorin', uuid: 'Actor.thorin' }, { name: 'Vex', uuid: 'Actor.vex' }]
+  const fromApp = { author: 'alice', speaker: speakerOf(thorin) }
+  const card = await typed('usage', { ...sources, targets: picks }, { ...fromApp, flags: { dnd5e: { targets: flagged } } })
+  const own = { dnd5e: { originatingMessage: card.id, targets: flagged } }
+  const ownAttack = await typed('attack', { ...sources, targets: picks }, { ...fromApp, rolls: [await d20(12, { attack: true })], flags: own })
+  sent = told(ownAttack)
+  assert.deepEqual([sent.dnd5e.messageType, sent.dnd5e.roll], ['attack', { type: 'attack' }], "the module's own attack, by its type")
+  assert.equal(sent.dnd5e.originatingMessage, card.id, 'its card')
+  assert.deepEqual(sent.dnd5e.targets, [
+    { name: 'Vex', uuid: 'Actor.vex', outcome: 'hit' },
+    { name: 'Thorin', uuid: 'Actor.thorin', outcome: 'miss' },
+    { name: 'Vex', uuid: 'Actor.vex', outcome: 'miss' },
+  ], 'each pick hit or missed, total cover a miss, as dnd5e 6 draws it')
+  const ownDamage = await typed('damage', { ...sources, targets: picks }, { ...fromApp, rolls: [await damage('1d8 + 3', 'piercing', { section: null, thrown: [5] })], flags: own })
+  sent = told(ownDamage)
+  assert.deepEqual([sent.dnd5e.messageType, sent.dnd5e.roll, sent.dnd5e.originatingMessage], ['damage', { type: 'damage' }, card.id], 'its damage, by its type')
+  assert.deepEqual(sent.dnd5e.targets, named, "the damage's targets the picks")
+  sent = told(card)
+  assert.deepEqual([sent.dnd5e.messageType, sent.dnd5e.roll], ['usage', null], 'its card, by its type')
+  assert.deepEqual(sent.dnd5e.targets, named, "the card's targets the picks")
+  ok("since module 0.62.0 (item 183): under dnd5e 6 the module's own attack, damage and card, with its flags on each, told by their type: the attack's picks hit or missed, total cover a miss, its card its origin; each one's targets the picks")
+
+  // A card on which the module names none, as an enchantment's or Midi-QOL's enchantment card,
+  // where dnd5e 6 names the Gamemaster's own target in `system`: the module's none.
+  const none = await typed('usage', { ...sources, targets: [target(goblin, 12)] }, { ...fromApp, flags: { dnd5e: { targets: [] } } })
+  sent = told(none)
+  assert.deepEqual([sent.dnd5e.messageType, sent.dnd5e.roll, sent.dnd5e.targets], ['usage', null, []], "a card naming none: no targets, not the Gamemaster's")
+  // A hit die from the app, with the module's roll flag alone (command-rolls.mjs's rollHitDie), as
+  // dnd5e 6 types it, naming no targets.
+  throwing(6)
+  const hitDie = await typed('hitDie', { targets: [] }, { ...fromApp, rolls: [await new CONFIG.Dice.BasicRoll('1d10 + 2').evaluate()], flags: { dnd5e: { roll: { type: 'hitDie' } } } })
+  sent = told(hitDie)
+  assert.deepEqual([sent.dnd5e.messageType, sent.dnd5e.roll, sent.dnd5e.targets], ['hitDie', { type: 'hitDie' }, []], 'a hit die from the app, by its type')
+  ok("since module 0.62.0 (item 183): under dnd5e 6 a card whose flags name no targets has none, whatever `system` names; a hit die from the app with the module's roll flag is told as dnd5e 6 types it")
+
+  // A damage roll whose dnd5e flags name another kind, as a world module's or Midi-QOL's might:
+  // told by its type, the flags' `messageType` and `roll` never read on a typed message.
+  const otherKind = await typed('damage', { ...sources, targets: picks }, { ...fromApp, rolls: [await damage('1d8 + 3', 'piercing', { section: null, thrown: [5] })], flags: { dnd5e: { messageType: 'roll', roll: { type: 'attack' }, targets: flagged } } })
+  sent = told(otherKind)
+  assert.deepEqual([sent.dnd5e.messageType, sent.dnd5e.roll], ['damage', { type: 'damage' }], "flags naming another kind: told by its type, not the flags'")
+  ok("since module 0.62.0 (item 183): under dnd5e 6 a typed message whose dnd5e flags name another kind is told by its type, not by its flags")
+
+  // While Midi-QOL is active, which draws no tray of targets on any message (F7), the module's own
+  // attack, as on an activity not Midi's: at one pick told by dnd5e's highlight of its total
+  // against the d20's target, its armor class, and at two told nothing, as dnd5e 5's is with
+  // Midi-QOL. Midi stands in by its settings alone, as results-world.mjs has it under MIDI=1.
+  game.modules.set('midi-qol', { id: 'midi-qol', title: 'Midi QOL', version: '14.1.2', active: true })
+  globalThis.MidiQOL = { configSettings: () => midiSettings }
+  try {
+    const attackAt = async (...picked) => told(await typed('attack', { ...sources, targets: picked.map(([who, ac]) => target(who, ac)) }, {
+      ...fromApp,
+      rolls: [await d20(12, { attack: true, target: (picked.length === 1) ? picked[0][1] : undefined })],
+      flags: { dnd5e: { originatingMessage: card.id, targets: picked.map(([who, ac]) => descriptor(who, ac)) } },
+    })).dnd5e
+    sent = await attackAt([vex, 14])
+    assert.deepEqual([sent.messageType, sent.roll, sent.targets], ['attack', { type: 'attack' }, [{ name: 'Vex', uuid: 'Actor.vex', outcome: 'hit' }]], 'at one pick, by its highlight')
+    sent = await attackAt([vex, 14], [thorin, 20])
+    assert.deepEqual(sent.targets, [{ name: 'Vex', uuid: 'Actor.vex' }, { name: 'Thorin', uuid: 'Actor.thorin' }], 'at two, nothing')
+  } finally {
+    game.modules.delete('midi-qol')
+    delete globalThis.MidiQOL
+  }
+  ok("since module 0.62.0 (item 183): under dnd5e 6 with Midi-QOL active, the module's own attack told by its type, at one pick by dnd5e's highlight of its total, at two nothing")
+
+  // A card whose `system` names no item or activity, its flags an item gone from the actor and that
+  // item's activity, which dnd5e can find neither of: the flags' item and activity, with no names.
+  const goneItem = { id: 'gone', uuid: 'Actor.thorin.Item.gone', type: 'consumable' }
+  const goneActivity = { id: 'use', uuid: 'Actor.thorin.Item.gone.Activity.use', type: 'utility' }
+  const goneCard = await typed('usage', { targets: [] }, { ...fromApp, flags: { dnd5e: { targets: [], item: goneItem, activity: goneActivity } } })
+  sent = told(goneCard)
+  assert.deepEqual(sent.dnd5e.item, { ...goneItem, name: null }, "no item in `system`: the flags' item")
+  assert.deepEqual(sent.dnd5e.activity, { ...goneActivity, name: null }, "no activity in `system`: the flags' activity")
+  // Where `system` names an item and an activity, its own are told, whatever its flags name.
+  const namedCard = await typed('usage', { ...sources, targets: [] }, { ...fromApp, flags: { dnd5e: { targets: [], item: goneItem, activity: goneActivity } } })
+  sent = told(namedCard)
+  assert.deepEqual([sent.dnd5e.item?.id, sent.dnd5e.activity?.id], ['axe', 'atk'], "an item and activity in `system`: its own, not the flags'")
+  ok("since module 0.62.0 (item 183): under dnd5e 6 a typed card whose `system` names no item or activity has its flags' item and activity, where dnd5e finds neither; one whose `system` names them, its own")
+}
 
 console.log('dnd5e 6: done')
 process.exit(0)

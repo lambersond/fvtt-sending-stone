@@ -258,7 +258,7 @@ export function noteMoreTargetReader(campaignId, features, type) {
 /**
  * Note whether a campaign's app reads uses finished in Foundry, since 0.58.0:
  * `features.inFoundry`, 1 or later, kept by in-foundry.mjs, whose sheets then mark the activities
- * the app may use as they are, their cards finished in Foundry; since 0.62.0 at 2 or later any
+ * the app may use as they are, their cards finished in Foundry; since 0.61.0 at 2 or later any
  * spell's activity it doesn't use itself. One that says nothing of it, as an older app, is sent no
  * marks. An answer to a heartbeat that changes the format it reads, 1 to 2 among them, sends the
  * campaign's sheets and its companions' again; a hello's are sent after it anyway.
@@ -276,7 +276,7 @@ export function noteInFoundryReader(campaignId, features, type) {
  * Note whether a campaign's app reads the spell slot a feature spends, since 0.59.0:
  * `features.featureSlots`, 1 or later, kept by feature-slots.mjs, whose sheets then name it on an
  * activity of anything but a spell that spends one (`spellSlot`), with the levels it may spend, and
- * whose uses then take the level chosen; since 0.62.0, at 2 or more, with an activity that gives
+ * whose uses then take the level chosen; since 0.61.0, at 2 or more, with an activity that gives
  * one back named too (`slotBack`), with the levels it may give back and their costs. One that says
  * nothing of it, as an older app, is sent none. An answer to a heartbeat that changes the number
  * sends the campaign's sheets and its companions' again; a hello's are sent after it anyway.
@@ -292,7 +292,7 @@ export function noteFeatureSlotReader(campaignId, features, type) {
 
 /**
  * Note whether a campaign's app reads the level a held spell's later parts are used at, since
- * 0.62.0: `features.heldAt`, 1 or later, kept by held-at.mjs, whose sheets then name it on each of a
+ * 0.61.0: `features.heldAt`, 1 or later, kept by held-at.mjs, whose sheets then name it on each of a
  * held spell's activities after the first (`heldAt`), beside the `consumesSlot: false` every app is
  * sent. One that says nothing of it, as an older app, is sent none. An answer to a heartbeat that
  * changes it sends the campaign's sheets and its companions' again; a hello's are sent after it
@@ -312,7 +312,7 @@ export function noteHeldAtReader(campaignId, features, type) {
  * `features.transforms`, 1 or later, kept by sheet-transform.mjs, whose sheets then offer a
  * transformation by Challenge Rating or into one of several creatures, and under Midi-QOL its own,
  * to be cast from the app (`transform`), and whose uses then take the profile and creature chosen;
- * since 0.62.0 at 2 or more told which are into set creatures and the creature of one used as it is.
+ * since 0.61.0 at 2 or more told which are into set creatures and the creature of one used as it is.
  * One that says nothing of it, as an older app, is sent none, as before. An answer to a heartbeat
  * that changes the format, 1 to 2 or back among them, sends the campaign's sheets and its
  * companions' again; a hello's are sent after it anyway.
@@ -604,11 +604,11 @@ function sendSheet(campaign, actor) {
  * to one that reads summon activities, with those it may cast, her form's too; and since 0.56.0, to
  * one that sends more targets than a count, with the uses the game holds to theirs marked; and
  * since 0.58.0, to one that reads uses finished in Foundry, with those it may use as they are marked,
- * since 0.62.0 at the format it reads;
+ * since 0.61.0 at the format it reads;
  * and since 0.59.0, to one that reads the spell slot a feature spends, with it named, her form's too,
- * since 0.62.0 at its format 2 or more with a slot given back named too,
+ * since 0.61.0 at its format 2 or more with a slot given back named too,
  * and to one that reads transformations with a choice, with those it may cast, its player choosing
- * the creature of one by Challenge Rating; since 0.62.0, at their format 2 or more, with which are
+ * the creature of one by Challenge Rating; since 0.61.0, at their format 2 or more, with which are
  * into set creatures and the creature of one used as it is.
  * @param {Campaign} campaign
  * @param {Actor} actor

@@ -1,4 +1,4 @@
-// Place area on an area use's card from the app (module 0.62.0, item 175): the hello's areaCheck;
+// Place area on an area use's card from the app (module 0.61.0, item 175): the hello's areaCheck;
 // Place area for the Gamemaster in place of dnd5e's Place Template, once, and none for a player, an
 // Assistant who may not make one or a Gamemaster viewing no scene; dnd5e's own placing of the
 // activity as cast, linked to it without Midi-QOL and not under it; who it catches, each pick in
@@ -19,7 +19,8 @@
 // rings for its shapes or, at A12's switch, a MeasuredTemplate; scenes and tokens as v14 has them
 // (token-core.mjs) on a square grid; with MIDI=1, midi-fake.mjs's workflow; a stand-in Foundry core
 // and app. Run with --import ./unref-timers.mjs --import ./dnd5e-register.mjs, and SLIM_CHECK=1
-// (every full sheet posted slims and expands back).
+// (every full sheet posted slims and expands back). Since module 0.62.0 (item 183), under dnd5e 6,
+// the card as the app was told it by its type, its targets the module's own picks.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { JSDOM } from 'jsdom'
@@ -596,6 +597,15 @@ const sprayCard = useCard(sprayed.id)
 {
   const told = chatEvents(card.id).length
   const before = chatEvents(card.id).at(-1).data.message
+  // Since module 0.62.0 (item 183): under dnd5e 6, the card as the app was told it is told by its
+  // type, its targets the four picks the module's flags name; under Midi-QOL, whose card's `system`
+  // names only the three drawn, the Bandit, on another scene, kept by the flags alone.
+  const picked = ['Goblin', 'Orc', 'Wolf', 'Bandit']
+  if (DND5E6) {
+    assert.deepEqual([before.dnd5e.messageType, before.dnd5e.roll], ['usage', null], 'the card told by its type')
+    assert.deepEqual(before.dnd5e.targets.map(target => target.name), picked, "the card's targets the four picks")
+    assert.deepEqual(card.system.targets.map(target => target.name), MIDI ? picked.slice(0, 3) : picked, MIDI ? '`system` naming the three drawn' : '`system` naming the four')
+  }
   frozen = new Date(2026, 11, 16, 20, 12).getTime()
   let check
   try {
@@ -630,6 +640,7 @@ const sprayCard = useCard(sprayed.id)
   assert.deepEqual(after.map(e => [e.type, e.data.changes]), [['chat.message.updated', ['flags']]], 'the app told once, of its flags')
   assert.deepEqual(after[0].data.message, before, 'the message as the app was told it before')
   ok(`A4: dnd5e's placing of the Fireball as cast, ${MIDI ? 'unlinked under Midi-QOL' : 'linked to its activity'}, the card's id in its flags; the line "Area placed at 8:12 PM. In it: Goblin, Orc. Outside it: Wolf. Elsewhere: Bandit."; the app told only that its flags changed`)
+  if (DND5E6) ok(`A4, since module 0.62.0 (item 183): under dnd5e 6 the card as the app was told it has messageType "usage", roll none, and its targets the four picks${MIDI ? ", the Bandit kept by the module's flags where Midi's card names the three drawn in `system`" : ''}`)
 }
 {
   // Acid Spray's area placed alike: the attack kept its picks (pickTokens) as a use does, so the Wolf

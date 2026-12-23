@@ -1059,7 +1059,7 @@ function checkWildShapeCommand(command) {
  * names exactly `{ item, activity, profile, level }`, the first three by id, and `level` the level it
  * would be cast at, a whole number from 0 to 9, or null for anything but a leveled spell; and nothing
  * else, nothing another kind names, as OWN_FIELDS has them, and throws no dice. Listed for its player
- * or, since 0.62.0, its Gamemaster (`by` `"gm"`), each choosing the creature. A companion's is refused
+ * or, since 0.61.0, its Gamemaster (`by` `"gm"`), each choosing the creature. A companion's is refused
  * before, as one never takes it.
  * @param {object} command
  * @returns {string|null}

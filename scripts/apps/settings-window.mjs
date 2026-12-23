@@ -888,7 +888,7 @@ export default class SettingsWindow extends HandlebarsApplicationMixin(Applicati
       dice: {
         ready: manualDice === "active",
         enabled: campaign.rolls && (manualDice === "active"),
-        note: game.i18n.localize(`SENDINGSTONE.Config.Actions.ManualDice.${manualDice}`)
+        note: (manualDice === "active") ? null : game.i18n.localize(`SENDINGSTONE.Config.Actions.ManualDice.${manualDice}`)
       },
       transfers: campaign.transfers,
       transfersUnavailable: (game.system?.id !== "dnd5e")

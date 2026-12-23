@@ -60,7 +60,7 @@ for v in X=1 "X=1 DND5E6=1"; do run groups $v SLIM_CHECK=1; done
 for v in X=1 MIDI=1; do run foundry-settings $v; run verdict $v; done
 for v in X=1 MIDI=1; do run outcomes $v; done          # existing run, cases extended
 for v in X=1 MIDI=1; do run gmrolls $v; done           # §3.7 F6: a Gamemaster's rolls on Midi's cards
-run chat6 X=1 DND5E6=1
+run chat6 X=1 DND5E6=1   # Since module 0.62.0, the module's own attacks and damage by their kind
 # Module 0.31.0: moving items and coins (dnd5e 5.3.3 and 6.0.5 stand-ins), and Hit/miss and save
 # results in the app, Always.
 for v in X=1 "X=1 DND5E6=1"; do run transfers $v SLIM_CHECK=1; done
@@ -87,8 +87,11 @@ for v in X=1 "X=1 DND5E6=1"; do run tidy-journal $v; done
 # found, sent and commanded on their own tokens (dnd5e 5.3.3 and 6.0.5 stand-ins, and Midi-QOL's);
 # and damage on its own and recharges. Module 0.41.0: damage on its own at the level, in the mode and
 # with the ammunition chosen, spending what its use would, Midi's Bonus Action or reaction counted.
-# Module 0.51.0: on every scene, each saying whether it's away, to an app at 3. Module 0.62.0:
+# Module 0.51.0: on every scene, each saying whether it's away, to an app at 3. Module 0.61.0:
 # damage on its own of a held spell's later part at the level held, Midi-QOL's as its card names it.
+# Since module 0.62.0, such a part's row damage at the level held too, a forward's at its cast's.
+# Since module 0.62.0 too, to an app at 4, a constant companion's other tokens folded into its one
+# tab for the characters it's marked for, another player's token its copy last.
 for v in "X=1 SLIM_CHECK=1" MIDI=1 "X=1 DND5E6=1"; do run companions $v; done
 for v in X=1 MIDI=1 "X=1 DND5E6=1"; do run alone $v; done
 # Module 0.41.0: the saves the game asks of companions, by dnd5e's cards and Midi-QOL's (dnd5e 5.3.3 and 6.0.5).
@@ -144,11 +147,11 @@ for v in X=1 "X=1 DND5E6=1"; do run health $v; done
 # dialog when its Summon button is clicked (dnd5e 5.3.3 and 6.0.5 stand-ins, with and without
 # Midi-QOL's). Since module 0.58.0, a summoning by Challenge Rating's creatures listed from the
 # campaign's compendiums, the one a use names on its card and placed without dnd5e's browser. Since
-# module 0.62.0, listed for the Gamemaster too, and the creature chosen there placed from its card.
+# module 0.61.0, listed for the Gamemaster too, and the creature chosen there placed from its card.
 for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "MIDI=1 DND5E6=1"; do run summons $v; done
 # Module 0.55.0: dnd5e's own Bless, its count on the spell, takes one more a level, said to the app and
 # taken at a higher slot; and a spell's area used at those picked, through dnd5e alone and Midi-QOL's
-# stand-ins, taught Midi's area around its user (dnd5e 5.3.3 and 6.0.5). Since module 0.62.0, under
+# stand-ins, taught Midi's area around its user (dnd5e 5.3.3 and 6.0.5). Since module 0.61.0, under
 # dnd5e 6 without Midi-QOL, a use's card, an attack's roll and the damage rolled later name the
 # player's picks in dnd5e 6's own system.targets, whoever the Gamemaster targets; none under dnd5e 5.
 for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "MIDI=1 DND5E6=1"; do run targets $v; done
@@ -156,17 +159,22 @@ for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "M
 # summoning whose creature isn't found and a transformation into one set creature marked, a Cast of
 # one and a druid's form's too; no transformation that is Midi-QOL's own (its Replace dnd5e
 # activities on), dnd5e's own marked with it off; resent as a heartbeat's answer turns them on or
-# off (dnd5e 5.3.3 and 6.0.5 stand-ins, with and without Midi-QOL's). Since module 0.62.0, to an app
+# off (dnd5e 5.3.3 and 6.0.5 stand-ins, with and without Midi-QOL's). Since module 0.61.0, to an app
 # that reads format 2, any kind of spell's activity the app doesn't use itself, another module's, an
 # enchantment and a forward to one among them, marked and posted as it is, stored asIs, its card
 # keeping Place Measured Template; and any such use made at the player's picks. And a held spell's
 # later parts, free and used at the level it was cast at, beginning no concentration (heldAt).
+# Since module 0.62.0, under Midi-QOL, its own transformation refused at no one only where Midi
+# makes it only at its targets: dnd5e 6's mode "form" posted at no one as any use, refused under
+# dnd5e 5; one on its user alone, made as it is, of any mode, cast at its user's token. And to an
+# app that reads format 3, such a use says so (someone), as the refusal at no one has it, never on
+# its user alone, never what Requires Targets alone refuses, never without Midi-QOL.
 for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "MIDI=1 DND5E6=1"; do run in-foundry $v; done
 # Module 0.59.0: the spell slot a feature's activity spends, named to an app that reads it with the
 # levels dnd5e's usage dialog lets it spend, and none to an older app; resent as a heartbeat's answer
 # turns it on or off; used from the app at the level chosen, its card scaled to it, or refused, and a
 # slot given back never named (dnd5e 5.3.3 and 6.0.5 stand-ins, with and without Midi-QOL's). Since
-# module 0.62.0, a slot given back is named at format 2, with the levels the character has slots of
+# module 0.61.0, a slot given back is named at format 2, with the levels the character has slots of
 # and what each costs, resent as an answer changes the format, and used from the app at the level
 # chosen, what else it spends worked out there, or refused; "never named" holds at format 1 alone.
 for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "MIDI=1 DND5E6=1"; do run feature-slots $v; done
@@ -174,12 +182,13 @@ for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "M
 # Polymorph by Challenge Rating, its creature chosen on the character's own sheet and listed from the
 # Gamemaster's compendiums, and Shapes of the Pack's profiles by level; the card's flags and line, its
 # Transform into the creature chosen and Shift-click's browser; refusals; under Midi-QOL transformed
-# as it's cast (dnd5e 5.3.3 and 6.0.5 stand-ins, with and without Midi-QOL's). Since module 0.62.0,
+# as it's cast (dnd5e 5.3.3 and 6.0.5 stand-ins, with and without Midi-QOL's). Since module 0.61.0,
 # to an app that reads them at 2, which are into set creatures (`set`) and the creature of one used
 # as it is (`form`), resent as a heartbeat's answer turns 2 on or off; and a transformation's
 # creatures listed for the Gamemaster too, and Polymorph cast by them with the creature chosen.
 for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "MIDI=1 DND5E6=1"; do run transforms $v; done
-# Module 0.62.0: Place area on an area use's card from the app, its check and its line, and none where
-# it mustn't be (dnd5e 5.3.3 and 6.0.5 stand-ins, with and without Midi-QOL's).
+# Module 0.61.0: Place area on an area use's card from the app, its check and its line, and none where
+# it mustn't be (dnd5e 5.3.3 and 6.0.5 stand-ins, with and without Midi-QOL's). Since module 0.62.0,
+# under dnd5e 6, the card as the app was told it by its kind, its targets the module's own picks.
 for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "MIDI=1 DND5E6=1"; do run area-check $v; done
 exit $fail

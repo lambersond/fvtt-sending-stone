@@ -613,6 +613,9 @@ thorin.system.bonuses.rwak.damage = '1'
   assert.deepEqual([plan('ls-swing').choices, plan('ls-swing').spends], [[], []], 'the longsword: nothing')
   assert.deepEqual([plan('grip-hit').choices, plan('grip-hit').spends], [[], ['slot']], 'Grip: no level that changes it')
   assert.deepEqual([plan('scroll-save').choices, plan('scroll-save').spends, formulasOf(plan('scroll-save').normal)], [[], ['uses'], ['5d6']], 'the scroll: a fixed level, 5d6')
+  // Module 0.62.0: its row's damage 5d6 of fire too, as dnd5e labels a scroll written at the 3rd by
+  // its scaling, 2, which the stand-in follows.
+  assert.deepEqual(rowIn(full, 'scroll-save').damage, [{ formula: '5d6', type: 'Fire', healing: false }], "the scroll's row: 5d6 of fire, labelled at its scaling")
   const lance = plan('lance-hit')
   assert.deepEqual(lance.choices.map(each => [each.level, each.normal.rolls.map(roll => roll.dice)]), [[2, [[{ faces: 8, number: 2 }]]]], "Ember Lance at 2nd, its level read: two d8")
   assert.deepEqual([plan('cry-hit').choices, plan('cry-hit').spends], [[], ['uses']], 'Battle Cry: its uses')
@@ -659,7 +662,7 @@ thorin.system.bonuses.rwak.damage = '1'
   await until(() => app.events.slice(from).some(e => (e.type === 'character.updated') && (e.data.character.id === 'thorin')), 'the sheet sent again with them')
   await settle()
   assert.deepEqual(rowIn(sentSheet(), 'hands-save').tableDamage.spends, ['slot'], 'the answer risen to 1: sent again with the keys')
-  ok("the sheet, to an app that answered aloneChoices 1: Burning Hands' choices [{level 2, 4d6}] and spends [slot]; the potion's uses; the longsword nothing; Grip [slot] with no level entry; the scroll at its fixed 5d6, [uses]; Ember Lance's two d8 at 2nd; Battle Cry's uses; the Battleaxe two-handed alone, 1d10 + 3; the Dagger off-hand (1d4), thrown (1d4 + 3 + 1) and thrown off-hand, [thrown]; a returning dagger nothing; the Longbow with Arrows of Fire, [ammunition]; Wren's pact Hellish Rebuke at 3rd, 4d10; the slim sheet keeps both, each choice with only what isn't its row's own (Burning Hands' formula and dice, the Longbow's fire), and expands back; an app that answers none is sent {normal, critical} alone, the sheets sent again as the answer changes")
+  ok("the sheet, to an app that answered aloneChoices 1: Burning Hands' choices [{level 2, 4d6}] and spends [slot]; the potion's uses; the longsword nothing; Grip [slot] with no level entry; the scroll at its fixed 5d6, [uses], and since module 0.62.0 its row's damage 5d6 of fire; Ember Lance's two d8 at 2nd; Battle Cry's uses; the Battleaxe two-handed alone, 1d10 + 3; the Dagger off-hand (1d4), thrown (1d4 + 3 + 1) and thrown off-hand, [thrown]; a returning dagger nothing; the Longbow with Arrows of Fire, [ammunition]; Wren's pact Hellish Rebuke at 3rd, 4d10; the slim sheet keeps both, each choice with only what isn't its row's own (Burning Hands' formula and dice, the Longbow's fire), and expands back; an app that answers none is sent {normal, critical} alone, the sheets sent again as the answer changes")
 }
 {
   // 2, the size: a level-20 wizard's full sheet, with the keys and without.
@@ -1191,20 +1194,31 @@ if (MIDI) {
 }
 
 {
-  // 15. A held spell's later part (module 0.62.0): Flame Pillar, a 1st-level concentration
+  // 15. A held spell's later part (module 0.61.0): Flame Pillar, a 1st-level concentration
   // spell whose first part, a save, casts it, and whose second burns each turn, each 2d6 and a die
   // a level, held at the 3rd, two levels above its own, as dnd5e notes it on the concentration
   // effect; under Midi-QOL, which notes none there, also as the casting's card names it. Each part
   // takes the spell's concentration, as dnd5e's do that don't override its duration. Its third, a
   // flare, spends uses of its own, one and one more for each level it's cast above its own, as
-  // dnd5e's consumption scales by amount. Thorin has a 3rd-level slot as one who cast it there has,
+  // dnd5e's consumption scales by amount, and burns 1d10 and a die a level. Thorin has a 3rd-level slot as one who cast it there has,
   // one left. Cast again, by its first part on its own, at the 2nd and then at its own level, it's
   // held there; and Wren, whose one slot is a pact slot at the 3rd, holds her own at the 3rd.
+  // Module 0.62.0: each part labelled its dice of fire, as dnd5e labels it at the spell's own level,
+  // and the row's damage of each later part at the level held, as dnd5e labels a copy scaled to it,
+  // the copy's own part of the same id, the flare's 1d10 as the burn's 2d6; and a forward to its
+  // burn, which is never held, at the level it casts the spell at: Thorin's at its own, with no
+  // copy made for it, and Wren's at her pact slots' 3rd. Its fifth, a ward, heals 1d8 and a die a
+  // level, labelled of its healing type as dnd5e labels it, its row's healing at the level held.
+  const PILLAR_LABELS = { damage: [{ formula: '2d6', damageType: 'fire', label: '2d6 Fire' }] }
+  const FLARE_LABELS = { damage: [{ formula: '1d10', damageType: 'fire', label: '1d10 Fire' }] }
+  const WARD_LABELS = { damage: [{ formula: '1d8', damageType: 'healing', label: '1d8 Healing' }] }
   const pillarParts = () => [
-    { id: 'pillar-save', type: 'save', save: ['dex'], dc: 13, duration: { override: false }, damage: [{ number: 2, denomination: 6, types: ['fire'], scaling: 1 }] },
-    { id: 'pillar-burn', type: 'damage', duration: { override: false }, damage: [{ number: 2, denomination: 6, types: ['fire'], scaling: 1 }] },
-    { id: 'pillar-flare', type: 'damage', duration: { override: false }, damage: [{ number: 2, denomination: 6, types: ['fire'], scaling: 1 }],
+    { id: 'pillar-save', type: 'save', save: ['dex'], dc: 13, duration: { override: false }, damage: [{ number: 2, denomination: 6, types: ['fire'], scaling: 1 }], labels: PILLAR_LABELS },
+    { id: 'pillar-burn', type: 'damage', duration: { override: false }, damage: [{ number: 2, denomination: 6, types: ['fire'], scaling: 1 }], labels: PILLAR_LABELS },
+    { id: 'pillar-flare', type: 'damage', duration: { override: false }, damage: [{ number: 1, denomination: 10, types: ['fire'], scaling: 1 }], labels: FLARE_LABELS,
       uses: { max: 6, spent: 0, recovery: [] }, consumption: [{ type: 'activityUses', value: '1', scaling: { mode: 'amount' } }] },
+    { id: 'pillar-fwd', type: 'forward', activity: { id: 'pillar-burn' } },
+    { id: 'pillar-ward', type: 'heal', duration: { override: false }, healing: { number: 1, denomination: 8, types: ['healing'], scaling: 1 }, labels: WARD_LABELS },
   ]
   thorin.items.set('pillar', new Item5e(thorin, { id: 'pillar', name: 'Flame Pillar', type: 'spell', system: { level: 1, method: 'spell', properties: ['concentration'] }, activities: pillarParts() }))
   thorin.system.spells.spell3 = { type: 'leveled', label: 'spell3', value: 1, max: 1, level: 3 }
@@ -1217,6 +1231,33 @@ if (MIDI) {
   const pillarSave = thorin.items.get('pillar').system.activities.get('pillar-save')
   assert.ok(thorin.items.get('pillar').system.activities.get('pillar-burn').requiresConcentration, "its burn takes the spell's concentration")
   const plans = (whole = sheetOf()) => ({ save: rowIn(whole, 'pillar-save').tableDamage, later: rowIn(whole, 'pillar-burn').tableDamage })
+  /**
+   * Module 0.62.0: the damage of each part's row, its save's, its burn's, its flare's and its
+   * forward's, as formulas, each of fire.
+   */
+  const damagesOf = (whole = sheetOf()) => ['pillar-save', 'pillar-burn', 'pillar-flare', 'pillar-fwd'].map(id => {
+    const parts = rowIn(whole, id).damage
+    assert.ok(parts.every(part => (part.type === 'Fire') && (part.healing === false)), `${id}'s damage of fire: ${JSON.stringify(parts)}`)
+    return parts.map(part => part.formula)
+  })
+  /**
+   * Module 0.62.0: the healing of its ward's row, a heal later part, each part as its formula, its
+   * type and whether it heals.
+   */
+  const wardOf = (whole = sheetOf()) => rowIn(whole, 'pillar-ward').damage.map(part => [part.formula, part.type, part.healing])
+  /**
+   * Module 0.62.0: how many copies of Flame Pillar are made while its sheet is built, each through
+   * its item's `clone`.
+   */
+  const copiesWhile = (build = sheetOf) => {
+    const item = thorin.items.get('pillar')
+    const own = item.clone
+    let copies = 0
+    item.clone = (...args) => { copies += 1; return own.apply(item, args) }
+    build()
+    delete item.clone
+    return copies
+  }
   const levelsOf = plan => plan.choices.map(each => [each.level, formulasOf(each.normal)])
   const burn = fields => aloneOf({ item: 'pillar', activity: 'pillar-burn', ...fields })
   const HELD = [d(6, 1, 2, 3, 4)]
@@ -1224,9 +1265,13 @@ if (MIDI) {
   const LEVELS = [[2, ['3d6']], [3, ['4d6']]]
   const THIRD = 'Flame Pillar - Damage Roll · 3rd Level · nothing spent'
 
-  // Not held: as before, its own 2d6, a level's choices, a slot to spend.
+  // Not held: as before, its own 2d6, a level's choices, a slot to spend; each row's damage its own,
+  // the flare's 1d10.
   let { save, later } = plans()
   assert.deepEqual([formulasOf(later.normal), levelsOf(later), later.spends], [['2d6'], LEVELS, ['slot']], 'not held: 2d6, the 2nd and 3rd to choose, a slot')
+  assert.deepEqual(damagesOf(), [['2d6'], ['2d6'], ['1d10'], ['2d6']], "not held: each row's damage its own, 2d6 and the flare's 1d10")
+  assert.deepEqual(wardOf(), [['1d8', 'Healing', true]], "not held: its ward's row's healing its own, 1d8")
+  const unheldCopies = copiesWhile()
 
   // Held at the 3rd: its later part at the 3rd, 4d6, to every app; nothing to choose of a level, no
   // slot to spend. Its first part, which casts it, as before.
@@ -1235,6 +1280,40 @@ if (MIDI) {
   assert.deepEqual([formulasOf(later.normal), later.choices, later.spends], [['4d6'], [], []], 'held at the 3rd: 4d6, no level to choose, no slot')
   assert.deepEqual([formulasOf(save.normal), levelsOf(save), save.spends], [['2d6'], LEVELS, ['slot']], 'its first part as before')
   assert.deepEqual(formulasOf(rowIn(characterSheet(thorin), 'pillar-burn').tableDamage.normal), ['4d6'], 'to an app reading no choices too')
+  // Module 0.62.0: its later parts' rows' damage at the 3rd, its burn's 4d6 and its flare's 3d10,
+  // each its own part's, to every app, one reading no heldAt as one reading it; its first part's
+  // its own 2d6; its forward's 2d6, at the level it casts at, the spell's own.
+  assert.deepEqual(damagesOf(), [['2d6'], ['4d6'], ['3d10'], ['2d6']], "held at the 3rd: its burn's row's damage 4d6 and its flare's 3d10, its save's and forward's 2d6")
+  assert.deepEqual(damagesOf(characterSheet(thorin, undefined, { heldAt: true })), [['2d6'], ['4d6'], ['3d10'], ['2d6']], 'to an app reading heldAt, the same')
+  assert.equal(rowIn(characterSheet(thorin, undefined, { heldAt: true }), 'pillar-burn').heldAt, 3, 'its burn held at the 3rd, to an app reading heldAt')
+  // Module 0.62.0: its ward's row's healing at the 3rd too, 3d8, of its healing type and healing,
+  // as dnd5e labels the heal part of the copy.
+  assert.deepEqual(wardOf(), [['3d8', 'Healing', true]], "held at the 3rd: its ward's row's healing 3d8, healing")
+  assert.ok(copiesWhile() > unheldCopies, `held at the 3rd: copies made of it, ${unheldCopies} not held`)
+  // Module 0.62.0: its forward, at the level it casts at, its own, makes no copy of it: as many
+  // copies made with it as without it.
+  const pillarActs = thorin.items.get('pillar').system.activities
+  const fwdPart = pillarActs.get('pillar-fwd')
+  const withForward = copiesWhile()
+  pillarActs.delete('pillar-fwd')
+  const withoutForward = copiesWhile()
+  pillarActs.set('pillar-fwd', fwdPart)
+  assert.equal(withForward, withoutForward, `held at the 3rd: its forward makes no copy of it, ${withForward} made with it, ${withoutForward} without`)
+  // Module 0.62.0: where the scaled copy can't be had, or has no part of the id, each row's damage
+  // its own and the sheet still built: a copy that throws as it's made, then one whose burn and
+  // flare are gone; with the copy made again, the level held's.
+  const pillar = thorin.items.get('pillar')
+  const cloneOf = pillar.clone
+  pillar.clone = () => { throw new Error('no copy to be had') }
+  assert.deepEqual(damagesOf(), [['2d6'], ['2d6'], ['1d10'], ['2d6']], "no copy to be had: each row's damage its own, the sheet still built")
+  pillar.clone = (...args) => {
+    const copy = cloneOf.apply(pillar, args)
+    for (const id of ['pillar-burn', 'pillar-flare']) copy.system.activities.delete(id)
+    return copy
+  }
+  assert.deepEqual(damagesOf(), [['2d6'], ['2d6'], ['1d10'], ['2d6']], "a copy without its burn and flare: each row's damage its own")
+  delete pillar.clone
+  assert.deepEqual(damagesOf(), [['2d6'], ['4d6'], ['3d10'], ['2d6']], 'the copy made again: the 3rd held')
 
   // Damage on its own at the 3rd held, whatever slot is named, spending none and beginning nothing.
   let made = await burn({ dice: HELD })
@@ -1258,8 +1337,8 @@ if (MIDI) {
   // Its flare, whose uses spent scale by level, spends them at the 3rd held, three, with a lower
   // slot named: what it spends is worked out at the level held, never at the slot named.
   const flarePlan = rowIn(sheetOf(), 'pillar-flare').tableDamage
-  assert.deepEqual([formulasOf(flarePlan.normal), flarePlan.choices, flarePlan.spends], [['4d6'], [], ['uses']], 'its flare held at the 3rd: 4d6, its uses to spend, no slot')
-  made = await aloneOf({ item: 'pillar', activity: 'pillar-flare', slot: 'spell1', consume: true, dice: HELD })
+  assert.deepEqual([formulasOf(flarePlan.normal), flarePlan.choices, flarePlan.spends], [['3d10'], [], ['uses']], 'its flare held at the 3rd: 3d10, its uses to spend, no slot')
+  made = await aloneOf({ item: 'pillar', activity: 'pillar-flare', slot: 'spell1', consume: true, dice: [d(10, 1, 2, 3)] })
   card = doneOf(made)
   const flareSpent = thorin.items.get('pillar').system.activities.get('pillar-flare').uses.spent
   assert.deepEqual([made.alone, flareSpent, slotsNow(), concentrations()], [{ spent: ['uses'] }, 3, SLOTS, [cast.id]],
@@ -1274,6 +1353,7 @@ if (MIDI) {
     await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor: thorin }), system: { concentration: bare.id, scaling: 2 } })
     ;({ later } = plans())
     assert.deepEqual([formulasOf(later.normal), later.choices, later.spends], [['4d6'], [], []], "Midi-QOL's: the 3rd as its card has it")
+    assert.deepEqual(damagesOf(), [['2d6'], ['4d6'], ['3d10'], ['2d6']], "Midi-QOL's: its later parts' rows' damage at the 3rd as its card has it")
     made = await burn({ consume: true, dice: HELD })
     card = doneOf(made)
     assert.deepEqual([card.rolls[0].formula, chosenOf(card).level, made.alone, slotsNow(), concentrations()], ['4d6', 3, { spent: [] }, SLOTS, [bare.id]],
@@ -1303,6 +1383,8 @@ if (MIDI) {
   // refused.
   ;({ later } = plans())
   assert.deepEqual([formulasOf(later.normal), later.choices, later.spends], [['3d6'], [], []], 'cast again at the 2nd: its burn held there, 3d6')
+  assert.deepEqual(damagesOf(), [['2d6'], ['3d6'], ['2d10'], ['2d6']], "cast again at the 2nd: its burn's row's damage 3d6 and its flare's 2d10, its save's and forward's 2d6")
+  assert.deepEqual(wardOf(), [['2d8', 'Healing', true]], "cast again at the 2nd: its ward's row's healing 2d8")
   card = doneOf(await burn({ slot: 'spell3', dice: SECOND }))
   assert.deepEqual([card.rolls[0].formula, card.flavor, chosenOf(card)], ['3d6', 'Flame Pillar - Damage Roll · 2nd Level · nothing spent', { level: 2, consume: false }], 'on its own at the 2nd held, a higher slot named')
   failedAs(await burn({ dice: HELD }), 'invalid', 'dice')
@@ -1316,6 +1398,8 @@ if (MIDI) {
   const ownCast = concentrations()
   ;({ later } = plans())
   assert.deepEqual([formulasOf(later.normal), later.choices, later.spends], [['2d6'], [], []], 'held at its own level: 2d6, nothing to choose, no slot')
+  assert.deepEqual(damagesOf(), [['2d6'], ['2d6'], ['1d10'], ['2d6']], "held at its own level: each row's damage its own, 2d6 and the flare's 1d10")
+  assert.equal(copiesWhile(), unheldCopies, 'held at its own level: no copy made of it but those made not held, the parts as they are')
   made = await burn({ slot: 'spell2', consume: true, dice: OWN })
   card = doneOf(made)
   assert.deepEqual([card.rolls[0].formula, card.flavor, chosenOf(card), made.alone, slotsNow(), concentrations()],
@@ -1328,6 +1412,7 @@ if (MIDI) {
   for (const id of concentrations()) await thorin.endConcentration(id)
   ;({ later } = plans())
   assert.deepEqual([formulasOf(later.normal), levelsOf(later), later.spends], [['2d6'], LEVELS, ['slot']], 'no longer held: as before')
+  assert.deepEqual(damagesOf(), [['2d6'], ['2d6'], ['1d10'], ['2d6']], "no longer held: each row's damage its own, 2d6 and the flare's 1d10")
   card = doneOf(await burn({ dice: OWN }))
   assert.deepEqual([card.rolls[0].formula, card.flavor], ['2d6', 'Flame Pillar - Damage Roll · nothing spent'], 'its own level')
   failedAs(await burn({ dice: HELD }), 'invalid', 'dice')
@@ -1348,6 +1433,7 @@ if (MIDI) {
   assert.deepEqual([made.alone, slotOf(wren, 'pact'), chosenOf(doneOf(made)).level], [{ spent: ['slot'], concentrating: true }, 0, 3], 'Wren casts it with her pact slot, at the 3rd')
   const pact = rowIn(sheetOf(wren), 'pillar-burn').tableDamage
   assert.deepEqual([formulasOf(pact.normal), pact.choices, pact.spends], [['4d6'], [], []], 'her burn held at the 3rd: 4d6, nothing to choose, no slot')
+  assert.deepEqual(damagesOf(sheetOf(wren)), [['2d6'], ['4d6'], ['3d10'], ['4d6']], "her burn's and flare's rows' damage at the 3rd, 4d6 and 3d10, and her forward's at her pact slots' 3rd, 4d6")
   const pactCast = wrenHolds()
   made = await wrens({ activity: 'pillar-burn', slot: 'pact', consume: true, dice: HELD })
   card = doneOf(made)
@@ -1357,12 +1443,15 @@ if (MIDI) {
   failedAs(await wrens({ activity: 'pillar-burn', dice: OWN }), 'invalid', 'dice')
   for (const id of wrenHolds()) await wren.endConcentration(id)
   setSlot(wren, 'pact', 1)
+  // Module 0.62.0: no longer held, her burn's and flare's rows' damage their own; her forward's
+  // still at her pact slots' 3rd, the level it casts at, never the level held.
+  assert.deepEqual(damagesOf(sheetOf(wren)), [['2d6'], ['2d6'], ['1d10'], ['4d6']], "no longer held: her burn's and flare's rows' damage their own, her forward's at her pact slots' 3rd, 4d6")
   wren.items.delete('pillar')
-  ok(`a held spell's later part: Flame Pillar held at the 3rd${MIDI ? ", by its effect's scaling and, as Midi-QOL begins it, by its card's" : ''}, its burn's plan 4d6 to every app, no level to choose, no slot to spend, its save's 2d6 and levels as before; damage on its own at the 3rd with no slot named, a lower one (with consume too), or one dnd5e offers none of, its card's "· 3rd Level" and chosen level 3; its own 2d6 invalid dice; with consume no slot spent, spent [], its concentration the same one; its flare's uses, which scale by level, spent at the 3rd, three, with a lower slot named; its save on its own as before while held, its own 2d6, a slot's level, and with consume the slot spent and concentration begun again; cast again so at the 2nd, its burn held there, 3d6, a higher slot named; cast again at its own level, held there, 2d6, nothing to choose, on its own "· 1st Level", nothing spent; no longer held, as before; Wren's held at the 3rd by her pact slot, 4d6, nothing to choose, on its own at the 3rd with her pact slot named and none left, nothing spent, her concentration kept`)
+  ok(`a held spell's later part: Flame Pillar held at the 3rd${MIDI ? ", by its effect's scaling and, as Midi-QOL begins it, by its card's" : ''}, its burn's plan 4d6 to every app, and since module 0.62.0 its later parts' rows' damage at the level held to every app, each its own part's, its burn's 4d6 and its flare's 3d10, their own where the copy can't be had or has neither, its save's and its forward's 2d6, its forward's at the level it casts at, its own, no copy made for it, its ward's healing 3d8, healing, 3d6, 2d10 and 2d8 held at the 2nd, 2d6 and 1d10 held at its own level, no copy made, and not held, no level to choose, no slot to spend, its save's 2d6 and levels as before; damage on its own at the 3rd with no slot named, a lower one (with consume too), or one dnd5e offers none of, its card's "· 3rd Level" and chosen level 3; its own 2d6 invalid dice; with consume no slot spent, spent [], its concentration the same one; its flare's uses, which scale by level, spent at the 3rd, three, with a lower slot named; its save on its own as before while held, its own 2d6, a slot's level, and with consume the slot spent and concentration begun again; cast again so at the 2nd, its burn held there, 3d6, a higher slot named; cast again at its own level, held there, 2d6, nothing to choose, on its own "· 1st Level", nothing spent; no longer held, as before; Wren's held at the 3rd by her pact slot, 4d6, nothing to choose, on its own at the 3rd with her pact slot named and none left, nothing spent, her concentration kept, her forward's row's damage at her pact slots' 3rd, 4d6, held or not`)
 }
 
 {
-  // 16. Never held (module 0.62.0): a later part of a cantrip, or of the copy of a spell an item
+  // 16. Never held (module 0.61.0): a later part of a cantrip, or of the copy of a spell an item
   // casts, while its first part's concentration is kept up, used as before, as heldLevelOf has it.
   // Flicker, a concentration cantrip, its save beginning it and its burn following, each 1d6; and
   // Flame Pillar as a rod casts it, at 1st level for a charge, its copy on Thorin as dnd5e keeps it,

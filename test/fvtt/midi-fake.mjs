@@ -218,7 +218,7 @@ export const midi = {
   /** Since module 0.55.0: how many times `midi.retargetsTemplate` targeted a template again. */
   templateRetargets: 0,
   /**
-   * Since module 0.62.0: every token on the Gamemaster's canvas targeted as an area is made on the
+   * Since module 0.61.0: every token on the Gamemaster's canvas targeted as an area is made on the
    * scene, a Region or a measured template, whatever made it, as Midi's Auto Target might target
    * those in an area placed from Place area. Supposed, not traced; off.
    */
@@ -1648,7 +1648,7 @@ export function installMidi() {
     scene: { id: 'scene', tokens: { size: placeables.size } },
     tokens: { setTargets },
   }
-  // Since module 0.62.0, `midi.retargetsArea`: an area's making retargets the Gamemaster's canvas.
+  // Since module 0.61.0, `midi.retargetsArea`: an area's making retargets the Gamemaster's canvas.
   const retargetArea = () => { if (midi.retargetsArea) setTargets([...placeables.keys()]) }
   Hooks.on('createRegion', retargetArea)
   Hooks.on('createMeasuredTemplate', retargetArea)

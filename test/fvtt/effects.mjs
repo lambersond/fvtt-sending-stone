@@ -15,7 +15,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { JSDOM } from 'jsdom'
 import { settings, user, users, actors } from './stub.mjs'
-import { click, find, openSettings, save, tick, view } from './settings-app.mjs'
+import { click, find, openSettings, save, settingRow, tick, view, warningsOf } from './settings-app.mjs'
 
 const MODULE = process.env.MODULE_DIR
 const DND5E6 = Boolean(process.env.DND5E6)
@@ -561,19 +561,10 @@ ok("an effect command waits behind the same character's held roll, by its actorI
 const label = 'Allow Players to disable & remove their own active effects'
 let win = await openSettings()
 await view(win, 'campaign', { campaignId: 'camp-a', tab: 'actions' })
-const fieldset = () => find(win, 'fieldset.sending-stone-effects')
-assert.equal(fieldset().querySelector('legend').textContent.trim(), 'Active effects')
-assert.equal(fieldset().querySelector('label[for="sending-stone-effects"]').textContent.trim(), label, "the user's words")
-assert.equal(fieldset().querySelector('.hint').textContent.trim(), words['SENDINGSTONE.Config.Actions.EffectsHint'])
-const order = [...win.element.querySelectorAll('fieldset')].map(each => each.className)
-// Changed on purpose (round 0.40.0 §10.2): Wild Shape between it and Companions.
-// Changed on purpose (module 0.44.0, the v0.44 plan's item 4): and Hit points after Wild Shape.
-// Changed on purpose (module 0.58.0, item 130): and Summoning between Wild Shape and Hit points.
-assert.deepEqual(order.slice(order.indexOf('sending-stone-dishes'), order.indexOf('sending-stone-dishes') + 6),
-  ['sending-stone-dishes', 'sending-stone-effects', 'sending-stone-wild-shape', 'sending-stone-summoning', 'sending-stone-hit-points', 'sending-stone-companions'],
-  'after Magical Recipe Book, ahead of Wild Shape, Summoning, Hit points and Companions')
+assert.equal(settingRow(win, 'effects').querySelector('label[for="sending-stone-effects"]').textContent.trim(), label, "the user's words")
+assert.equal(settingRow(win, 'effects').querySelector('.hint').textContent.trim(), words['SENDINGSTONE.Config.Actions.EffectsHint'])
 assert.equal(find(win, '[name="campaign.effects"]').checked, true, 'ticked, as saved')
-assert.equal(fieldset().querySelectorAll('.sending-stone-warning').length, 0, 'no warning: the app takes effects')
+assert.deepEqual(warningsOf(win, 'effects'), [], 'no warning: the app takes effects')
 tick(win, 'campaign.effects', false)
 await save(win)
 assert.equal(settings.get('campaigns')[0].effects, false, 'saved off')
@@ -589,18 +580,18 @@ app.features.set('camp-a', { commands: true })
 await hello()
 win = await openSettings()
 await view(win, 'campaign', { campaignId: 'camp-a', tab: 'actions' })
-assert.deepEqual([...fieldset().querySelectorAll('.sending-stone-warning')].map(each => each.textContent.trim()), [words['SENDINGSTONE.Config.Actions.EffectsApp']])
+assert.deepEqual(warningsOf(win, 'effects'), [words['SENDINGSTONE.Config.Actions.EffectsApp']])
 await win.close()
 app.features.delete('camp-a')
 await hello()
 win = await openSettings()
 await view(win, 'campaign', { campaignId: 'camp-a', tab: 'actions' })
-assert.equal(fieldset().querySelectorAll('.sending-stone-warning').length, 0, 'none once it says effects: 1')
+assert.deepEqual(warningsOf(win, 'effects'), [], 'none once it says effects: 1')
 await win.close()
 game.system.id = 'pf2e'
 win = await openSettings()
 await view(win, 'campaign', { campaignId: 'camp-a', tab: 'actions' })
-assert.ok([...fieldset().querySelectorAll('.sending-stone-warning')].some(each => each.textContent.trim() === 'Not available in this game: it needs the D&D Fifth Edition system.'), 'under another system')
+assert.ok(warningsOf(win, 'effects').includes('Not available in this game: it needs the D&D Fifth Edition system.'), 'under another system')
 await win.close()
 game.system.id = 'dnd5e'
 // The campaign's rows in the hello's settings: after dishes, its note under another system where it's on.
@@ -618,7 +609,7 @@ game.system.id = 'dnd5e'
 await campaignAs({ effects: false })
 assert.deepEqual(rowsOf().find(each => each.id === 'effects'), { id: 'effects', label, value: false, text: 'Off' })
 await campaignAs({ effects: true })
-ok("Manage Campaigns: the Active effects fieldset, the user's words, between Magical Recipe Book and Companions, ticked and saved either way; EffectsApp with an app that has commands but no effects, none once it says effects: 1; Not available under another system; the settings row after dishes, On or Off, with its note under another system")
+ok("Manage Campaigns: the active effects switch, the user's words, ticked and saved either way; EffectsApp with an app that has commands but no effects, none once it says effects: 1; Not available under another system; the settings row after dishes, On or Off, with its note under another system")
 
 /* -------------------------------------------- */
 /*  12. The mark                                */

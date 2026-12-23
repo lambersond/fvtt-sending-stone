@@ -2520,10 +2520,14 @@ const placedAt = async (on, id, flags = BY_THORIN, system = {}, { name = 'Steel 
 }
 
 // K5. A second token, on the arena: the active scene's first, whatever the order of scenes; deleted,
-// the den's again; both deleted, no token, its sheet the NPC's again.
+// the den's again; both deleted, no token, its sheet the NPC's again. Since module 0.62.0 the token
+// it doesn't use, Thorin's summon too, is no tab of its own, in the list or any posted (item 188).
 {
+  const from = app.events.length
+  const leftovers = list => keysOf(list).filter(key => ['den-sd1', 'arena-sd2'].includes(key))
   await placedAt(arena, 'sd2')
   assert.deepEqual(copyOf(steelOf()).slice(1, 3), ['sd2', 'arena'], "the arena's")
+  assert.deepEqual(leftovers(companionList(keepwatch())), [], "(188) the den's token no tab of its own")
   await activate(den)
   await settle(); await settle()
   assert.deepEqual(copyOf(steelOf()).slice(1, 3), ['sd1', 'den'], "the den made the active scene: the den's, though the arena is first")
@@ -2537,6 +2541,7 @@ const placedAt = async (on, id, flags = BY_THORIN, system = {}, { name = 'Steel 
   await den.tokens.get('sd1').delete()
   await until(() => sheetsOf('steelDef', at).length, 'its sheet again')
   assert.deepEqual(copyOf(steelOf(listed(at, 'camp-k').at(-1).data.companions)), ['steelDef', null, null, 'Actor.steelDef', false, false], 'no token')
+  assert.deepEqual(listed(from, 'camp-k').flatMap(each => leftovers(each.data.companions)), [], '(188) nor in any companions.listed posted')
   ok("K5. a second token on the arena is its copy over the den's, and the den's once the den is the active scene, though the arena comes first; the arena's deleted, the den's; both deleted, the NPC itself, placed false, its sheet sent again")
 }
 
@@ -3172,7 +3177,8 @@ await saveKeep({ constantCompanions: [] })
 // K29. Each copy one mark's, as the Gamemaster may mark both an NPC and dnd5e's copy of it, which the
 // chooser offers both. The Steel Defender and dnd5e's copy of it marked for Thorin: a token of the copy
 // is its own mark's, listed once, and the NPC marked, with no token, itself; a second token of the copy,
-// unlinked, another creature, the NPC's. The Hawk and dnd5e's linked copy of it Thorin summoned, both
+// unlinked, another creature: since module 0.62.0 the newer its own mark's, the newest placed first,
+// and the older the NPC's. The Hawk and dnd5e's linked copy of it Thorin summoned, both
 // marked: with no token, each itself; a linked token of the copy, the copy's, and a second linked
 // token of it, the same creature, the copy's too, the Hawk still itself, and an unlinked token of it,
 // a creature of its own, the Hawk's. A Wild Hawk from the compendium the copy was made from, marked
@@ -3193,8 +3199,8 @@ await saveKeep({ constantCompanions: [] })
   assert.deepEqual(list.filter(each => each.tokenId === 'sdt1').map(each => each.key), ['steelCopy'], 'the token listed once')
   placeToken(arena, steelCopy, { id: 'sdt2', name: 'Steel Defender', delta: { flags: BY_THORIN } })
   list = marked([STEEL, COPY])
-  assert.deepEqual([by(list, 'steelCopy'), by(list, 'steelDef')], [['steelCopy', 'sdt1', 'arena', 'Scene.arena.Token.sdt1.Actor.steelCopy', true, false], ['steelCopy', 'sdt2', 'arena', 'Scene.arena.Token.sdt2.Actor.steelCopy', true, false]],
-    "a second token of the copy, the NPC's")
+  assert.deepEqual([by(list, 'steelCopy'), by(list, 'steelDef')], [['steelCopy', 'sdt2', 'arena', 'Scene.arena.Token.sdt2.Actor.steelCopy', true, false], ['steelCopy', 'sdt1', 'arena', 'Scene.arena.Token.sdt1.Actor.steelCopy', true, false]],
+    "a second token of the copy, placed after: the newer its own mark's, the newest first, and the older the NPC's")
   for (const id of ['sdt1', 'sdt2']) arena.tokens.delete(id)
 
   const linkedCopy = (id, origin, stats) => companionActor(id, 'Hawk', {
@@ -3256,17 +3262,19 @@ await saveKeep({ constantCompanions: [] })
   assert.deepEqual([by(list, 'hawk'), by(list, 'hawkVexTwin')], [['hawk', null, null, 'Actor.hawk', false, false], ['hawkVexTwin', null, null, 'Actor.hawkVexTwin', false, false]],
     "the token gone, Thorin's mark listed again, itself, and the Hawk itself")
   for (const each of [twin, wild, vexTwin]) actors.delete(each.id)
-  ok("K29. each copy one mark's: a token of dnd5e's copy of the Steel Defender, both marked, the copy's own mark's, listed once, the NPC itself with no token, and a second token of the copy the NPC's; the Hawk and dnd5e's linked copy of it, both marked, each itself with no token, and a linked token of the copy the copy's, a second linked token of it the copy's too, listed once, the Hawk still itself, and an unlinked one of it the Hawk's; a Wild Hawk marked first, from the compendium the copy was made from, takes the copy's linked token, and the Hawk isn't that copy too; an unlinked token of the copy on the active scene and its linked one on the den, the linked one the copy's own and the unlinked one the Hawk's, that one gone, the Hawk itself and the copy unchanged, and the copy marked alone the active scene's; a linked token of the copy Vex summoned is Vex's Hawk's, and Thorin's mark of the copy isn't listed while it is, and is once it's gone")
+  ok("K29. each copy one mark's: a token of dnd5e's copy of the Steel Defender, both marked, the copy's own mark's, listed once, the NPC itself with no token, and with a second token of the copy the newer the copy's and the older the NPC's; the Hawk and dnd5e's linked copy of it, both marked, each itself with no token, and a linked token of the copy the copy's, a second linked token of it the copy's too, listed once, the Hawk still itself, and an unlinked one of it the Hawk's; a Wild Hawk marked first, from the compendium the copy was made from, takes the copy's linked token, and the Hawk isn't that copy too; an unlinked token of the copy on the active scene and its linked one on the den, the linked one the copy's own and the unlinked one the Hawk's, that one gone, the Hawk itself and the copy unchanged, and the copy marked alone the active scene's; a linked token of the copy Vex summoned is Vex's Hawk's, and Thorin's mark of the copy isn't listed while it is, and is once it's gone")
 }
 
 // K30. With no token of it on the active scene, the first scene's in Foundry's order, whichever was
 // placed first: Thorin's summons of dnd5e's copy, one on the Moor, a scene after the den, then one on
-// the den: the den's; the den's deleted, the Moor's.
+// the den: the den's; the den's deleted, the Moor's. Since module 0.62.0 (item 188) the Moor's, the
+// token it doesn't use, is no tab of its own.
 {
   const moor = scene('kMoor')
   placeToken(moor, steelCopy, { id: 'sdm1', name: 'Steel Defender', delta: { flags: BY_THORIN } })
   placeToken(den, steelCopy, { id: 'sdd1', name: 'Steel Defender', delta: { flags: BY_THORIN } })
   assert.deepEqual(copyOf(steelOf()).slice(1, 3), ['sdd1', 'den'], "the den's, first in Foundry's order of scenes, though placed second")
+  assert.ok(!keysOf(companionList(keepwatch())).some(key => ['kMoor-sdm1', 'den-sdd1'].includes(key)), "(188) the Moor's token no tab of its own")
   den.tokens.delete('sdd1')
   assert.deepEqual(copyOf(steelOf()).slice(1, 3), ['sdm1', 'kMoor'], "the den's gone, the Moor's")
   scenes.delete(moor.id)
@@ -3321,8 +3329,8 @@ await saveKeep({ constantCompanions: [] })
   placeToken(arena, steelDef, { id: 'g1', name: 'Steel Defender' })
   placeToken(arena, steelDef, { id: 'g2', name: 'Steel Defender' })
   const two = constantCopies(marked({ actorId: 'kSd2', characterId: 'vex' }))
-  assert.deepEqual([two.get('steelDef')?.token?.id, two.get('kSd2')?.token ?? null, two.get('kSd2')?.actor?.id], ['g1', null, 'kSd2'],
-    "two NPCs from one compendium: the second token of Thorin's isn't Vex's, whose is itself")
+  assert.deepEqual([two.get('steelDef')?.token?.id, two.get('kSd2')?.token ?? null, two.get('kSd2')?.actor?.id], ['g2', null, 'kSd2'],
+    "two NPCs from one compendium: Thorin's the newer token, the other not Vex's, whose is itself")
   for (const id of ['g1', 'g2']) arena.tokens.delete(id)
   const imported = companionActor('kSdImport', 'Steel Defender', {
     linked: true, flags: { dnd5e: { isAutoImported: true, summon: { origin: 'Actor.thorin.Item.findFamiliar', activity: 'ff-summon' } } },
@@ -3414,8 +3422,8 @@ await saveKeep({ constantCompanions: [] })
 // the Hawk marked for Thorin too, the token is Thorin and Vex's. An unlinked token of the copy Thorin
 // summoned onto the den, his mark's own, listed: his row names the den, though the linked one is still
 // the Hawk's. A Wild Hawk from the copy's compendium, marked for Vex before the Hawk, taking an unlinked
-// token of the copy placed before the linked one: Thorin's row names the Hawk, whose is the linked
-// token, not the Wild Hawk. The tokens gone, his row is the copy's with no token.
+// token of the copy placed after the linked one, the newest first: Thorin's row names the Hawk, whose
+// is the linked token, not the Wild Hawk. The tokens gone, his row is the copy's with no token.
 {
   const copy = companionActor('hawkVexCopy', 'Hawk', {
     linked: true, flags: { dnd5e: { isAutoImported: true, summon: { origin: 'Actor.vex.Item.steelDefender', activity: 'sd-summon' } } },
@@ -3449,10 +3457,10 @@ await saveKeep({ constantCompanions: [] })
     await win.close()
     den.tokens.delete('hku')
     arena.tokens.delete('hkc')
-    placeToken(arena, copy, { id: 'hkw', name: 'Hawk', delta: { flags: BY_VEX } })
     placeToken(arena, copy, { id: 'hkc', actorLink: true, name: 'Hawk' })
+    placeToken(arena, copy, { id: 'hkw', name: 'Hawk', delta: { flags: BY_VEX } })
     await saveKeep({ constantCompanions: [STEEL, COPY_THORIN, { actorId: 'hawkWild2', characterId: 'vex' }, HAWK_VEX] })
-    assert.deepEqual(copiesNow(), [['steelDef', null], ['hawkWild2', 'hkw'], ['hawk', 'hkc']], "the Wild Hawk takes the unlinked token, placed first; the Hawk the linked one")
+    assert.deepEqual(copiesNow(), [['steelDef', null], ['hawkWild2', 'hkw'], ['hawk', 'hkc']], "the Wild Hawk takes the unlinked token, placed last, the newest; the Hawk the linked one")
     win = await openTab()
     assert.equal(hintOf(win, 'thorin', 'hawkVexCopy'), `${C}.CopyShownAs {"scene":"arena","characters":"Vex","name":"Hawk"}`,
       "Thorin's row names the Hawk, whose the linked token is, not the Wild Hawk with an unlinked one")
@@ -3470,6 +3478,270 @@ await saveKeep({ constantCompanions: [] })
     await saveKeep({ constantCompanions: [STEEL] }, 'steelDef')
   }
   ok("K34. a mark left out while a linked token of its actor is another mark's copy says on its row whose that token is, by scene, the other mark's characters and name, and that it isn't shown while it is; the other mark's row names the scene; listed with an unlinked token of its own, its row names that token's scene; with another mark on an unlinked token of it, the row names the mark on the linked one; the tokens gone, the copy's row says no token")
+}
+
+/* -------------------------------------------- */
+/*  A constant companion's one tab (0.62.0)     */
+/* -------------------------------------------- */
+
+// The app's ROADMAP item 188: to an app that answers companions: 4, a constant companion is one
+// creature, listed once. No other token of its lineage, the marked actor and dnd5e's copies of it,
+// nor a linked world actor of it, is listed for the characters it's marked for, wherever it is; one
+// that is also another character's is listed for her alone. Read at once from the campaign given.
+
+// K35, K41. An unlinked Owl Alice owns, marked for Thorin, a token of it on the den, then one on
+// the arena: its copy the arena's, the active scene's, and no owned entry of either, where each was
+// Thorin's owned companion before; at 3, both owned entries, as before. A third token, on the den,
+// its delta giving Bob Owner: listed, owned, of Vex alone, as Bob's player plays Vex.
+{
+  const owl = companionActor('kOwlU', 'Owl', { owners: ['alice'], linked: false, spec: creature({ dex: 2 }) })
+  const marked = () => ({ ...keepwatch(), constantCompanions: [STEEL, { actorId: 'kOwlU', characterId: 'thorin' }] })
+  const owlKeys = list => keysOf(list).filter(key => /-ow\d$/.test(key))
+  placeToken(den, owl, { id: 'ow1', name: 'Owl' })
+  placeToken(arena, owl, { id: 'ow2', name: 'Owl' })
+  const list = companionList(marked())
+  assert.deepEqual([copyOf(list.find(each => each.key === 'kOwlU')).slice(1, 3), owlKeys(list)], [['ow2', 'arena'], []], "K35. the arena's its copy, and the den's no owned entry of Thorin's")
+  const at3 = companionList(marked(), { everywhere: true, constant: false })
+  assert.deepEqual(at3.filter(each => /-ow\d$/.test(each.key)).map(each => [each.key, each.kind, each.of]), [['arena-ow2', 'owned', ['thorin']], ['den-ow1', 'owned', ['thorin']]], 'K35. at 3, both owned entries, as before')
+  placeToken(den, owl, { id: 'ow3', name: 'Owl', delta: { ownership: { bob: 3 } } })
+  const third = companionList(marked())
+  assert.deepEqual(third.filter(each => /-ow\d$/.test(each.key)).map(each => [each.key, each.kind, each.of]), [['den-ow3', 'owned', ['vex']]], "K41. one Bob is given Owner of on the token: owned, of Vex alone")
+  assert.deepEqual(copyOf(third.find(each => each.key === 'kOwlU')).slice(1, 3), ['ow2', 'arena'], "K41. the arena's still its copy")
+  for (const [on, id] of [[den, 'ow1'], [arena, 'ow2'], [den, 'ow3']]) on.tokens.delete(id)
+  actors.delete(owl.id)
+  ok("K35, K41. an unlinked Owl Alice owns, marked for Thorin, with a token on the den and one on the arena: its copy the arena's and no owned entry of either, and at 3 both owned entries as before; a third token, on the den, its delta giving Bob Owner, listed owned of Vex alone, the arena's still its copy")
+}
+
+// K36. Summoned again beside its last token, as a companion is at the next session's start, the old
+// token perhaps at 0 hit points: a summon of dnd5e's copy by Thorin on the arena, then another
+// there. The newest placed is its copy, the pin on it, and the old one no entry of its own; the new
+// one deleted, the old one its copy again.
+{
+  const leftovers = () => keysOf(companionList(keepwatch())).filter(key => ['arena-old1', 'arena-new1'].includes(key))
+  placeToken(arena, steelCopy, { id: 'old1', name: 'Steel Defender', delta: { flags: BY_THORIN, system: { attributes: { hp: { value: 0 } } } } })
+  assert.deepEqual(copyOf(steelOf()).slice(1, 3), ['old1', 'arena'], 'its only token its copy')
+  placeToken(arena, steelCopy, { id: 'new1', name: 'Steel Defender', delta: { flags: BY_THORIN } })
+  assert.deepEqual([copyOf(steelOf()).slice(1, 3), leftovers()], [['new1', 'arena'], []], 'summoned again: the new token its copy, and no entry of the old one')
+  arena.tokens.delete('new1')
+  assert.deepEqual([copyOf(steelOf()).slice(1, 3), leftovers()], [['old1', 'arena'], []], 'the new one deleted: the old one its copy again')
+  arena.tokens.delete('old1')
+  ok("K36. a Steel Defender summoned again on the arena beside its old token, at 0 hit points: the new token its copy and no entry of the old one; the new one deleted, the old one its copy again")
+}
+
+// K37. The Hawk, linked, marked for Thorin, its own linked token, and a linked token of dnd5e's
+// linked clone of it that Thorin's Summon Dragon made (flagged isAutoImported, its duplicateSource
+// the Hawk's): two world actors of one lineage, two keys before 0.62.0. On either scene, the Hawk
+// listed once, constant, its actor the active scene's token's, and no entry of the clone's.
+{
+  const clone = companionActor('hawkClone2', 'Hawk (Thorin)', {
+    linked: true, flags: { dnd5e: { isAutoImported: true, summon: { origin: 'Actor.thorin.Item.summonDragon', activity: 'sd-summon' } } },
+    stats: { duplicateSource: 'Actor.hawk' }, spec: creature({ dex: 3 }),
+  })
+  const marked = () => ({ ...keepwatch(), constantCompanions: [STEEL, { actorId: 'hawk', characterId: 'thorin' }] })
+  const hawks = () => companionList(marked()).filter(each => ['hawk', 'hawkClone2'].includes(each.key) || ['hawk', 'hawkClone2'].includes(each.actorId))
+    .map(each => [each.key, each.kind, each.tokenId, each.actorId])
+  placeToken(arena, actors.get('hawk'), { id: 'hka', actorLink: true, name: 'Hawk' })
+  placeToken(den, clone, { id: 'hkd', actorLink: true, name: 'Hawk (Thorin)' })
+  assert.deepEqual(hawks(), [['hawk', 'constant', null, 'hawk']], "the Hawk's own token on the arena its copy, the clone's on the den no entry of its own")
+  arena.tokens.delete('hka')
+  den.tokens.delete('hkd')
+  placeToken(den, actors.get('hawk'), { id: 'hka', actorLink: true, name: 'Hawk' })
+  placeToken(arena, clone, { id: 'hkd', actorLink: true, name: 'Hawk (Thorin)' })
+  assert.deepEqual(hawks(), [['hawk', 'constant', null, 'hawkClone2']], "the clone's token on the arena its copy, the Hawk's on the den no entry of its own")
+  den.tokens.delete('hka')
+  arena.tokens.delete('hkd')
+  actors.delete(clone.id)
+  ok("K37. the linked Hawk marked for Thorin, its own linked token and one of dnd5e's linked clone of it that Thorin summoned, on either scene: listed once, hawk, constant, its actor the active scene's token's, and never an entry of the clone's")
+}
+
+// K37b. dnd5e's older linked copy of the Hawk, flagged summonedCopy alone, with no summon flag, its
+// duplicateSource the Hawk's, Alice and Bob its owners; the Hawk marked for Thorin. With the Hawk's
+// own token on the arena and the copy's on the den, the Hawk its own copy, of Thorin, and the copy
+// listed owned of Vex alone, Thorin folded out of it as its lineage's; swapped, the copy's token
+// the Hawk's copy, of Thorin and Vex, and no entry of the copy's own.
+{
+  const clone = companionActor('hawkClone3', 'Hawk (Thorin)', {
+    owners: ['alice', 'bob'], linked: true, flags: { dnd5e: { summonedCopy: true } },
+    stats: { duplicateSource: 'Actor.hawk' }, spec: creature({ dex: 3 }),
+  })
+  const marked = () => ({ ...keepwatch(), constantCompanions: [STEEL, { actorId: 'hawk', characterId: 'thorin' }] })
+  const theirs = () => companionList(marked()).filter(each => ['hawk', 'hawkClone3'].includes(each.key))
+    .map(each => [each.key, each.kind, each.actorId, each.of]).sort()
+  placeToken(arena, actors.get('hawk'), { id: 'hka', actorLink: true, name: 'Hawk' })
+  placeToken(den, clone, { id: 'hkd', actorLink: true, name: 'Hawk (Thorin)' })
+  assert.deepEqual(theirs(), [['hawk', 'constant', 'hawk', ['thorin']], ['hawkClone3', 'owned', 'hawkClone3', ['vex']]],
+    "the Hawk's own token on the arena its copy; the copy's on the den listed owned of Vex alone")
+  arena.tokens.delete('hka')
+  den.tokens.delete('hkd')
+  placeToken(den, actors.get('hawk'), { id: 'hka', actorLink: true, name: 'Hawk' })
+  placeToken(arena, clone, { id: 'hkd', actorLink: true, name: 'Hawk (Thorin)' })
+  assert.deepEqual(theirs(), [['hawk', 'constant', 'hawkClone3', ['thorin', 'vex']]],
+    "the copy's token on the arena the Hawk's copy, of Thorin and Vex; no entry of the copy's own")
+  den.tokens.delete('hka')
+  arena.tokens.delete('hkd')
+  actors.delete(clone.id)
+  ok("K37b. dnd5e's older linked copy of the Hawk, summonedCopy alone, Alice and Bob its owners, the Hawk marked for Thorin: with the Hawk's own token on the arena, the copy listed owned of Vex alone; with the copy's on the arena, it the Hawk's copy, of Thorin and Vex, and no entry of its own")
+}
+
+// K38. Hidden and in view: a hidden token of Thorin's summon on the arena, then one in view, the
+// one in view its copy; one in view, then a newer hidden one, the one in view still; and a hidden
+// one on the active arena over one in view on the den, the active scene first. None of them an
+// entry of its own. K6's only token, hidden, is its copy all the same.
+{
+  const placed = ['hid1', 'vis1', 'vis2', 'hid2', 'vis3']
+  const leftovers = () => keysOf(companionList(keepwatch())).filter(key => placed.some(id => key.endsWith(`-${id}`)))
+  placeToken(arena, steelCopy, { id: 'hid1', hidden: true, name: 'Steel Defender', delta: { flags: BY_THORIN } })
+  placeToken(arena, steelCopy, { id: 'vis1', name: 'Steel Defender', delta: { flags: BY_THORIN } })
+  assert.deepEqual([copyOf(steelOf()).slice(1, 3), leftovers()], [['vis1', 'arena'], []], 'a hidden token, then one in view: the one in view')
+  for (const id of ['hid1', 'vis1']) arena.tokens.delete(id)
+  placeToken(arena, steelCopy, { id: 'vis2', name: 'Steel Defender', delta: { flags: BY_THORIN } })
+  placeToken(arena, steelCopy, { id: 'hid2', hidden: true, name: 'Steel Defender', delta: { flags: BY_THORIN } })
+  assert.deepEqual([copyOf(steelOf()).slice(1, 3), leftovers()], [['vis2', 'arena'], []], 'one in view, then a newer hidden one: the one in view still')
+  arena.tokens.delete('vis2')
+  placeToken(den, steelCopy, { id: 'vis3', name: 'Steel Defender', delta: { flags: BY_THORIN } })
+  assert.deepEqual([copyOf(steelOf()).slice(1, 3), leftovers()], [['hid2', 'arena'], []], 'a hidden one on the active arena over one in view on the den')
+  arena.tokens.delete('hid2')
+  den.tokens.delete('vis3')
+  ok("K38. of Thorin's summons, a hidden token then one in view on the arena: the one in view its copy; one in view then a newer hidden one: the one in view still; a hidden one on the active arena and one in view on the den: the arena's; none an entry of its own")
+}
+
+// K39. A summon of several: Summon Dragon's activity given two profiles, one of count '8' and one
+// of count '', of which dnd5e places one. The NPC's own token, placed before three of the pack, its
+// copy, and the pack's three Thorin's summoned companions, each its own entry, as before 0.62.0;
+// the NPC's deleted, the newest of the pack its copy, the other two still listed; one summoned by
+// the '' profile placed, then a fourth of the pack after it: the '' one its copy, its own profile
+// read and not the activity's first, and all four of the pack listed. The activity's profiles put
+// back after.
+{
+  const activity = thorin.items.get('summonDragon').system.activities.get('sd-summon')
+  const profiles = activity.profiles
+  const profile = (_id, count) => ({ _id, count, cr: '', name: '', level: { min: null, max: null }, types: new Set(), uuid: '' })
+  activity.profiles = [profile('pack', '8'), profile('single', '')]
+  const by = id => ({ dnd5e: { summon: { origin: 'Actor.thorin.Item.summonDragon', activity: 'sd-summon', profile: id } } })
+  const theirs = () => companionList(keepwatch()).filter(each => /^arena-(c\d|mine|s1)$/.test(each.key)).map(each => [each.key, each.kind, each.of])
+  const summoned = ids => ids.map(id => [`arena-${id}`, 'summoned', ['thorin']])
+  placeToken(arena, steelDef, { id: 'mine', name: 'Steel Defender' })
+  for (const id of ['c1', 'c2', 'c3']) placeToken(arena, steelCopy, { id, name: 'Steel Defender', delta: { flags: by('pack') } })
+  assert.deepEqual([copyOf(steelOf()).slice(1, 3), theirs()], [['mine', 'arena'], summoned(['c1', 'c2', 'c3'])],
+    "the NPC's own token, placed before the pack, its copy; the pack's three Thorin's summoned companions")
+  arena.tokens.delete('mine')
+  assert.deepEqual([copyOf(steelOf()).slice(1, 3), theirs()], [['c3', 'arena'], summoned(['c1', 'c2'])],
+    "the NPC's own deleted: the newest of the pack its copy, the other two still listed")
+  placeToken(arena, steelCopy, { id: 's1', name: 'Steel Defender', delta: { flags: by('single') } })
+  placeToken(arena, steelCopy, { id: 'c4', name: 'Steel Defender', delta: { flags: by('pack') } })
+  assert.deepEqual([copyOf(steelOf()).slice(1, 3), theirs()], [['s1', 'arena'], summoned(['c1', 'c2', 'c3', 'c4'])],
+    "one of the '' profile, a summon of one, its copy though a fourth of the pack is placed after it; all four of the pack listed")
+  for (const id of ['c1', 'c2', 'c3', 'c4', 's1']) arena.tokens.delete(id)
+  activity.profiles = profiles
+  ok("K39. Summon Dragon's activity given a profile of count 8 and one of count '': the NPC's own token, placed before three of the pack, its copy, the three Thorin's summoned companions; that deleted, the newest of the pack its copy, the other two listed; one of the '' profile, its copy though a fourth of the pack is placed after it, all four of the pack listed")
+}
+
+// K39b. A summon profile whose count is a formula, '@scale.artificer.pack', which may roll one but
+// is several, as manyAtOnce reads any count but '' or '1': Summon Dragon's activity given that
+// profile alone, the NPC's own token placed, then one summoned by it. The NPC's its copy, and the
+// summoned one Thorin's summoned companion, its own entry. The activity's profiles put back after.
+{
+  const activity = thorin.items.get('summonDragon').system.activities.get('sd-summon')
+  const profiles = activity.profiles
+  activity.profiles = [{ _id: 'scaled', count: '@scale.artificer.pack', cr: '', name: '', level: { min: null, max: null }, types: new Set(), uuid: '' }]
+  placeToken(arena, steelDef, { id: 'fmine', name: 'Steel Defender' })
+  placeToken(arena, steelCopy, { id: 'f1', name: 'Steel Defender', delta: { flags: { dnd5e: { summon: { origin: 'Actor.thorin.Item.summonDragon', activity: 'sd-summon', profile: 'scaled' } } } } })
+  const listed = companionList(keepwatch()).filter(each => /^arena-f(1|mine)$/.test(each.key)).map(each => [each.key, each.kind, each.of])
+  assert.deepEqual([copyOf(steelOf()).slice(1, 3), listed], [['fmine', 'arena'], [['arena-f1', 'summoned', ['thorin']]]],
+    "a formula count, several: the NPC's own token, placed first, its copy; the one summoned by it Thorin's summoned companion")
+  for (const id of ['fmine', 'f1']) arena.tokens.delete(id)
+  activity.profiles = profiles
+  ok("K39b. Summon Dragon's activity given one profile, its count the formula '@scale.artificer.pack': the NPC's own token, placed first, its copy, and the one that profile summoned, placed after, Thorin's summoned companion, its own entry")
+}
+
+// K42. A world Owl Alice and Bob both own, marked for Thorin: a summon of it by Thorin and one by
+// Vex on the arena. Vex's is Vex's summoned companion, of Vex, beside the constant, as the fold is
+// by the characters it's marked for, never by those whose players own it; still so with Thorin's
+// deleted, the Owl then itself; and with Thorin's placed again by a drag, no summon flag, its copy
+// that token.
+{
+  const owl = companionActor('kOwlS', 'Owl', { owners: ['alice', 'bob'], linked: false, spec: creature({ dex: 2 }) })
+  const marked = () => ({ ...keepwatch(), constantCompanions: [STEEL, { actorId: 'kOwlS', characterId: 'thorin' }] })
+  const now = () => {
+    const list = companionList(marked())
+    return [list.find(each => each.key === 'kOwlS')?.tokenId, list.filter(each => /-bo[tv]$/.test(each.key)).map(each => [each.key, each.kind, each.of])]
+  }
+  placeToken(arena, owl, { id: 'bot', name: 'Owl', delta: { flags: BY_THORIN } })
+  placeToken(arena, owl, { id: 'bov', name: 'Owl', delta: { flags: BY_VEX } })
+  assert.deepEqual(now(), ['bot', [['arena-bov', 'summoned', ['vex']]]], "Thorin's summon its copy, Vex's his own summoned companion")
+  arena.tokens.delete('bot')
+  assert.deepEqual(now(), [null, [['arena-bov', 'summoned', ['vex']]]], "Thorin's summon deleted: the Owl itself, Vex's still his own")
+  placeToken(arena, owl, { id: 'bot', name: 'Owl' })
+  assert.deepEqual(now(), ['bot', [['arena-bov', 'summoned', ['vex']]]], "Thorin's placed again by a drag: its copy, Vex's still his own")
+  for (const id of ['bot', 'bov']) arena.tokens.delete(id)
+  actors.delete(owl.id)
+  ok("K42. a world Owl Alice and Bob both own, marked for Thorin, summoned by Thorin and by Vex on the arena: Vex's summon listed summoned of Vex beside the constant, still so with Thorin's deleted, and with Thorin's placed again by a drag, its copy then that token")
+}
+
+// K43. An unlinked Owl Alice owns, marked for Thorin, a token of it and one whose delta gives Bob
+// Owner, as the Gamemaster gives another player a token: Bob's placed later, both on the arena, the
+// copy Alice's, and Bob's listed owned, of Vex alone; Alice's on the den and Bob's on the active
+// arena, the same, Bob's left for last whatever its scene; Bob's alone, his the copy, listed once,
+// as before.
+{
+  const owl = companionActor('kOwlA', 'Owl', { owners: ['alice'], linked: false, spec: creature({ dex: 2 }) })
+  const marked = () => ({ ...keepwatch(), constantCompanions: [STEEL, { actorId: 'kOwlA', characterId: 'thorin' }] })
+  const now = () => {
+    const list = companionList(marked())
+    return [copyOf(list.find(each => each.key === 'kOwlA')).slice(1, 3), list.filter(each => /-bw[ab]$/.test(each.key)).map(each => [each.key, each.kind, each.of])]
+  }
+  placeToken(arena, owl, { id: 'bwa', name: 'Owl' })
+  placeToken(arena, owl, { id: 'bwb', name: 'Owl', delta: { ownership: { bob: 3 } } })
+  assert.deepEqual(now(), [['bwa', 'arena'], [['arena-bwb', 'owned', ['vex']]]], "Bob's placed later: Alice's the copy, Bob's of Vex alone")
+  arena.tokens.delete('bwa')
+  placeToken(den, owl, { id: 'bwa', name: 'Owl' })
+  assert.deepEqual(now(), [['bwa', 'den'], [['arena-bwb', 'owned', ['vex']]]], "Bob's on the active arena, Alice's on the den: Alice's the copy, Bob's of Vex alone")
+  den.tokens.delete('bwa')
+  assert.deepEqual(now(), [['bwb', 'arena'], []], "Bob's alone: his the copy, listed once")
+  arena.tokens.delete('bwb')
+  actors.delete(owl.id)
+  ok("K43. an unlinked Owl Alice owns, marked for Thorin, a token of it and one whose delta gives Bob Owner: Alice's the copy with Bob's placed later on the arena, and with Bob's on the active arena and Alice's on the den, Bob's listed owned of Vex alone; Bob's alone, his the copy, listed once")
+}
+
+// K43b. An unlinked Owl Alice owns, marked for Thorin: an older plain token, then a newer one whose
+// delta gives Owner to Alice herself, or Owner to the Gamemaster, or Observer to Bob. None of them
+// is another player's token, which only Owner given a player who plays none of its characters
+// makes, so the newer is its copy each time, the newest placed first.
+{
+  const owl = companionActor('kOwlB', 'Owl', { owners: ['alice'], linked: false, spec: creature({ dex: 2 }) })
+  const marked = () => ({ ...keepwatch(), constantCompanions: [STEEL, { actorId: 'kOwlB', characterId: 'thorin' }] })
+  for (const ownership of [{ alice: 3 }, { gm: 3 }, { bob: 2 }]) {
+    placeToken(arena, owl, { id: 'bxa', name: 'Owl' })
+    placeToken(arena, owl, { id: 'bxc', name: 'Owl', delta: { ownership } })
+    assert.deepEqual(copyOf(companionList(marked()).find(each => each.key === 'kOwlB')).slice(1, 3), ['bxc', 'arena'], `the newer, its delta's ownership ${JSON.stringify(ownership)}: its copy`)
+    for (const id of ['bxa', 'bxc']) arena.tokens.delete(id)
+  }
+  actors.delete(owl.id)
+  ok("K43b. an unlinked Owl Alice owns, marked for Thorin, an older plain token and a newer one whose delta gives Owner to Alice, Owner to the Gamemaster or Observer to Bob: the newer its copy each time, none of them another player's")
+}
+
+// K43c. An unlinked Owl Alice owns, marked for Thorin: an older plain token on the den, and
+// Thorin's newer summon of it on the active arena, its delta giving Bob Owner. That is another
+// player's token, passed by until the second pass, so the den's is the copy, away from the scene in
+// play; Thorin's summon folds into the one tab, listed on no row of its own, a summon being its
+// summoner's alone, never its owners'. Alone, the summon is the copy, listed once.
+{
+  const owl = companionActor('kOwlC', 'Owl', { owners: ['alice'], linked: false, spec: creature({ dex: 2 }) })
+  const marked = () => ({ ...keepwatch(), constantCompanions: [STEEL, { actorId: 'kOwlC', characterId: 'thorin' }] })
+  const now = () => {
+    const list = companionList(marked())
+    const copy = list.find(each => each.key === 'kOwlC')
+    return [[...copyOf(copy).slice(1, 3), copy?.away, copy?.of], list.filter(each => /-by[ab]$/.test(each.key)).map(each => [each.key, each.kind, each.of])]
+  }
+  placeToken(den, owl, { id: 'bya', name: 'Owl' })
+  placeToken(arena, owl, { id: 'byb', name: 'Owl', delta: { flags: BY_THORIN, ownership: { bob: 3 } } })
+  assert.deepEqual(now(), [['bya', 'den', true, ['thorin']], []],
+    "the den's plain token the copy, away; Thorin's summon given Bob on the arena folded, no entry of its own")
+  den.tokens.delete('bya')
+  assert.deepEqual(now(), [['byb', 'arena', false, ['thorin']], []], "Thorin's summon given Bob alone: the copy, listed once")
+  arena.tokens.delete('byb')
+  actors.delete(owl.id)
+  ok("K43c. an unlinked Owl Alice owns, marked for Thorin, an older plain token on the den and Thorin's newer summon on the active arena whose delta gives Bob Owner: the den's the copy, away, and the summon folded, on no row; the summon alone the copy, listed once")
 }
 
 console.log(`companions${MIDI ? ' (Midi)' : ''}${DND5E6 ? ' (dnd5e 6)' : ''}: done, ${oks} ok`)

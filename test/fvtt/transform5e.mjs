@@ -466,7 +466,7 @@ export class TransformActivity extends Activity {
     return [button].concat(super._usageChatButtons(message))
   }
 
-  /** transform.mjs:100-103 [6.0.5 105-108]: since module 0.62.0 any other button as the activity's. */
+  /** transform.mjs:100-103 [6.0.5 105-108]: since module 0.61.0 any other button as the activity's. */
   shouldHideChatButton(button, message) {
     return ((button.action ?? button.dataset?.action) === 'transformActor') ? !this.canTransform : super.shouldHideChatButton(button, message)
   }

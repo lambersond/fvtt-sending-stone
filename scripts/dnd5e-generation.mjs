@@ -3,8 +3,9 @@
  *
  * Every script that asks it does so here: since module 0.60.0 (item 158) twelve, from the game's
  * layer up, among them damage on its own, a plain roll, the dishes, how hurt a creature is and a
- * form's chat cards, where seven read the version by hand. So it's a file of its own, a leaf
- * importing nothing, as check-abilities.mjs is.
+ * form's chat cards, where seven read the version by hand; and since module 0.62.0
+ * target-counts.mjs in Ground too, for the transformations Midi-QOL makes only at their targets. So
+ * it's a file of its own, a leaf importing nothing, as check-abilities.mjs is.
  */
 
 /**

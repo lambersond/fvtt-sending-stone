@@ -101,7 +101,7 @@ const { Actor5e } = await import('./actor5e.mjs')
 const {
   Activity, AttackActivity, SaveActivity, DamageActivity, HealActivity, activityTypes, equip, screen, Item5e,
 } = await import('./activity5e.mjs')
-const { installMidi, placeables } = await import('./midi-fake.mjs')
+const { installMidi, midi, placeables } = await import('./midi-fake.mjs')
 const {
   PackStandIn, clickTransform, getSceneTargets, installTransformActivity, oneFormItem, packShapesItem, packs, polymorphItem, port,
   simplifyBonus, twoFormsItem, TransformActivity,
@@ -202,7 +202,7 @@ equip(thorin, {
     // profiles kept, both offered at the 3rd: none but by its mode.
     { ...packShapesItem({ id: 'formSpell000000' }), name: 'Shapes Kept',
       activities: packShapesItem().activities.map(each => ({ ...each, id: 'formSpellForm000', transform: { ...each.transform, mode: 'form' } })) },
-    // Since module 0.62.0, Shapes of the Pack with its two creatures apart, the Wolf to the 2nd alone
+    // Since module 0.61.0, Shapes of the Pack with its two creatures apart, the Wolf to the 2nd alone
     // and the Riding Horse from the 3rd: one creature at every level, but not one creature.
     { ...packShapesItem({ id: 'shapesApart0000' }), name: 'Shapes Apart',
       activities: packShapesItem().activities.map(each => ({ ...each, id: 'shapesApartForm0',
@@ -296,7 +296,7 @@ globalThis.fromUuidSync = (uuid, options) => {
 }
 
 // ---- The app ----
-// Ashlands' app reads transformations, since module 0.62.0 at 2, told which are into set creatures
+// Ashlands' app reads transformations, since module 0.61.0 at 2, told which are into set creatures
 // and the creature of one used as it is, and summons and uses finished in Foundry; Mirkwood's reads
 // the same but transformations. Both tick Pool Beasts.
 const OLDER = { commands: true, companions: 1, wildShape: 1, summons: 2, inFoundry: 1, featureSlots: 1 }
@@ -406,9 +406,9 @@ const LABEL = level => `Challenge Rating of ${level} or lower`
   assert.equal(noteTransformFormat('probe', null), 2, 'and before an answer with no features')
   assert.deepEqual([transformReader('probe'), noteTransformFormat('probe', null)], [false, 0], 'an answer with no features, and 0 before the next')
   assert.deepEqual([transformFormat('camp-a'), transformFormat('camp-b')], [2, 0], "Ashlands' app reads them at 2, Mirkwood's doesn't")
-  // Changed on purpose (module 0.62.0, item 135): and `gmCreatures` after it, last.
-  // Changed on purpose (module 0.62.0, item 174): `asIsTargets` after it, last.
-  // Changed on purpose (module 0.62.0, item 175): `areaCheck` after that, last.
+  // Changed on purpose (module 0.61.0, item 135): and `gmCreatures` after it, last.
+  // Changed on purpose (module 0.61.0, item 174): `asIsTargets` after it, last.
+  // Changed on purpose (module 0.61.0, item 175): `areaCheck` after that, last.
   const hello = ofType(app.events, 'bridge.hello').at(-1)
   assert.deepEqual([hello.data.features.rolls.transforms, hello.data.features.rolls.gmCreatures, Object.keys(hello.data.features.rolls).slice(-4)],
     [true, true, ['transforms', 'gmCreatures', 'asIsTargets', 'areaCheck']], 'the hello says transforms, then gmCreatures, true, then asIsTargets, then areaCheck last')
@@ -432,7 +432,7 @@ const LABEL = level => `Challenge Rating of ${level} or lower`
   }
   let from = await beat(READS, 'starting them')
   assert.equal(activityOf(sheetOf('thorin', 'camp-b', from), POLY.item)?.type, 'transform', 'Polymorph sent with them')
-  // Since module 0.62.0, one that turns them from 1 to 2 sends it again with Shapes of the Pack's
+  // Since module 0.61.0, one that turns them from 1 to 2 sends it again with Shapes of the Pack's
   // set and, under dnd5e, Shape of the Wolf's creature, and Brakka's with his Shapes of the Pack's
   // set; one from 2 to 1, again without either.
   const told = from => [activityOf(sheetOf('thorin', 'camp-b', from), PACK.item)?.transform?.set,
@@ -466,7 +466,7 @@ const LABEL = level => `Challenge Rating of ${level} or lower`
   const beastShapes = activityOf(sheet, 'beastShapes00000')
   assert.deepEqual([beastShapes?.transform?.profiles?.map(each => each.name), beastShapes?.transform?.set], [['Wolf', 'Riding Horse'], true],
     'Beast Shapes, a feature into one of two set creatures')
-  // Since module 0.62.0, to an app that reads transformations at 2, the creature of one used as it
+  // Since module 0.61.0, to an app that reads transformations at 2, the creature of one used as it
   // is, where every profile names the same one.
   const wolfShape = activityOf(sheet, 'shapeOfTheWolf0')
   assert.deepEqual([wolfShape?.inFoundry, wolfShape?.form, wolfShape?.transform?.set, wolfShape?.transform?.atOnce],
@@ -528,7 +528,7 @@ const LABEL = level => `Challenge Rating of ${level} or lower`
   for (const [listing, fields, campaign, refused, why] of refusals) {
     assert.deepEqual(refusalOf(await listCreatures(listing, fields, campaign)), refused, why)
   }
-  // Since module 0.62.0 (item 135), the Gamemaster's listing, from Thorin's sheet: answered as his
+  // Since module 0.61.0 (item 135), the Gamemaster's listing, from Thorin's sheet: answered as his
   // player's, with no messages. A companion's still refused, the Gamemaster's too.
   made = await at(POLY.item, 4, POLY.profile, { by: 'gm' })
   assert.deepEqual([made.status, named(made), made.summonCreatures?.cr, made.messages], ['done', ['Brown Bear', 'Panther', 'Wolf', 'Owl'], 4, []],
@@ -727,7 +727,8 @@ if (MIDI) {
   assert.deepEqual([made.status, transformed.at(-1)?.slice(0, 2)], ['done', ['gorrak', 'Wolf']], 'Shape of the Wolf, at him too')
   // Shape of the Self, Midi's own on its user alone: at someone else, refused "target"; with Thorin's
   // token off the Gamemaster's canvas, "scene", nothing spent; else cast at his token, Midi
-  // transforming him.
+  // transforming him; since module 0.62.0 under Midi's Requires Targets at "always" too, his token
+  // not counted among the none it takes.
   const self = { item: 'selfShape000000', activity: 'selfShape000Form' }
   const spent = () => thorin.items.get(self.item).system.uses.spent
   assert.deepEqual(refusalOf(await use(self.item, self.activity, { targets: AT_GORRAK })), ['failed', 'target', null], 'on its user alone, at Gorrak')
@@ -743,7 +744,18 @@ if (MIDI) {
   assert.deepEqual([made.status, transformed.slice(count).map(each => each.slice(0, 2)), spent()], ['done', [['thorin', 'Wolf']], 1],
     'Shape of the Self, at Thorin\'s token')
   thorin.shapedInto = null
-  ok("T7: under Midi-QOL, Polymorph cast with the Wolf at Gorrak transforms him as it's cast, its card flagged, no browser opened, a slot spent; again with the Panther, reverted first; Shape of the Wolf, Midi's own, at him too; on its user alone, cast at Thorin's token, Midi transforming him, refused \"target\" at another and \"scene\" with his token off the canvas")
+  const rule = midi.settings.requiresTargets
+  midi.settings.requiresTargets = 'always'
+  thorin.items.get(self.item).updateSource({ 'system.uses.spent': 0 })
+  try {
+    made = await use(self.item, self.activity)
+    assert.deepEqual([made.status, made.reason ?? null, transformed.slice(count + 1).map(each => each.slice(0, 2)), spent()],
+      ['done', null, [['thorin', 'Wolf']], 1], 'Shape of the Self, at Thorin\'s token, under Requires Targets "always"')
+  } finally {
+    midi.settings.requiresTargets = rule
+    thorin.shapedInto = null
+  }
+  ok("T7: under Midi-QOL, Polymorph cast with the Wolf at Gorrak transforms him as it's cast, its card flagged, no browser opened, a slot spent; again with the Panther, reverted first; Shape of the Wolf, Midi's own, at him too; on its user alone, cast at Thorin's token, Midi transforming him, under Requires Targets \"always\" too, refused \"target\" at another and \"scene\" with his token off the canvas")
 
   // T8: with Replace dnd5e activities off, dnd5e's own Polymorph: cast from the app as without Midi,
   // its card flagged, nothing transformed as it's cast.
@@ -806,7 +818,7 @@ if (MIDI) {
 }
 
 /* -------------------------------------------- */
-/*  T10 (module 0.62.0, item 135): the Gamemaster's */
+/*  T10 (module 0.61.0, item 135): the Gamemaster's */
 /* -------------------------------------------- */
 
 {
@@ -826,7 +838,7 @@ if (MIDI) {
     'no browser, a 4th-level slot spent, its card among the messages')
   assert.deepEqual(transformed.slice(count).at(-1) ?? null, MIDI ? ['gorrak', 'Wolf', 'polymorph'] : null,
     MIDI ? "Gorrak the Wolf as it's cast" : 'nothing transformed as it\'s cast')
-  ok(`T10 (module 0.62.0): Polymorph cast by the Gamemaster with the Wolf at Gorrak, made as the player's: its card flagged with the profile and the Wolf, among the result's messages, a slot spent, no browser; ${MIDI ? "Gorrak transformed as it's cast" : 'nothing transformed as it\'s cast'}`)
+  ok(`T10 (module 0.61.0): Polymorph cast by the Gamemaster with the Wolf at Gorrak, made as the player's: its card flagged with the profile and the Wolf, among the result's messages, a slot spent, no browser; ${MIDI ? "Gorrak transformed as it's cast" : 'nothing transformed as it\'s cast'}`)
 }
 
 console.log(`transforms${MIDI ? ' (Midi)' : ''}${DND5E6 ? ' (dnd5e 6)' : ''}: done, ${oks} ok`)

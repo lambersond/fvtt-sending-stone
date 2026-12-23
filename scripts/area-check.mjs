@@ -6,7 +6,7 @@ import {
 } from "./command-uses.mjs";
 
 /**
- * Place area, since 0.62.0, on the card of an area use made from the app, for the Gamemaster: a use
+ * Place area, since 0.61.0, on the card of an area use made from the app, for the Gamemaster: a use
  * from the app is made at the player's picks, with no template (command-uses.mjs), so its card offers
  * the Gamemaster dnd5e's own template of its activity as cast, placed where the player meant it, and
  * says who it catches: each pick in it, outside it or elsewhere, or with no picks everyone it
@@ -325,7 +325,7 @@ function withoutLinks(data) {
 
 /**
  * Who an area catches, now: each pick by its token, on the area's scene in it or outside it, else
- * elsewhere, by the name the use stored; with no picks, or on a card from before 0.62.0 that kept
+ * elsewhere, by the name the use stored; with no picks, or on a card from before 0.61.0 that kept
  * none, every token with an actor on its scene it catches, in the scene's order.
  * @param {ChatMessage} card
  * @param {object[]} areas   The area's documents, Regions or measured templates, on one scene.

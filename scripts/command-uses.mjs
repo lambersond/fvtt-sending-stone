@@ -27,7 +27,7 @@ import {
   slotSteps, spentSlotOf, usedAsIs, USES
 } from "./sheet-rolls.mjs";
 import { castCopy, finite } from "./sheet-values.mjs";
-import { midiRequiresTargets, midiScalesCount, moreTargetReader } from "./target-counts.mjs";
+import { midiRequiresTargets, midiScalesCount, midiTransformsTargets, moreTargetReader } from "./target-counts.mjs";
 import { ANY_KIND, inFoundryFormat } from "./in-foundry.mjs";
 import { featureSlotFormat, SLOT_BACK } from "./feature-slots.mjs";
 import { dnd5eGeneration } from "./dnd5e-generation.mjs";
@@ -63,15 +63,15 @@ import { dnd5eGeneration } from "./dnd5e-generation.mjs";
  * Since 0.58.0, for an app that reads them, an activity the app doesn't use itself that it may use
  * as it is (sheet-rolls.mjs's `usedAsIs`) is used so: dnd5e's own use, at no one, with nothing
  * chosen, its card left for the Gamemaster to finish, a summoning's creature placed by their hand,
- * a transformation's Transform pressed by them. Since 0.62.0, for an app that reads format 2, a
+ * a transformation's Transform pressed by them. Since 0.61.0, for an app that reads format 2, a
  * spell's activity of any kind so, and one through a forward; its card keeps its Place Template;
  * and one used as it is is used at the targets the player picked, as any use is.
  *
- * Since 0.62.0, under dnd5e 6 without Midi-QOL, a use's card, an attack's roll and the damage
+ * Since 0.61.0, under dnd5e 6 without Midi-QOL, a use's card, an attack's roll and the damage
  * rolled later name the player's picks in dnd5e 6's own `system.targets`, which dnd5e 6 would fill
  * with the Gamemaster's targets of the moment, as well as in the flags dnd5e 5 reads.
  *
- * Since 0.62.0, without Midi-QOL, an area's card has no Place Template either, unless it's used as
+ * Since 0.61.0, without Midi-QOL, an area's card has no Place Template either, unless it's used as
  * it is: area-check.mjs gives the Gamemaster Place area on it, which checks who the area catches,
  * from what is kept here, each pick's token among it.
  */
@@ -208,17 +208,19 @@ export async function runUseCommand(command, campaign, { signal }={}) {
  * 0.59.0, for an app that reads them, a transformation with a choice, as `transformInPlay` has it, at
  * the targets picked, with the profile and creature the player chose, as `transformChoice` has them;
  * under Midi-QOL one on its user alone at their token, as Midi transforms only those it's given.
- * Since 0.62.0, for an app that reads format 2 (`ANY_KIND`), a spell's activity of any kind the app
+ * Since 0.61.0, for an app that reads format 2 (`ANY_KIND`), a spell's activity of any kind the app
  * may use only as it is, as `usedAsIs` has it at the formats its sheet was built with, through a
  * forward too, with nothing chosen: an enchantment with dnd5e's first, a transformation into the
- * first creature offered, as dnd5e would take them unasked. Since 0.62.0 too, one used as it is, of
+ * first creature offered, as dnd5e would take them unasked. Since 0.61.0 too, one used as it is, of
  * any format, takes the player's targets and `self`, as any use does: the hello says so,
- * `asIsTargets`. And since 0.62.0, while its character concentrates on its spell, a spell's activity
+ * `asIsTargets`. And since 0.61.0, while its character concentrates on its spell, a spell's activity
  * after the first, used directly, as `heldLevelOf` has it, is used at the level the spell was cast
  * at, whatever slot the player chose, spending none and beginning no concentration (`held`). And
- * since 0.62.0, for an app that reads `featureSlots` 2, one that gives a slot back, as Font of Magic's
+ * since 0.61.0, for an app that reads `featureSlots` 2, one that gives a slot back, as Font of Magic's
  * Regain Spell Slot, used directly, at the level of the slot the player chose, as `featureScaling`
- * has it, what else it spends checked at that level, as dnd5e spends it.
+ * has it, what else it spends checked at that level, as dnd5e spends it. And since 0.62.0, under
+ * Midi-QOL, its own transformation used as it is on its user alone, of any mode, at their token, as
+ * one chosen as it's cast is.
  * @param {object} command
  * @param {Actor} actor
  * @param {object} [options]
@@ -226,21 +228,23 @@ export async function runUseCommand(command, campaign, { signal }={}) {
  *                                        app that says it sends them.
  * @param {number} [options.inFoundry]    Since 0.58.0: one the app may use only as it is is taken,
  *                                        for an app that reads them, at the format it reads, 0 for
- *                                        none; since 0.62.0 2 or more, any spell's activity.
+ *                                        none; since 0.61.0 2 or more, any spell's activity.
  * @param {number} [options.featureSlots]   Since 0.59.0: the slot chosen for an activity of
  *                                        anything but a spell is taken, for an app that reads it,
- *                                        at the format it reads, 0 for none; since 0.62.0 2 or more
+ *                                        at the format it reads, 0 for none; since 0.61.0 2 or more
  *                                        (`SLOT_BACK`), of one that gives a slot back too.
  * @param {boolean} [options.transforms]  Since 0.59.0: a transformation with a choice is taken, for
  *                                        an app that reads them.
- * @param {number} [options.summonsFormat]   Since 0.62.0: the format of the summon activities the
+ * @param {number} [options.summonsFormat]   Since 0.61.0: the format of the summon activities the
  *                                        app may cast, 0 for none, as its sheet was built with.
  * @param {Campaign|null} [options.campaign]   Since 0.58.0: the campaign, whose compendiums a
  *                                        summoning's creature the player chose is checked against,
  *                                        and since 0.59.0 a transformation's.
  * @returns {Promise<object>}   `{refusal, error}`, or what the use is made with: since 0.56.0 with
- *                              `most`, how many it takes at the level it's cast at; since 0.62.0
- *                              with `held`, the level a held spell's later part is used at, or null.
+ *                              `most`, how many it takes at the level it's cast at; since 0.61.0
+ *                              with `held`, the level a held spell's later part is used at, or
+ *                              null; since 0.62.0 with `atUser`, whether it's Midi-QOL's own
+ *                              transformation on its user alone, cast at their token.
  */
 async function prepareUse(command, actor, {
   pastCount=false, inFoundry=0, featureSlots=0, transforms=false, summonsFormat=0, campaign=null
@@ -252,7 +256,7 @@ async function prepareUse(command, actor, {
   const forward = (chosen?.type === "forward") ? chosen : null;
   // A spell cast from the item is cast through its copy's activity, as dnd5e's Cast activity casts it.
   const cast = forward ? forwardTarget(forward) : chosen;
-  // Since 0.62.0, at format 2, a forward through one the app may use only as it is, marked as it is
+  // Since 0.61.0, at format 2, a forward through one the app may use only as it is, marked as it is
   // on the sheet, never through a choosable transformation, as a forward's never is one.
   const forwardAsIs = Boolean(forward) && !attack && (inFoundry >= ANY_KIND) && Boolean(cast)
     && usedAsIs(named, cast, inFoundry, { summons: summonsFormat, transforms: transforms ? 1 : 0 });
@@ -267,7 +271,7 @@ async function prepareUse(command, actor, {
   const choosable = !linked && !given(command.of);
   const transformable = transforms && !attack && !forward && (activity?.type === "transform")
     && transformInPlay(activity, { choosable });
-  // Since 0.58.0 one the app may use only as it is, for an app that reads them; since 0.62.0 at the
+  // Since 0.58.0 one the app may use only as it is, for an app that reads them; since 0.61.0 at the
   // formats its sheet was built with, which say what it uses itself, as `usableHere` reads them.
   const here = { summons: summonsFormat, transforms: transforms ? (choosable ? CHOOSE_TRANSFORM : 1) : 0 };
   const asIs = forward ? forwardAsIs
@@ -278,7 +282,7 @@ async function prepareUse(command, actor, {
   // refuse it, after warning the Gamemaster, or Midi-QOL would ask them in a dialog.
   const legendary = legendaryRefusal(activity, actor);
   if ( legendary ) return { refusal: legendary };
-  // Since 0.62.0 neither of these refuses one used as it is: its card is finished in Foundry.
+  // Since 0.61.0 neither of these refuses one used as it is: its card is finished in Foundry.
   if ( (activity.type === "check") && !asIs && !checkUsedHere(item, activity) ) return { refusal: "activity" };
   // An enchant activity the sheet leaves to Foundry, as a magic item's template or a choice made
   // once, is used there alone, as only one the sheet offers is ended from here.
@@ -302,7 +306,7 @@ async function prepareUse(command, actor, {
 
   // A forward is cast at the slot dnd5e works out with the forward as its cause, which it doesn't
   // spend, whatever slot the player chose: a free casting is never cast higher. A check called for
-  // once its spell is cast is used at the level the player chose, spending none. Since 0.62.0 a held
+  // once its spell is cast is used at the level the player chose, spending none. Since 0.61.0 a held
   // spell's later part is used at the level the spell was cast at, whatever slot the player chose,
   // spending none.
   const freeOf = forward ? forwardUsage(forward) : null;
@@ -314,14 +318,14 @@ async function prepareUse(command, actor, {
     : castBy ? (usage.spell?.slot ?? defaultSlot(activity)) : slotFor(command, activity);
   if ( slot === false ) return { refusal: "slot" };
   // Since 0.59.0 an activity of anything but a spell, used directly, at the level of the slot chosen;
-  // since 0.62.0, at format 2, one that gives a slot back too.
+  // since 0.61.0, at format 2, one that gives a slot back too.
   const scaled = ((featureSlots >= 1) && !attack && !forward && !linked)
     ? featureScaling(command, item, activity, featureSlots) : null;
   if ( scaled === false ) return { refusal: "slot" };
   // A transformation used as it is turns into the one creature dnd5e offers at the level it's cast
   // at, named for it, as dnd5e would otherwise take the first it offers at the spell's own level;
   // one that offers more there is refused, as dnd5e would ask which in its window (since 0.58.0).
-  // Since 0.62.0, at format 2, into the first it offers there, as dnd5e would unasked; refused only
+  // Since 0.61.0, at format 2, into the first it offers there, as dnd5e would unasked; refused only
   // where it offers none.
   const forms = (asIs && (activity.type === "transform")) ? availableProfiles(scaledActivity(activity, slot)) : null;
   if ( forms && (forms.length !== 1) && ((inFoundry < ANY_KIND) || !forms.length) ) return { refusal: "activity" };
@@ -329,7 +333,7 @@ async function prepareUse(command, actor, {
   if ( weapon.refusal ) return weapon;
   // An enchantment is used at no one, with the profile and item the player chose, as dnd5e's usage
   // dialog would have them chosen, at the level it's cast at; nothing else is used with one. Since
-  // 0.62.0 one used as it is chooses none: dnd5e takes its first.
+  // 0.61.0 one used as it is chooses none: dnd5e takes its first.
   const enchants = (activity.type === "enchant") && !asIs;
   if ( !enchants && (command.enchant !== undefined) && (command.enchant !== null) ) {
     return { refusal: "invalid", error: "enchant" };
@@ -359,8 +363,10 @@ async function prepareUse(command, actor, {
   if ( transforming?.refusal ) return transforming;
 
   // Since 0.59.0 Midi-QOL's own transformation on its user alone is cast at them, by their token: Midi
-  // transforms only the targets it's given. They aren't counted among those it takes, none.
-  const atUser = Boolean(transforming) && isMidiActivity(activity) && (mostTargets(activity) === 0);
+  // transforms only the targets it's given. They aren't counted among those it takes, none. Since
+  // 0.62.0 one used as it is too, of any mode, as one chosen as it's cast is.
+  const atUser = (Boolean(transforming) || (asIs && (activity.type === "transform")))
+    && isMidiActivity(activity) && (mostTargets(activity) === 0);
   const targets = (self || atUser) ? [{ ...selfTarget(actor), picked: { self: true } }] : [];
   for ( const picked of ((attack && !command.targets) ? [command.target] : (command.targets ?? [])) ) {
     if ( !picked ) continue;
@@ -382,7 +388,7 @@ async function prepareUse(command, actor, {
     ...((slot && !forward) ? { spell: { ...usage.spell, slot } } : {}),
     ...(Number.isInteger(scaled) && { scaling: scaled }),
     ...(unslotted ? { consume: { ...usage.consume, spellSlot: false } } : {}),
-    // Since 0.62.0 a held spell's later part begins no concentration, ending none: its spell's is
+    // Since 0.61.0 a held spell's later part begins no concentration, ending none: its spell's is
     // held still.
     ...((held !== null) && { concentration: { begin: false, end: null } }),
     // Since 0.44.0 dnd5e's spending for it names the roll it's made for: a typed roll's run's
@@ -393,7 +399,7 @@ async function prepareUse(command, actor, {
   // once it's used: anything it can't spend is said here, rather than on the Gamemaster's screen. A
   // forward's is what the forward spends, as dnd5e works it out with the forward as its cause. Since
   // 0.44.0 a dice cost rolled for it is Foundry's computer dice, asked of no one, as it's thrown away.
-  // Since 0.62.0 one of anything but a spell at a slot above its own is worked out on its copy scaled
+  // Since 0.61.0 one of anything but a spell at a slot above its own is worked out on its copy scaled
   // to it, as dnd5e spends it, whose numbers, as `@scaling`, a cost may read: Font of Magic's points.
   const checked = (Number.isInteger(scaled) && (scaled > 0)) ? scaledAt(activity, scaled) : activity;
   const prepared = checked._prepareUsageConfig(forward
@@ -410,7 +416,7 @@ async function prepareUse(command, actor, {
   return {
     attack, area, item, activity, targets, most, usage, prepared, attackMode: weapon.attackMode,
     ammunition: weapon.ammunition, cast: linked ? cast : null, forward, enchanting, summoning, transforming, asIs,
-    held
+    held, atUser
   };
 }
 
@@ -420,7 +426,7 @@ async function prepareUse(command, actor, {
  * for once it's cast, as `followUpCheck` has it, which a free casting would spend its use on for
  * nothing; both of them usable, as dnd5e requires of each as it uses it; and not one that lets the
  * level be chosen, which is left to Foundry. One the sheet leaves out as a repeat of another is used
- * as any other. Since 0.62.0, for an app that reads format 2, one through an activity of any kind
+ * as any other. Since 0.61.0, for an app that reads format 2, one through an activity of any kind
  * the app may use only as it is, as the sheet marks it.
  * @param {Item} item
  * @param {Activity} forward
@@ -549,7 +555,7 @@ function slotFor(command, activity) {
  * for an app that reads it, as dnd5e's usage dialog's "Scaling Value" would have it: none for a use
  * that names no slot, or null, which dnd5e uses at its own level; for one of the levels the sheet
  * names (`spentSlotOf`), as `spell` and the level, the step that spends it (`slotSteps`); false for
- * any other, which is refused. Since 0.62.0, for an app that reads format 2 (`SLOT_BACK`), one that
+ * any other, which is refused. Since 0.61.0, for an app that reads format 2 (`SLOT_BACK`), one that
  * gives a slot back alike, at the levels the sheet names it gives one back at (`slotBackOf`). Null
  * too for an activity whose sheet names no slot, of which a slot is ignored, as before: at format 1,
  * one that gives a slot back, which gives it back at its own level.
@@ -668,7 +674,7 @@ function scaledActivity(activity, slot) {
 /**
  * An activity as dnd5e uses it at a step of its scaling: on a copy of its item scaled to it, as
  * `_prepareUsageScaling` scales the use before it spends anything, its numbers, as `@scaling`, the
- * copy's. A spell's above its level (`scaledActivity`), and since 0.62.0 one of anything but a
+ * copy's. A spell's above its level (`scaledActivity`), and since 0.61.0 one of anything but a
  * spell's at the slot chosen, its cost checked there.
  * @param {Activity} activity
  * @param {number} scaling   The step, above its own.
@@ -788,7 +794,7 @@ function namedTargets({ activity, targets }, actor) {
 }
 
 /**
- * Since 0.62.0, the targets a card names as dnd5e 6 keeps them in its own `system.targets`, in
+ * Since 0.61.0, the targets a card names as dnd5e 6 keeps them in its own `system.targets`, in
  * order: one with a token as dnd5e 6's TargetsField describes it; any other by its actor, with no
  * token, which dnd5e 6 resolves to the actor's token on the scene viewed, or the actor alone. Its
  * armor class is read as `targetDescriptor` reads it, none under total cover. (Each token given has
@@ -808,7 +814,7 @@ function sixthTargets(targets) {
 }
 
 /**
- * Since 0.62.0, under dnd5e 6, a card's or roll's own data naming the targets given, which dnd5e 6
+ * Since 0.61.0, under dnd5e 6, a card's or roll's own data naming the targets given, which dnd5e 6
  * would otherwise fill with the Gamemaster's targets of the moment; nothing under dnd5e 5.
  * @param {{token: TokenDocument|null, actor: Actor}[]} targets
  * @returns {{system?: {targets: object[]}}}
@@ -818,7 +824,7 @@ function sixthData(targets) {
 }
 
 /**
- * Since 0.62.0, each pick's token, by uuid, in the order the player picked them, or null for one
+ * Since 0.61.0, each pick's token, by uuid, in the order the player picked them, or null for one
  * with none; none for a use at no one picked.
  * @param {object} use    What `prepareUse` found.
  * @returns {(string|null)[]}
@@ -842,9 +848,9 @@ async function dnd5eAttack(command, campaign, actor, use) {
   const { activity, usage, attackMode, ammunition } = use;
   const author = authorFor(actor, use.character);
   const targets = use.targets.map(targetDescriptor);
-  // Since 0.62.0, under dnd5e 6, the picks in its own shape too, on the card and the roll alike.
+  // Since 0.61.0, under dnd5e 6, the picks in its own shape too, on the card and the roll alike.
   const sixth = sixthData(use.targets);
-  // Since 0.62.0 an area's card has Place area for the Gamemaster in place of dnd5e's Place Template,
+  // Since 0.61.0 an area's card has Place area for the Gamemaster in place of dnd5e's Place Template,
   // as dnd5eUse's has.
   const noPlaceTemplate = placeTemplateOff(command);
   if ( use.area && !use.asIs ) Hooks.on("dnd5e.preCreateUsageMessage", noPlaceTemplate);
@@ -901,7 +907,7 @@ async function dnd5eAttack(command, campaign, actor, use) {
  * Use a spell or feature through dnd5e, posting its card, which names the targets the player
  * picked: the Gamemaster has them roll their saving throws, and applies the damage, healing and
  * effects, from it, as in Foundry. Its damage or healing is rolled once the player rolls it. Since
- * 0.62.0 one used as it is has nothing of the player's to follow: its card is finished in Foundry,
+ * 0.61.0 one used as it is has nothing of the player's to follow: its card is finished in Foundry,
  * and it's kept so (`asIs`), its Place Measured Template left on its card.
  * @param {object} command
  * @param {Campaign} campaign
@@ -913,13 +919,13 @@ async function dnd5eUse(command, campaign, actor, use) {
   const { activity, usage } = use;
   const author = authorFor(actor, use.character);
   const targets = cardTargets(use, actor);
-  // Since 0.62.0, under dnd5e 6, the same targets in its own shape too.
+  // Since 0.61.0, under dnd5e 6, the same targets in its own shape too.
   const sixth = sixthData(namedTargets(use, actor));
   // A forward has the activity it names used, as dnd5e's forward does: the card is that activity's.
   // Since 0.54.0 a summoning's carries the player's choice, where dnd5e's would ask; since 0.59.0 a
   // transformation's too, its creature answered as it's cast in place of dnd5e's browser.
   const unanswer = answerCreature(command, use);
-  // Since 0.62.0 an area's card has Place area for the Gamemaster in place of dnd5e's Place Template,
+  // Since 0.61.0 an area's card has Place area for the Gamemaster in place of dnd5e's Place Template,
   // but one used as it is, which the Gamemaster finishes from its card.
   const noPlaceTemplate = placeTemplateOff(command);
   if ( use.area && !use.asIs ) Hooks.on("dnd5e.preCreateUsageMessage", noPlaceTemplate);
@@ -1042,7 +1048,7 @@ export function storedUseOf(card) {
  * @param {ChatMessage} card
  * @param {object} use   How it was made: `{path, type, attackMode, ammunition, critical, targets,
  *                       preview, actor}`, and on Midi-QOL's, the targets' `tokenIds`, since 0.57.0
- *                       the `sceneId` they're on, and whether it's an `area`'s; since 0.62.0 `asIs`
+ *                       the `sceneId` they're on, and whether it's an `area`'s; since 0.61.0 `asIs`
  *                       on one used as it is, its card finished in Foundry, and on no other; and
  *                       `pickTokens`, each pick's token uuid or null, in the order of `targets`
  *                       wherever there are picks, none for a use at no one picked: on dnd5e's, what
@@ -1171,8 +1177,11 @@ function midiRefusal(use, actor) {
   }
   // Since 0.56.0, more targets than it takes where Midi-QOL refuses them itself: past a count written
   // as a formula, always (its AoETargetConfirmation), and past any count while its Requires Targets
-  // applies (its postChatCardChecks). The sheet marks those it can tell beforehand.
-  if ( (drawn.length > use.most) && (midiScalesCount(activity) || midiRequiresTargets(actor, settings)) ) {
+  // applies (its postChatCardChecks). The sheet marks those it can tell beforehand. Since 0.62.0
+  // its own transformation on its user alone isn't held to its none by its user's token, which
+  // `prepareUse` gives it (`atUser`) and doesn't count either.
+  const counted = drawn.filter(target => !(use.atUser && target.picked?.self)).length;
+  if ( (counted > use.most) && (midiScalesCount(activity) || midiRequiresTargets(actor, settings)) ) {
     return "target";
   }
   if ( !drawn.length && midiNeedsTargets(activity, actor, settings) ) return targets.length ? "scene" : "target";
@@ -1264,7 +1273,7 @@ function withoutPlaceTemplate(data) {
 
 /**
  * A dnd5e.preCreateUsageMessage hook that takes dnd5e's Place Template off one use's card alone: since
- * 0.57.0 under Midi-QOL, where the template would retarget its workflow, and since 0.62.0 without
+ * 0.57.0 under Midi-QOL, where the template would retarget its workflow, and since 0.61.0 without
  * it, an area's, for area-check.mjs's Place area in its place.
  * @param {object} command   The use from the app.
  * @returns {(used: Activity, message: {data: object}) => void}
@@ -1319,15 +1328,18 @@ function midiPicksTargets(activity, settings) {
  * Would Midi-QOL refuse to use this activity at no one, as its *Requires Targets* setting has it:
  * one with targets of its own to pick, not its user or an area, that does something to them? Since
  * 0.59.0 a transformation, whatever that setting says: Midi transforms only the targets it's given,
- * and at none would spend it for nothing.
+ * and at none would spend it for nothing. Since 0.62.0 only one Midi makes only at its targets, as
+ * `midiTransformsTargets` has it: under dnd5e 6 one of mode "form", which dnd5e puts on its user
+ * whoever is targeted, is asked as any use is.
  * @param {Activity} activity
  * @param {Actor} actor
  * @param {object} settings   Midi's settings.
  * @returns {boolean}
  */
 function midiNeedsTargets(activity, actor, settings) {
-  // Since 0.59.0 a transformation, whatever Requires Targets says: Midi transforms only its targets.
-  if ( activity.type === "transform" ) return true;
+  // Since 0.59.0 a transformation, whatever Requires Targets says: Midi transforms only its
+  // targets; since 0.62.0 one Midi makes only at them.
+  if ( midiTransformsTargets(activity) ) return true;
   const needed = midiRequiresTargets(actor, settings);
   const affects = activity.target?.affects?.type ?? "";
   if ( !needed || !affects || (affects === "self") || activity.target?.template?.type ) return false;
@@ -1401,7 +1413,7 @@ async function midiUseNow(command, campaign, actor, use) {
     const midiUsage = {
       ...usage,
       // Midi puts concentration off until its checks pass, then ends only what it's told to. Since
-      // 0.62.0 a held spell's later part tells it to end none.
+      // 0.61.0 a held spell's later part tells it to end none.
       ...midiConcentration(use, prepared),
       midiOptions: { targetsToUse: new Set(tokens), configureDialog: false, workflowOptions }
     };
@@ -1421,7 +1433,7 @@ async function midiUseNow(command, campaign, actor, use) {
     const around = midiAreaAroundUser(activity);
     // Since 0.57.0, an area Midi neither places nor targets itself as it's used, whose Auto Target
     // would make whoever is in a template placed from its card the workflow's targets, none of them
-    // hit: its card has no Place Template. This use's card alone, as Auto Target is now. Since 0.62.0
+    // hit: its card has no Place Template. This use's card alone, as Auto Target is now. Since 0.61.0
     // one used as it is keeps it: the Gamemaster finishes it from its card.
     const templateRetargets = Boolean(activity.target?.template?.type) && !around && !use.asIs
       && (midiAutoTargetOf(activity, settings) !== "none");
@@ -1455,7 +1467,7 @@ async function midiUseNow(command, campaign, actor, use) {
     // targets as it's cast.
     const unanswer = answerCreature(command, use);
     const state = await withPlan(command, async () => {
-      // Since 0.62.0 a held spell's later part begins no concentration of Midi's own.
+      // Since 0.61.0 a held spell's later part begins no concentration of Midi's own.
       const unrefuse = refuseHeldConcentration(use, actor);
       const using = activity.use(midiCall, { configure: false }, {
         rollMode: PUBLIC,
@@ -1498,7 +1510,7 @@ async function midiUseNow(command, campaign, actor, use) {
     const critical = attack && (workflow.isCritical === true);
     const ammo = attack ? (workflow.ammunition ?? null) : null;
     const mode = attack ? (workflow.attackMode ?? attackMode ?? null) : null;
-    // Since 0.62.0 none for one used as it is, as through dnd5e: its card is finished in Foundry,
+    // Since 0.61.0 none for one used as it is, as through dnd5e: its card is finished in Foundry,
     // and the app rolls none of its damage. Asked here, not left to `previewDamage`'s kinds.
     const preview = (!use.asIs && (state === "waiting") && !averaged)
       ? previewDamage(workflow.activity, { attackMode: mode ?? undefined, ammunition: ammo, isCritical: critical })
@@ -1540,7 +1552,7 @@ async function midiUseNow(command, campaign, actor, use) {
 /**
  * The concentration a use through Midi-QOL's workflow is given, which Midi puts off until its checks
  * pass, then begins and ends only what it's told to: begun, ending what dnd5e would end at the
- * character's limit. Since 0.62.0 a held spell's later part ends none, never what dnd5e would, as it
+ * character's limit. Since 0.61.0 a held spell's later part ends none, never what dnd5e would, as it
  * begins none (`refuseHeldConcentration`).
  * @param {object} use        What `prepareUse` found.
  * @param {object} prepared   Its usage, as dnd5e prepared it.
@@ -1552,7 +1564,7 @@ function midiConcentration(use, prepared) {
 }
 
 /**
- * Since 0.62.0, keep Midi-QOL from beginning a concentration for a held spell's later part: Midi
+ * Since 0.61.0, keep Midi-QOL from beginning a concentration for a held spell's later part: Midi
  * begins the concentration of any activity that requires it once its checks pass, whatever the
  * usage said, and a held part's spell is held already. dnd5e asks `dnd5e.preBeginConcentrating`
  * before it makes one, and makes none where it's answered false; with none made, Midi ends nothing.
@@ -1616,13 +1628,13 @@ async function midiEnchantNow(command, campaign, actor, use) {
     const midiUsage = {
       ...usage,
       // Midi puts concentration off until its checks pass, then ends only what it's told to. Since
-      // 0.62.0 a held spell's later part tells it to end none.
+      // 0.61.0 a held spell's later part tells it to end none.
       ...midiConcentration(use, prepared),
       midiOptions: { targetsToUse: new Set(), configureDialog: false, workflowOptions }
     };
     // Since 0.44.0 Midi's own check of what it would spend, worked out from it and thrown away
     // before dnd5e spends it, is Foundry's computer dice, as the module's own check is (dice-plan.mjs).
-    // Since 0.62.0 a held spell's later part begins no concentration of Midi's own.
+    // Since 0.61.0 a held spell's later part begins no concentration of Midi's own.
     const unrefuse = refuseHeldConcentration(use, actor);
     const results = await activity.use(checkedUntilSpent(midiUsage), { configure: false }, {
       rollMode: PUBLIC,
@@ -1823,7 +1835,7 @@ export function offersTypes(types, preview) {
 /**
  * Roll damage through dnd5e, as its card's Damage or Healing button would: for the activity as the
  * card used it, in an attack's mode, with its ammunition, a critical hit's if the attack was one.
- * Since 0.62.0, under dnd5e 6, at the targets its card names in dnd5e 6's own shape, which the
+ * Since 0.61.0, under dnd5e 6, at the targets its card names in dnd5e 6's own shape, which the
  * module wrote there, rather than the Gamemaster's of the moment; a card from before, which kept no
  * `pickTokens`, as before.
  * @param {object} command

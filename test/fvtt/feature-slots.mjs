@@ -5,7 +5,7 @@
 // and the use from the app at the level chosen, spent as dnd5e's dialog spends it, its card scaled
 // to it, or refused "slot" for one it can't spend, nothing spent. A slot given back, as Font of
 // Magic's Regain Spell Slot gives one, is never named to an app at `featureSlots` 1, and one sent
-// for it is ignored; since module 0.62.0, to an app at 2, it's named (`slotBack`), with the levels
+// for it is ignored; since module 0.61.0, to an app at 2, it's named (`slotBack`), with the levels
 // the character has slots of and what each costs, and one sent for it is given back at that level,
 // what else it spends worked out there, or refused, nothing spent (item 144). An item at a fixed
 // spell level, as a scroll written above its spell's own, is named the slot dnd5e spends once it
@@ -165,7 +165,7 @@ const fontOfMagic = () => ({
   ],
 })
 /**
- * Regain Spell Slot alone, the suite's own (since module 0.62.0; no dnd5e item is one): its points
+ * Regain Spell Slot alone, the suite's own (since module 0.61.0; no dnd5e item is one): its points
  * `points` of its own uses, as Font of Magic's, its activity's scaling `scaling` (none where null).
  */
 const regainCopy = (id, name, activity, points, scaling) => ({
@@ -251,7 +251,7 @@ const elowenWolf = add(new Actor5e({ id: 'elowenWolf', name: 'Elowen (Wolf)', ow
 equip(elowenWolf, { spells: spells(), items: elowenItems() })
 
 // ---- Ember, Bob's sorcerer, with slots to the 3rd alone; and Brom, his fighter, with none ----
-// Each holds Font of Magic (since module 0.62.0): Regain Spell Slot names only the levels its holder
+// Each holds Font of Magic (since module 0.61.0): Regain Spell Slot names only the levels its holder
 // has slots of.
 const pools = most => Object.fromEntries(LEVELS.map(level => [`spell${level}`, (level <= most) ? { value: 4, max: 4, level } : { value: 0, max: 0, level }]))
 const ember = add(new Actor5e({ id: 'ember', name: 'Ember', owners: ['bob'], mods: { cha: 3 } }))
@@ -259,7 +259,7 @@ equip(ember, { spells: pools(3), items: [fontOfMagic()] })
 const brom = add(new Actor5e({ id: 'brom', name: 'Brom', owners: ['bob'], mods: { str: 3 } }))
 equip(brom, { spells: pools(0), items: [fontOfMagic()] })
 
-// ---- The arena, and Brakka, Alice's sidekick, with a ward of his own, and since module 0.62.0 a
+// ---- The arena, and Brakka, Alice's sidekick, with a ward of his own, and since module 0.61.0 a
 // Regain Spell Slot ----
 const arena = scene('arena', { active: true })
 globalThis.canvas ??= {}
@@ -274,7 +274,7 @@ const scenesSync = globalThis.fromUuidSync
 globalThis.fromUuidSync = (uuid, options) => ((uuid === GONE) ? null : (scenesSync?.(uuid, options) ?? null))
 
 // ---- The app ----
-// Ashlands' app reads a feature's spell slot; Mirkwood's doesn't; since module 0.62.0 Cragmoor's
+// Ashlands' app reads a feature's spell slot; Mirkwood's doesn't; since module 0.61.0 Cragmoor's
 // reads a slot given back too. Each reads summons and uses finished in Foundry, and takes Wild Shape,
 // as a shaped character's sheet is her form's.
 const OLDER = { commands: true, companions: 1, wildShape: 1, summons: 1, inFoundry: 1 }
@@ -373,7 +373,7 @@ const givesBack = sheet => JSON.stringify(sheet ?? null).includes('slotBack')
 /*  S0: which apps read it                       */
 /* -------------------------------------------- */
 
-// Since module 0.62.0 kept as a format: 1, 2 and 3 as they are, anything else none.
+// Since module 0.61.0 kept as a format: 1, 2 and 3 as they are, anything else none.
 for (const [said, format] of [[1, 1], [2, 2], [3, 3], [true, 0], ['1', 0], [0, 0], [1.5, 0], [undefined, 0]]) {
   const was = featureSlotFormat('probe')
   assert.equal(noteFeatureSlotFormat('probe', (said === undefined) ? {} : { featureSlots: said }), was, `featureSlots ${JSON.stringify(said)}: the format before`)
@@ -403,7 +403,7 @@ const namedSheet = characterSheet(thorin, undefined, { ...TERMS, featureSlots: t
   assert.ok(changed.length > 0, 'some named')
   assert.deepEqual(changed.filter(path => !path.endsWith('/spellSlot')), [], 'only spellSlot added')
   assert.ok(changed.every(path => !path.split('/').includes('spends')), 'spends as before')
-  // Since module 0.62.0: at 1, as true is read, no slotBack, its posted sheets too; at 2, nothing
+  // Since module 0.61.0: at 1, as true is read, no slotBack, its posted sheets too; at 2, nothing
   // differs from 1 but each slotBack added.
   assert.deepEqual(characterSheet(thorin, undefined, { ...TERMS, featureSlots: 1 }), namedSheet, 'true read as 1')
   assert.deepEqual([givesBack(namedSheet), givesBack(sheetOf('thorin')), givesBack(sheetOf('elowen')), givesBack(companionSheet('brakka'))],
@@ -496,7 +496,7 @@ const namedSheet = characterSheet(thorin, undefined, { ...TERMS, featureSlots: t
   await until(() => sheetOf('thorin', 'camp-b', from), 'the sheet again, without')
   await settle()
   assert.equal(featureSlotReader('camp-b'), false)
-  // Since module 0.62.0: from 1 to 2, Thorin's and Brakka's again once, each giving a slot back, and
+  // Since module 0.61.0: from 1 to 2, Thorin's and Brakka's again once, each giving a slot back, and
   // Elowen's, the Wolf's, as it was told, not again; from 2 to 1, Thorin's and Brakka's again once,
   // none given back.
   const again = async (answer, why) => {
@@ -548,7 +548,7 @@ const setSlots = (values = {}) => {
 /** The slots a use spent, by level: each pool's fall, where it fell or rose. */
 const spentBy = (before, after = slots(thorin)) => Object.fromEntries(Object.entries(before)
   .filter(([key, value]) => after[key] !== value).map(([key, value]) => [key, value - after[key]]))
-/** Who a use from the app is made by: Thorin, or since module 0.62.0 the character it names. */
+/** Who a use from the app is made by: Thorin, or since module 0.61.0 the character it names. */
 const userOf = fields => actors.get(fields.actorId ?? 'thorin')
 /** A use from the app, which should be made: its result, what it spent, its card and, under Midi-QOL, its usage. */
 async function made(item, activity, fields = {}, campaign = 'camp-a') {
@@ -647,7 +647,7 @@ async function refused(item, activity, fields = {}, campaign = 'camp-a') {
   assert.deepEqual([winded.spent, usesOf(thorin, 'secondWind')], [{}, wind + 1], 'Second Wind: its use, no slot')
   assert.deepEqual((await made('wildCompanion', 'wcSlot', { slot: 'spell3' }, 'camp-b')).spent, { spell1: 1 }, 'from Mirkwood, its 1st')
   // Ashlands' app reads format 1, to which a slot given back is never named: the slot chosen is
-  // ignored, as before; since module 0.62.0, from an app at 2, it's taken (S14).
+  // ignored, as before; since module 0.61.0, from an app at 2, it's taken (S14).
   setSlots({ 1: 2 })
   assert.deepEqual((await made('fontOfMagic', 'fmRegainSlot0000', { slot: 'spell3' })).spent, { spell1: -1 }, 'Regain Spell Slot gives a 1st back')
   // Through the forward, which spends none, unscaled: dnd5e scales nothing with a forward that can't
@@ -694,7 +694,7 @@ async function refused(item, activity, fields = {}, campaign = 'camp-a') {
 }
 
 /* -------------------------------------------- */
-/*  S13: a slot given back (module 0.62.0)       */
+/*  S13: a slot given back (module 0.61.0)       */
 /* -------------------------------------------- */
 
 {
@@ -726,7 +726,7 @@ async function refused(item, activity, fields = {}, campaign = 'camp-a') {
 }
 
 /* -------------------------------------------- */
-/*  S14-S16: a slot given back, used (0.62.0)    */
+/*  S14-S16: a slot given back, used (0.61.0)    */
 /* -------------------------------------------- */
 
 /** Font of Magic's Sorcery Points spent, of its 10, Thorin's or the character's given. */

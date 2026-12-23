@@ -54,10 +54,10 @@
 // target; Auto Target read as the damage comes in, the activity's own before Midi's, "default" as
 // Midi's; the scene the picks are on read with them, though the Gamemaster moves as it's cast.
 //
-// Item 176 (module 0.62.0), without Midi-QOL: under dnd5e 6, a use's card, a spell attack's card and
+// Item 176 (module 0.61.0), without Midi-QOL: under dnd5e 6, a use's card, a spell attack's card and
 // roll, hit or missed, an area attack's, and the damage rolled later name the player's picks in
 // dnd5e 6's own `system.targets`, whoever the Gamemaster targets, one used on its user alone naming
-// her by no token; a card from before 0.62.0 rolls its damage as before. Under dnd5e 5, none.
+// her by no token; a card from before 0.61.0 rolls its damage as before. Under dnd5e 5, none.
 import assert from 'node:assert/strict'
 import { settings, user, actors, combat, combatant } from './stub.mjs'
 import { DND5E5, DND5E6 as DND5E6_ROOT } from './paths.mjs'
@@ -245,7 +245,7 @@ equip(vex, {
   items: [
     spell('mire', 'Sinking Mire', 0, { id: 'mire-pull', type: 'save', range: 'ft', template: 'cube', affects: 'creature', save: ['str'], dc: 17, effects: ['Restrained'] }),
     spell('lash', 'Thunder Lash', 0, { id: 'lash-crack', type: 'save', range: 'ft', affects: 'creature', count: 1, save: ['con'], dc: 18, damage: d6(1, 'thunder') }),
-    // Item 176 (module 0.62.0): a spell attack at one creature.
+    // Item 176 (module 0.61.0): a spell attack at one creature.
     spell('bolt', 'Fire Bolt', 0, { id: 'bolt-attack', type: 'attack', ability: 'cha', range: 'ft', affects: 'creature', count: 1, damage: d6(1, 'fire') }),
   ],
 })
@@ -478,7 +478,7 @@ if (MIDI) {
   assert.deepEqual(savesAt(15), ['tok-goblin'], 'an emanation with no template asks the pick alone (case 7)')
   const card = useCard(calm.id)
   assert.deepEqual(card.flags.dnd5e.targets.map(t => t.uuid), ['Actor.goblin'], 'its card names the pick alone')
-  // T176e (module 0.62.0, item 176): Midi's path as it was, its card naming the pick in dnd5e 6's shape.
+  // T176e (module 0.61.0, item 176): Midi's path as it was, its card naming the pick in dnd5e 6's shape.
   if (DND5E6) {
     assert.deepEqual(card.system.targets, [{ actor: 'Actor.goblin', ac: 13, img: 'goblin-token.webp', name: 'Goblin', token: 'Scene.scene.Token.tok-goblin' }],
       'and dnd5e 6\'s targets, in its own shape')
@@ -548,7 +548,7 @@ for (const [item, activity, why] of unchanged) {
 }
 ok(MIDI ? 'a ranged sphere and a Self cone keep the picks, as before' : 'through dnd5e alone, a Self radius and a sphere are used at the picks, the card naming them, nothing placed')
 
-// ---- Item 176 (module 0.62.0): under dnd5e 6 without Midi-QOL, a card names the player's picks ----
+// ---- Item 176 (module 0.61.0): under dnd5e 6 without Midi-QOL, a card names the player's picks ----
 // dnd5e 6 names the Gamemaster's targets of the moment in a use's card's, an attack roll's and a
 // damage roll's own `system.targets`, unless the message names its own (activity5e.mjs, as 6.0.5's
 // mixin.mjs:239-245, attack.mjs:84, :163 and mixin.mjs:884 have it). X=1 DND5E6=1, T176a to T176d:
@@ -580,7 +580,7 @@ if (!MIDI) {
     assert.equal(targetsOf(shatterDamage), undefined, 'T176f: nor on its damage')
   }
 
-  // T176c: a card from before 0.62.0, which kept no pickTokens, rolled as before: dnd5e 6's own
+  // T176c: a card from before 0.61.0, which kept no pickTokens, rolled as before: dnd5e 6's own
   // targets, the Gamemaster's.
   gmOn('tok-vex')
   const older = await use('shatter', 'shatter-burst', { targets: [target('cb-gob')], slot: 'spell2' })
@@ -589,7 +589,7 @@ if (!MIDI) {
   delete olderCard.flags['sending-stone'].usage.pickTokens
   gmOn('tok-kobold')
   assert.equal((await damage(older.id, diceFor(older.damage, 4))).status, 'done')
-  assert.deepEqual(targetsOf(rollOf(olderCard, 'damage')), DND5E6 ? [sixth(kobold)] : undefined, 'T176c: a card from before 0.62.0, the Gamemaster\'s targets, as before')
+  assert.deepEqual(targetsOf(rollOf(olderCard, 'damage')), DND5E6 ? [sixth(kobold)] : undefined, 'T176c: a card from before 0.61.0, the Gamemaster\'s targets, as before')
 
   // T176b: Vex's spell attack at the goblin, hit and missed, the Gamemaster targeting the ogre; and
   // Lyra's area attack at the goblin and the ogre, while they target Vex.
@@ -624,7 +624,7 @@ if (!MIDI) {
     `T176${DND5E6 ? 'd' : 'f'}: its user, by no token`)
   game.user.targets = new Set()
   ok(DND5E6
-    ? "under dnd5e 6 without Midi-QOL, a use's card, an attack's card and roll, an area attack's, and the damage rolled later, a use's and an attack's, name the player's picks in dnd5e 6's own shape, not the Gamemaster's targets, and one used on its user alone names her by no token; a card from before 0.62.0 rolls its damage as before (T176a to T176d)"
+    ? "under dnd5e 6 without Midi-QOL, a use's card, an attack's card and roll, an area attack's, and the damage rolled later, a use's and an attack's, name the player's picks in dnd5e 6's own shape, not the Gamemaster's targets, and one used on its user alone names her by no token; a card from before 0.61.0 rolls its damage as before (T176a to T176d)"
     : "under dnd5e 5, no system.targets on a use's card, an attack's card or roll, or a damage roll, a use's or an attack's (T176f)")
 }
 
@@ -1059,9 +1059,9 @@ const foes = [target('cb-gob'), target('cb-ogre'), target('cb-hob'), target('cb-
 // L1: the hello says the module takes more targets, last of its rolls; the item-114 block above, its
 // app older, was refused more, as before.
 // Changed on purpose (module 0.59.0, item 132): `transforms` after it, last.
-// Changed on purpose (module 0.62.0, item 135): and `gmCreatures` after that, last.
-// Changed on purpose (module 0.62.0, item 174): `asIsTargets` after that, last.
-// Changed on purpose (module 0.62.0, item 175): `areaCheck` after that, last.
+// Changed on purpose (module 0.61.0, item 135): and `gmCreatures` after that, last.
+// Changed on purpose (module 0.61.0, item 174): `asIsTargets` after that, last.
+// Changed on purpose (module 0.61.0, item 175): `areaCheck` after that, last.
 const rollsSaid = app.events.filter(e => (e.type === 'bridge.hello') && (e.campaign.id === 'camp-a')).at(-1).data.features.rolls
 assert.deepEqual([rollsSaid.moreTargets, Object.keys(rollsSaid).slice(-5)], [true, ['moreTargets', 'transforms', 'gmCreatures', 'asIsTargets', 'areaCheck']],
   'the hello says moreTargets, then transforms, then gmCreatures, then asIsTargets, then areaCheck last')
