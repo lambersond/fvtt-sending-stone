@@ -5,7 +5,7 @@ import { noteSummonFormat, summonFormat } from "./sheet-summon.mjs";
 import { moreTargetReader, noteMoreTargetFormat } from "./target-counts.mjs";
 import { inFoundryFormat, noteInFoundryFormat } from "./in-foundry.mjs";
 import { featureSlotFormat, noteFeatureSlotFormat } from "./feature-slots.mjs";
-import { heldAtReader, noteHeldAtFormat } from "./held-at.mjs";
+import { heldAtFormat, noteHeldAtFormat } from "./held-at.mjs";
 import { CHOOSE_TRANSFORM, noteTransformFormat, SET_FORMAT, transformFormat, transformReader } from "./sheet-transform.mjs";
 import { getCampaigns } from "./campaigns.mjs";
 import { activeForm, campaignActors, noteFormDeleted, originalOf, rosterEntry, transformed } from "./characters.mjs";
@@ -294,9 +294,11 @@ export function noteFeatureSlotReader(campaignId, features, type) {
  * Note whether a campaign's app reads the level a held spell's later parts are used at, since
  * 0.61.0: `features.heldAt`, 1 or later, kept by held-at.mjs, whose sheets then name it on each of a
  * held spell's activities after the first (`heldAt`), beside the `consumesSlot: false` every app is
- * sent. One that says nothing of it, as an older app, is sent none. An answer to a heartbeat that
- * changes it sends the campaign's sheets and its companions' again; a hello's are sent after it
- * anyway.
+ * sent; since 0.63.0, at 2 or more, with what the character concentrates on saying that level too,
+ * where it's known, and which of those activities spend a slot while the spell isn't held. One that
+ * says nothing of it, as an older app, is sent none. An answer to a heartbeat that changes the
+ * number, 1 to 2 among them, sends the campaign's sheets and its companions' again; a hello's are
+ * sent after it anyway.
  * @param {string} campaignId
  * @param {object|null} features
  * @param {string} [type]   The event answered.
@@ -304,7 +306,7 @@ export function noteFeatureSlotReader(campaignId, features, type) {
  */
 export function noteHeldAtReader(campaignId, features, type) {
   const was = noteHeldAtFormat(campaignId, features);
-  if ( (was !== heldAtReader(campaignId)) && (type !== EVENTS.HELLO) ) sendSheetsAgain(campaignId);
+  if ( (was !== heldAtFormat(campaignId)) && (type !== EVENTS.HELLO) ) sendSheetsAgain(campaignId);
 }
 
 /**
@@ -625,7 +627,7 @@ function seatSheet(campaign, actor, texts) {
     featureSlots: featureSlotFormat(campaign.id),
     transforms: transformReader(campaign.id) ? CHOOSE_TRANSFORM : 0,
     namedTransforms: transformFormat(campaign.id) >= SET_FORMAT,
-    heldAt: heldAtReader(campaign.id)
+    heldAt: heldAtFormat(campaign.id)
   };
   if ( !wildShapeReader(campaign.id) ) return characterSheet(actor, texts, terms);
   const form = activeForm(actor);

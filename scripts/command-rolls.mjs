@@ -1110,8 +1110,9 @@ const NOT_ALONE = ["use", "targets", "target", "text", "link", "enchant", "summo
  * Why a fetched action's damage on its own isn't one to make, if it isn't: it names the item and
  * the activity, and none of what a use names; since 0.41.0 a spell slot, an attack mode and
  * ammunition, each a key or an id, and `consume`, true; it's thrown as it is; it may be a critical
- * hit's; and it has the dice the activity throws, which are checked against them when it's made,
- * and the kind of damage chosen for each of its rolls, as a use's damage has.
+ * hit's; and it has the dice the activity throws, if any, which are checked against them when it's
+ * made, and the kind of damage chosen for each of its rolls, as a use's damage has. Since 0.63.0 it
+ * may have none, as damage or healing that is a number alone throws none.
  * @param {object} command
  * @returns {string|null}
  */
@@ -1125,7 +1126,7 @@ export function checkItemDamageCommand(command) {
   if ( !plain(command) ) return "mode";
   if ( !isOptional(command.critical, critical => critical === true) ) return "critical";
   const { dice, types } = command;
-  if ( !Array.isArray(dice) || !dice.length || (dice.length > 20) || !dice.every(isRolled) ) return "dice";
+  if ( !Array.isArray(dice) || (dice.length > 20) || !dice.every(isRolled) ) return "dice";
   if ( given(types) && (!Array.isArray(types) || (types.length > 20) || !types.every(type => (type === null) || isKey(type))) ) {
     return "types";
   }

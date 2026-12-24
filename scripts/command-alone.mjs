@@ -34,7 +34,9 @@ import { finite, localize } from "./sheet-values.mjs";
  * Midi-QOL's Bonus Action or reaction as a use would; the card says what was chosen and spent.
  *
  * Since 0.61.0 a held spell's later part, as `heldLevelOf` has it, is rolled at the level the spell
- * was cast at and spends no slot, beginning and ending no concentration, as its use is made.
+ * was cast at and spends no slot, beginning and ending no concentration, as its use is made. Since
+ * 0.63.0 damage or healing that is a number alone, as the 2024 Heroism's temporary hit points, is
+ * made on its own too, with no dice.
  */
 
 /**
@@ -54,8 +56,9 @@ const SPENDS = ["slot", "uses", "ammunition", "thrown"];
  * targeted, for them to select tokens and apply it from its tray; authored as the player, their
  * character's for a companion's; public; flagged `alone`, so that the app's chat can say it was
  * made on its own. Never a save, a target, or the action itself. Each check is made before anything
- * is rolled, and the dice must be those the sheet's `tableDamage` previews, changed as the player
- * chose, and a critical hit's only where the activity allows one.
+ * is rolled, and the dice must be those the sheet's `tableDamage` previews, since 0.63.0 none where
+ * it throws none, changed as the player chose, and a critical hit's only where the activity allows
+ * one.
  *
  * Since 0.41.0 at the level the player chose, in the attack mode and with the ammunition they chose,
  * as dnd5e would roll them: by a spell slot dnd5e offers, its own level's where none is named; and

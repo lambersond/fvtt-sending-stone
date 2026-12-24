@@ -66,22 +66,29 @@ export function conditionsOf(actor, texts) {
  * app: each of dnd5e's concentration effects on them, in dnd5e's order, by the id dnd5e ends it by;
  * named for its item as dnd5e prepares it, with the name its player knows it by, an unidentified
  * scroll's as unidentified, never the name the effect keeps of the item's source; and that item's
- * id, while it's on the character, as a scroll spent to cast it isn't. None while the character
- * can't concentrate on anything, as dnd5e has it.
+ * id, while it's on the character, as a scroll spent to cast it isn't. Since 0.63.0, of a leveled
+ * spell of theirs, to an app that reads it, the level it was cast at, where it's known, and which
+ * of its later parts spend a slot while it isn't held, as sheet-rolls.mjs's `heldSpellOf` has them:
+ * sheet.mjs hands that here, as sheet-rolls.mjs itself reaches this script, through
+ * sheet-enchant.mjs. None while the character can't concentrate on anything, as dnd5e has it.
  * @param {Actor} actor
- * @returns {{effects: {id: string, name: string, item: string|null}[]}}
+ * @param {(item: Item) => {level?: number, spendsSlot: string[]}|null} heldSpellOf
+ * @returns {{effects: {id: string, name: string, item: string|null, level?: number,
+ *   spendsSlot?: string[]}[]}}
  */
-export function concentrationOf(actor) {
+export function concentrationOf(actor, heldSpellOf) {
   const { effects, items } = actor.concentration ?? {};
   const prepared = Array.from(items ?? []);
   return {
     effects: Array.from(effects ?? [], effect => {
       const id = (effect.getFlag?.("dnd5e", "item") ?? effect.flags?.dnd5e?.item)?.id;
       const item = (typeof id === "string") ? prepared.find(each => each?.id === id) : undefined;
+      const theirs = (typeof id === "string") && (actor.items?.has?.(id) === true);
       return {
         id: effect.id,
         name: item?.name || localizeFirst("DND5E.CONCENTRATION.NoSource", "DND5E.ConcentratingItemless"),
-        item: ((typeof id === "string") && (actor.items?.has?.(id) === true)) ? id : null
+        item: theirs ? id : null,
+        ...(theirs && heldSpellOf(item))
       };
     })
   };

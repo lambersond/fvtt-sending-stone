@@ -23,6 +23,10 @@
 // (`consumesSlot: false`), named at the level it was cast at to an app that reads `heldAt`, read
 // from the effect or, under Midi-QOL, from the casting's card; used from the app at that level,
 // whatever slot is sent, beginning and ending no concentration, Midi's own refused (F16, F23-F25).
+// Since module 0.63.0, to an app that reads `heldAt` 2, what's concentrated on says the level it
+// was cast at, where it's known (`level`), and which of its later parts spend a slot while it isn't
+// held (`spendsSlot`); to one at 1, or none, what it said before, byte for byte (F1, F16, F23,
+// F25).
 // Since module 0.62.0, under Midi-QOL, its own transformation refused at no one only where Midi
 // makes it only at its targets: one of dnd5e 6's mode "form" posted at no one as any use, refused
 // under dnd5e 5; one on its user alone, made as it is, of any mode, cast at its user's token (F26).
@@ -375,16 +379,19 @@ noteInFoundryFormat('probe', null)
 assert.equal(inFoundryReader('probe'), false, 'an answer with no features')
 assert.deepEqual([inFoundryReader('camp-a'), inFoundryReader('camp-b')], [true, false], "Ashlands' app reads them, Mirkwood's doesn't")
 ok('F1: features.inFoundry read as a whole number of 1 or more, 2 among them; true, "1", 0, 1.5 and nothing are not')
-// Since module 0.61.0 features.heldAt alike.
-const { heldAtReader, noteHeldAtFormat } = await import(`${MODULE}/scripts/held-at.mjs`)
-for (const [said, reads] of [[1, true], [2, true], [true, false], ['1', false], [0, false], [1.5, false], [undefined, false]]) {
-  noteHeldAtFormat('probe', (said === undefined) ? {} : { heldAt: said })
-  assert.equal(heldAtReader('probe'), reads, `heldAt ${JSON.stringify(said)}`)
+// Since module 0.61.0 features.heldAt alike; since 0.63.0 its number kept, the one before given
+// back as another is noted.
+const { heldAtFormat, heldAtReader, noteHeldAtFormat } = await import(`${MODULE}/scripts/held-at.mjs`)
+let heldBefore = 0
+for (const [said, format] of [[1, 1], [2, 2], [3, 3], [true, 0], [2, 2], ['1', 0], ['2', 0], [0, 0], [1.5, 0], [2.5, 0], [1, 1], [undefined, 0]]) {
+  assert.equal(noteHeldAtFormat('probe', (said === undefined) ? {} : { heldAt: said }), heldBefore, `the one before heldAt ${JSON.stringify(said)}`)
+  assert.deepEqual([heldAtFormat('probe'), heldAtReader('probe')], [format, format >= 1], `heldAt ${JSON.stringify(said)}`)
+  heldBefore = format
 }
 noteHeldAtFormat('probe', { heldAt: 1 })
-noteHeldAtFormat('probe', null)
-assert.equal(heldAtReader('probe'), false, 'an answer with no features')
-ok('F1: features.heldAt read as a whole number of 1 or more, 2 among them; true, "1", 0, 1.5 and nothing are not')
+assert.equal(noteHeldAtFormat('probe', null), 1, '1 before an answer with no features')
+assert.deepEqual([heldAtFormat('probe'), heldAtReader('probe')], [0, false], 'an answer with no features')
+ok('F1: features.heldAt read as a whole number of 1 or more, 1, 2 or 3 as it says, the one before given back; true, "1", "2", 0, 1.5, 2.5 and nothing are not')
 
 /* -------------------------------------------- */
 /*  F2-F7: the sheet                             */
@@ -805,6 +812,30 @@ const HELD = { ...ANY_KIND, heldAt: 1 }
   await beatWith('camp-a', ANY_KIND, 'heldAt dropped again')
   assert.equal(heldAtReader('camp-a'), false, 'dropped again')
   ok("F16: a heartbeat's answer of heldAt 1 is read for Ashlands, Mirkwood not, sending nothing with no spell held; one dropping it, read so; a hello's answer of it nothing of its own, its sheet once")
+}
+const HELD_LEVEL = { ...ANY_KIND, heldAt: 2 }
+{
+  // F16, heldAt's formats, since module 0.63.0: with no spell held, Thorin's sheet and Brakka's are
+  // the same at each, so a heartbeat's answers of 1, 2, 3, 2 and 1 are each read, and send neither
+  // (F23 sends them, a spell held); a hello's answer of 2, after none, is read, sending nothing of
+  // its own, its sheet once. Ashlands left reading none, for F23.
+  for (const heldAt of [1, 2, 3, 2, 1]) {
+    const from = await beatWith('camp-a', { ...ANY_KIND, heldAt }, `heldAt ${heldAt}, nothing held`)
+    assert.deepEqual([heldAtFormat('camp-a'), heldAtFormat('camp-b')], [heldAt, 0], `heldAt ${heldAt} read, Ashlands' alone`)
+    assert.deepEqual([ofType(since(from), 'character.updated').length, ofType(since(from), 'companion.updated').length], [0, 0], `heldAt ${heldAt}: nothing sent`)
+  }
+  await beatWith('camp-a', ANY_KIND, 'heldAt dropped, before the hello')
+  const from = app.events.length
+  app.answers['camp-a'] = HELD_LEVEL
+  await Hooks.callAll(HELLO_WANTED_HOOK, 'camp-a')
+  await until(() => ofType(since(from), 'bridge.hello').length, "Ashlands' hello")
+  await until(() => sheetOf('thorin', 'camp-a', from), "the hello's sheet")
+  await settle()
+  assert.deepEqual([heldAtFormat('camp-a'), sent(from, 'thorin')], [2, 1], 'read from the hello, its sheet once')
+  assert.deepEqual(sheetOf('thorin', 'camp-a', from).concentration, { effects: [] }, 'concentrating on nothing')
+  await beatWith('camp-a', ANY_KIND, 'heldAt 2 dropped')
+  assert.equal(heldAtFormat('camp-a'), 0, 'dropped')
+  ok("F16: with no spell held, a heartbeat's answer of heldAt 1, 2, 3, 2 and 1 is read, Mirkwood's none, sending nothing; a hello's answer of 2 nothing of its own, its sheet once")
 }
 const MARKED = (type, fields = {}) => ({ type, inFoundry: true, ...fields })
 {
@@ -1355,6 +1386,155 @@ const freeBoth = from => (conjureSave('camp-a', from)?.consumesSlot === false) &
   }
   ok(`F23: Conjure Animals cast from the app at the 4th${MIDI ? " through Midi-QOL's workflow" : ''}: its concentration begun${MIDI ? ', its effect noting no scaling, its card scaling 1' : ', its effect\'s scaling 1'}; Thorin's sheet sent again, its save consumesSlot false to both apps; a heartbeat's answer of heldAt 1 sends Ashlands' once, heldAt 4, its summon never held, Briar Lash's Tangle neither held nor free and spending its slot, the same again nothing; with the card deleted, heldAt ${MIDI ? "3, the spell's own level" : "4 still, read from its effect"}`)
 }
+/** Thorin's sheet, built as for Ashlands, which reads `heldAt` in the format given, 0 for none. */
+const heldSheet = heldAt => characterSheet(thorin, undefined, { summons: 1, inFoundry: 2, heldAt })
+/** What a sheet says of a spell or item its character concentrates on, by the item's id. */
+const concentratedOn = (sheet, item = 'conjureLost') => (sheet?.concentration?.effects ?? []).find(entry => entry.item === item) ?? null
+{
+  // F23, since module 0.63.0, what he concentrates on: Conjure Animals, held at the 4th still, says
+  // its id, name and item alone to Ashlands at heldAt 1 and to Mirkwood, which says nothing of it,
+  // as before. A heartbeat's answer of 2, after 1, sends Ashlands his sheet once, Mirkwood none,
+  // his concentration's entry saying the 4th and that the save after its summon spends a slot while
+  // it isn't held, and nothing else on the sheet changed; the same again nothing, nor one of 3,
+  // read as 2 is; back at 1 the sheet once more, byte for byte as it was. With the casting's card
+  // deleted, the 4th still, read from the effect; under Midi-QOL, whose effect notes no scaling, no
+  // level, nothing saying it, though its save is held at the spell's own 3rd still.
+  const bare = { id: heldEffects('conjureLost')[0].id, name: 'Conjure Animals', item: 'conjureLost' }
+  const AT_FOURTH = { ...bare, level: 4, spendsSlot: ['caDexSave0000000'] }
+  effectChanged()
+  await settle()
+  const [before, older] = [sheetOf('thorin'), sheetOf('thorin', 'camp-b')]
+  assert.equal(JSON.stringify(before.concentration), JSON.stringify({ effects: [bare] }), 'to Ashlands at 1, its id, name and item alone')
+  assert.equal(JSON.stringify(older.concentration), JSON.stringify({ effects: [bare] }), "to Mirkwood's, the same")
+  let from = await beatWith('camp-a', HELD_LEVEL, 'heldAt 2 after 1, a spell held')
+  await until(() => sheetOf('thorin', 'camp-a', from), "Thorin's sheet again, at heldAt 2")
+  await settle()
+  const after = sheetOf('thorin', 'camp-a', from)
+  assert.deepEqual([sent(from, 'thorin'), sent(from, 'thorin', 'camp-b')], [1, 0], "Ashlands' once, Mirkwood's not")
+  assert.deepEqual(after.concentration, { effects: [AT_FOURTH] }, 'held at the 4th, its save a slot while it is not')
+  assert.deepEqual(differences(before, after), ['/concentration/effects/0/level', '/concentration/effects/0/spendsSlot'], 'nothing else changed')
+  assert.equal(conjureSave('camp-a', from).heldAt, 4, 'its save held at the 4th, as at 1')
+  for (const [answer, why] of [[HELD_LEVEL, 'heldAt 2 the same again'], [{ ...ANY_KIND, heldAt: 3 }, 'heldAt 3 after 2']]) {
+    from = await beatWith('camp-a', answer, why)
+    assert.equal(heldAtFormat('camp-a'), answer.heldAt, `${why}: read`)
+    assert.deepEqual([ofType(since(from), 'character.updated').length, ofType(since(from), 'companion.updated').length], [0, 0], `${why}: nothing sent`)
+  }
+  from = await beatWith('camp-a', HELD, 'back to heldAt 1, a spell held')
+  await until(() => sheetOf('thorin', 'camp-a', from), "Thorin's sheet again, back at heldAt 1")
+  await settle()
+  assert.deepEqual([sent(from, 'thorin'), sent(from, 'thorin', 'camp-b')], [1, 0], "back at 1: Ashlands' once, Mirkwood's not")
+  assert.equal(JSON.stringify(sheetOf('thorin', 'camp-a', from)), JSON.stringify(before), 'back at 1: the sheet it was, byte for byte')
+  const [cardId, card] = [...messages].find(([, message]) => message.system?.concentration === bare.id)
+  messages.delete(cardId)
+  try {
+    const sheet = heldSheet(2)
+    const save = rowOf(sheet, 'conjureLost').activities.find(each => each.id === 'caDexSave0000000')
+    assert.deepEqual([concentratedOn(sheet), save.heldAt], MIDI ? [{ ...bare, spendsSlot: AT_FOURTH.spendsSlot }, 3] : [AT_FOURTH, 4],
+      MIDI ? "with the card gone, no level, its save at the spell's own 3rd" : "with the card gone, its effect's scaling")
+  } finally {
+    messages.set(cardId, card)
+  }
+  assert.deepEqual(concentratedOn(heldSheet(2)), AT_FOURTH, 'the card back, the 4th')
+  ok(`F23: what Thorin concentrates on, Conjure Animals held at the 4th: its id, name and item alone to an app at heldAt 1 and to one that says nothing; a heartbeat's answer of 2 sends Ashlands his sheet once, Mirkwood none, saying level 4${MIDI ? ', from its card' : ''} and its save in spendsSlot, nothing else changed; the same again, and 3, nothing; back at 1 once, byte for byte as it was; with the card deleted, ${MIDI ? "no level, its save still named, and held at the spell's own 3rd" : 'level 4 still, read from its effect'}`)
+}
+{
+  // F23, since module 0.63.0: each concentration by its own, several at once, at heldAt 2; at 1 and
+  // for an app that reads none, each its id, name and item alone, byte for byte. Ember Wall, a
+  // 2nd-level spell, held at its own level, then at the 4th: its check to cross it, which dnd5e
+  // lists first and the sheet last, called for once it's cast; its wall, which casts it; its ring,
+  // another way to cast it; its embers, a later roll that never spends a slot; and its free
+  // casting, a forward. Its ring alone spends a slot while it isn't held, as the sheet has it: free
+  // held, not free otherwise. With its ring's slot unticked, an empty list. Ember Glow, a 2nd-level
+  // spell with one activity alone, as the 2024 Moonbeam, held at the 3rd: that level and an empty
+  // list, its one activity neither held nor free, as a use of it casts it anew. Neither the level
+  // nor a list for a cantrip; for the wall as a staff casts it, on the copy dnd5e keeps, two levels
+  // up; for a feature that takes concentration; nor for a spell no longer on Thorin, which dnd5e
+  // makes from what its effect keeps of it. And for Ember Wall begun by hand, its effect noting no
+  // scaling and no card naming it, the list without the level, its ring held at its own level
+  // still; noted `false`, as dnd5e notes of a spell that can't be cast higher, its own level.
+  const activities = prefix => [
+    { id: `${prefix}Cross`, type: 'check', activation: { type: '' }, check: { ability: 'str', dc: { calculation: '', formula: '13' } } },
+    ...['Wall', 'Ring'].map(part => ({ id: `${prefix}${part}`, name: part, type: 'save', save: ['dex'], dc: 13, duration: { override: false }, damage: [{ number: 5, denomination: 8, types: ['radiant'] }] })),
+    { id: `${prefix}Embers`, name: 'Embers', type: 'damage', spellSlot: false, damage: [{ number: 5, denomination: 8, types: ['radiant'] }] },
+    { id: `${prefix}Free`, type: 'forward', name: 'Free casting', activity: { id: `${prefix}Wall` }, consumption: [{ type: 'activityUses', value: '1' }], uses: { max: 1, spent: 0, recovery: [{ period: 'lr' }] } },
+  ]
+  const spell = (id, name, prefix, level, fields = {}) => ({ id, name, type: 'spell', system: { level, method: 'spell', properties: ['concentration'] }, activities: activities(prefix), ...fields })
+  const things = [
+    spell('emberWall0000000', 'Ember Wall', 'ew', 2),
+    spell('emberLight000000', 'Ember Light', 'el', 0),
+    { id: 'emberStaff000000', name: 'Staff of Embers', type: 'consumable', system: { properties: [], quantity: 1, uses: { max: 3, spent: 0 } },
+      activities: [{ id: 'esCast', type: 'cast', spell: { level: 2 }, consumption: [{ type: 'itemUses', value: '1' }] }] },
+    spell('emberStaffCopy00', 'Ember Wall', 'es', 2, { flags: { dnd5e: { cachedFor: '.Item.emberStaff000000.Activity.esCast' } } }),
+    { id: 'emberTrance00000', name: 'Ember Trance', type: 'feat', system: { level: 3 }, activities: activities('et') },
+    spell('emberGlow0000000', 'Ember Glow', 'eo', 2, { activities: activities('eo').slice(1, 2) }),
+  ]
+  const gone = new Item5e(thorin, spell('emberGone0000000', 'Ember Gone', 'eg', 2))
+  const held = thorin.concentration
+  const made = []
+  // The casting's scaling noted on its effect as dnd5e's use notes it, 0 at the spell's own level;
+  // none noted for null, as by hand.
+  const hold = async (item, id, scaling = 0) => {
+    const effect = await thorin.beginConcentrating(item.system.activities.get(id), (scaling === null) ? {} : { 'flags.dnd5e.scaling': scaling })
+    made.push(effect.id)
+    return { id: effect.id, name: item.name, item: thorin.items.has(item.id) ? item.id : null }
+  }
+  const freeIn = sheet => rowOf(sheet, 'emberWall0000000').activities.filter(each => each.consumesSlot === false).map(each => each.id)
+  for (const thing of things) thorin.items.set(thing.id, new Item5e(thorin, thing))
+  try {
+    const wall = thorin.items.get('emberWall0000000')
+    assert.deepEqual([rowOf(heldSheet(2), wall.id).activities.map(each => each.id), freeIn(heldSheet(2))],
+      [['ewWall', 'ewRing', 'ewEmbers', 'ewFree', 'ewCross'], ['ewEmbers', 'ewFree', 'ewCross']], 'Ember Wall not held: its check last, its wall and its ring not free')
+    const conjure = { id: heldEffects('conjureLost')[0].id, name: 'Conjure Animals', item: 'conjureLost' }
+    const own = await hold(wall, 'ewWall')
+    const others = [
+      await hold(thorin.items.get('emberLight000000'), 'elWall'),
+      await hold(thorin.items.get('emberStaffCopy00'), 'esWall', 2),
+      await hold(thorin.items.get('emberTrance00000'), 'etWall', 1),
+      await hold(gone, 'egWall', 1),
+    ]
+    const glow = await hold(thorin.items.get('emberGlow0000000'), 'eoWall', 1)
+    // The items dnd5e gives with them: those on him, and the one gone, made from its effect's data.
+    thorin.concentration = { effects: held.effects, get items() { return new Set([...held.items, gone]) } }
+    assert.deepEqual(others.map(({ item }) => item), ['emberLight000000', 'emberStaffCopy00', 'emberTrance00000', null], 'the last no longer on him')
+    for (const heldAt of [0, 1]) {
+      assert.equal(JSON.stringify(heldSheet(heldAt).concentration), JSON.stringify({ effects: [conjure, own, ...others, glow] }), `heldAt ${heldAt}: each its id, name and item alone`)
+    }
+    assert.deepEqual(heldSheet(2).concentration, { effects: [
+      { ...conjure, level: 4, spendsSlot: ['caDexSave0000000'] }, { ...own, level: 2, spendsSlot: ['ewRing'] }, ...others,
+      { ...glow, level: 3, spendsSlot: [] },
+    ] }, 'each by its own: Conjure Animals at the 4th, Ember Wall at its own 2nd, Ember Glow at the 3rd, the rest neither')
+    const single = rowOf(heldSheet(2), glow.item)
+    assert.deepEqual([single.activity.type, ['activities', 'consumesSlot', 'heldAt'].filter(key => key in single)], ['save', []], "Ember Glow's one activity neither held nor free")
+    assert.deepEqual(freeIn(heldSheet(2)), ['ewRing', 'ewEmbers', 'ewFree', 'ewCross'], 'its ring free held, as its embers, its free casting and its check always are')
+    wall.updateSource({ 'system.activities.ewRing': { spellSlot: false } })
+    assert.deepEqual(concentratedOn(heldSheet(2), wall.id), { ...own, level: 2, spendsSlot: [] }, 'its ring spending none either: an empty list')
+    wall.updateSource({ 'system.activities.ewRing': { spellSlot: true } })
+    // Held twice at once, the second two levels up: both say the level its parts are held at, the
+    // first's; the first ended, the second's own, the 4th.
+    const higher = await hold(wall, 'ewWall', 2)
+    const twice = heldSheet(2)
+    assert.deepEqual([twice.concentration.effects.filter(entry => entry.item === wall.id), rowOf(twice, wall.id).activities.find(each => each.id === 'ewRing').heldAt],
+      [[own, higher].map(entry => ({ ...entry, level: 2, spendsSlot: ['ewRing'] })), 2], 'held twice, both at the level its ring is held at')
+    await thorin.endConcentration(own.id)
+    assert.deepEqual(concentratedOn(heldSheet(2), wall.id), { ...higher, level: 4, spendsSlot: ['ewRing'] }, 'held two levels up, the 4th')
+    await thorin.endConcentration(higher.id)
+    const byHand = await hold(wall, 'ewWall', null)
+    const unsaid = heldSheet(2)
+    assert.deepEqual([concentratedOn(unsaid, wall.id), rowOf(unsaid, wall.id).activities.find(each => each.id === 'ewRing').heldAt],
+      [{ ...byHand, spendsSlot: ['ewRing'] }, 2], 'begun by hand, no level, its ring held at its own 2nd')
+    await thorin.endConcentration(byHand.id)
+    const fixed = await hold(wall, 'ewWall', false)
+    assert.deepEqual(concentratedOn(heldSheet(2), wall.id), { ...fixed, level: 2, spendsSlot: ['ewRing'] }, "noted as one that can't be cast higher, its own 2nd")
+  } finally {
+    thorin.concentration = held
+    for (const id of made) await thorin.endConcentration(id)
+    for (const { id } of things) thorin.items.delete(id)
+  }
+  effectChanged()
+  await settle()
+  assert.deepEqual([heldSheet(2).concentration.effects.length, sheetOf('thorin').concentration.effects.length], [1, 1], 'Conjure Animals held alone again')
+  ok("F23: several held at once, each by its own at heldAt 2: Ember Wall at its own 2nd and then at the 4th, its ring in spendsSlot, as the sheet has it free held and not otherwise, never its embers, its free casting or its check, an empty list with its ring's slot unticked; Ember Glow, one activity alone, at the 3rd with an empty list; begun by hand, nothing noted, no level, its ring still named, and noted false its own level; neither field for a cantrip, a staff's copy, a feature or a spell no longer on him; at 1 and 0 each its id, name and item alone, byte for byte")
+}
 {
   // F23 for an action the held part leads: Conjure Animals put on the Actions tab (Tidy 5e's
   // override) and its save given a bonus action of its own for this row, it is listed under Bonus
@@ -1507,9 +1687,11 @@ if (MIDI) {
   ok("F24: under Midi-QOL, the module's hook off at Midi's own beginning, the spell's concentration begun again inside the same use made; a held use stopped before Midi's checks leaves none on")
 }
 {
-  // F23 for a companion, whose sheet is built as a character's: while Brakka concentrates on Grasping
-  // Briars, cast at the 3rd, its save after its first activity is free to both apps and held at the
-  // 3rd to Ashlands alone, which reads heldAt; her concentration ended, neither.
+  // F23 for a companion, whose sheet is built as a character's: while Brakka concentrates on
+  // Grasping Briars, cast at the 3rd, its save after its first activity is free to both apps and
+  // held at the 3rd to Ashlands alone, which reads heldAt; her concentration ended, neither. Since
+  // module 0.63.0, Ashlands' answer of heldAt 2 sends her sheet once, what she concentrates on
+  // saying level 3 and that save, nothing else changed, Mirkwood none; back at 1, as it was.
   const briarsSave = (campaign, from) => rowOf(companionSheet('brakka', campaign, from), 'brakkaBriars000')?.activities?.find(each => each.id === 'brakkaBriarsSave') ?? null
   let from = app.events.length
   const hold = brakka.items.get('brakkaBriars000').system.activities.get('brakkaBriarsHold')
@@ -1519,6 +1701,24 @@ if (MIDI) {
   await settle()
   const [ashlands, mirkwood] = [briarsSave('camp-a', from), briarsSave('camp-b', from)]
   assert.deepEqual([ashlands.consumesSlot, ashlands.heldAt, mirkwood.consumesSlot, 'heldAt' in mirkwood], [false, 3, false, false], 'free to both, held at the 3rd to Ashlands alone')
+  const bare = { id: effect.id, name: 'Grasping Briars', item: 'brakkaBriars000' }
+  const before = companionSheet('brakka', 'camp-a', from)
+  for (const campaign of ['camp-a', 'camp-b']) {
+    assert.equal(JSON.stringify(companionSheet('brakka', campaign, from).concentration), JSON.stringify({ effects: [bare] }), `${campaign}: its id, name and item alone`)
+  }
+  const told = campaign => ofType(since(from), 'companion.updated', campaign).length
+  from = await beatWith('camp-a', HELD_LEVEL, "heldAt 2, a companion's spell held")
+  await until(() => companionSheet('brakka', 'camp-a', from), "Brakka's sheet again, at heldAt 2")
+  await settle()
+  const after = companionSheet('brakka', 'camp-a', from)
+  assert.deepEqual([told('camp-a'), told('camp-b')], [1, 0], "Brakka's to Ashlands once, to Mirkwood not")
+  assert.deepEqual(after.concentration, { effects: [{ ...bare, level: 3, spendsSlot: ['brakkaBriarsSave'] }] }, 'held at the 3rd, its save a slot while it is not')
+  assert.deepEqual(differences(before, after), ['/concentration/effects/0/level', '/concentration/effects/0/spendsSlot'], 'nothing else changed')
+  from = await beatWith('camp-a', HELD, "back to heldAt 1, a companion's spell held")
+  await until(() => companionSheet('brakka', 'camp-a', from), "Brakka's sheet again, back at heldAt 1")
+  await settle()
+  assert.deepEqual([told('camp-a'), told('camp-b')], [1, 0], 'back at 1: once, Mirkwood not')
+  assert.equal(JSON.stringify(companionSheet('brakka', 'camp-a', from)), JSON.stringify(before), 'back at 1: the sheet it was, byte for byte')
   from = app.events.length
   await brakka.endConcentration(effect.id)
   characterChanged(brakka)
@@ -1526,13 +1726,14 @@ if (MIDI) {
   await settle()
   const ended = briarsSave('camp-a', from)
   assert.deepEqual(['consumesSlot' in ended, 'heldAt' in ended], [false, false], 'neither free nor held')
-  ok("F23: Brakka, a companion, concentrating on Grasping Briars cast at the 3rd: its save free to both apps, held at the 3rd to Ashlands alone; her concentration ended, neither")
+  ok("F23: Brakka, a companion, concentrating on Grasping Briars cast at the 3rd: its save free to both apps, held at the 3rd to Ashlands alone; at heldAt 2 what she concentrates on says level 3 and that save, her sheet sent once for it and once back at 1, byte for byte as it was, Mirkwood's none; her concentration ended, neither")
 }
 {
   // F25: Conjure Animals cast again, its summon at the 3rd: never held, it spends a 3rd-level slot
-  // and begins its concentration anew, ending the one held; held at the 3rd now. A heartbeat's answer
-  // that drops heldAt sends the sheet again without it, its save free still; with the concentration
-  // ended, sent again with the save neither held nor free.
+  // and begins its concentration anew, ending the one held; held at the 3rd now, and so since
+  // module 0.63.0 at heldAt 2 what he concentrates on says. A heartbeat's answer that drops heldAt
+  // sends the sheet again without it, its save free still; with the concentration ended, sent again
+  // with the save neither held nor free, and nothing concentrated on at any format.
   const before = slots(thorin)
   const [old] = heldEffects('conjureLost')
   let from = app.events.length
@@ -1544,6 +1745,9 @@ if (MIDI) {
   effectChanged()
   await until(() => conjureSave('camp-a', from)?.heldAt === 3, 'held at the 3rd')
   await settle()
+  if (MIDI) assert.deepEqual([useCard(made.id).system.concentration, useCard(made.id).system.scaling], [anew[0].id, undefined], 'its card names it, with no scaling')
+  assert.deepEqual(heldSheet(2).concentration, { effects: [{ id: anew[0].id, name: 'Conjure Animals', item: 'conjureLost', level: 3, spendsSlot: ['caDexSave0000000'] }] },
+    'at heldAt 2, what he concentrates on at the 3rd, its own level')
   from = await beatWith('camp-a', ANY_KIND, 'heldAt dropped, a spell held')
   await until(() => sheetOf('thorin', 'camp-a', from), "Thorin's sheet again, heldAt dropped")
   await settle()
@@ -1556,7 +1760,8 @@ if (MIDI) {
   await settle()
   const ended = conjureSave('camp-a', from)
   assert.deepEqual(['consumesSlot' in ended, 'heldAt' in ended], [false, false], 'neither free nor held')
-  ok(`F25: Conjure Animals cast again at the 3rd${MIDI ? " through Midi-QOL's workflow" : ''}: a 3rd-level slot spent, its concentration begun anew, the held one ended, its save held at the 3rd; a heartbeat's answer dropping heldAt sends the sheet once without it, consumesSlot false kept; the concentration ended, its save neither`)
+  assert.deepEqual([0, 1, 2].map(heldAt => heldSheet(heldAt).concentration), Array.from({ length: 3 }, () => ({ effects: [] })), 'nothing concentrated on, at any format')
+  ok(`F25: Conjure Animals cast again at the 3rd${MIDI ? " through Midi-QOL's workflow" : ''}: a 3rd-level slot spent, its concentration begun anew, the held one ended, its save held at the 3rd, and at heldAt 2 what he concentrates on at level 3; a heartbeat's answer dropping heldAt sends the sheet once without it, consumesSlot false kept; the concentration ended, its save neither`)
 }
 if (MIDI) {
   // F13: Midi-QOL with its Replace dnd5e activities off: Midi registers its own beside dnd5e's, as
