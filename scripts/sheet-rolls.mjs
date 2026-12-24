@@ -1467,8 +1467,9 @@ function spellHeldAt(item) {
  * concentration effect, `false` for a spell that can't be cast higher; where the effect has none,
  * as Midi-QOL begins one, as the card of its casting has it, the newest message that names the
  * effect, as dnd5e and Midi-QOL name it, which has none at the spell's own level. Null where
- * nothing says it: under Midi-QOL once that card is deleted, or for a concentration begun by hand
- * that notes none.
+ * nothing says it: under Midi-QOL until its card names the effect and once that card is deleted,
+ * each of which has the sheet built again (character-sync.mjs), or for a concentration begun by
+ * hand that notes none.
  * @param {ActiveEffect} effect
  * @returns {number|null}
  */

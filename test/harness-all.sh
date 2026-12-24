@@ -174,7 +174,8 @@ for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "M
 # its user alone, never what Requires Targets alone refuses, never without Midi-QOL. Since module
 # 0.63.0, to an app that reads heldAt 2, what's concentrated on says the level it was cast at, where
 # it's known, and which of its later parts spend a slot while it isn't held; one that reads 1, or
-# none, as before.
+# none, as before. And the sheet sent again as the casting's card comes to name what's concentrated
+# on, or is deleted, where that card alone says the level.
 for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "MIDI=1 DND5E6=1"; do run in-foundry $v; done
 # Module 0.59.0: the spell slot a feature's activity spends, named to an app that reads it with the
 # levels dnd5e's usage dialog lets it spend, and none to an older app; resent as a heartbeat's answer

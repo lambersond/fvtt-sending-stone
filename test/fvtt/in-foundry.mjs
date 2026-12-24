@@ -26,7 +26,8 @@
 // Since module 0.63.0, to an app that reads `heldAt` 2, what's concentrated on says the level it
 // was cast at, where it's known (`level`), and which of its later parts spend a slot while it isn't
 // held (`spendsSlot`); to one at 1, or none, what it said before, byte for byte (F1, F16, F23,
-// F25).
+// F25). And where the casting's card alone says that level, as under Midi-QOL, the sheet sent again
+// as the card comes to name the concentration, or is deleted, a token's creature's too (F23).
 // Since module 0.62.0, under Midi-QOL, its own transformation refused at no one only where Midi
 // makes it only at its targets: one of dnd5e 6's mode "form" posted at no one as any use, refused
 // under dnd5e 5; one on its user alone, made as it is, of any mode, cast at its user's token (F26).
@@ -132,7 +133,7 @@ globalThis.Item = { implementation: class { constructor(data) { Object.assign(th
 foundry.utils.escapeHTML ??= value => String(value).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#x27;' })[ch])
 foundry.applications.ux.TextEditor = { implementation: { async enrichHTML(html) { return String(html ?? '') } } }
 
-const { companionActor, placeToken, scene } = await import('./token-core.mjs')
+const { companionActor, createToken, placeToken, scene } = await import('./token-core.mjs')
 
 // ---- The users ----
 users.activeGM = user('gm', 'Gamemaster', true)
@@ -1436,6 +1437,91 @@ const concentratedOn = (sheet, item = 'conjureLost') => (sheet?.concentration?.e
   }
   assert.deepEqual(concentratedOn(heldSheet(2)), AT_FOURTH, 'the card back, the 4th')
   ok(`F23: what Thorin concentrates on, Conjure Animals held at the 4th: its id, name and item alone to an app at heldAt 1 and to one that says nothing; a heartbeat's answer of 2 sends Ashlands his sheet once, Mirkwood none, saying level 4${MIDI ? ', from its card' : ''} and its save in spendsSlot, nothing else changed; the same again, and 3, nothing; back at 1 once, byte for byte as it was; with the card deleted, ${MIDI ? "no level, its save still named, and held at the spell's own 3rd" : 'level 4 still, read from its effect'}`)
+}
+{
+  // F23, since module 0.63.0, a casting's card changed after the sheet was sent. Under Midi-QOL,
+  // whose effect notes no scaling, the card alone says the level, and names the concentration in an
+  // update of its own, which a slow server may bring once the sheet is built: that sheet says no
+  // level, its save at the spell's own 3rd. As an update names it, expanded as Foundry hands it to
+  // the hook, or dotted, Ashlands is sent the sheet again, held at the 4th; and as the card is
+  // deleted, again, with no level, its save at the 3rd, as the game makes it from then on. Without
+  // Midi the effect notes its scaling, so the sheet was right, and nothing is sent for the card.
+  // Nor is the sheet built, in any run, for an update that names no concentration, or for a card
+  // of one that has ended or of an actor gone: Thorin's hit points, one fewer with no hook of their
+  // own, are sent for none of them, but with his next change.
+  const beat = await beatWith('camp-a', HELD_LEVEL, "heldAt 2, a casting's card to change")
+  await until(() => sheetOf('thorin', 'camp-a', beat), "Thorin's sheet again, at heldAt 2")
+  await settle()
+  const SHEETS = ['character.updated', 'companion.updated']
+  // Whose sheet a post is, and by it the level of the spell held and its save's, the last it lists.
+  const heldBy = ({ data }) => {
+    const { sheet } = data.character ?? data
+    const [held] = sheet.concentration.effects
+    return [data.character?.id ?? data.companion.key, held.level ?? null, rowOf(sheet, held.item).activities.at(-1).heldAt]
+  }
+  /** That a change sends Ashlands the one sheet given, whoever's it is, or, given null, none. */
+  const sends = async (expected, change, why) => {
+    const from = app.events.length
+    const sheets = () => since(from).filter(e => (e.campaign.id === 'camp-a') && SHEETS.includes(e.type))
+    await change()
+    if (expected) await until(() => sheets().length, `a sheet sent, ${why}`)
+    await settle()
+    assert.deepEqual(sheets().map(heldBy), expected ? [expected] : [], why)
+  }
+  /** A card deleted as Foundry deletes one: gone from the log, then the hook. */
+  const cardDeleted = message => {
+    messages.delete(message.id)
+    return Hooks.callAll('deleteChatMessage', message, {}, 'gm')
+  }
+  const { id } = heldEffects('conjureLost')[0]
+  const card = [...messages.values()].find(message => message.system?.concentration === id)
+  // The card as it is before the update that names it lands, the effect just begun.
+  const unnamed = () => {
+    card.system = { ...card.system, concentration: null }
+    effectChanged()
+  }
+  const [SAID, UNSAID] = MIDI ? [['thorin', 4, 4], ['thorin', null, 3]] : [null, null]
+  await sends(UNSAID, unnamed, 'before its card names it')
+  await sends(SAID, () => card.update({ 'system.concentration': id }), 'as an update of its card names it')
+  await sends(UNSAID, unnamed, 'before its card names it, again')
+  card.system.concentration = id
+  await sends(SAID, () => Hooks.callAll('updateChatMessage', card, { 'system.concentration': id }, {}, 'gm'), 'as an update names it by a dotted key')
+  await sends(UNSAID, () => cardDeleted(card), 'as its card is deleted')
+  messages.set(card.id, card)
+  await sends(SAID, effectChanged, 'its card back')
+  const naming = speaker => ChatMessage.create({ speaker, system: { concentration: 'endedConc0000000' } })
+  const [ended, gone] = [await naming(ChatMessage.getSpeaker({ actor: thorin })), await naming({ actor: 'goneActor0000000' })]
+  const { hp } = thorin.system.attributes
+  hp.value -= 1
+  await sends(null, () => card.update({ content: 'Conjure Animals' }), 'its card changed, no concentration named')
+  await sends(null, () => ended.update({ 'system.concentration': 'endedConc0000001' }), 'a card of his that comes to name one ended')
+  await sends(null, () => cardDeleted(ended), 'a card of one ended deleted')
+  await sends(null, () => cardDeleted(gone), 'the card of an actor gone deleted')
+  await sends(['thorin', 4, 4], effectChanged, 'his hit points with his next change')
+  hp.value += 1
+  await sends(['thorin', 4, 4], effectChanged, 'his hit points as they were')
+  ok(`F23: the casting's card changed after Thorin's sheet was sent: ${MIDI ? "no level, its save at the spell's own 3rd, until an update of the card names the concentration, expanded or dotted, which sends the sheet again, held at the 4th; the card deleted, again, with no level, its save at the 3rd" : 'the level read from the effect, so nothing sent as the card comes to name the concentration or is deleted'}; nothing built for an update that names none, nor for a card of one ended or of an actor gone`)
+
+  // For a companion too: Briar Twin, a token's own creature made from Brakka's actor, found by the
+  // token its card's speaker names. It concentrates on Grasping Briars cast at the 3rd, its effect
+  // noting no scaling in any run, as Midi-QOL begins one: no level, its save at the spell's own
+  // 2nd, until an update of its card names the concentration, then the 3rd, and none again once the
+  // card is deleted; its own sheet sent for each, never Brakka's.
+  const twinKey = 'arena-briarTwin0000000'
+  const from = app.events.length
+  const token = await createToken(arena, brakka, { id: 'briarTwin0000000', name: 'Briar Twin' })
+  await until(() => companionSheet(twinKey, 'camp-a', from), "Briar Twin's sheet")
+  await settle()
+  const twin = token.actor
+  const effect = await twin.beginConcentrating(twin.items.get('brakkaBriars000').system.activities.get('brakkaBriarsHold'))
+  const twins = await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor: twin }), system: { scaling: 1 } })
+  await sends([twinKey, null, 2], () => characterChanged(twin), "before a companion's card names it")
+  await sends([twinKey, 3, 3], () => twins.update({ 'system.concentration': effect.id }), "as an update of a companion's card names it")
+  await sends([twinKey, null, 2], () => cardDeleted(twins), "as a companion's card is deleted")
+  await token.delete()
+  await beatWith('camp-a', HELD, 'back to heldAt 1')
+  await settle()
+  ok("F23: Briar Twin, a token's own creature, concentrating on Grasping Briars cast at the 3rd, its effect noting no scaling: no level until an update of its card names the concentration, then the 3rd, and none once the card is deleted, its own sheet sent once for each, never Brakka's")
 }
 {
   // F23, since module 0.63.0: each concentration by its own, several at once, at heldAt 2; at 1 and
