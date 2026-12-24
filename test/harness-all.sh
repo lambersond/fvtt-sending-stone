@@ -91,8 +91,9 @@ for v in X=1 "X=1 DND5E6=1"; do run tidy-journal $v; done
 # damage on its own of a held spell's later part at the level held, Midi-QOL's as its card names it.
 # Since module 0.62.0, such a part's row damage at the level held too, a forward's at its cast's.
 # Since module 0.62.0 too, to an app at 4, a constant companion's other tokens folded into its one
-# tab for the characters it's marked for, another player's token its copy last.
-# Since module 0.63.0, a held spell's later part's own roll at the level held, as its damage is.
+# tab for the characters it's marked for, another player's token its copy last. Since module 0.63.0,
+# its kin's too: the NPC dnd5e's marked copy was made from, and its copy for an item granted again.
+# Since module 0.63.0 too, a held spell's later part's own roll at the level held, as its damage is.
 for v in "X=1 SLIM_CHECK=1" MIDI=1 "X=1 DND5E6=1"; do run companions $v; done
 for v in X=1 MIDI=1 "X=1 DND5E6=1"; do run alone $v; done
 # Module 0.41.0: the saves the game asks of companions, by dnd5e's cards and Midi-QOL's (dnd5e 5.3.3 and 6.0.5).

@@ -649,14 +649,19 @@ export function listingDropped(campaignId, envelope) {
  * deltas, the active scene switched or deleted, NPCs given or taken from players, actors made or
  * deleted, users changed; and, after the world is ready, compare the list once, as a token's actor
  * is made up only once documents are. Since 0.51.0 a scene made, as one duplicated or imported with
- * its tokens, whose own tokens may tell of themselves no other way. Every client listens; only the
- * bridge sends.
+ * its tokens, whose own tokens may tell of themselves no other way. Since 0.63.0 an item made or
+ * deleted: a summon's entry names the one that summoned it, and whether that is still there may say
+ * whether a constant companion is that creature (`isKin` in creatures.mjs). Every client listens;
+ * only the bridge sends.
  * @returns {void}
  */
 export function registerCreatureHooks() {
   const has = (changes, keys) => Boolean(changes) && (typeof changes === "object")
     && keys.some(key => Object.hasOwn(changes, key));
-  const hooks = ["createToken", "deleteToken", "createScene", "deleteScene", "createActor", "deleteActor", "createUser", "deleteUser"];
+  const hooks = [
+    "createToken", "deleteToken", "createScene", "deleteScene", "createActor", "deleteActor", "createUser", "deleteUser",
+    "createItem", "deleteItem"
+  ];
   for ( const hook of hooks ) {
     Hooks.on(hook, () => listsChanged());
   }

@@ -184,24 +184,53 @@ scene's first); with none, dnd5e's linked copy of it kept for a summon, where a 
 one, with the summon's bonuses and its last hit points and uses, else the actor itself. From 0.62.0
 its other tokens fold into it, the app showing no tab of their own for its characters, but for a
 summon of several, each its own tab, a profile's count written as a formula among them, though it
-may place one. Where a player owns it but plays none of the characters it's marked for, their
-character's row in the app shows it too, and can show it twice: the constant tab, and a tab for each
-token of it listed for their character, their character's summon of it or an unlinked token of it
-they own. Its player rolls for it and uses its features with no token, its attacks and spells going
-without a target; its initiative needs a token in a fight, and it's asked its concentration saves as
-dnd5e's card asks the actor; the save cards that target tokens need a token. **Remove** takes it
-off; deleting the actor, or taking its character out of the campaign, does too. Nothing is kept
-until you **Save Changes**. Mark an NPC or dnd5e's copy of it for a summon, not both: marked both,
-they're two companions, the copy's row and its **Remove** saying it's dnd5e's copy for a summon; a
-token of the copy goes to the copy first, its linked token before any unlinked one, whatever the
-scene, and the NPC takes a token of its own or an unlinked one of the copy's. A mark the app doesn't
-show, as a linked token of it is another mark's copy, says so on its row, with whose that token is.
-A summon whose profile names another creature than the one marked is no token of it but a tab of its
-own: point a profile naming a creature at the NPC marked, or mark the NPC imported from the pack
-entry it names; for a Challenge Rating summon, mark the NPC imported from the pack entry it picks. A
-copy Foundry makes alone, a sidebar Duplicate or a compendium drag, is no copy of it either: one a
-player is given Owner of is that player's own tab; drag the marked NPC from the Actors sidebar
-instead.
+may place one. From 0.63.0 dnd5e's copy counts read from its other end too: where it is the one
+marked, the NPC it was made from folds into it, and so does the copy dnd5e makes of that NPC once
+the item that summoned it is granted again; and where a Duplicate of an NPC is marked, dnd5e's copy
+of that NPC folds into it, unless the Duplicate was renamed, as a pet made from it is. None of this
+is so while the one marked, or a copy of it, was made from dnd5e's copy itself, by Foundry's
+Duplicate or for an item whose profile names that copy, or from an NPC deleted since: it may be a
+creature of its own, so the NPC and dnd5e's other copies of it keep tabs of their own, as in 0.62.0.
+Nor is it so of dnd5e's linked copy summoned by another than those it's marked for, or by one in a
+form since ended. With dnd5e's copy or a Duplicate marked, what a one-use item summons of the NPC,
+its use destroying the item, is a tab of its own. With dnd5e's copy marked, while it's linked, so is
+what any item of another origin than that copy's own, there or gone, summons of the NPC; and with
+either marked, where dnd5e never placed that copy, or its copy of the Duplicate, the placement
+skipped, what any item summons of the NPC, until that copy is deleted. With either marked, the
+Duplicate not renamed, two items, both still there, that each summon the NPC, where it's linked,
+make two summons: the app can use only the first it may in the order above, and the other is a tab
+of its own. And where an item has summoned the marked Duplicate itself, any summon of the NPC is a
+tab of its own, the same item's too, by another profile: while the Duplicate's own is on a scene,
+or, where it's linked, as long as that item and dnd5e's copy for it are there. With the NPC itself
+marked, two summons share the one tab, as in 0.62.0. And a Duplicate that another player owns too
+takes in no summon of the NPC: it stays on that player's character's row, and the summon is a tab of
+its own. That is so of an NPC made in the world. Where it came from a compendium, dnd5e's copy folds
+into any marked NPC that names the same entry, as in 0.62.0, a renamed Duplicate too if Foundry kept
+the entry on it; and where dnd5e's marked copy came straight from a compendium, an NPC imported from
+the same entry folds into it only under the copy's name, while it's the one such NPC in the world,
+and not where an item summons it, each then a tab of its own. An NPC of these that another player
+owns too is listed on that player's character's row, and is no second tab for the characters it's
+marked for; but where no other row has it, as where that player is a spectator, or their character
+has a copy of it marked too, it stays a tab of its own beside the constant one. Where a player owns
+the constant one but plays none of the characters it's marked for, their character's row in the app
+shows it too, but not while the app uses a summon or dnd5e's copy of it, and can show it twice: the
+constant tab, and a tab for each token of it listed for their character, their character's summon of
+it or an unlinked token of it they own. Its player rolls for it and uses its features with no token,
+its attacks and spells going without a target; its initiative needs a token in a fight, and it's
+asked its concentration saves as dnd5e's card asks the actor; the save cards that target tokens need
+a token. **Remove** takes it off; deleting the actor, or taking its character out of the campaign,
+does too. Nothing is kept until you **Save Changes**. Mark an NPC or dnd5e's copy of it for a
+summon, not both: marked both, they're two companions, the copy's row and its **Remove** saying it's
+dnd5e's copy for a summon; a token of the copy goes to the copy first, its linked token before any
+unlinked one, whatever the scene, and the NPC takes a token of its own or an unlinked one of the
+copy's. A mark the app doesn't show, as a linked token of it is another mark's copy, says so on its
+row, with whose that token is. A summon whose profile names another creature than the one marked is
+no token of it but a tab of its own, but for dnd5e's copy of the linked NPC a marked Duplicate, not
+renamed, was made from: point a profile naming a creature at the NPC marked, or mark the NPC
+imported from the pack entry it names; for a Challenge Rating summon, mark the NPC imported from the
+pack entry it picks. A copy Foundry makes alone of an NPC marked, a sidebar Duplicate or a
+compendium drag, is no copy of it either: one a player is given Owner of is that player's own tab;
+drag the marked NPC from the Actors sidebar instead.
 
 ### Players' rolls
 
@@ -1548,7 +1577,7 @@ workflow checks the archive, and fails the release where it holds any of them, o
 | `scripts/sheet-group.mjs` | A group's sheet: its members' names and portraits, its description, and its inventory without what items roll or are used through |
 | `scripts/sheet-slim.mjs` | A sheet in the smaller shape the app expands: actions by reference, defaults left out, and since 0.41.0 damage on its own's choices with only what isn't their row's own |
 | `scripts/character-sync.mjs` | The hello's roster of a campaign's characters; sending each character's sheet after its campaign's hello, in a post of its own, and again when it changes, then each of the campaign's groups, again when it, its members' names or portraits, or its characters' ownership change, or one of its characters is deleted, and its removal when deleted, after the hello if one was on its way; withholding a sheet too large to post or a group's no player sees; sending again what was lost; from 0.41.0, which apps read damage on its own's choices |
-| `scripts/creatures.mjs` | A campaign's characters' companions, from 0.36.0: the creatures each summoned, while their tokens are on the active scene (from 0.51.0, for an app that reads them there, on every scene, each saying whether it's away), and the NPCs its players own by name, its players from 0.45.0 those who own it by name, else those it's assigned to, each read as its live actor, a token's synthetic actor for an unlinked token; from 0.54.0, for an app that reads them, the Gamemaster's constant companions, each with its copy now: a token of it, else dnd5e's linked copy of it kept for a summon, else the NPC marked, from 0.62.0 each listed once, its other tokens folded into it; their keys, the characters each is a companion of, and the creature a command names; and the format each campaign's app reads them in, as its latest answer said |
+| `scripts/creatures.mjs` | A campaign's characters' companions, from 0.36.0: the creatures each summoned, while their tokens are on the active scene (from 0.51.0, for an app that reads them there, on every scene, each saying whether it's away), and the NPCs its players own by name, its players from 0.45.0 those who own it by name, else those it's assigned to, each read as its live actor, a token's synthetic actor for an unlinked token; from 0.54.0, for an app that reads them, the Gamemaster's constant companions, each with its copy now: a token of it, else dnd5e's linked copy of it kept for a summon, else the NPC marked, from 0.62.0 each listed once, its other tokens folded into it, and from 0.63.0 those of its NPC by dnd5e's copy read from its other end; their keys, the characters each is a companion of, and the creature a command names; and the format each campaign's app reads them in, as its latest answer said |
 | `scripts/creature-sync.mjs` | Sending each campaign's companions to an app that reads them: the list in its hello and in `companions.listed` when it changes, each companion's sheet in `companion.updated` after the hello and when it changes, without secrets where its players don't own it in Foundry; from 0.41.0, whether the app reads what the game asks of companions (by the format `creatures.mjs` keeps), and who left the list, for the prompts; from 0.54.0, for an app that reads them, the constant companions too, a sheet sent again, and its prompts told, as its copy changes |
 | `scripts/chat.mjs` | Chat hooks, and which campaigns a message belongs to: from 0.45.0, not a public one that's another campaign's alone as it's made, nor its edits |
 | `scripts/chat-data.mjs` | Chat message serialization and audience, its GM roll, and each roll's damage marks: whether it's damage, its type's label, its part of Midi-QOL's card and a bonus's name, and whether it's the attack; whether an attack hit each target, who saved and whether a save or check succeeded, by the rules of `results.mjs`; dnd5e 6's typed messages, and their data without what players don't see; its content without what cards keep from players; the Gamemaster's rolls on Midi-QOL's cards trimmed as Midi shows them to players |

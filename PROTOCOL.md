@@ -1035,8 +1035,10 @@ through `default` too, so a character shared with *All Players: Owner* had every
    only through `default`; a summon's template; a token with no live actor yet.
 4. **Once each:** a token both summoned by `C` and owned by `U` is listed once, as summoned. Since
    module 0.54.0 a constant companion's copy is listed once, as constant (rule 9). Since
-   module 0.62.0, to a listener that answers 4, the other tokens of its lineage that rule 9 folds
-   into it are listed in it, for the characters it's marked for.
+   module 0.62.0, to a listener that answers 4, the other tokens of its lineage, and since module
+   0.63.0 of its kin, that rule 9 folds into it are listed in it, for the characters it's marked
+   for; but two summons that rule 9 says are two creatures, each one's item there or gone, are
+   listed as two.
 5. **Whose:** `of`, every campaign character it's a companion of: a summon's summoner; an owned
    NPC's every character played by a user who owns it.
 6. **Order:** per character, owned first, then summoned, then since module 0.54.0 constant, each by
@@ -1076,6 +1078,55 @@ through `default` too, so a character shared with *All Players: Owner* had every
      marked actor's uuid and whose own `flags.dnd5e.summon.origin` names one of its characters, the
      first in their order, with the summon's bonuses and its last hit points and uses; else the
      marked actor.
+   - Since module 0.63.0, its **kin** are the world NPCs that are the same creature by dnd5e's copy
+     read from its other end, none of them of a mark's lineage (a marked actor and dnd5e's copies of
+     it, flagged as above) or a campaign character. Either the marked actor is dnd5e's copy, and the
+     other the NPC it was made from: the one its `_stats.duplicateSource` names, or, where it names
+     none, the one NPC in the world, dnd5e's copies apart, with its `_stats.compendiumSource` and
+     its name, as of two or more nothing says which it is. Or the other is dnd5e's copy, with the
+     marked actor's own `_stats.duplicateSource`, and the item its `flags.dnd5e.summon.origin` names
+     is still there, while the marked one's item is gone, or it names none, as Foundry's Duplicate
+     of the NPC; or both items are there and have one id. Two of different ids are two summons, and
+     dnd5e deletes an item its use destroys before it places what that summons, so another item
+     that's gone may be another creature's. A marked actor that isn't flagged as dnd5e's copy, as
+     that Duplicate, has such kin only while it has the other's name, or the one core gives a
+     Duplicate of it (`DOCUMENT.CopyOf`).
+   - It has no kin while an actor of its lineage, the marked one or another, may be made from one of
+     dnd5e's copies: its `_stats.duplicateSource` names an actor flagged so, or one that isn't in
+     the world, as one since deleted. Such are Foundry's Duplicate of dnd5e's copy, which keeps its
+     flags, and dnd5e's copy of that copy, for an item whose profile names it. Each may be a
+     creature of its own, on a scene as the constant companion's copy, and with a token of its kin
+     as that copy it would be listed no more.
+   - Nor has it any where the marked actor itself, with one of them its copy, would no longer be
+     listed as it is, the constant companion having its key: one neither a summon nor a summon's
+     template, as Foundry's Duplicate, whose `ownership` gives Owner by id to a user, not a
+     Gamemaster, who plays none of its characters, and which is listed for that player's character
+     too while it's its own copy; one itself summoned among several at once; and a summon of none of
+     its characters, as another character's, or a druid's once the form it was made in has ended,
+     whose own linked token, by the first bullet, is never its copy.
+   - A token of its kin is taken for its copy in the order above, but only where its creature is its
+     characters' alone: dnd5e's copy, flagged as above, summoned by one of them, by an item still
+     there, not among several at once, and, where the marked actor is a summon too, by the same
+     character and a profile of the same id (`flags.dnd5e.summon.profile`), but never while one of
+     dnd5e's copies in its lineage, the marked one or another, has no `flags.dnd5e.summon`; or
+     neither a summon nor a summon's template, and its `ownership` giving Owner by id to a player of
+     one of them and to no other player. An item granted again is the same character's and keeps its
+     profiles' ids. What any other summons may be another creature: another character's item, or one
+     whose profiles have ids of their own. But two items of one character's, both made from one, or
+     one from the other, as its Duplicate, have the same ids, and the one reads as the other granted
+     again. dnd5e writes `flags.dnd5e.summon` on a copy only where it's linked, else on each token
+     of it, and only as it's placed, so one whose placement was skipped doesn't say which item it
+     was made for, and any summon of its kin may be another creature. And a summon of the world's
+     own NPC, which dnd5e places uncopied where it's unlinked, is never its copy: the item may be
+     another than the one dnd5e's marked copy was made for. Nor is any summon of its kin where an
+     item summoned its lineage for one of its characters, as that one's is its own: an item still
+     there, whose summon is on a scene or is dnd5e's linked copy kept for a summon; or one since
+     gone, as its use destroys a one-use item, while a token of its summon is on a scene, hidden or
+     not, unless the origin that token names is the marked actor's own `flags.dnd5e.summon.origin`,
+     as that item may have been granted again. That is so of one item too, whose profiles name both,
+     but not of the item dnd5e's marked copy was made for: a form's copy of an item is the same
+     item, and two characters' items are two, whatever their ids. With no token, its copy is never
+     one of its kin.
    - Each copy is one constant companion's, as both an NPC and dnd5e's copy of it may be marked: a
      token goes to the mark of its own actor first, then to the first mark in the campaign's order
      it counts for, and the others go on to their next token. A linked token is its world actor, so
@@ -1097,7 +1148,17 @@ through `default` too, so a character shared with *All Players: Owner* had every
      for other characters being listed for those alone, but for one summoned among several at once,
      whose summon's profile's count is other than 1, one whose count is written as a formula among
      them, though it may place one, listed by rules 1 and 2 as before; before 0.62.0, any other
-     token of it is listed by rules 1 and 2.
+     token of it is listed by rules 1 and 2. Since module 0.63.0 the same is so of a token of its
+     kin, and of a linked actor of its kin its players own, but for one that can't be its copy by
+     the bullets above, which may be another creature: where that would leave it no character, it is
+     listed by rules 1 and 2 as before. Such are a summon whose item is gone, or by another
+     character, or a profile of another id, than the marked one's, or by any item while one of
+     dnd5e's copies in its lineage names none, or of the world's own NPC, or beside an item's summon
+     of its lineage; an NPC owned too by a user who plays none of the campaign's characters; and one
+     two players own, where each one's character has a copy of it marked. And where two items or
+     more, all still there, each summoned one of its kin that can be its copy, nothing says which of
+     theirs it is: each that isn't its copy by the order above may be another creature too, and is
+     listed so.
    - One marked for several characters, or whose copy a player owns by rule 2, is listed once, its
      `of` each of those characters in the roster's order.
    - Not listed: a mark whose actor is deleted, isn't an NPC, is transformed or is a campaign
@@ -1131,7 +1192,7 @@ dismissed or moved.
 | `uuid` | Its live actor's, a token's creature's `Scene.<s>.Token.<t>.Actor.<base>`. |
 | `name` | The token's name for a token's creature, else the actor's, cut to 200 characters; a constant companion's, its marked actor's. |
 | `img` | Its live actor's portrait, or `null` where it has none or one longer than 2,000 characters; a constant companion's, its marked actor's portrait. |
-| `summon` | A summoned one's `{ itemId, item, activityId }`: the summoning item's id and name, and its activity's id or `null`; `null` for an owned one. |
+| `summon` | A summoned one's `{ itemId, item, activityId }`: the summoning item's id and name, the name empty once the item is deleted, and its activity's id or `null`; `null` for an owned one. |
 | `away` | Since module 0.51.0, to a listener that answers `"companions": 3` only, last: on another scene than the active one (rule 8). Absent for any other listener. |
 | `placed` | Since module 0.54.0, a constant companion's only, last: its copy is a token, on a scene (rule 9). |
 | `sheetWithheld` | In `companion.updated` only, where its sheet was too large: `{ reason: "tooLarge", bytes, limit }`, as a character's. |
@@ -1583,15 +1644,18 @@ Since module 0.36.0, `{ companions }`: the campaign's characters' [companions](#
 whole list, as the hello's `companions`. Part of the event stream, and sent only to a listener whose
 latest answer said `"companions": 1` or more: whenever the list differs from the last it was told,
 as a familiar is summoned onto the active scene, a token is hidden or deleted, the active scene
-changes, or a player is given or loses Owner of an NPC, 250 ms after the change was heard; and since
-0.51.0, to a listener that answers `"companions": 3`, when a companion's `away` changes, or a scene
-is made with its tokens, as one duplicated; and at once when a heartbeat's answer moves to or
+changes, or a player is given or loses Owner of an NPC, 250 ms after the change was heard; since
+0.63.0, to any such listener, as the item that summoned a listed creature is deleted, its entry's
+`summon.item` then empty, and as it's made again, where before it went with the next change; and
+since 0.51.0, to a listener that answers `"companions": 3`, when a companion's `away` changes, or a
+scene is made with its tokens, as one duplicated; and at once when a heartbeat's answer moves to or
 from 3; and since 0.54.0, to a listener that answers 4, when a constant companion's copy changes, as
-a token of it is placed, deleted or moved, its sheet following; and at once when a heartbeat's
-answer moves to or from 4. A delivered hello's list counts as told. Replace the list, and drop the sheets of companions
-no longer in it. One lost to failures that might not last is sent again, and so are the sheets of
-the companions it listed, after the list the listener next takes: those posted after the lost one
-named companions it didn't list.
+a token of it is placed, deleted or moved, or since 0.63.0 as the item that summoned it, or one of
+its kin, is deleted or made again, its sheet following; and at once when a heartbeat's answer moves
+to or from 4. A delivered hello's list counts as told. Replace the list, and drop the sheets of
+companions no longer in it. One lost to failures that might not last is sent again, and so are the
+sheets of the companions it listed, after the list the listener next takes: those posted after the
+lost one named companions it didn't list.
 
 ### `companion.updated`
 
@@ -3141,6 +3205,28 @@ An ask:
   never the level held. A [formula](#hit-dice-and-formulas) of either is rolled at the same level.
   Nothing new is sent or read: only values change. A module before 0.63.0 sends and rolls each at
   the spell's own level.
+- Module 0.63.0 lists a constant companion once, to a listener that answers `"companions": 4`, where
+  dnd5e's copy of its NPC is the one marked, or is a copy of the NPC the marked one was itself made
+  from: the NPC dnd5e's marked copy was made from, and dnd5e's copy of that NPC for an item granted
+  again, are its kin, whose tokens aren't listed beside it for the characters it's marked for, and
+  may be its copy where they are those characters' alone ([Companions](#companions), rules 4 and 9);
+  one of its kin that can't be, as a one-use item's summon, its item gone, another item's, another
+  character's or by a profile of another id than the marked one's, or any item's where dnd5e's
+  marked copy, or its copy of a marked Duplicate, names none, its placement skipped, or an NPC given
+  to a spectator too, is listed as before where no other character has it. So is the other summon
+  where two items still there each made one, and a summon of its kin where another item, or the same
+  one by another profile, summoned its lineage: an item still there, or one gone, not the marked
+  one's own, while its summon is on a scene. So is an NPC imported from the entry dnd5e's marked
+  copy came from while another in the world is of that entry and has the copy's name too, and so is
+  all that would be its kin while a copy of dnd5e's copy, or of an actor since deleted, is of its
+  lineage. A marked Duplicate that another player owns too has no kin, and is listed for that
+  player's character as before; nor has a marked summon of none of its characters, as another
+  character's, or a druid's once the form it was made in has ended. Nothing new is sent: a creature
+  listed beside it as summoned or owned leaves the list, or its `of` loses those characters. A
+  listener that answers 3 or less is listed as before, as is any by a module before 0.63.0.
+- Module 0.63.0 sends [`companions.listed`](#companionslisted) again as an item is made or deleted,
+  where that changes the list, to any listener that reads companions: a summon's entry names no
+  item while the item that summoned it is gone.
 
 ## Changes from protocol 1
 
