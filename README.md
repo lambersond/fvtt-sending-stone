@@ -229,8 +229,9 @@ no token of it but a tab of its own, but for dnd5e's copy of the linked NPC a ma
 renamed, was made from: point a profile naming a creature at the NPC marked, or mark the NPC
 imported from the pack entry it names; for a Challenge Rating summon, mark the NPC imported from the
 pack entry it picks. A copy Foundry makes alone of an NPC marked, a sidebar Duplicate or a
-compendium drag, is no copy of it either: one a player is given Owner of is that player's own tab;
-drag the marked NPC from the Actors sidebar instead.
+compendium drag, is no copy of it either: one a player is given Owner of is that player's own tab,
+and so is an NPC they own whose Duplicate is the one marked; drag the marked NPC from the Actors
+sidebar instead.
 
 ### Players' rolls
 
