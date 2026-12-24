@@ -59,7 +59,7 @@ CONFIG.DND5E = {
   defaultAbilities: { initiative: 'dex' },
   spellcasting: { spell: { exclusive: { spells: false, slots: false } }, pact: { exclusive: { spells: false, slots: false } } },
   damageTypes: Object.fromEntries(TYPES.map(type => [type, { label: type.charAt(0).toUpperCase() + type.slice(1) }])),
-  healingTypes: { healing: { label: 'Healing' } },
+  healingTypes: { healing: { label: 'Healing' }, temphp: { label: 'Temporary HP' } },
   characterFlags: { elvenAccuracy: { abilities: ['dex', 'int', 'wis', 'cha'] } },
   // Module 0.41.0: the names the damage card gives a level and a mode, as dnd5e's config has them, localized.
   spellLevels: { 0: 'Cantrip', 1: '1st Level', 2: '2nd Level', 3: '3rd Level', 4: '4th Level', 5: '5th Level', 6: '6th Level', 7: '7th Level', 8: '8th Level', 9: '9th Level' },
@@ -1649,7 +1649,7 @@ if (MIDI) {
   assert.deepEqual(planOf('heroism-heal'), [[true, ['2', []]], null], "Heroism's plan: a number alone, no dice")
   let made = await heroism()
   let card = doneOf(made)
-  assert.deepEqual([rolled(made), made.rolls[0].damageType, 'alone' in made], [MODIFIER, 'temphp', false], 'its modifier in temporary hit points, nothing to say of what was spent')
+  assert.deepEqual([rolled(made), made.rolls[0].damageType, made.rolls[0].damageLabel, 'alone' in made], [MODIFIER, 'temphp', 'Temporary HP', false], 'its modifier in temporary hit points, named so, nothing to say of what was spent')
   assert.deepEqual([kindOf(card), card.flavor, chosenOf(card), cardTargets(card), card.author.id], ['healing', 'Heroism - Healing Roll · nothing spent', { consume: false }, [], 'alice'])
   const told = serializeMessage(card, ashlands)
   assert.deepEqual([told.alone, told.rolls], [true, made.rolls], "its chat message, made on its own, its roll the result's")
