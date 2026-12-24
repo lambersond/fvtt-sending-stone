@@ -1653,7 +1653,8 @@ async function effectsCarriedBack(formId) {
         errors.length = 0
         let wolf = await concentrating()
         await wolf.endConcentration(HER_OWN)
-        await until(() => !elowen.effects.get(HER_OWN), "hers ended at the bridge's next look")
+        // Both waited for: what hers keeps up is deleted a turn of the event loop after hers is.
+        await until(() => !elowen.effects.get(HER_OWN) && !rowan.effects.get(BLESS), "hers ended at the bridge's next look, its Bless with it")
         assert.deepEqual([formOf()?.id, Boolean(rowan.effects.get(BLESS))], [wolf.id, false], 'ended on the Wolf: hers ended too, its Bless with it, while she is still the Wolf')
         await back()
         await settle(80)
@@ -3463,8 +3464,9 @@ await wolf.update({ 'system.attributes.inspiration': false, 'system.attributes.h
 await wolf.toggleStatusEffect('prone', { active: false })
 await wolf.toggleStatusEffect('blinded', { active: true })
 await wolf.effects.get(MOONBEAM).delete()
-// Since 0.58.0 hers ends too at the bridge's next look, with its glow on Thorin, while she is shaped.
-await until(() => !elowen.effects.get(MOONBEAM), "her own concentration ended at the bridge's next look")
+// Since 0.58.0 hers ends too at the bridge's next look, with its glow on Thorin, while she is
+// shaped: both waited for, as the glow is deleted a turn of the event loop after hers.
+await until(() => !elowen.effects.get(MOONBEAM) && !thorin.effects.includes(glow), "her own concentration ended at the bridge's next look, its glow with it")
 assert.equal(thorin.effects.includes(glow), false, 'its glow on Thorin with it, while she is shaped')
 // While she is the Wolf, the Gamemaster hides and turns her token on the Hall, the scene not viewed, and
 // turns the Forest's: kept so on the return, never what they were at the change.
