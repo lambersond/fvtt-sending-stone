@@ -17,6 +17,7 @@
 // Since module 0.54.0, to an app that answers companions: 4, the Gamemaster's constant companions,
 // marked on Manage Campaigns, with a token or without, and the hello's companionsConstant.
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { isDeepStrictEqual } from 'node:util'
 import { settings, user, users, actors } from './stub.mjs'
 import { click, document as page, drop, find, openSettings, save, view } from './settings-app.mjs'
@@ -3742,6 +3743,1055 @@ await saveKeep({ constantCompanions: [] })
   arena.tokens.delete('byb')
   actors.delete(owl.id)
   ok("K43c. an unlinked Owl Alice owns, marked for Thorin, an older plain token on the den and Thorin's newer summon on the active arena whose delta gives Bob Owner: the den's the copy, away, and the summon folded, on no row; the summon alone the copy, listed once")
+}
+
+/* -------------------------------------------- */
+/*  A constant companion's kin (module 0.63.0)  */
+/* -------------------------------------------- */
+
+// The app's ROADMAP item 189: the NPC a constant companion is, found by dnd5e's own copy of it read
+// from its other end, where the copy is the one marked, or a copy of the NPC the marked one was
+// itself copied from. The copies are made by dnd5e's own `Actor5e.fetchExisting`, read from its
+// source under either release, so that what's read here is what it writes; core's clone and its
+// import from a compendium are stood in for, writing the `_stats` dnd5e gives, or the entry's uuid.
+const [fetchSource] = /^ {2}static async fetchExisting\(uuid, options=\{\}\) \{\n[\s\S]*?^ {2}\}$/m
+  .exec(readFileSync(`${DND5E6 ? DND5E6_ROOT : DND5E5}/module/documents/actor/actor.mjs`, 'utf8')) ?? []
+assert.ok(fetchSource, "dnd5e's Actor5e.fetchExisting, in its source")
+const { deepClone, expandObject, mergeObject } = foundry.utils
+/** A compendium's NPC, unlinked. */
+const IRON = 'Compendium.world.homebrew.Actor.iron'
+const packed = { id: 'iron', pack: 'world.homebrew', uuid: IRON, name: 'Iron Defender', prototypeToken: { actorLink: false }, ownership: { default: 0 }, flags: {} }
+let copiesMade = 0
+/** A new world actor of an actor's data, its id counted, with dnd5e's changes, core's `_stats`. */
+function copied(from, changes, stats = {}) {
+  const { flags, _stats } = expandObject(changes)
+  return companionActor(`kCopy${++copiesMade}`, from.name, {
+    ownership: from.ownership, linked: from.prototypeToken.actorLink, spec: creature({ dex: 2 }),
+    flags: mergeObject(deepClone(from.flags), flags), stats: { ..._stats, ...stats },
+  })
+}
+const { fetchExisting } = new Function('game', 'fromUuid', `return class {\n${fetchSource}\n}`)({
+  user: { can: () => true }, folders: { get: () => undefined }, packs: { get: id => id },
+  actors: {
+    find: test => game.actors.find(actor => test(Object.create(actor, { isOwner: { value: true } }))),
+    importFromCompendium: (pack, id, changes) => copied(packed, changes, { compendiumSource: `Compendium.${pack}.Actor.${id}` }),
+  },
+}, async uuid => {
+  if (uuid === IRON) return packed
+  const actor = actors.get(uuid.split('.')[1])
+  actor.clone = (changes, { save }) => save && copied(actor, changes)
+  return actor
+})
+/**
+ * An NPC summoned as dnd5e's summon activity does it: the actor `fetchExisting` gives the item, and
+ * the summon's flag where `getTokenData` writes it, a linked one's world actor, else its token's
+ * delta; with a token of it, if a scene's given. The flag names the item's profile by its id, which
+ * an item granted again keeps, as any copy of the item does: OTHER_ITEM's is its own, and the rest
+ * here have one and the same, so that only what a case is about tells those apart.
+ */
+async function summonedBy(origin, uuid, on, id, summon = {}) {
+  const actor = await fetchExisting(uuid, { origin: { key: 'flags.dnd5e.summon.origin', value: origin } })
+  const profile = origin === OTHER_ITEM ? 'otherProfile0000' : PROFILE
+  const flags = { dnd5e: { summon: { origin, activity: 'sd-summon', profile, ...summon } } }
+  const { actorLink } = actor.prototypeToken
+  if (actorLink) mergeObject(actor.flags, deepClone(flags))
+  if (on) placeToken(on, actor, { id, actorLink, name: actor.name, delta: actorLink ? {} : { flags } })
+  return actor
+}
+/** Two items Thorin has, one since deleted, and one of Vex's. */
+const ITEM = 'Actor.thorin.Item.summonDragon'
+const OTHER_ITEM = 'Actor.thorin.Item.findFamiliar'
+const GONE_ITEM = 'Actor.thorin.Item.steelGone'
+const VEX_ITEM = 'Actor.vex.Item.steelDefender'
+const PROFILE = 'houndProfile0000'
+assert.deepEqual([ITEM, OTHER_ITEM, GONE_ITEM].map(uuid => thorin.items.has(uuid.split('.').at(-1))), [true, true, false])
+/** An NPC of the Gamemaster's own, one imported from the compendium, or a Duplicate of another. */
+const homebrew = (id, name, { owners, ownership, linked = true, compendiumSource = null, duplicateSource = null } = {}) =>
+  companionActor(id, name, { owners, ownership, linked, stats: { compendiumSource, duplicateSource }, spec: creature({ dex: 2 }) })
+/** Core's Duplicate of a world actor, its flags and its compendium's entry kept, Alice's. */
+const duplicateOf = (from, id, name) => companionActor(id, name, {
+  owners: ['alice'], linked: from.prototypeToken.actorLink, flags: deepClone(from.flags),
+  stats: { ...from._stats, duplicateSource: from.uuid }, spec: creature({ dex: 2 }),
+})
+/**
+ * What Keepwatch lists of these creatures with the marks given: each its key, kind, actor, token
+ * and characters, and a constant one whether it's on a scene.
+ */
+const tabs = (marks, { campaign = {}, options } = {}) =>
+  companionList({ ...keepwatch(), constantCompanions: marks.map(([actorId, characterId = 'thorin']) => ({ actorId, characterId })), ...campaign }, options)
+    .filter(each => /^k(Copy\d+|Hound|Iron|Rusty)$/.test(each.actorId))
+    .map(each => [each.key, each.kind, each.actorId, each.tokenId, each.of, ...(each.kind === 'constant' ? [each.placed] : [])]).sort()
+const AT_3 = { options: { everywhere: true, constant: false } }
+/** The tokens of these creatures taken off every scene, and the actors with them. */
+function cleared() {
+  for (const each of scenes.values()) for (const token of [...each.tokens]) if (/^k(Copy\d+|Hound|Iron|Rusty)$/.test(token.actorId)) each.tokens.delete(token.id)
+  for (const id of [...actors.keys()]) if (/^k(Copy\d+|Hound|Iron|Rusty)$/.test(id)) actors.delete(id)
+}
+
+// K44. An Iron Defender summoned from a compendium, dnd5e's copy of it marked for Thorin; then the
+// NPC imported from the same entry, Alice's, and the Gamemaster's by id, as Foundry gives whoever
+// makes an actor Owner, dragged onto the arena: the one tab, that token its copy. The newest placed
+// is its copy as with any of its tokens: a summon after it, then the NPC dragged again. To an app
+// at 3 each is listed as before.
+{
+  const copy = await summonedBy(ITEM, IRON, den, 'ir1')
+  assert.deepEqual([copy.flags, copy._stats], [{ dnd5e: { isAutoImported: true } }, { compendiumSource: IRON }], "dnd5e's copy of a compendium's NPC")
+  const npc = homebrew('kIron', 'Iron Defender', { ownership: { default: 0, gm: 3, alice: 3 }, linked: false, compendiumSource: IRON })
+  assert.deepEqual(tabs([[copy.id]]), [[copy.id, 'constant', copy.id, 'ir1', ['thorin'], true]], "before the NPC's token: the summon on the den its copy")
+  placeToken(arena, npc, { id: 'ir2', name: 'Iron Defender' })
+  assert.deepEqual(tabs([[copy.id]]), [[copy.id, 'constant', 'kIron', 'ir2', ['thorin'], true]], "the NPC dragged onto the arena: its copy, no tab of its own")
+  assert.deepEqual(tabs([[copy.id]], AT_3), [['arena-ir2', 'owned', 'kIron', 'ir2', ['thorin']], ['den-ir1', 'summoned', copy.id, 'ir1', ['thorin']]], 'at 3, each as before')
+  assert.equal(await summonedBy(ITEM, IRON, arena, 'ir3'), copy, 'summoned again: the same copy, unlinked')
+  assert.deepEqual(tabs([[copy.id]]), [[copy.id, 'constant', copy.id, 'ir3', ['thorin'], true]], 'summoned on the arena after it: the summon, the newest placed')
+  placeToken(arena, npc, { id: 'ir4', name: 'Iron Defender' })
+  assert.deepEqual(tabs([[copy.id]]), [[copy.id, 'constant', 'kIron', 'ir4', ['thorin'], true]], 'the NPC dragged again: that token, the newest placed')
+  cleared()
+  ok("K44. dnd5e's own copy of a compendium's Iron Defender marked for Thorin, summoned on the den; the NPC of the same entry, Alice's and the Gamemaster's, dragged onto the arena: the constant's one tab, that token its copy; at 3 both listed as before; summoned on the arena after it, the summon its copy; the NPC dragged again, that token")
+}
+
+// K44b. What isn't surely that creature is left as it was: the NPC under a name of its own, its own
+// tab. What isn't Thorin's alone is never the copy, though on the arena with the summon on the den:
+// a token of it Bob is given Owner on too, or the NPC itself Bob's too, on Vex's row alone, as
+// where the NPC is the one marked (K41); and one no player owns, or only through its default, as an
+// enemy of the same entry, whose creature is never made up, or a token of it taken from Alice, no
+// tab. And the NPC itself marked, a second import of its entry that's Alice's is its own tab, as
+// before, neither being dnd5e's copy. An NPC of the copy's name but of another entry, or of none,
+// is a tab of its own too, whether the copy names an entry or not. Of two NPCs of the entry and the
+// name neither is surely that creature, whoever's the second is and wherever: each its own tab; but
+// with the second under a name of its own the first is that creature, and the second its own tab.
+// dnd5e's copy of a linked import names the one it was made from, so that's the creature, though
+// renamed since, and a second import its own tab.
+{
+  const copy = await summonedBy(ITEM, IRON, den, 'ir1')
+  const npc = homebrew('kIron', 'Iron Defender', { owners: ['alice'], linked: false, compendiumSource: IRON })
+  const own = [copy.id, 'constant', copy.id, 'ir1', ['thorin'], true]
+  const token = placeToken(arena, npc, { id: 'ir2', name: 'Iron Defender' })
+  npc.name = 'Rivet'
+  assert.deepEqual(tabs([[copy.id]]), [['arena-ir2', 'owned', 'kIron', 'ir2', ['thorin']], own], 'an NPC named otherwise: its own tab')
+  npc.name = 'Iron Defender'
+  assert.equal(tabs([[copy.id]]).length, 1, 'named as the copy: the one tab')
+  arena.tokens.delete(token.id)
+  placeToken(arena, npc, { id: 'ir3', name: 'Iron Defender', delta: { ownership: { bob: 3 } } })
+  assert.deepEqual(tabs([[copy.id]]), [['arena-ir3', 'owned', 'kIron', 'ir3', ['vex']], own], "a token Bob is given too: Vex's alone, no second tab of Thorin's")
+  assert.deepEqual(tabs([['kIron']]).map(([key, kind,,, of]) => [key, kind, of]), [['arena-ir3', 'owned', ['vex']], ['kIron', 'constant', ['thorin']]], 'as with the NPC itself marked')
+  arena.tokens.delete('ir3')
+  placeToken(arena, npc, { id: 'ir3', name: 'Iron Defender', delta: { ownership: { alice: 0 } } })
+  assert.deepEqual(tabs([[copy.id]]), [own], 'a token taken from Alice: no tab, and never the copy')
+  arena.tokens.delete('ir3')
+  for (const [ownership, listed] of [
+    [{ default: 0, alice: 3, bob: 3 }, [['arena-ir4', 'owned', 'kIron', 'ir4', ['vex']]]],
+    [{ default: 0, bob: 3 }, [['arena-ir4', 'owned', 'kIron', 'ir4', ['vex']]]],
+    [{ default: 0 }, []], [{ default: 3 }, []], [{ default: 0, gm: 3 }, []],
+  ]) {
+    const placed = placeToken(arena, homebrew('kIron', 'Iron Defender', { ownership, linked: false, compendiumSource: IRON }), { id: 'ir4', name: 'Iron Defender' })
+    assert.deepEqual(tabs([[copy.id]]), [...listed, own], `an NPC of the same entry, its ownership ${JSON.stringify(ownership)}`)
+    assert.equal(Boolean(placed._synthetic), Boolean(listed.length), `its creature made up only where a player owns it by id, its ownership ${JSON.stringify(ownership)}`)
+    arena.tokens.delete('ir4')
+  }
+  den.tokens.delete('ir1')
+  placeToken(arena, homebrew('kRusty', 'Iron Defender', { owners: ['alice'], linked: false, compendiumSource: IRON }), { id: 'ir5', name: 'Iron Defender' })
+  assert.deepEqual(tabs([['kIron']]), [['arena-ir5', 'owned', 'kRusty', 'ir5', ['thorin']], ['kIron', 'constant', 'kIron', null, ['thorin'], false]],
+    'the NPC itself marked, and a second import of its entry on the arena: its own tab')
+  cleared()
+  const alices = (id, tokenId, compendiumSource) => {
+    placeToken(arena, homebrew(id, 'Iron Defender', { owners: ['alice'], linked: false, compendiumSource }), { id: tokenId, name: 'Iron Defender' })
+    return [`arena-${tokenId}`, 'owned', id, tokenId, ['thorin']]
+  }
+  const again = await summonedBy(ITEM, IRON, den, 'ir1')
+  const its = [again.id, 'constant', again.id, 'ir1', ['thorin'], true]
+  for (const [which, named, source] of [
+    ["of another entry than the copy's", IRON, 'Compendium.world.other.Actor.iron'],
+    ['of no entry', IRON, null], ['of no entry, as the copy names none', null, null],
+  ]) {
+    again._stats.compendiumSource = named
+    const npc = alices('kIron', 'ir2', source)
+    assert.deepEqual(tabs([[again.id]]), [npc, its], `an NPC of the copy's name ${which}: its own tab`)
+    arena.tokens.delete('ir2')
+  }
+  again._stats.compendiumSource = IRON
+  const [one, two] = [alices('kIron', 'ir2', IRON), alices('kRusty', 'ir3', IRON)]
+  assert.deepEqual(tabs([[again.id]]), [one, two, its], "two NPCs of the entry, both Alice's, dragged onto the arena: three tabs")
+  const second = actors.get('kRusty')
+  second.name = 'Rivet'
+  assert.deepEqual(tabs([[again.id]]), [two, [again.id, 'constant', 'kIron', 'ir2', ['thorin'], true]], 'the second renamed: the first its copy, and the second its own tab')
+  second.name = 'Iron Defender'
+  second.ownership = { default: 0 }
+  arena.tokens.delete('ir3')
+  assert.deepEqual(tabs([[again.id]]), [one, its], "the second no player's and on no scene: the first its own tab still")
+  cleared()
+  const from = homebrew('kIron', 'Iron Defender', { owners: ['alice'], compendiumSource: IRON })
+  const linked = await summonedBy(ITEM, 'Actor.kIron')
+  from.name = 'Rivet'
+  homebrew('kRusty', 'Iron Defender', { owners: ['alice'], compendiumSource: IRON })
+  assert.deepEqual(tabs([[linked.id]]), [[linked.id, 'constant', linked.id, null, ['thorin'], false], ['kRusty', 'owned', 'kRusty', null, ['thorin']]],
+    "dnd5e's copy of a linked import, that import renamed since, and a second one: the first no second tab, the second its own")
+  cleared()
+  ok("K44b. dnd5e's copy marked, its summon on the den, and the NPC of the same entry on the arena: under a name of its own, its own tab; a token of it given Bob too, or the NPC Alice's and Bob's, or Bob's alone, listed for Vex alone; no player's, or every player's by default alone, neither creature made up, or a token of it taken from Alice, no tab, and never the constant's copy; the NPC itself marked, a second import of its entry, Alice's, a tab of its own, as is one of the copy's name from another entry or from none; two NPCs of the entry, both Alice's, a tab each, and so with the second no player's and on no scene, but the second renamed, the first its copy and the second a tab of its own; and dnd5e's copy of a linked import marked, that import no second tab though renamed since, and a second one its own")
+}
+
+// K44c. Given to someone too who plays no character of Keepwatch's, Erin, a spectator, or Dave, who
+// plays in Ashlands, it's on no other character's row, so it stays a tab of Thorin's own, as before,
+// and is never the copy, wherever the constant one is: the NPC of the marked copy's entry, or a
+// token of it that's given them alone; and the linked Hound the marked copy was made from, on the
+// arena or not. The Hound Alice's and Bob's, and a copy of it marked for each one's character, it's
+// a tab of both.
+{
+  user('erin', 'Erin')
+  const own = (copy, tokenId, of = ['thorin']) => [copy.id, 'constant', copy.id, tokenId, of, Boolean(tokenId)]
+  for (const on of [arena, den, null]) {
+    const copy = await summonedBy(ITEM, IRON, on, 'ir1')
+    for (const who of ['erin', 'dave']) {
+      for (const [what, npc, token] of [['the NPC', { alice: 3, [who]: 3 }, {}], ['its token', { alice: 3 }, { [who]: 3 }]]) {
+        const iron = homebrew('kIron', 'Iron Defender', { ownership: { default: 0, ...npc }, linked: false, compendiumSource: IRON })
+        placeToken(arena, iron, { id: 'ir2', name: 'Iron Defender', delta: { ownership: token } })
+        assert.deepEqual(tabs([[copy.id]]), [['arena-ir2', 'owned', 'kIron', 'ir2', ['thorin']], own(copy, on && 'ir1')],
+          `${what} given ${who} too, the copy marked on ${on?.id ?? 'no scene'}: a tab of its own`)
+        arena.tokens.delete('ir2')
+      }
+    }
+    cleared()
+  }
+  const hound = homebrew('kHound', 'Bronze Hound', { owners: ['alice', 'erin'] })
+  const [thorins, vexes] = [await summonedBy(ITEM, 'Actor.kHound'), await summonedBy(VEX_ITEM, 'Actor.kHound')]
+  const its = of => ['kHound', 'owned', 'kHound', null, of]
+  assert.deepEqual(tabs([[thorins.id]]), [own(thorins, null), its(['thorin'])], "the linked Hound Erin's too, on no scene: a tab of its own")
+  placeToken(arena, hound, { id: 'bh1', actorLink: true, name: 'Bronze Hound' })
+  assert.deepEqual(tabs([[thorins.id]]), [own(thorins, null), its(['thorin'])], 'on the arena: so still')
+  hound.ownership = { default: 0, alice: 3, bob: 3 }
+  assert.deepEqual(tabs([[thorins.id], [vexes.id, 'vex']]), [own(thorins, null), own(vexes, null, ['vex']), its(['thorin', 'vex'])], "Alice's and Bob's, a copy marked for each: a tab of both")
+  users.delete('erin')
+  cleared()
+  ok("K44c. dnd5e's copy marked for Thorin, and the NPC of its entry Alice's and a spectator's too, or a player's of another campaign, or its token given them alone: a tab of Thorin's own, never the copy, the constant one on the arena, on the den or on no scene; so with the linked Hound the marked copy was made from, on the arena or not; and the Hound Alice's and Bob's, a copy of it marked for each one's character, a tab of both")
+}
+
+// K45. A linked Bronze Hound of the Gamemaster's own, Alice's, and dnd5e's linked copy of it for
+// Thorin's summon marked: the Hound, listed as Alice's with no token, is no second tab; dragged
+// onto the arena, it's the copy, the summon on the den, and so with the copy marked for Vex as
+// well, though the Hound isn't Bob's; the summon placed on the arena after it, that. The Hound
+// Bob's too, it's on Vex's row alone, and never the copy, unless the copy is marked for Vex as
+// well; and marked itself beside the copy, its token is its own still.
+{
+  const npc = homebrew('kHound', 'Bronze Hound', { owners: ['alice'] })
+  const copy = await summonedBy(ITEM, 'Actor.kHound')
+  assert.deepEqual([copy.prototypeToken.actorLink, copy.flags.dnd5e.isAutoImported, copy.flags.dnd5e.summon.origin, copy._stats, copy.ownership],
+    [true, true, ITEM, { compendiumSource: null, duplicateSource: 'Actor.kHound' }, { default: 0, alice: 3 }], "dnd5e's copy of a linked world NPC, for one item")
+  assert.deepEqual(tabs([[copy.id]], AT_3), [['kHound', 'owned', 'kHound', null, ['thorin']]], "at 3, the Hound Alice's, as before")
+  assert.deepEqual(tabs([[copy.id]]), [[copy.id, 'constant', copy.id, null, ['thorin'], false]], "with no token of either: the copy marked alone")
+  await summonedBy(ITEM, 'Actor.kHound', den, 'bh1')
+  placeToken(arena, npc, { id: 'bh2', actorLink: true, name: 'Bronze Hound' })
+  assert.deepEqual(tabs([[copy.id]]), [[copy.id, 'constant', 'kHound', null, ['thorin'], true]], "the Hound dragged onto the arena, the summon on the den: the Hound its copy")
+  assert.deepEqual(tabs([[copy.id], [copy.id, 'vex']]), [[copy.id, 'constant', 'kHound', null, ['thorin', 'vex'], true]], "the copy marked for Vex too, the Hound Alice's alone: the one tab of both, the Hound its copy")
+  await summonedBy(ITEM, 'Actor.kHound', arena, 'bh3')
+  assert.deepEqual(tabs([[copy.id]]), [[copy.id, 'constant', copy.id, null, ['thorin'], true]], 'the summon placed on the arena after it: the summon')
+  arena.tokens.delete('bh3')
+  npc.ownership.bob = 3
+  assert.deepEqual(tabs([[copy.id]]), [[copy.id, 'constant', copy.id, null, ['thorin'], true], ['kHound', 'owned', 'kHound', null, ['vex']]].sort(),
+    "the Hound Bob's too: on Vex's row alone, and the summon on the den the copy")
+  assert.deepEqual(tabs([[copy.id], [copy.id, 'vex']]), [[copy.id, 'constant', 'kHound', null, ['thorin', 'vex'], true]], "the copy marked for Vex too, the Hound Alice's and Bob's: the one tab of both, the Hound its copy")
+  assert.deepEqual(tabs([[copy.id], ['kHound']]), [[copy.id, 'constant', copy.id, null, ['thorin'], true], ['kHound', 'constant', 'kHound', null, ['thorin', 'vex'], true]].sort(),
+    'the Hound marked beside the copy: each its own token')
+  cleared()
+  ok("K45. dnd5e's own copy of a linked Bronze Hound, for Thorin's item, marked for Thorin, the Hound Alice's: with no token, the copy alone; the Hound dragged onto the arena and the summon on the den, the Hound its copy, the one tab of both with the copy marked for Vex too; the summon placed on the arena after it, the summon; the Hound Bob's too, on Vex's row alone, never the copy, and with the copy marked for Vex too, the one tab of both; the Hound marked beside the copy, each its own token")
+}
+
+// K46. Thorin's item deleted and granted again, a new item: dnd5e makes it a copy of the Hound of
+// its own, beside the one marked. Summoned by it, that's the one tab, its copy the new summon, over
+// the old one's token left on the den. The new copy the one marked, the old one's token is a tab of
+// its own, as before: its item gone, nothing says it isn't a one-use item's (K46b). With both items
+// still Thorin's, two summons, two tabs; and summoned as several, tabs of their own. Summoned by
+// the item's copy on Thorin's form, which has the item's id, dnd5e makes a copy for that too: the
+// one tab, whichever is marked, but not by another profile of the item, a tab of its own, as
+// before. The form's marked, nothing says it's Thorin's once the form ends, so what the item
+// summons is a tab of its own, as before. A Dire Wolf that another item summons is no copy of the
+// one marked: its own tab, whether both are linked copies of the world's NPCs or of a compendium's,
+// which name none of the world's.
+{
+  homebrew('kHound', 'Bronze Hound')
+  const old = await summonedBy(GONE_ITEM, 'Actor.kHound', den, 'bh1')
+  assert.equal(await summonedBy(GONE_ITEM, 'Actor.kHound'), old, 'the same item: the same copy')
+  const again = await summonedBy(ITEM, 'Actor.kHound', arena, 'bh2')
+  assert.deepEqual([again === old, again._stats.duplicateSource, old._stats.duplicateSource], [false, 'Actor.kHound', 'Actor.kHound'], 'another item: a copy of its own')
+  assert.deepEqual(tabs([[old.id]]), [[old.id, 'constant', again.id, null, ['thorin'], true]], "summoned by the item granted again: the constant's copy, no tab of its own")
+  assert.deepEqual(tabs([[again.id]]), [[again.id, 'constant', again.id, null, ['thorin'], true], [old.id, 'summoned', old.id, null, ['thorin']]].sort(), "the new copy marked: the old one's token on the den its own tab, as before")
+  assert.deepEqual(tabs([['kHound']]), [['kHound', 'constant', again.id, null, ['thorin'], true]], 'the Hound itself marked: one tab, as before')
+  old.flags.dnd5e.summon.origin = OTHER_ITEM
+  assert.deepEqual(tabs([[old.id]]), [[old.id, 'constant', old.id, null, ['thorin'], true], [again.id, 'summoned', again.id, null, ['thorin']]].sort(), "both items still Thorin's: two summons, two tabs")
+  old.flags.dnd5e.summon.origin = GONE_ITEM
+  const activity = thorin.items.get('summonDragon').system.activities.get('sd-summon')
+  const { profiles } = activity
+  activity.profiles = [{ _id: PROFILE, count: '3', cr: '', name: '', level: { min: null, max: null }, types: new Set(), uuid: '' }]
+  assert.deepEqual(tabs([[old.id]]), [[old.id, 'constant', old.id, null, ['thorin'], true], [again.id, 'summoned', again.id, null, ['thorin']]].sort(), 'summoned as several: a tab of its own')
+  den.tokens.delete('bh1')
+  assert.deepEqual(tabs([[old.id]]), [[old.id, 'constant', old.id, null, ['thorin'], false], [again.id, 'summoned', again.id, null, ['thorin']]].sort(), "and with no other token of it, never the constant's copy")
+  activity.profiles = profiles
+  arena.tokens.delete('bh2')
+  old.flags.dnd5e.summon.origin = ITEM
+  const form = companionActor('kForm', 'Thorin (Wolf)', { owners: ['alice'], type: 'character', flags: { dnd5e: { isPolymorphed: true, originalActor: 'thorin' } } })
+  form.items.set('summonDragon', thorin.items.get('summonDragon'))
+  const shaped = await summonedBy('Actor.kForm.Item.summonDragon', 'Actor.kHound', arena, 'bh3')
+  assert.notEqual(shaped, old, "the form's copy of the item: a copy of its own")
+  assert.deepEqual(tabs([[old.id]]), [[old.id, 'constant', shaped.id, null, ['thorin'], true]], "summoned by the form's copy of the item: the constant's copy, no tab of its own")
+  shaped.flags.dnd5e.summon.profile = 'another'
+  assert.deepEqual(tabs([[old.id]]), [[old.id, 'constant', old.id, null, ['thorin'], false], [shaped.id, 'summoned', shaped.id, null, ['thorin']]].sort(), 'by another profile of it: a tab of its own, as before')
+  shaped.flags.dnd5e.summon.profile = PROFILE
+  await summonedBy(ITEM, 'Actor.kHound', arena, 'bh4')
+  assert.deepEqual(tabs([[shaped.id]]), [[shaped.id, 'constant', old.id, null, ['thorin'], true]], "the form's the one marked, and the item's own summon after it: its copy, one tab")
+  actors.delete(form.id)
+  assert.deepEqual(tabs([[shaped.id]]), [[shaped.id, 'constant', shaped.id, null, ['thorin'], false], [old.id, 'summoned', old.id, null, ['thorin']]].sort(), "the form ended: the item's own summon its own tab, as before")
+  cleared()
+  for (const [which, uuid, summon] of [
+    ["the world's", 'Actor.kHound', () => summonedBy(ITEM, 'Actor.kIron')],
+    ["a compendium's", IRON, () => copied(
+      { name: 'Dire Wolf', prototypeToken: { actorLink: true }, ownership: { default: 0 }, flags: {} },
+      { 'flags.dnd5e': { isAutoImported: true, summon: { origin: ITEM, activity: 'sd-summon', profile: PROFILE } } }, { compendiumSource: 'Compendium.world.homebrew.Actor.wolf' },
+    )],
+  ]) {
+    homebrew('kHound', 'Bronze Hound')
+    homebrew('kIron', 'Dire Wolf')
+    packed.prototypeToken.actorLink = true
+    const marked = await summonedBy(GONE_ITEM, uuid, arena, 'an1')
+    packed.prototypeToken.actorLink = false
+    const wolf = await summon()
+    placeToken(arena, wolf, { id: 'an2', actorLink: true, name: 'Dire Wolf' })
+    for (const its of ['on the arena', 'dismissed']) {
+      if (its === 'dismissed') arena.tokens.delete('an1')
+      assert.deepEqual(tabs([[marked.id]]).map(([key, kind, id]) => [key, kind, id]), [[marked.id, 'constant', marked.id], [wolf.id, 'summoned', wolf.id]].sort(),
+        `dnd5e's copy of ${which} NPC, its item gone, marked, its summon ${its}, and its copy of ${which} Dire Wolf for another item: two tabs`)
+    }
+    cleared()
+  }
+  ok("K46. dnd5e's own copy of a Bronze Hound for an item of Thorin's since deleted, marked for Thorin, and the copy it makes for the item granted again: summoned by it, the constant's one tab, its copy the new summon; the new copy marked instead, the old one's token a tab of its own as before; both items still Thorin's, two tabs; summoned as several, a tab of its own and never the copy; summoned by the item's copy on Thorin's form, the constant's one tab, as with the form's marked, until the form ends, but by another profile of it, a tab of its own; and a Dire Wolf summoned by another item its own tab, both the world's NPCs or a compendium's")
+}
+
+// K46b. A one-use item of Thorin's that summons the Hound too, which dnd5e deletes as it's used up,
+// before it places the summon, so that its origin names an item already gone: a creature beside the
+// constant one, two tabs, and never its copy, though placed after it; a pack of them too, whose
+// count can't be read of the item gone. So whether the one marked is dnd5e's copy, its own item
+// there or, one use too, gone itself, or a Duplicate of the Hound, which has none. So too where the
+// item summons the NPC the marked one was made from: the world's Iron Defender of the entry dnd5e's
+// marked copy came from, unlinked, whose own tokens dnd5e places; or where the one marked is a
+// Duplicate, unrenamed, of the copy dnd5e made for that item. And so where dnd5e places its copy
+// for another item, still there, that copy unlinked since, as it does for any item then; but the
+// summon of that other item is the constant's copy.
+{
+  const USED_ITEM = 'Actor.thorin.Item.usedUp'
+  const hound = homebrew('kHound', 'Bronze Hound')
+  for (const [which, make] of [
+    ["dnd5e's copy, its item there", () => summonedBy(ITEM, 'Actor.kHound')],
+    ["dnd5e's copy, its item gone too", () => summonedBy(GONE_ITEM, 'Actor.kHound')],
+    ['a Duplicate of the Hound', () => duplicateOf(hound, 'kRusty', 'Bronze Hound')],
+  ]) {
+    const marked = await make()
+    placeToken(arena, marked, { id: 'bh1', actorLink: true, name: 'Bronze Hound' })
+    const once = await summonedBy(USED_ITEM, 'Actor.kHound', arena, 'bh2')
+    const two = [[marked.id, 'constant', marked.id, null, ['thorin'], true], [once.id, 'summoned', once.id, null, ['thorin']]].sort()
+    assert.deepEqual(tabs([[marked.id]]), two, `${which}, marked, and a used-up item's summon after it: two tabs`)
+    for (const id of ['bh3', 'bh4']) placeToken(arena, once, { id, actorLink: true, name: 'Bronze Hound' })
+    assert.deepEqual(tabs([[marked.id]]), two, `${which}, marked, and a used-up item's pack after it: never its copy`)
+    for (const id of ['bh1', 'bh2', 'bh3', 'bh4']) arena.tokens.delete(id)
+  }
+  cleared()
+  const copy = await summonedBy(ITEM, IRON, arena, 'ir1')
+  homebrew('kIron', 'Iron Defender', { linked: false, compendiumSource: IRON })
+  const own = []
+  for (const id of ['ir2', 'ir3', 'ir4']) {
+    assert.equal((await summonedBy(USED_ITEM, 'Actor.kIron', arena, id, { profile: 'pack' })).id, 'kIron', 'an unlinked NPC of the world: its own token, no copy')
+    own.push([`arena-${id}`, 'summoned', 'kIron', id, ['thorin']])
+    assert.deepEqual(tabs([[copy.id]]), [...own, [copy.id, 'constant', copy.id, 'ir1', ['thorin'], true]], `a compendium's copy marked, and ${own.length} of the world's NPC of its entry by a used-up item after it: each its own tab`)
+  }
+  cleared()
+  homebrew('kHound', 'Bronze Hound')
+  const once = await summonedBy(USED_ITEM, 'Actor.kHound', arena, 'bh1')
+  placeToken(arena, duplicateOf(once, 'kRusty', 'Bronze Hound'), { id: 'du1', actorLink: true, name: 'Bronze Hound' })
+  const both = [[once.id, 'summoned', once.id, null, ['thorin']], ['kRusty', 'constant', 'kRusty', null, ['thorin'], true]]
+  assert.deepEqual(tabs([['kRusty']]), both, "a Duplicate of the used-up item's summon marked, placed after it: two tabs")
+  placeToken(arena, once, { id: 'bh2', actorLink: true, name: 'Bronze Hound' })
+  assert.deepEqual(tabs([['kRusty']]), both, "a token of that summon placed after the Duplicate's: never its copy")
+  cleared()
+  homebrew('kHound', 'Bronze Hound')
+  const marked = await summonedBy(GONE_ITEM, 'Actor.kHound', arena, 'bh1')
+  const unlinked = await summonedBy(ITEM, 'Actor.kHound')
+  unlinked.prototypeToken.actorLink = false
+  assert.equal(await summonedBy(USED_ITEM, 'Actor.kHound', arena, 'bh2'), unlinked, "dnd5e's copy for another item, unlinked since: any item's")
+  const used = ['arena-bh2', 'summoned', unlinked.id, 'bh2', ['thorin']]
+  assert.deepEqual(tabs([[marked.id]]), [used, [marked.id, 'constant', marked.id, null, ['thorin'], true]], "another item's copy, unlinked, by a used-up item after the marked one: two tabs")
+  await summonedBy(ITEM, 'Actor.kHound', arena, 'bh3')
+  assert.deepEqual(tabs([[marked.id]]), [used, [marked.id, 'constant', unlinked.id, 'bh3', ['thorin'], true]], "that other item's own summon after both: the constant's copy, and the used-up item's its own tab still")
+  cleared()
+  ok("K46b. a Bronze Hound summoned by a one-use item its use destroyed, or a pack of them, placed after the constant one on the arena, dnd5e's own copy with its item there or gone too, or a Duplicate of the Hound: two tabs, the constant's copy its own; so with dnd5e's copy of a compendium's Iron Defender marked and one, or a pack, of the world's NPC of its entry summoned so, each its own tab; with a Duplicate, unrenamed, of dnd5e's copy such an item summoned marked, that summon before or after it; and with dnd5e's copy for another item, unlinked since, summoned so, that item's own summon the constant's copy")
+}
+
+// K46c. An item still there that summons the world's NPC of the entry dnd5e's marked copy came
+// from, one after another: dnd5e places that NPC's own tokens, and an unlinked copy doesn't say
+// which item it was made for, so each is a tab of its own, as before, and never the copy, wherever
+// the constant one is. So by another item; by a stack of three, which is deleted as its last is
+// used; and by the copy's own item, once it's pointed at the world's NPC. So it is with a linked
+// copy too, though that names its item.
+{
+  const STACK = 'Actor.thorin.Item.stack'
+  for (const [which, origin, on, linked = false] of [
+    ['another item', OTHER_ITEM, arena], ['another item', OTHER_ITEM, den], ['another item', OTHER_ITEM, null],
+    ['a stack', STACK, arena], ["the copy's own item", ITEM, null], ["the linked copy's own item", ITEM, null, true],
+  ]) {
+    thorin.items.set('stack', thorin.items.get('findFamiliar'))
+    packed.prototypeToken.actorLink = linked
+    const copy = await summonedBy(ITEM, IRON, on, 'ir1')
+    packed.prototypeToken.actorLink = false
+    homebrew('kIron', 'Iron Defender', { linked: false, compendiumSource: IRON })
+    const own = []
+    for (const id of ['ir2', 'ir3', 'ir4']) {
+      if (id === 'ir4') thorin.items.delete('stack')
+      await summonedBy(origin, 'Actor.kIron', arena, id)
+      own.push([`arena-${id}`, 'summoned', 'kIron', id, ['thorin']])
+      assert.deepEqual(tabs([[copy.id]]), [...own, [copy.id, 'constant', copy.id, on && 'ir1', ['thorin'], Boolean(on)]],
+        `a compendium's copy marked, on ${on?.id ?? 'no scene'}, and ${own.length} of the world's NPC of its entry by ${which}: each its own tab`)
+    }
+    cleared()
+  }
+  ok("K46c. dnd5e's copy of a compendium's Iron Defender marked for Thorin, and one, then two, then three of the world's NPC of its entry summoned by an item still there, another of his, a stack deleted as its last is used, or the copy's own, pointed at that NPC, the copy linked or not: each its own tab, and the constant's copy its own token on the arena or the den, or none, never one of them")
+}
+
+// K46d. Two items of Thorin's, both there, that each summon the Hound, and neither the item of the
+// one marked: dnd5e's copy, whose own is gone, and each of the two that item granted again; or a
+// Duplicate, unrenamed, of the Hound, and any two. They're two summons, as in K46, with nothing to
+// say which of them the marked one is, so neither is taken off his row. The newest placed is its
+// copy, and the other a tab of its own; the marked one's own token placed after both, each is; and
+// with one of them alone, or the other's a pack, which is never its copy, the one tab. The Hound,
+// Alice's, is as it is beside one summon. A summon of Vex's is no second one of Thorin's. With the
+// Duplicate marked for both, his and hers are two. With dnd5e's copy, made for an item of Thorin's,
+// marked for both, hers is no summon of that item granted again, though items from one original
+// have one id for a profile: a tab of her own, as before, and the marked one's token its copy. And
+// his are two still with one of them on the den, the active arena's its copy, hidden or not.
+{
+  vex.items.set('steelDefender', thorin.items.get('summonDragon'))
+  const activity = thorin.items.get('summonDragon').system.activities.get('sd-summon')
+  const { profiles } = activity
+  for (const [which, make, second, hounds, hers] of [
+    ["dnd5e's copy, its item gone", () => summonedBy(GONE_ITEM, 'Actor.kHound'), { profile: PROFILE }, [], false],
+    ['a Duplicate of the Hound', () => duplicateOf(actors.get('kHound'), 'kRusty', 'Bronze Hound'), {}, [['kHound', 'owned', 'kHound', null, ['thorin']]], true],
+  ]) {
+    const hound = homebrew('kHound', 'Bronze Hound')
+    const marked = await make()
+    const constant = (each, of = ['thorin']) => [marked.id, 'constant', each.id, null, of, true]
+    const its = (each, of = ['thorin']) => [each.id, 'summoned', each.id, null, of]
+    const one = await summonedBy(ITEM, 'Actor.kHound', arena, 'bh1')
+    assert.deepEqual(tabs([[marked.id]]), [constant(one)], `${which}, marked, and one item's summon: the one tab`)
+    const other = await summonedBy(OTHER_ITEM, 'Actor.kHound', arena, 'bh2', second)
+    assert.deepEqual(tabs([[marked.id]]), [constant(other), its(one)].sort(), `${which}, marked, and another item's summon after it: its copy, and the first's own tab`)
+    hound.ownership.alice = 3
+    assert.deepEqual(tabs([[marked.id]]), [constant(other), its(one), ...hounds].sort(), `${which}, marked, the Hound Alice's: ${hounds.length ? 'its own tab, as with one summon' : 'no tab of its own'}`)
+    hound.ownership.alice = 0
+    placeToken(arena, marked, { id: 'bh3', actorLink: true, name: 'Bronze Hound' })
+    assert.deepEqual(tabs([[marked.id]]), [constant(marked), its(one), its(other)].sort(), `${which}, marked, its own token after both: three tabs`)
+    activity.profiles = [{ _id: PROFILE, count: '3', cr: '', name: '', level: { min: null, max: null }, types: new Set(), uuid: '' }]
+    assert.deepEqual(tabs([[marked.id]]), [constant(marked), its(one)].sort(), `${which}, marked, and the first item's a pack: the pack's own tab, and no other beside its own`)
+    activity.profiles = profiles
+    arena.tokens.delete('bh1')
+    assert.deepEqual(tabs([[marked.id]]), [constant(marked)], `${which}, marked, and the other item's summon alone: the one tab`)
+    const vexes = await summonedBy(VEX_ITEM, 'Actor.kHound', arena, 'bh4')
+    assert.deepEqual(tabs([[marked.id]]), [constant(marked), its(vexes, ['vex'])].sort(), `${which}, marked for Thorin, and a summon of Vex's too: Vex's own tab, and Thorin's one`)
+    const both = ['thorin', 'vex']
+    assert.deepEqual(tabs([[marked.id], [marked.id, 'vex']]), (hers ? [constant(vexes, both), its(other)] : [constant(marked, both), its(vexes, ['vex'])]).sort(),
+      `${which}, marked for both: Vex's summon, the newest, ${hers ? "its copy, and Thorin's his own tab" : "her own tab, and the marked one its own copy"}`)
+    for (const id of ['bh2', 'bh3', 'bh4']) arena.tokens.delete(id)
+    await summonedBy(ITEM, 'Actor.kHound', den, 'bh5')
+    await summonedBy(OTHER_ITEM, 'Actor.kHound', arena, 'bh6', second)
+    for (const hidden of [false, true]) {
+      arena.tokens.get('bh6').hidden = hidden
+      assert.deepEqual(tabs([[marked.id]]), [constant(other), its(one)].sort(), `${which}, marked, one item's summon on the den and the other's${hidden ? ', hidden,' : ''} on the arena: two tabs`)
+    }
+    cleared()
+  }
+  vex.items.delete('steelDefender')
+  ok("K46d. dnd5e's copy of a Bronze Hound whose item is gone, or a Duplicate of the Hound, marked for Thorin, and the Hound summoned by two items of his, that item granted again twice or any two: the newest summon its copy and the other a tab of its own, each its own beside the marked one's own token placed after both, and one of them alone, or beside a pack, the one tab; the Hound, Alice's, as beside one summon; a summon of Vex's no second one of Thorin's; the Duplicate marked for both, Vex's summon, the newest, its copy and Thorin's a tab of his own, and dnd5e's copy so marked, Vex's a tab of her own, though its profile has the marked one's id; and one of Thorin's on the den and the other on the arena, in view or hidden, two tabs")
+}
+
+// K46e. An item that summons the marked one itself says which summon is its own: another item's of
+// the Hound is another creature, as before, though it's placed last. So for a Duplicate that
+// Thorin's item names, whose own is dnd5e's linked copy of it, on the arena or on no scene; for an
+// unlinked one, whose own is a token of it, on the arena, or on the den in view or hidden, and once
+// that's gone the other item's is its copy; for a Duplicate of dnd5e's copy, which keeps that copy's
+// item, once another item names it; and for dnd5e's copy marked for Thorin and Vex both, Vex's item
+// having the id of Thorin's, as on a sheet made from his. An item of Vex's that names the Duplicate
+// is none of Thorin's. One item that names both, a profile for each, makes two creatures as well,
+// whichever is summoned last, the Duplicate linked or not. And so for a one-use item, gone before
+// its summon is placed, while that stands, placed before the other's or after it, with either
+// Duplicate marked, or dnd5e's copy whose own item is gone too. Dismissed, the other's is the
+// Duplicate's copy, as it is still beside the Hound itself summoned by a one-use item, a tab of its
+// own; but beside dnd5e's copy, whose summon was a copy of it, each is still a tab of its own
+// (K46g). dnd5e's copy unlinked since is summoned uncopied, its own a token of it: so for one
+// summoned by a one-use item, its own item gone too or still there, by that item's copy on Thorin's
+// form, gone with it, whose origin is another, or by the very item that summons the Hound, a
+// profile for each. Dismissed, the other's is its copy, one tab.
+{
+  for (const id of ['steelDefender', 'summonDragon']) vex.items.set(id, thorin.items.get('summonDragon'))
+  homebrew('kHound', 'Bronze Hound')
+  const constant = (marked, acts, placed = true, of = ['thorin']) => [marked.id, 'constant', ...acts, of, placed]
+  const its = (each, of = 'thorin') => [each.id, 'summoned', each.id, null, [of]]
+  const gone = (...ids) => ids.forEach(id => arena.tokens.delete(id))
+
+  let marked = homebrew('kRusty', 'Bronze Hound', { owners: ['alice'], duplicateSource: 'Actor.kHound' })
+  let own = await summonedBy(OTHER_ITEM, 'Actor.kRusty', arena, 'bh1')
+  assert.equal(own._stats.duplicateSource, 'Actor.kRusty', "dnd5e's copy of the Duplicate")
+  const other = await summonedBy(ITEM, 'Actor.kHound', arena, 'bh2')
+  assert.deepEqual(tabs([['kRusty']]), [constant(marked, [own.id, null]), its(other)].sort(), "a Duplicate's own summon, and another item's of the Hound after it: two tabs, its own its copy")
+  gone('bh1')
+  assert.deepEqual(tabs([['kRusty']]), [constant(marked, [own.id, null], false), its(other)].sort(), 'its own on no scene: two tabs still')
+  actors.delete(own.id)
+  own = await summonedBy(VEX_ITEM, 'Actor.kRusty', arena, 'bh1')
+  assert.deepEqual(tabs([['kRusty']]), [constant(marked, [other.id, null]), its(own, 'vex')].sort(), "Vex's item the one that names the Duplicate: Vex's own tab, and Thorin's summon its copy")
+  gone('bh1')
+
+  marked = homebrew('kRusty', 'Bronze Hound', { owners: ['alice'], linked: false, duplicateSource: 'Actor.kHound' })
+  assert.equal(await summonedBy(OTHER_ITEM, 'Actor.kRusty', arena, 'bh1'), marked, 'an unlinked Duplicate: its own token, no copy')
+  await summonedBy(ITEM, 'Actor.kHound', arena, 'bh3')
+  assert.deepEqual(tabs([['kRusty']]), [constant(marked, ['kRusty', 'bh1']), its(other)].sort(), "an unlinked Duplicate's own summon, and another item's of the Hound after it: two tabs, its own its copy")
+  gone('bh1')
+  await summonedBy(OTHER_ITEM, 'Actor.kRusty', den, 'bh1')
+  for (const hidden of [false, true]) {
+    den.tokens.get('bh1').hidden = hidden
+    assert.deepEqual(tabs([['kRusty']]), [constant(marked, ['kRusty', 'bh1']), its(other)].sort(), `its own${hidden ? ', hidden,' : ''} on the den: two tabs still`)
+  }
+  den.tokens.delete('bh1')
+  assert.deepEqual(tabs([['kRusty']]), [constant(marked, [other.id, null])], "its own gone: the other item's its copy, one tab")
+
+  for (const linked of [true, false]) {
+    marked = homebrew('kRusty', 'Bronze Hound', { owners: ['alice'], linked, duplicateSource: 'Actor.kHound' })
+    for (const first of ['kRusty', 'kHound']) {
+      gone('bh1', 'bh3')
+      if (first === 'kHound') await summonedBy(ITEM, 'Actor.kHound', arena, 'bh3', { profile: 'hound' })
+      own = await summonedBy(ITEM, 'Actor.kRusty', arena, 'bh1', { profile: 'rusty' })
+      if (first === 'kRusty') await summonedBy(ITEM, 'Actor.kHound', arena, 'bh3', { profile: 'hound' })
+      assert.deepEqual(tabs([['kRusty']]), [constant(marked, [own.id, linked ? null : 'bh1']), its(other)].sort(),
+        `${linked ? 'a linked' : 'an unlinked'} Duplicate and the Hound summoned by one item, ${actors.get(first).id} first: two tabs, its own its copy`)
+    }
+    gone('bh1')
+    if (linked) actors.delete(own.id)
+  }
+
+  marked = duplicateOf(other, 'kRusty', 'Bronze Hound')
+  own = await summonedBy(OTHER_ITEM, 'Actor.kRusty', arena, 'bh1')
+  await summonedBy(ITEM, 'Actor.kHound', arena, 'bh4')
+  assert.deepEqual(tabs([['kRusty']]), [constant(marked, [own.id, null]), its(other)].sort(), "a Duplicate of dnd5e's copy, its own summon, and that copy after it: two tabs, its own its copy")
+  gone('bh1')
+  actors.delete('kRusty')
+
+  const vexes = await summonedBy('Actor.vex.Item.summonDragon', 'Actor.kHound', arena, 'bh5')
+  assert.deepEqual(tabs([[other.id], [other.id, 'vex']]), [constant(other, [other.id, null], true, ['thorin', 'vex']), its(vexes, 'vex')].sort(),
+    "dnd5e's copy marked for both, and Vex's summon by an item of the same id after it: two tabs")
+  for (const id of ['steelDefender', 'summonDragon']) vex.items.delete(id)
+
+  const USED_ITEM = 'Actor.thorin.Item.usedUp'
+  const duplicate = linked => homebrew('kRusty', 'Bronze Hound', { owners: ['alice'], linked, duplicateSource: 'Actor.kHound' })
+  for (const [which, make, folds] of [
+    ['a Duplicate', () => duplicate(true), true],
+    ['an unlinked Duplicate', () => duplicate(false), true],
+    ["dnd5e's copy, its item gone", () => summonedBy(GONE_ITEM, 'Actor.kHound'), false],
+  ]) {
+    cleared()
+    homebrew('kHound', 'Bronze Hound')
+    marked = await make()
+    own = await summonedBy(USED_ITEM, marked.uuid, arena, 'bh1')
+    const another = await summonedBy(ITEM, 'Actor.kHound', arena, 'bh2')
+    const two = id => [constant(marked, [own.id, own === marked ? id : null]), its(another)].sort()
+    const alone = folds ? [constant(marked, [another.id, null])] : [constant(marked, [own.id, null], false), its(another)]
+    assert.deepEqual(tabs([[marked.id]]), two('bh1'), `${which}, marked, summoned by a one-use item, and another item's of the Hound after it: two tabs, its own its copy`)
+    gone('bh1')
+    assert.deepEqual(tabs([[marked.id]]), alone.toSorted(), `${which}, marked, its own dismissed: ${folds ? "the other item's its copy, one tab" : 'two tabs still'}`)
+    await summonedBy(USED_ITEM, marked.uuid, arena, 'bh3')
+    assert.deepEqual(tabs([[marked.id]]), two('bh3'), `${which}, marked, summoned by a one-use item after the other item's of the Hound: two tabs, its own its copy`)
+    gone('bh3')
+    const once = await summonedBy('Actor.thorin.Item.usedToo', 'Actor.kHound', arena, 'bh4')
+    assert.deepEqual(tabs([[marked.id]]), [...alone, its(once)].sort(), `${which}, marked, and the Hound itself summoned by a one-use item: its own tab, and the other item's ${folds ? 'still its copy' : 'its own too'}`)
+  }
+
+  const form = companionActor('kForm', 'Thorin (Wolf)', { owners: ['alice'], type: 'character', flags: { dnd5e: { isPolymorphed: true, originalActor: 'thorin' } } })
+  form.items.set('summonDragon', thorin.items.get('summonDragon'))
+  for (const [its, others, by] of [
+    [GONE_ITEM, ITEM, USED_ITEM], [GONE_ITEM, ITEM, 'Actor.kForm.Item.steelGone'], [GONE_ITEM, ITEM, ITEM],
+    [ITEM, 'Actor.kForm.Item.summonDragon', USED_ITEM],
+  ]) {
+    cleared()
+    homebrew('kHound', 'Bronze Hound')
+    const another = await summonedBy(others, 'Actor.kHound')
+    marked = await summonedBy(its, 'Actor.kHound')
+    marked.prototypeToken.actorLink = false
+    assert.equal(await summonedBy(by, marked.uuid, arena, 'bh1', { profile: 'itself' }), marked, "dnd5e's copy unlinked since: its own token, no copy")
+    assert.equal(await summonedBy(others, 'Actor.kHound', arena, 'bh2'), another, "the other item's copy: its own still")
+    assert.deepEqual(tabs([[marked.id]]), [constant(marked, [marked.id, 'bh1']), [another.id, 'summoned', another.id, null, ['thorin']]].sort(),
+      `dnd5e's copy for ${its}, unlinked, marked, summoned by ${by}, and the Hound by ${others} after it: two tabs, its own its copy`)
+    gone('bh1')
+    assert.deepEqual(tabs([[marked.id]]), [constant(marked, [another.id, null])], `dnd5e's copy for ${its}, unlinked, marked, its own dismissed: the summon by ${others} its copy, one tab`)
+  }
+  actors.delete('kForm')
+  cleared()
+  ok("K46e. an item that summons the marked one itself, and another item's summon of the Hound after it: two tabs, its own summon its copy; so for a Duplicate of the Hound, its linked copy on the arena or on no scene, for an unlinked one, on the arena or on the den, in view or hidden, whose own token gone leaves the other's its copy, for a Duplicate of dnd5e's copy beside that copy, and for dnd5e's copy marked for Thorin and Vex both, each one's item of one id; an item of Vex's that names the Duplicate none of Thorin's; one item that names a Duplicate, linked or not, and the Hound, two tabs whichever is summoned last; and so for a one-use item, used up, whose summon of either Duplicate, or of dnd5e's copy whose own item is gone, stands before the other's or after it, and once that's dismissed the one tab for either Duplicate, and two still for dnd5e's copy, with a tab of its own for the Hound itself summoned by a one-use item; and so for dnd5e's copy unlinked since, its own item gone or there, summoned by a used-up item, by its own item's copy on Thorin's form, gone too, or by the one item that summons the Hound too, and once that's dismissed the one tab")
+}
+
+// K46f. The one marked is itself summoned among several at once, dnd5e's linked copy of the Hound,
+// whose tab is its own and never folded: the constant tab has its id, so nothing of its kin is its
+// copy, the Hound, Alice's, dragged after it a tab of its own, as before.
+{
+  const activity = thorin.items.get('summonDragon').system.activities.get('sd-summon')
+  const { profiles } = activity
+  const hound = homebrew('kHound', 'Bronze Hound', { owners: ['alice'] })
+  const pack = await summonedBy(ITEM, 'Actor.kHound', arena, 'bh1', { profile: 'pack' })
+  placeToken(arena, hound, { id: 'bh2', actorLink: true, name: 'Bronze Hound' })
+  const its = id => [pack.id, 'constant', id, null, ['thorin'], true]
+  assert.deepEqual(tabs([[pack.id]]), [its('kHound')], 'summoned alone, the Hound dragged after it: the Hound its copy, the one tab')
+  activity.profiles = [{ _id: 'pack', count: '3', cr: '', name: '', level: { min: null, max: null }, types: new Set(), uuid: '' }]
+  assert.deepEqual(tabs([[pack.id]]), [its(pack.id), ['kHound', 'owned', 'kHound', null, ['thorin']]].sort(), 'summoned as several: the pack its own copy still, and the Hound a tab of its own')
+  activity.profiles = profiles
+  cleared()
+  ok("K46f. dnd5e's linked copy of a Bronze Hound marked, itself summoned as several, and the Hound, Alice's, dragged after it: the pack the constant's copy still, and the Hound a tab of its own; summoned alone, the Hound its copy, the one tab")
+}
+
+// K46g. What's made from one of dnd5e's copies is a creature of its own, so while it's in the world
+// a mark it may be the copy of has no kin. A pet the Gamemaster made by duplicating the marked
+// copy, renamed or not, keeps its flags, and is its copy once on the arena, as before: the Hound,
+// Alice's, dragged after it, or summoned by the item granted again, a tab of its own, and the pet
+// never off Thorin's row; the pet deleted, the one tab. So for one made from dnd5e's copy of the
+// world's Iron Defender, where its copy of the compendium's is the one marked, that copy there or
+// deleted. And where dnd5e's copy of its own copy is the one marked, made for a one-use item that
+// named it: that copy's own summon, placed before it or after it, is a tab of its own.
+{
+  const constant = (marked, id) => [marked.id, 'constant', id, null, ['thorin'], true]
+  const its = each => [each.id, 'summoned', each.id, null, ['thorin']]
+  const owned = id => [id, 'owned', id, null, ['thorin']]
+  const pet = (from, name) => placeToken(arena, duplicateOf(from, 'kRusty', name), { id: 'pe1', actorLink: true, name })
+  for (const name of ['Rusty', 'Bronze Hound']) {
+    const hound = homebrew('kHound', 'Bronze Hound', { owners: ['alice'] })
+    const marked = await summonedBy(GONE_ITEM, 'Actor.kHound')
+    pet(marked, name)
+    placeToken(arena, hound, { id: 'bh1', actorLink: true, name: 'Bronze Hound' })
+    assert.deepEqual(tabs([[marked.id]]), [constant(marked, 'kRusty'), owned('kHound')].sort(), `a Duplicate of the marked copy, named ${name}, on the arena, and the Hound dragged after it: two tabs, the Duplicate its copy`)
+    hound.ownership = { default: 0 }
+    const again = await summonedBy(ITEM, 'Actor.kHound', arena, 'bh2')
+    assert.deepEqual(tabs([[marked.id]]), [constant(marked, 'kRusty'), its(again)].sort(), `a Duplicate of the marked copy, named ${name}, on the arena, and the item granted again used after it: two tabs, the Duplicate its copy`)
+    arena.tokens.delete('pe1')
+    actors.delete('kRusty')
+    assert.deepEqual(tabs([[marked.id]]), [constant(marked, again.id)], 'the Duplicate deleted: the one tab')
+    cleared()
+  }
+  const marked = await summonedBy(ITEM, IRON)
+  const iron = homebrew('kIron', 'Iron Defender', { owners: ['alice'], compendiumSource: IRON })
+  const worlds = await summonedBy(OTHER_ITEM, 'Actor.kIron')
+  pet(worlds, 'Rusty')
+  placeToken(arena, iron, { id: 'ir1', actorLink: true, name: 'Iron Defender' })
+  for (const source of ['there', 'deleted']) {
+    if (source === 'deleted') actors.delete(worlds.id)
+    assert.deepEqual(tabs([[marked.id]]), [constant(marked, 'kRusty'), owned('kIron')].sort(), `dnd5e's copy of a compendium's NPC marked, a Duplicate of its copy of the world's, ${source}, on the arena, and the world's dragged after it: two tabs, the Duplicate its copy`)
+  }
+  cleared()
+  homebrew('kHound', 'Bronze Hound')
+  const first = await summonedBy(ITEM, 'Actor.kHound', arena, 'bh1')
+  const second = await summonedBy('Actor.thorin.Item.usedUp', first.uuid, arena, 'bh2')
+  assert.equal(second._stats.duplicateSource, first.uuid, "dnd5e's copy of its own copy")
+  for (const order of ['before', 'after']) {
+    if (order === 'after') placeToken(arena, first, { id: 'bh3', actorLink: true, name: 'Bronze Hound' })
+    assert.deepEqual(tabs([[second.id]]), [constant(second, second.id), its(first)].sort(), `dnd5e's copy of its own copy marked, its item used up, and that copy's own summon ${order} it: two tabs`)
+  }
+  cleared()
+  ok("K46g. a Duplicate of dnd5e's own marked copy of a Bronze Hound, renamed or not, on the arena, the constant's copy as before, and the Hound, Alice's, dragged after it, or summoned by the item granted again: two tabs, and once the Duplicate is deleted one; so for a Duplicate of its copy of the world's Iron Defender, that copy there or deleted, where its copy of the compendium's is marked; and dnd5e's copy of its own copy marked, its item used up, that copy's own summon a tab of its own, before it or after it")
+}
+
+// K46h. Another item of Thorin's, there, that summons the Hound beside dnd5e's marked copy of it,
+// whose own item is gone. Its profile has an id of its own, where the item granted again keeps the
+// one it had, so what it summons is another creature: a tab of its own, as before, and never the
+// constant's copy, the marked one on the arena or dismissed. What the item granted again summons is
+// its copy, beside that tab. So too where dnd5e's copy for the item granted again was unlinked
+// since, as dnd5e then gives it to any item that summons the Hound: each token says which item's it
+// is. And the marked one's own item there, dnd5e's copy for the other, unlinked since, is what that
+// summons next: another creature than the marked one, so a tab of its own, as before.
+{
+  const constant = (marked, acts, placed = true) => [marked.id, 'constant', ...acts, ['thorin'], placed]
+  const its = (each, id = null) => [id ? `arena-${id}` : each.id, 'summoned', each.id, id, ['thorin']]
+  homebrew('kHound', 'Bronze Hound')
+  let marked = await summonedBy(GONE_ITEM, 'Actor.kHound', arena, 'bh1')
+  const other = await summonedBy(OTHER_ITEM, 'Actor.kHound', arena, 'bh2')
+  assert.deepEqual(tabs([[marked.id]]), [constant(marked, [marked.id, null]), its(other)].sort(), "another item's summon after the marked one, both on the arena: two tabs, the marked one its own copy")
+  arena.tokens.delete('bh1')
+  assert.deepEqual(tabs([[marked.id]]), [constant(marked, [marked.id, null], false), its(other)].sort(), 'the marked one dismissed: two tabs still')
+  const again = await summonedBy(ITEM, 'Actor.kHound', den, 'bh3')
+  assert.deepEqual(tabs([[marked.id]]), [constant(marked, [again.id, null]), its(other)].sort(), "the item granted again used too, on the den: its summon the copy, and the other item's its own tab")
+  cleared()
+
+  homebrew('kHound', 'Bronze Hound')
+  marked = await summonedBy(GONE_ITEM, 'Actor.kHound', arena, 'bh1')
+  let unlinked = await summonedBy(ITEM, 'Actor.kHound')
+  unlinked.prototypeToken.actorLink = false
+  assert.equal(await summonedBy(OTHER_ITEM, 'Actor.kHound', arena, 'bh2'), unlinked, "dnd5e's copy for the item granted again, unlinked since: what another item is given")
+  assert.deepEqual(tabs([[marked.id]]), [its(unlinked, 'bh2'), constant(marked, [marked.id, null])], "that copy placed by the other item, after the marked one: two tabs, the marked one its own copy")
+  await summonedBy(ITEM, 'Actor.kHound', arena, 'bh3')
+  assert.deepEqual(tabs([[marked.id]]), [its(unlinked, 'bh2'), constant(marked, [unlinked.id, 'bh3'])], "and placed by the item granted again after both: its summon the copy, and the other item's its own tab")
+  cleared()
+
+  homebrew('kHound', 'Bronze Hound')
+  unlinked = await summonedBy(OTHER_ITEM, 'Actor.kHound')
+  marked = await summonedBy(ITEM, 'Actor.kHound', arena, 'bh1')
+  unlinked.prototypeToken.actorLink = false
+  assert.equal(await summonedBy(ITEM, 'Actor.kHound', arena, 'bh2'), unlinked, "dnd5e's copy for another item, unlinked since: what the marked one's own item is given")
+  assert.deepEqual(tabs([[marked.id]]), [its(unlinked, 'bh2'), constant(marked, [marked.id, null])], "the marked one's own item there, and that copy placed by it, after the marked one: two tabs, the marked one its own copy")
+  cleared()
+  ok("K46h. dnd5e's own copy of a Bronze Hound marked for Thorin, its item gone, and the Hound summoned by another item of his, whose profile has another id: two tabs, the marked one on the arena or dismissed, and the summon of the item granted again its copy, beside the other's; so with dnd5e's copy for the item granted again, unlinked since, placed by the other item and then by its own; and the marked one's own item there, dnd5e's copy for another, unlinked since, placed by it, a tab of its own")
+}
+
+// K46i. dnd5e makes its linked copy before it asks where to place it, and names the item on it only
+// as it's placed, so a placement skipped leaves a copy that names none. Marked for Thorin, nothing
+// says which summon of the Hound is that creature, so each is a tab of its own, as before: his, by
+// the item it was made for, used again, or by another of his, and Vex's where it's marked for both.
+// So it is with the marked one on no scene, or dragged onto the arena by hand, after the summon or
+// before it, and with it unlinked since. The Hound itself, Alice's, is its copy still, the one tab.
+{
+  vex.items.set('steelDefender', thorin.items.get('summonDragon'))
+  const skipped = () => fetchExisting('Actor.kHound', { origin: { key: 'flags.dnd5e.summon.origin', value: ITEM } })
+  for (const [which, by, marks, whose] of [
+    ['the item it was made for, used again', ITEM, ['thorin'], 'thorin'],
+    ["another item of Thorin's", OTHER_ITEM, ['thorin'], 'thorin'],
+    ["Vex's item, the copy marked for both", VEX_ITEM, ['thorin', 'vex'], 'vex'],
+  ]) {
+    homebrew('kHound', 'Bronze Hound')
+    const marked = await skipped()
+    assert.deepEqual(marked.flags, { dnd5e: { isAutoImported: true } }, "dnd5e's copy, its placement skipped: it names no item")
+    const summon = await summonedBy(by, 'Actor.kHound', arena, 'bh1')
+    const now = () => tabs(marks.map(id => [marked.id, id]))
+    const two = placed => [[marked.id, 'constant', marked.id, null, marks, placed], [summon.id, 'summoned', summon.id, null, [whose]]].sort()
+    assert.deepEqual(now(), two(false), `a copy that names no item, on no scene, and the summon of ${which}: two tabs, the marked one its own copy`)
+    placeToken(arena, marked, { id: 'bh2', actorLink: true, name: marked.name })
+    assert.deepEqual(now(), two(true), `dragged onto the arena after the summon of ${which}: two tabs, the marked one its own copy`)
+    arena.tokens.delete('bh1')
+    assert.equal(await summonedBy(by, 'Actor.kHound', arena, 'bh3'), summon, 'summoned again: the same copy, which names its item')
+    assert.deepEqual(now(), two(true), `on the arena before the summon of ${which}: two tabs, the marked one its own copy`)
+    arena.tokens.delete('bh2')
+    marked.prototypeToken.actorLink = false
+    assert.deepEqual(now(), two(false), `on no scene and unlinked since, beside the summon of ${which}: two tabs, the marked one its own copy`)
+    cleared()
+  }
+  vex.items.delete('steelDefender')
+  const hound = homebrew('kHound', 'Bronze Hound', { owners: ['alice'] })
+  const marked = await skipped()
+  placeToken(arena, hound, { id: 'bh4', actorLink: true, name: 'Bronze Hound' })
+  assert.deepEqual(tabs([[marked.id]]), [[marked.id, 'constant', 'kHound', null, ['thorin'], true]], "the Hound itself, Alice's, dragged onto the arena: its copy, the one tab")
+  cleared()
+  ok("K46i. dnd5e's own copy of a Bronze Hound that names no item, its placement skipped, marked for Thorin, and the Hound summoned by the item it was made for, by another item of his, or by Vex's, the copy marked for both: two tabs, the marked one its own copy, on no scene, unlinked since too, or dragged onto the arena by hand, after the summon or before it; and the Hound itself, Alice's, dragged onto the arena, its copy, the one tab")
+}
+
+// K46j. So too where the one marked is a Duplicate of the Hound, by the name core gives it, and the
+// copy that names no item is dnd5e's copy of that, for an item whose profile names the Duplicate.
+// What any item then summons of the Hound is a tab of its own, as before, and as it is where dnd5e
+// placed that copy (K46e): another item of Thorin's, the copy made for his or for Vex's, the very
+// item it was made for, by another profile, or Vex's where the Duplicate is marked for both. So it
+// is with neither on a scene, that copy unlinked since too, and with that copy, or the Duplicate
+// itself, dragged on by hand, onto the arena after the summon or before it, or onto the den. That
+// copy deleted, the summon is the Duplicate's copy, the one tab (K47).
+{
+  vex.items.set('steelDefender', thorin.items.get('summonDragon'))
+  const { format } = game.i18n
+  game.i18n.format = (key, data) => (key === 'DOCUMENT.CopyOf' ? `${data.name} (Copy)` : format(key, data))
+  for (const [which, madeFor, by, marks, whose] of [
+    ["another item of Thorin's", ITEM, OTHER_ITEM, ['thorin'], 'thorin'],
+    ["an item of Thorin's, the copy made for Vex's", VEX_ITEM, OTHER_ITEM, ['thorin'], 'thorin'],
+    ['the item the copy was made for, by another profile', ITEM, ITEM, ['thorin'], 'thorin'],
+    ["Vex's item, the Duplicate marked for both", ITEM, VEX_ITEM, ['thorin', 'vex'], 'vex'],
+  ]) {
+    homebrew('kHound', 'Bronze Hound')
+    const marked = homebrew('kRusty', 'Bronze Hound (Copy)', { duplicateSource: 'Actor.kHound' })
+    const copy = await fetchExisting('Actor.kRusty', { origin: { key: 'flags.dnd5e.summon.origin', value: madeFor } })
+    assert.deepEqual([copy.flags, copy._stats.duplicateSource], [{ dnd5e: { isAutoImported: true } }, 'Actor.kRusty'], "dnd5e's copy of the Duplicate, its placement skipped: it names no item")
+    const summon = await summonedBy(by, 'Actor.kHound', arena, 'bh1')
+    const now = () => tabs(marks.map(id => ['kRusty', id]))
+    const two = (acts, placed = true) => [['kRusty', 'constant', acts.id, null, marks, placed], [summon.id, 'summoned', summon.id, null, [whose]]].sort()
+    assert.deepEqual(now(), two(marked, false), `a Duplicate, dnd5e's copy of it naming no item, neither on a scene, and the summon of ${which}: two tabs, the constant one the Duplicate itself`)
+    for (const [what, dragged] of [["dnd5e's copy", copy], ['the Duplicate itself', marked]]) {
+      const drag = (on, id) => placeToken(on, dragged, { id, actorLink: true, name: dragged.name })
+      drag(arena, 'bh2')
+      assert.deepEqual(now(), two(dragged), `${what} dragged onto the arena after the summon of ${which}: two tabs, the constant one its own`)
+      arena.tokens.delete('bh1')
+      await summonedBy(by, 'Actor.kHound', arena, 'bh1')
+      assert.deepEqual(now(), two(dragged), `${what} on the arena before the summon of ${which}: two tabs, the constant one its own`)
+      arena.tokens.delete('bh2')
+      drag(den, 'bh3')
+      assert.deepEqual(now(), two(dragged), `${what} on the den, and the summon of ${which} on the arena: two tabs, the constant one its own`)
+      den.tokens.delete('bh3')
+    }
+    copy.prototypeToken.actorLink = false
+    assert.deepEqual(now(), two(marked, false), `dnd5e's copy unlinked since, neither on a scene, beside the summon of ${which}: two tabs, the constant one the Duplicate itself`)
+    actors.delete(copy.id)
+    assert.deepEqual(now(), [['kRusty', 'constant', summon.id, null, marks, true]], `dnd5e's copy of the Duplicate deleted: the summon of ${which} the Duplicate's copy, the one tab`)
+    cleared()
+  }
+  game.i18n.format = format
+  vex.items.delete('steelDefender')
+  ok("K46j. a Duplicate of a Bronze Hound marked, dnd5e's copy of it naming no item, its placement skipped, and the Hound summoned by another item of Thorin's, that copy made for his or for Vex's, by the very item it was made for, or by Vex's, the Duplicate marked for both: two tabs, the constant one never the summon's, with neither on a scene, that copy unlinked since too, and with that copy or the Duplicate itself dragged onto the arena by hand, after the summon or before it, or onto the den; and that copy deleted, the summon the Duplicate's copy, the one tab")
+}
+
+// K47. A Duplicate of the Bronze Hound in the Actors sidebar marked for Thorin, whose summon names
+// the Hound, so that dnd5e's copy is of the Hound: the one tab, the Duplicate's, its copy the
+// summon, by the name core gives it or the Hound's own; the summon gone, the Duplicate itself.
+// Renamed Rusty, a pet made from the Hound, it's a creature of its own: with both on the arena, two
+// tabs, Rusty never lost under the summon. The Hound, or another Duplicate of it, where neither is
+// dnd5e's copy, is a tab of its own where Alice owns it, as before.
+{
+  const hound = homebrew('kHound', 'Bronze Hound')
+  const { format } = game.i18n
+  game.i18n.format = (key, data) => (key === 'DOCUMENT.CopyOf' ? `${data.name} (Copy)` : format(key, data))
+  const duplicate = homebrew('kRusty', 'Bronze Hound (Copy)', { owners: ['alice'], duplicateSource: 'Actor.kHound' })
+  const copy = await summonedBy(ITEM, 'Actor.kHound', arena, 'bh1')
+  for (const name of ['Bronze Hound (Copy)', 'Bronze Hound']) {
+    duplicate.name = name
+    assert.deepEqual(tabs([['kRusty']]), [['kRusty', 'constant', copy.id, null, ['thorin'], true]], `the Hound's copy summoned: the copy of the Duplicate named ${name}, no tab of its own`)
+  }
+  arena.tokens.delete('bh1')
+  assert.deepEqual(tabs([['kRusty']]), [['kRusty', 'constant', 'kRusty', null, ['thorin'], false]], 'the summon gone: the Duplicate itself')
+  duplicate.name = 'Rusty'
+  placeToken(arena, duplicate, { id: 'ru1', actorLink: true, name: 'Rusty' })
+  await summonedBy(ITEM, 'Actor.kHound', arena, 'bh2')
+  assert.deepEqual(tabs([['kRusty']]), [[copy.id, 'summoned', copy.id, null, ['thorin']], ['kRusty', 'constant', 'kRusty', null, ['thorin'], true]], 'renamed Rusty, on the arena, and the Hound summoned after it: two creatures, two tabs')
+  for (const id of ['ru1', 'bh2']) arena.tokens.delete(id)
+  duplicate.name = 'Bronze Hound'
+  game.i18n.format = format
+  hound.ownership.alice = 3
+  assert.deepEqual(tabs([['kRusty']]), [['kHound', 'owned', 'kHound', null, ['thorin']], ['kRusty', 'constant', 'kRusty', null, ['thorin'], false]], "the Hound Alice's too: its own tab, as before")
+  hound.ownership.alice = 0
+  homebrew('kIron', 'Bronze Hound', { owners: ['alice'], duplicateSource: 'Actor.kHound' })
+  assert.deepEqual(tabs([['kRusty']]), [['kIron', 'owned', 'kIron', null, ['thorin']], ['kRusty', 'constant', 'kRusty', null, ['thorin'], false]], 'another Duplicate of it: its own tab, as before')
+  cleared()
+  ok("K47. a Duplicate of a Bronze Hound marked for Thorin, whose summon names the Hound: dnd5e's own copy of the Hound, summoned, the constant's one tab, by core's name for a Duplicate or the Hound's; the summon gone, the Duplicate itself; renamed Rusty, a pet of its own on the arena, two tabs; the Hound, or another Duplicate of it, Alice's, a tab of its own as before")
+}
+
+// K47b. dnd5e's own copy of the Hound renamed Fang, as a player names a pet, is dnd5e's copy still:
+// the Hound, or its copy for the item granted again, the one tab. The Hound deleted, nothing says
+// Fang is dnd5e's copy and not a Duplicate of one: two tabs, though it has the other copy's name.
+// A Duplicate of dnd5e's copy is a creature of its own, whatever its name: two tabs with that copy,
+// unrenamed or renamed Rusty, or with Dusty, a second Duplicate, or one of its own name, the copy
+// they're of there or deleted.
+{
+  const hound = homebrew('kHound', 'Bronze Hound', { owners: ['alice'] })
+  const fang = await summonedBy(GONE_ITEM, 'Actor.kHound', den, 'bh1')
+  fang.name = 'Fang'
+  const one = id => [[fang.id, 'constant', id, null, ['thorin'], true]]
+  assert.deepEqual(tabs([[fang.id]]), one(fang.id), 'Fang marked, on the den: the Hound no second tab')
+  placeToken(arena, hound, { id: 'bh2', actorLink: true, name: 'Bronze Hound' })
+  assert.deepEqual(tabs([[fang.id]]), one('kHound'), 'the Hound dragged onto the arena: its copy, one tab')
+  const copy = await summonedBy(ITEM, 'Actor.kHound', arena, 'bh3')
+  assert.deepEqual(tabs([[fang.id]]), one(copy.id), 'summoned by the item granted again: its copy, one tab')
+  actors.delete('kHound')
+  arena.tokens.delete('bh2')
+  assert.deepEqual(tabs([[fang.id]]), [...one(fang.id), [copy.id, 'summoned', copy.id, null, ['thorin']]].sort(), 'the Hound deleted: two tabs')
+  fang.name = 'Bronze Hound'
+  assert.deepEqual(tabs([[fang.id]]), [...one(fang.id), [copy.id, 'summoned', copy.id, null, ['thorin']]].sort(), 'the Hound deleted, though of one name: two tabs')
+  for (const [from, id] of [[den, 'bh1'], [arena, 'bh3']]) from.tokens.delete(id)
+
+  homebrew('kHound', 'Bronze Hound')
+  const rusty = duplicateOf(copy, 'kRusty', 'Bronze Hound')
+  placeToken(arena, rusty, { id: 'ru1', actorLink: true, name: 'Rusty' })
+  assert.equal(await summonedBy(ITEM, 'Actor.kHound', arena, 'bh4'), copy, "dnd5e's own copy summoned, never its Duplicate")
+  const its = ['kRusty', 'constant', 'kRusty', null, ['thorin'], true]
+  for (const name of ['Bronze Hound', 'Rusty']) {
+    rusty.name = name
+    assert.deepEqual(tabs([['kRusty']]), [[copy.id, 'summoned', copy.id, null, ['thorin']], its], `a Duplicate of it named ${name}, marked, and that copy summoned after it: two tabs`)
+  }
+  arena.tokens.delete('bh4')
+  const dusty = duplicateOf(copy, 'kIron', 'Dusty')
+  placeToken(arena, dusty, { id: 'du1', actorLink: true, name: 'Dusty' })
+  for (const source of ['there', 'deleted']) {
+    if (source === 'deleted') actors.delete(copy.id)
+    for (const name of ['Dusty', 'Rusty']) {
+      dusty.name = name
+      assert.deepEqual(tabs([['kRusty']]), [['kIron', 'summoned', 'kIron', null, ['thorin']], its], `another Duplicate, named ${name}, the copy they're of ${source}: two tabs`)
+    }
+  }
+  cleared()
+  ok("K47b. dnd5e's own copy of a Bronze Hound renamed Fang and marked for Thorin: the Hound, or dnd5e's copy for the item granted again, its one tab, and with the Hound deleted two, though under one name; a Duplicate of dnd5e's copy marked, unrenamed or renamed Rusty, two tabs with that copy, as beside another Duplicate, Dusty or a Rusty too, the copy they're of there or deleted")
+}
+
+// K47c. A Duplicate another player owns too is on their character's row, which it would leave were a
+// summon of the Hound its copy: Alice's Duplicate marked for Vex, who summons the Hound, stays on
+// Thorin's row, the copy itself, on the arena or on no scene, and Vex's summon is a tab of its own,
+// as before. So with one marked for Thorin that's Bob's too, or a spectator's. One that's Alice's
+// and the Gamemaster's by id, every player's by default, and Bob's to look at alone, is no other
+// player's: the one tab. And dnd5e's own copy, which is on no row by who owns it, has the one tab
+// though it's Bob's too; but an older one of an unlinked NPC, flagged `summonedCopy` alone, is on
+// its owners' rows as a Duplicate is, so with that marked the summon is a tab of its own.
+{
+  const hound = homebrew('kHound', 'Bronze Hound')
+  user('erin', 'Erin')
+  vex.items.set('steelDefender', thorin.items.get('summonDragon'))
+  const duplicate = duplicateOf(hound, 'kRusty', 'Bronze Hound')
+  const its = (id, of, placed) => ['kRusty', 'constant', id, null, of, placed]
+  const vexes = await summonedBy(VEX_ITEM, 'Actor.kHound', arena, 'bh1')
+  const hers = [vexes.id, 'summoned', vexes.id, null, ['vex']]
+  assert.deepEqual(tabs([['kRusty', 'vex']]), [its('kRusty', ['thorin', 'vex'], false), hers].sort(), "Alice's Duplicate marked for Vex, who summons the Hound: Thorin's tab still, and Vex's summon its own")
+  placeToken(arena, duplicate, { id: 'du1', actorLink: true, name: 'Bronze Hound' })
+  assert.deepEqual(tabs([['kRusty', 'vex']]), [its('kRusty', ['thorin', 'vex'], true), hers].sort(), 'on the arena too: so still')
+  arena.tokens.delete('bh1')
+  const thorins = await summonedBy(ITEM, 'Actor.kHound', arena, 'bh2')
+  const his = [thorins.id, 'summoned', thorins.id, null, ['thorin']]
+  for (const [who, of] of [['bob', ['thorin', 'vex']], ['erin', ['thorin']]]) {
+    duplicate.ownership = { default: 0, alice: 3, [who]: 3 }
+    assert.deepEqual(tabs([['kRusty']]), [its('kRusty', of, true), his].sort(), `Alice's and ${who}'s, marked for Thorin, who summons the Hound: the Duplicate its copy, and the summon its own tab`)
+  }
+  duplicate.ownership = { default: 3, gm: 3, alice: 3, bob: 2 }
+  assert.deepEqual(tabs([['kRusty']]), [its(thorins.id, ['thorin'], true)], "Alice's, the Gamemaster's and every player's by default, Bob its observer: the one tab, the summon its copy")
+  arena.tokens.delete('du1')
+  actors.delete('kRusty')
+  hound.ownership = { default: 0, alice: 3, bob: 3 }
+  const old = await summonedBy(GONE_ITEM, 'Actor.kHound')
+  assert.equal(old.ownership.bob, 3, "dnd5e's copy keeps the Hound's ownership")
+  assert.deepEqual(tabs([[old.id]]), [[old.id, 'constant', thorins.id, null, ['thorin'], true], ['kHound', 'owned', 'kHound', null, ['vex']]].sort(), "dnd5e's copy, Bob's too, marked for Thorin: his new summon its copy")
+  old.flags.dnd5e = { summonedCopy: true }
+  assert.deepEqual(tabs([[old.id]]), [[old.id, 'constant', old.id, null, ['thorin', 'vex'], false], his, ['kHound', 'owned', 'kHound', null, ['thorin', 'vex']]].sort(), "an older copy, Bob's too: on both rows still, and Thorin's summon its own tab")
+  vex.items.delete('steelDefender')
+  users.delete('erin')
+  cleared()
+  ok("K47c. a Duplicate of a Bronze Hound that another player owns too, Alice's marked for Vex, on the arena or on no scene, or Alice's and Bob's, or a spectator's, marked for Thorin: once the Hound is summoned, still the constant's own copy, on that player's row as before, and the summon a tab of its own; Alice's, the Gamemaster's and every player's by default, Bob its observer, the one tab; and dnd5e's own copy the one tab though it's Bob's too, but an older one, flagged summonedCopy alone, still on both rows, the summon a tab of its own")
+}
+
+// K48. Thorin and Vex, each a companion made from the one Bronze Hound, dnd5e's copy for each one's
+// item: Thorin's marked alone, Vex's summon is Vex's still, though Thorin's isn't placed and its
+// item is gone; both marked, each its own, whichever is placed; and an older copy of Vex's, which
+// isn't marked, is Vex's still. That one marked too, what Thorin's item granted again summons onto
+// the den is kin of both, and no tab beside Thorin's. A copy for a character of another campaign,
+// though Alice's by the Hound's ownership, is neither a tab nor Thorin's copy. Both items are
+// there, so that only whose they are tells their summons from Thorin's item granted again. The
+// Hound itself marked for Vex, dnd5e's copies of it are that mark's, so Thorin's summon by his item
+// granted again is a tab of his own, beside his marked copy. And Vex's summon the one marked for
+// Thorin, who never summoned it, its own token never counts for him, so nothing else is its copy
+// either: the Hound, Alice's, on the den, and what Thorin's own item summons, are tabs of their
+// own, as before, Vex's item there, its id his item's or not, or gone. Marked for Vex too, it's the
+// one tab of both, and what Thorin's own item summons, its profile of the same id, is his own tab.
+{
+  homebrew('kHound', 'Bronze Hound')
+  const dain = companionActor('dain', 'Dain', { type: 'character', spec: creature({ str: 1 }) })
+  for (const each of [vex, dain]) each.items.set('steelDefender', thorin.items.get('summonDragon'))
+  const thorins = await summonedBy(GONE_ITEM, 'Actor.kHound')
+  const vexes = await summonedBy(VEX_ITEM, 'Actor.kHound', arena, 'bh2')
+  const its = (each, of, placed) => [each.id, 'constant', each.id, null, [of], placed]
+  assert.deepEqual(tabs([[thorins.id]]), [its(thorins, 'thorin', false), [vexes.id, 'summoned', vexes.id, null, ['vex']]].sort(), "Vex's summon: Vex's still, never Thorin's copy")
+  const both = [[thorins.id], [vexes.id, 'vex']]
+  assert.deepEqual(tabs(both), [its(thorins, 'thorin', false), its(vexes, 'vex', true)].sort(), "both marked, Vex's placed: each its own")
+  arena.tokens.delete('bh2')
+  await summonedBy(GONE_ITEM, 'Actor.kHound', arena, 'bh1')
+  assert.deepEqual(tabs(both), [its(thorins, 'thorin', true), its(vexes, 'vex', false)].sort(), "both marked, Thorin's placed: each its own")
+  const older = await summonedBy('Actor.vex.Item.older', 'Actor.kHound', arena, 'bh3')
+  assert.deepEqual(tabs([[thorins.id]]), [its(thorins, 'thorin', true), [older.id, 'summoned', older.id, null, ['vex']]].sort(), "an older copy of Vex's: Vex's still")
+  await summonedBy(ITEM, 'Actor.kHound', den, 'bh5')
+  assert.deepEqual(tabs([[thorins.id], [older.id, 'vex']]), [its(thorins, 'thorin', true), its(older, 'vex', true)].sort(), "marked too, and Thorin's item granted again, its summon on the den: no tab beside Thorin's")
+  den.tokens.delete('bh5')
+  arena.tokens.delete('bh1')
+  const elsewhere = await summonedBy('Actor.dain.Item.steelDefender', 'Actor.kHound', arena, 'bh4')
+  elsewhere.ownership.alice = 3
+  assert.deepEqual(tabs([[thorins.id]]), [its(thorins, 'thorin', false), [older.id, 'summoned', older.id, null, ['vex']]].sort(), "another campaign's summon: no tab, and never Thorin's copy")
+  cleared()
+  homebrew('kHound', 'Bronze Hound')
+  const [marked, again] = [await summonedBy(GONE_ITEM, 'Actor.kHound', arena, 'bh1'), await summonedBy(ITEM, 'Actor.kHound', arena, 'bh2')]
+  const his = each => [each.id, 'summoned', each.id, null, ['thorin']]
+  assert.deepEqual(tabs([[marked.id], ['kHound', 'vex']]), [its(marked, 'thorin', true), its(actors.get('kHound'), 'vex', false), his(again)].sort(), "the Hound marked for Vex, and Thorin's item granted again used beside his marked copy: his own tab, never its copy")
+  cleared()
+  vex.items.set('summonDragon', thorin.items.get('summonDragon'))
+  for (const [which, origin] of [['there', VEX_ITEM], ["there, its id his item's", 'Actor.vex.Item.summonDragon'], ['gone', 'Actor.vex.Item.older']]) {
+    const npc = homebrew('kHound', 'Bronze Hound', { owners: ['alice'] })
+    const hers = await summonedBy(origin, 'Actor.kHound', arena, 'bh1')
+    placeToken(den, npc, { id: 'bh2', actorLink: true, name: 'Bronze Hound' })
+    const alices = ['kHound', 'owned', 'kHound', null, ['thorin']]
+    assert.deepEqual(tabs([[hers.id]]), [its(hers, 'thorin', false), alices].sort(), `Vex's summon on the arena, her item ${which}, marked for Thorin, and the Hound, Alice's, on the den: two tabs, the marked one its own copy`)
+    assert.deepEqual(tabs([[hers.id], [hers.id, 'vex']]), [[hers.id, 'constant', hers.id, null, ['thorin', 'vex'], true]], `Vex's summon, her item ${which}, marked for both: the one tab of both`)
+    const own = await summonedBy(ITEM, 'Actor.kHound', arena, 'bh3')
+    assert.deepEqual(tabs([[hers.id]]), [its(hers, 'thorin', false), alices, his(own)].sort(), `Vex's summon, her item ${which}, marked for Thorin, whose own item summons the Hound: his own tab, never its copy`)
+    assert.deepEqual(tabs([[hers.id], [hers.id, 'vex']]), [[hers.id, 'constant', hers.id, null, ['thorin', 'vex'], true], his(own)].sort(), `Vex's summon, her item ${which}, marked for both, and Thorin's own item's after it: his own tab beside the one of both, never its copy`)
+    cleared()
+  }
+  vex.items.delete('summonDragon')
+  vex.items.delete('steelDefender')
+  actors.delete('dain')
+  cleared()
+  ok("K48. dnd5e's own copies of the one Bronze Hound for Thorin's item and for Vex's: Thorin's marked alone, Vex's summon Vex's own tab though Thorin's isn't placed; both marked, each its own whichever is placed; an older copy of Vex's, Vex's still, and, that one marked too, the summon of Thorin's item granted again no tab beside Thorin's; one for a character of another campaign, Alice's by its ownership, no tab and never Thorin's copy; the Hound itself marked for Vex, the summon of Thorin's item granted again a tab of his own beside his marked copy; and Vex's marked for Thorin, her item there, its id his item's or not, or gone, the Hound, Alice's, and his own item's summon each a tab of its own, and marked for both, the one tab, his own item's summon still a tab of his own")
+}
+
+// K49. Alice plays Dain too, and owns the Bronze Hound, whose copy is marked for Thorin: folded for
+// Thorin, no other player's row changed, and Dain's still. And an NPC that is itself a campaign's
+// character is no one's companion, never a constant one's copy.
+{
+  const npc = homebrew('kHound', 'Bronze Hound', { owners: ['alice'] })
+  const copy = await summonedBy(ITEM, 'Actor.kHound', den, 'bh1')
+  companionActor('kDain', 'Dain', { owners: ['alice'], type: 'character', spec: creature({ str: 1 }) })
+  const withDain = { campaign: { characters: new Set(['thorin', 'vex', 'kDain']) } }
+  assert.deepEqual(tabs([[copy.id]], withDain), [[copy.id, 'constant', copy.id, null, ['thorin'], true], ['kHound', 'owned', 'kHound', null, ['kDain']]].sort(),
+    "Alice's Hound: folded for Thorin, Dain's still")
+  actors.delete('kDain')
+  placeToken(arena, npc, { id: 'bh2', actorLink: true, name: 'Bronze Hound' })
+  assert.deepEqual(tabs([[copy.id]], { campaign: { characters: new Set(['thorin', 'vex', 'kHound']) } }), [[copy.id, 'constant', copy.id, null, ['thorin'], true]],
+    "the Hound a character of the campaign: never the constant's copy")
+  cleared()
+  ok("K49. a Bronze Hound of Alice's, who plays Thorin and Dain, its copy marked for Thorin: no tab of Thorin's, Dain's still; the Hound itself a campaign's character, on the arena, never the constant's copy")
+}
+
+// K50. An item deleted while what it summoned stands, then made again under its id: each time the
+// list goes again, once, so that what a tab is and whom its rolls are made for stay one creature.
+// Thorin's item granted again, his new summon is the constant's copy (K46); that item deleted, it's
+// a tab of its own; and there again, the copy.
+{
+  homebrew('kHound', 'Bronze Hound')
+  const old = await summonedBy(GONE_ITEM, 'Actor.kHound')
+  await saveKeep({ constantCompanions: [{ actorId: old.id, characterId: 'thorin' }] }, old.id)
+  const again = await summonedBy(ITEM, 'Actor.kHound')
+  const said = from => listed(from, 'camp-k').map(({ data }) => data.companions
+    .filter(({ actorId }) => [old.id, again.id].includes(actorId)).map(({ key, actorId }) => [key, actorId]).sort())
+  const [one, two] = [[[old.id, again.id]], [[old.id, old.id], [again.id, again.id]].sort()]
+  let at = app.events.length
+  for (const [id, actor] of [['bh1', old], ['bh2', again]]) await createToken(arena, actor, { id, actorLink: true, name: 'Bronze Hound' })
+  await until(() => listed(at, 'camp-k').length, 'the list with both on the arena', 1000)
+  assert.deepEqual(said(at), [one], "both on the arena: the new summon the constant's copy")
+  const item = thorin.items.get('summonDragon')
+  for (const [hook, change, now] of [
+    ['deleteItem', () => thorin.items.delete(item.id), two],
+    ['createItem', () => thorin.items.set(item.id, item), one],
+  ]) {
+    at = app.events.length
+    change()
+    await Hooks.callAll(hook, item, {}, 'gm')
+    await until(() => listed(at, 'camp-k').length, `the list at ${hook}`, 1000)
+    await settle(); await settle()
+    assert.deepEqual(said(at), [now], `${hook}: the list, once`)
+    for (const [key, actorId] of now) {
+      const rolled = await send(skill({ actorId: key, of: 'thorin' }), 'camp-k')
+      assert.deepEqual([rolled.status, messageOf(rolled.id)?.speakerActor?.id], ['done', actorId], `${hook}: a roll of ${key}'s tab is ${actorId}'s`)
+    }
+  }
+  for (const id of ['bh1', 'bh2']) arena.tokens.delete(id)
+  cleared()
+  ok("K50. the item that summoned the constant's copy deleted while both summons stand, the list goes again, once, with two tabs, each rolled for as listed; and the item there again, once more, with the one")
+}
+
+// K50b. So for an app that reads no constant companion, at 1 or 3, with none marked: an item that
+// summoned what stands deleted, the list goes again, once, its entry naming the item no more; and
+// made again, once more, with its name.
+{
+  homebrew('kHound', 'Bronze Hound', { linked: false })
+  const item = thorin.items.get('summonDragon')
+  for (const companions of [1, 3]) {
+    app.answers['camp-k'] = { commands: true, companions }
+    await saveKeep({ constantCompanions: [] })
+    let at = app.events.length
+    const flags = { dnd5e: { summon: { origin: ITEM, activity: 'sd-summon', profile: PROFILE } } }
+    await createToken(arena, actors.get('kHound'), { id: 'bh1', name: 'Bronze Hound', delta: { flags } })
+    await until(() => listed(at, 'camp-k').length, `at ${companions}, the list with the summon`, 1000)
+    for (const [hook, change, name] of [
+      ['deleteItem', () => thorin.items.delete(item.id), ''],
+      ['createItem', () => thorin.items.set(item.id, item), item.name],
+    ]) {
+      at = app.events.length
+      change()
+      await Hooks.callAll(hook, item, {}, 'gm')
+      await until(() => listed(at, 'camp-k').length, `at ${companions}, the list at ${hook}`, 1000)
+      await settle(); await settle()
+      assert.deepEqual(listed(at, 'camp-k').map(({ data }) => data.companions.find(({ key }) => key === 'arena-bh1')?.summon.item), [name], `at ${companions}, ${hook}: the list, once, the item as it is now`)
+    }
+    arena.tokens.delete('bh1')
+  }
+  app.answers['camp-k'] = CONSTANT
+  cleared()
+  ok("K50b. to an app that answers companions: 1 or 3, no constant companion marked, the list goes again, once, as the item that summoned what stands is deleted, the entry's item name empty, and once more as it's made again, with its name")
 }
 
 console.log(`companions${MIDI ? ' (Midi)' : ''}${DND5E6 ? ' (dnd5e 6)' : ''}: done, ${oks} ok`)

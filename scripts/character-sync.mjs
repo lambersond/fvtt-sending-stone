@@ -5,7 +5,7 @@ import { noteSummonFormat, summonFormat } from "./sheet-summon.mjs";
 import { moreTargetReader, noteMoreTargetFormat } from "./target-counts.mjs";
 import { inFoundryFormat, noteInFoundryFormat } from "./in-foundry.mjs";
 import { featureSlotFormat, noteFeatureSlotFormat } from "./feature-slots.mjs";
-import { heldAtReader, noteHeldAtFormat } from "./held-at.mjs";
+import { heldAtFormat, noteHeldAtFormat } from "./held-at.mjs";
 import { CHOOSE_TRANSFORM, noteTransformFormat, SET_FORMAT, transformFormat, transformReader } from "./sheet-transform.mjs";
 import { getCampaigns } from "./campaigns.mjs";
 import { activeForm, campaignActors, noteFormDeleted, originalOf, rosterEntry, transformed } from "./characters.mjs";
@@ -65,6 +65,9 @@ import { recheckCharacter, wildShapeReader } from "./wild-shape.mjs";
  * the character's own id, with what it is now (`form`), and a 2024 druid's has her `wildShape`: so a
  * form's changes, and its creation and deletion, send its character again, and the time left of a
  * Wild Shape the module times, in whole minutes, counts as an effect running down.
+ *
+ * Since 0.63.0 the chat card of a spell being concentrated on counts too, as it comes to name that
+ * concentration or is deleted: under Midi-QOL it alone says the level the spell was cast at.
  */
 
 /**
@@ -294,9 +297,11 @@ export function noteFeatureSlotReader(campaignId, features, type) {
  * Note whether a campaign's app reads the level a held spell's later parts are used at, since
  * 0.61.0: `features.heldAt`, 1 or later, kept by held-at.mjs, whose sheets then name it on each of a
  * held spell's activities after the first (`heldAt`), beside the `consumesSlot: false` every app is
- * sent. One that says nothing of it, as an older app, is sent none. An answer to a heartbeat that
- * changes it sends the campaign's sheets and its companions' again; a hello's are sent after it
- * anyway.
+ * sent; since 0.63.0, at 2 or more, with what the character concentrates on saying that level too,
+ * where it's known, and which of those activities spend a slot while the spell isn't held. One that
+ * says nothing of it, as an older app, is sent none. An answer to a heartbeat that changes the
+ * number, 1 to 2 among them, sends the campaign's sheets and its companions' again; a hello's are
+ * sent after it anyway.
  * @param {string} campaignId
  * @param {object|null} features
  * @param {string} [type]   The event answered.
@@ -304,7 +309,7 @@ export function noteFeatureSlotReader(campaignId, features, type) {
  */
 export function noteHeldAtReader(campaignId, features, type) {
   const was = noteHeldAtFormat(campaignId, features);
-  if ( (was !== heldAtReader(campaignId)) && (type !== EVENTS.HELLO) ) sendSheetsAgain(campaignId);
+  if ( (was !== heldAtFormat(campaignId)) && (type !== EVENTS.HELLO) ) sendSheetsAgain(campaignId);
 }
 
 /**
@@ -329,8 +334,9 @@ export function noteTransformReader(campaignId, features, type) {
 /* -------------------------------------------- */
 
 /**
- * Listen for changes to actors, and to the items and effects they hold; and since 0.32.0, to the
- * world's roles' permissions and to its users, which decide who may type a character's dice.
+ * Listen for changes to actors, and to the items and effects they hold; since 0.32.0, to the
+ * world's roles' permissions and to its users, which decide who may type a character's dice; and
+ * since 0.63.0, to the chat cards that name a concentration (`castCardChanged`).
  * @returns {void}
  */
 export function registerCharacterHooks() {
@@ -350,6 +356,11 @@ export function registerCharacterHooks() {
   ] ) {
     Hooks.on(hook, document => characterChanged(owningActor(document)));
   }
+  // Foundry hands the hook what changed expanded; a dotted key is read too.
+  Hooks.on("updateChatMessage", (message, changed) => {
+    castCardChanged(message, changed?.system?.concentration ?? changed?.["system.concentration"]);
+  });
+  Hooks.on("deleteChatMessage", message => castCardChanged(message, message.system?.concentration));
   Hooks.on("updateWorldTime", () => effectsRunningDown());
   Hooks.on("updateCombat", (combat, changes) => {
     if ( ("round" in changes) || ("turn" in changes) ) effectsRunningDown();
@@ -625,7 +636,7 @@ function seatSheet(campaign, actor, texts) {
     featureSlots: featureSlotFormat(campaign.id),
     transforms: transformReader(campaign.id) ? CHOOSE_TRANSFORM : 0,
     namedTransforms: transformFormat(campaign.id) >= SET_FORMAT,
-    heldAt: heldAtReader(campaign.id)
+    heldAt: heldAtFormat(campaign.id)
   };
   if ( !wildShapeReader(campaign.id) ) return characterSheet(actor, texts, terms);
   const form = activeForm(actor);
@@ -952,6 +963,26 @@ function formChanged(actor) {
   if ( !original || (original.id === actor.id) ) return;
   characterChanged(original);
   recheckCharacter(original);
+}
+
+/**
+ * Note that a character or a companion may have changed, since 0.63.0, as the chat card of a spell
+ * they concentrate on comes to name that concentration, or as a card that names it is deleted.
+ * Where the effect notes no scaling, as Midi-QOL begins one, that card alone says the level the
+ * spell was cast at, which their sheet says. Midi-QOL names the effect on the card in an update of
+ * its own once it has begun, which on a slow server can land after the sheet was built and sent;
+ * and once the card is deleted the game uses the spell's later parts at its own level again, so the
+ * sheet mustn't go on saying the level it was cast at. Where the effect notes its scaling, as
+ * dnd5e's does, the sheet is built as it was, and isn't sent. A card of a concentration that has
+ * ended, an effect no longer on the actor who spoke it, changes nothing.
+ * @param {ChatMessage} message
+ * @param {unknown} id   The effect the update named on the card, or the deleted card names, if any.
+ * @returns {void}
+ */
+function castCardChanged(message, id) {
+  if ( !id ) return;
+  const actor = message.speakerActor;
+  if ( Array.from(actor?.concentration?.effects ?? []).some(effect => effect.id === id) ) characterChanged(actor);
 }
 
 /**

@@ -59,7 +59,7 @@ CONFIG.DND5E = {
   defaultAbilities: { initiative: 'dex' },
   spellcasting: { spell: { exclusive: { spells: false, slots: false } }, pact: { exclusive: { spells: false, slots: false } } },
   damageTypes: Object.fromEntries(TYPES.map(type => [type, { label: type.charAt(0).toUpperCase() + type.slice(1) }])),
-  healingTypes: { healing: { label: 'Healing' } },
+  healingTypes: { healing: { label: 'Healing' }, temphp: { label: 'Temporary HP' } },
   characterFlags: { elvenAccuracy: { abilities: ['dex', 'int', 'wis', 'cha'] } },
   // Module 0.41.0: the names the damage card gives a level and a mode, as dnd5e's config has them, localized.
   spellLevels: { 0: 'Cantrip', 1: '1st Level', 2: '2nd Level', 3: '3rd Level', 4: '4th Level', 5: '5th Level', 6: '6th Level', 7: '7th Level', 8: '8th Level', 9: '9th Level' },
@@ -1454,9 +1454,10 @@ if (MIDI) {
   // 16. Never held (module 0.61.0): a later part of a cantrip, or of the copy of a spell an item
   // casts, while its first part's concentration is kept up, used as before, as heldLevelOf has it.
   // Flicker, a concentration cantrip, its save beginning it and its burn following, each 1d6; and
-  // Flame Pillar as a rod casts it, at 1st level for a charge, its copy on Thorin as dnd5e keeps it,
-  // held two levels above its own by the scaling on its effect. Each part takes the spell's
-  // concentration.
+  // Flame Pillar as a rod casts it, at 1st level for a charge, its copy on Thorin as dnd5e keeps
+  // it, held two levels above its own by the scaling on its effect. Each part takes the spell's
+  // concentration. Their first parts too, on their own with nothing spent, as an app rolls a kept
+  // up spell's damage again: their own dice, no slot or charge spent, the concentration kept up.
   const effects = () => [...thorin.concentration.effects.values()]
   const parts = (prefix, number) => [
     { id: `${prefix}-save`, type: 'save', save: ['dex'], dc: 13, duration: { override: false }, damage: [{ number, denomination: 6, types: ['fire'], scaling: 1 }] },
@@ -1475,24 +1476,247 @@ if (MIDI) {
   const lit = await thorin.beginConcentrating(thorin.items.get('flicker').system.activities.get('flicker-save'))
   const flicker = rowIn(sheetOf(), 'flicker-burn').tableDamage
   assert.deepEqual([formulasOf(flicker.normal), flicker.choices], [['1d6'], []], "Flicker's burn: its own 1d6, no level to choose")
-  let made = await aloneOf({ item: 'flicker', activity: 'flicker-burn', consume: true, dice: [d(6, 4)] })
+  const slotsHad = ['spell1', 'spell2'].map(key => slotOf(thorin, key))
+  let made = await aloneOf({ item: 'flicker', activity: 'flicker-save', dice: [d(6, 4)] })
   let card = doneOf(made)
+  assert.deepEqual([card.rolls[0].formula, card.flavor, chosenOf(card), effects().map(effect => effect.id)], ['1d6', 'Flicker - Damage Roll · nothing spent', { consume: false }, [lit.id]],
+    "Flicker's save, its first part, on its own: its own 1d6, nothing spent, its concentration the one kept up")
+  made = await aloneOf({ item: 'flicker', activity: 'flicker-burn', consume: true, dice: [d(6, 4)] })
+  card = doneOf(made)
   assert.deepEqual([card.rolls[0].formula, card.flavor, chosenOf(card), made.alone], ['1d6', 'Flicker - Damage Roll · nothing spent · concentrating', { consume: true, spent: [], concentrating: true }, { spent: [], concentrating: true }],
     "Flicker's burn with consume: no level named, concentration begun")
   assert.deepEqual([effects().map(effect => effect.flags.dnd5e.item.data), effects().some(effect => effect.id === lit.id)], [['flicker-burn'], false], 'begun again, the one kept up ended')
   for (const effect of effects()) await thorin.endConcentration(effect.id)
 
   // The rod's Flame Pillar kept up at the 3rd by its save: its burn's plan its own 2d6, as the rod
-  // casts it, no level to choose; on its own, its own 2d6, no level named, the 3rd's dice refused.
-  await thorin.beginConcentrating(thorin.items.get('rod-pillar').system.activities.get('rod-save'), { 'flags.dnd5e.scaling': 2 })
+  // casts it, no level to choose; on its own, its own 2d6, no level named, the 3rd's dice refused;
+  // and its save, by which the rod casts it, alike, no slot or charge spent.
+  const kept = await thorin.beginConcentrating(thorin.items.get('rod-pillar').system.activities.get('rod-save'), { 'flags.dnd5e.scaling': 2 })
   const rodBurn = rowIn(sheetOf(), 'rod-burn').tableDamage
   assert.deepEqual([formulasOf(rodBurn.normal), rodBurn.choices], [['2d6'], []], "the rod's copy's burn: its own 2d6, no level to choose")
   card = doneOf(await aloneOf({ item: 'rod-pillar', activity: 'rod-burn', dice: [d(6, 1, 2)] }))
   assert.deepEqual([card.rolls[0].formula, card.flavor, chosenOf(card)], ['2d6', 'Flame Pillar - Damage Roll · nothing spent', { consume: false }], "the rod's copy's burn on its own: its own level")
   failedAs(await aloneOf({ item: 'rod-pillar', activity: 'rod-burn', dice: [d(6, 1, 2, 3, 4)] }), 'invalid', 'dice')
+  card = doneOf(await aloneOf({ item: 'rod-pillar', activity: 'rod-save', dice: [d(6, 1, 2)] }))
+  assert.deepEqual([card.rolls[0].formula, card.flavor, chosenOf(card)], ['2d6', 'Flame Pillar - Damage Roll · nothing spent', { consume: false }], "the rod's copy's save, its first part, on its own: its own level")
+  failedAs(await aloneOf({ item: 'rod-pillar', activity: 'rod-save', dice: [d(6, 1, 2, 3, 4)] }), 'invalid', 'dice')
+  assert.deepEqual([['spell1', 'spell2'].map(key => slotOf(thorin, key)), thorin.items.get('rod').system.uses.spent, effects().map(effect => effect.id)], [slotsHad, 0, [kept.id]],
+    'no slot or charge spent, its concentration the one kept up')
   for (const effect of effects()) await thorin.endConcentration(effect.id)
   for (const id of ['flicker', 'rod', 'rod-pillar']) thorin.items.delete(id)
-  ok('never held: concentrating on a cantrip, Flicker, its burn\'s plan 1d6 with no level to choose, on its own with consume no level named and concentration begun again, the one kept up ended; on the copy of Flame Pillar a rod casts, held two levels up, its burn\'s plan its own 2d6 with no level to choose, on its own 2d6 with no level named, the 3rd\'s 4d6 invalid dice')
+  ok('never held: concentrating on a cantrip, Flicker, its burn\'s plan 1d6 with no level to choose, its save on its own 1d6, nothing spent, its concentration kept up; its burn with consume no level named and concentration begun again, the one kept up ended; on the copy of Flame Pillar a rod casts, held two levels up, its burn\'s plan its own 2d6 with no level to choose, on its own, and its save on its own, 2d6 with no level named, the 3rd\'s 4d6 invalid dice, no slot or charge spent, its concentration kept up')
+}
+
+{
+  // 17. A held spell's later part with a roll of its own (module 0.63.0): Shifting Sands, a
+  // 1st-level concentration spell. Its first part, which casts it, and its shift, once it's held,
+  // each roll 1d8 and the level they're used at; its free shift is a forward to its shift; and its
+  // last part, a Cast, casts another spell from it, whose copy rolls the same. Held at the 3rd, its
+  // shift is 1d8 + 3 on its row, to every app, and as it's rolled from the app, as dnd5e's card's
+  // button rolls it, on a copy of its item scaled to the level it was used at; its first part, its
+  // forward and the copy of the spell it casts are at their own levels, on the row and as rolled
+  // alike. Wren holds hers at its own level, her forward at her pact slots' 3rd, the level it casts
+  // at.
+  const OWN = '1d8 + 1'
+  const HELD = '1d8 + 3'
+  const PARTS = ['sands-first', 'sands-shift', 'sands-free', 'sands-echo']
+  const utility = (id, fields = {}) => ({ id, type: 'utility', duration: { override: false }, formula: '1d8 + @item.level', ...fields })
+  const spell = (id, fields = {}) => ({ id, name: 'Shifting Sands', type: 'spell', system: { level: 1, method: 'spell', properties: ['concentration'] }, ...fields })
+  const sandsFor = (actor, method = 'spell') => {
+    actor.items.set('sands', new Item5e(actor, spell('sands', { system: { level: 1, method, properties: ['concentration'] }, activities: [
+      utility('sands-first'), utility('sands-shift', { rollName: 'Shift' }),
+      { id: 'sands-free', type: 'forward', activity: { id: 'sands-shift' } },
+      { id: 'sands-echo', type: 'cast', spell: { level: 1 } },
+    ] })))
+    actor.items.set('echo', new Item5e(actor, spell('echo', { name: 'Echo', flags: { dnd5e: { cachedFor: '.Item.sands.Activity.sands-echo' } }, activities: [utility('echo-first')] })))
+  }
+  const holds = actor => [...actor.concentration.effects.values()].map(effect => effect.id)
+  const endAll = async actor => { for (const id of holds(actor)) await actor.endConcentration(id) }
+  const formulas = (whole = sheetOf()) => PARTS.map(id => rowIn(whole, id).rollFormula?.formula)
+  /** Each part's own roll from the app, a 5 on its d8: its roll's formula and total. */
+  const rolled = async (actorId = 'thorin') => {
+    const rolls = []
+    for (const activity of PARTS) {
+      const made = await send({ id: `alone-${++ids}`, actorId, kind: 'formula', item: 'sands', activity, ...plain, dice: [d(8, 5)] })
+      assert.equal(made.status, 'done', `${activity}: ${JSON.stringify(made)}`)
+      rolls.push(...made.rolls.map(roll => [roll.formula, roll.total]))
+    }
+    return rolls
+  }
+  const asRolled = (...rows) => rows.map(formula => [formula, 5 + Number(formula.at(-1))])
+
+  await endAll(thorin)
+  sandsFor(thorin)
+  const slotsBefore = ['spell1', 'spell2'].map(key => slotOf(thorin, key))
+  const sands = thorin.items.get('sands')
+  const first = sands.system.activities.get('sands-first')
+  assert.deepEqual(formulas(), [OWN, OWN, OWN, OWN], "not held: each part's roll at the spell's own level")
+  assert.deepEqual(await rolled(), asRolled(OWN, OWN, OWN, OWN), 'not held: rolled so')
+
+  // Held at the 3rd, two levels above its own.
+  let held = await thorin.beginConcentrating(first, { 'flags.dnd5e.scaling': 2 })
+  const AT_THIRD = [OWN, HELD, OWN, OWN]
+  assert.deepEqual(formulas(), AT_THIRD, "held at the 3rd: its shift's roll 1d8 + 3, its first part's, its forward's and the spell it casts' their own")
+  assert.deepEqual(formulas(characterSheet(thorin)), AT_THIRD, 'to an app reading neither choices nor heldAt, the same')
+  assert.deepEqual(rowIn(characterSheet(thorin, undefined, { heldAt: true }), 'sands-shift').rollFormula, { formula: HELD, name: 'Shift' }, 'to an app reading heldAt too, its name its own')
+  // To one reading heldAt 2, what he concentrates on: at the 3rd, its shift alone spending a slot
+  // while it isn't held, never its forward or the Cast that casts another spell from it.
+  const kept = { id: held.id, name: 'Shifting Sands', item: 'sands' }
+  assert.deepEqual([1, 2].map(heldAt => characterSheet(thorin, undefined, { heldAt }).concentration.effects), [[kept], [{ ...kept, level: 3, spendsSlot: ['sands-shift'] }]],
+    'what he concentrates on, at heldAt 2, at the 3rd, its shift alone a slot while it is not held')
+  assert.deepEqual(await rolled(), asRolled(...AT_THIRD), 'held at the 3rd: each rolled as its row has it')
+  assert.deepEqual([holds(thorin), ['spell1', 'spell2'].map(key => slotOf(thorin, key))], [[held.id], slotsBefore], 'its concentration the same one, no slot spent')
+  const shift = await send({ id: `alone-${++ids}`, actorId: 'thorin', kind: 'formula', item: 'sands', activity: 'sands-shift', ...plain, dice: [d(8, 5)] })
+  const card = doneOf(shift)
+  assert.deepEqual([card.flags.dnd5e.item.id, card.flags.dnd5e.activity.id, card.flags.dnd5e.activity.uuid], ['sands', 'sands-shift', sands.system.activities.get('sands-shift').uuid], "its card names the spell's own part, not a copy's")
+
+  // Where the scaled copy can't be had, its shift's roll its own, on its row and as rolled.
+  sands.clone = () => { throw new Error('no copy to be had') }
+  assert.deepEqual(formulas(), [OWN, OWN, OWN, OWN], 'no copy to be had: its own, the sheet still built')
+  assert.deepEqual(await rolled(), asRolled(OWN, OWN, OWN, OWN), 'no copy to be had: rolled so')
+  delete sands.clone
+
+  // Held at its own level, and no longer held: its own.
+  await endAll(thorin)
+  held = await thorin.beginConcentrating(first)
+  assert.deepEqual([formulas(), await rolled()], [[OWN, OWN, OWN, OWN], asRolled(OWN, OWN, OWN, OWN)], 'held at its own level: its own')
+  await endAll(thorin)
+  assert.deepEqual([formulas(), await rolled()], [[OWN, OWN, OWN, OWN], asRolled(OWN, OWN, OWN, OWN)], 'no longer held: its own')
+  for (const id of ['sands', 'echo']) thorin.items.delete(id)
+
+  // Wren's, her forward at the 3rd, held at the spell's own level or not held.
+  sandsFor(wren, 'pact')
+  const AT_PACT = [OWN, OWN, HELD, OWN]
+  assert.deepEqual([formulas(sheetOf(wren)), await rolled('wren')], [AT_PACT, asRolled(...AT_PACT)], "Wren's not held: her forward's at her pact slots' 3rd")
+  await wren.beginConcentrating(wren.items.get('sands').system.activities.get('sands-first'))
+  assert.deepEqual([formulas(sheetOf(wren)), await rolled('wren')], [AT_PACT, asRolled(...AT_PACT)], "Wren's held at its own level: her forward's at the 3rd still, never the level held")
+  await endAll(wren)
+  for (const id of ['sands', 'echo']) wren.items.delete(id)
+  ok("a held spell's later part with a roll of its own: Shifting Sands held at the 3rd, its shift 1d8 + 3 on its row to every app, named as it is, and rolled so from the app, its card naming the spell's own part, no slot spent, its concentration the same one; its first part, its forward and the spell it casts 1d8 + 1, on the row and as rolled; to an app reading heldAt 2, what he concentrates on at level 3, its shift alone in spendsSlot, neither its forward nor its Cast; its own where the copy can't be had, held at its own level, and not held; Wren's forward at her pact slots' 3rd, 1d8 + 3, held at its own level or not held")
+}
+
+{
+  // 18. A number alone (module 0.63.0): damage or healing that throws no dice, made on its own with
+  // `dice` [], its card and its result that number, with no dice. Heroism, a 1st-level
+  // concentration spell whose one part gives Thorin's modifier in temporary hit points, as the 2024
+  // Heroism does: on its own with nothing spent; cast so at the 2nd, his one slot spent, its
+  // concentration begun; and again while it's held, by that level's slot, for nothing, its
+  // concentration the same one. Lasting Light, whose later part heals the level it's cast at and
+  // his modifier, held at the 3rd. Mending Light, 5 at its own level and a die more each level
+  // above, whose plan at the 2nd throws one. An Unarmed Strike, 1 and his Strength, on a critical
+  // hit too, until its critical damage is a die. And the drake's own healing, a use spent. An empty
+  // list is refused, as ever, wherever the plan throws any dice; so are dice where it throws none,
+  // a die more where there's none to add to, and dice left out: nothing posted or spent. Under
+  // Midi-QOL no workflow is made, and its damage roll modifiers, with no die to change, change
+  // nothing.
+  const { serializeMessage } = await import(`${MODULE}/scripts/chat-data.mjs`)
+  const ashlands = getCampaigns().find(({ id }) => id === 'camp-a')
+  const workflows = midi.made.length
+  const holds = () => [...thorin.concentration.effects.keys()]
+  for (const id of holds()) await thorin.endConcentration(id)
+  setSlot(thorin, 'spell1', 2)
+  setSlot(thorin, 'spell2', 1)
+  const slots = () => ['spell1', 'spell2'].map(key => slotOf(thorin, key))
+  const spell = (id, name, properties, activities) => thorin.items.set(id, new Item5e(thorin, { id, name, type: 'spell', system: { level: 1, method: 'spell', properties }, activities }))
+  spell('heroism', 'Heroism', ['concentration'], [{ id: 'heroism-heal', type: 'heal', ability: 'wis', duration: { override: false }, healing: { custom: '@mod', types: ['temphp'] } }])
+  spell('light', 'Lasting Light', ['concentration'], [
+    { id: 'light-cast', type: 'utility', duration: { override: false } },
+    { id: 'light-heal', type: 'heal', ability: 'wis', duration: { override: false }, healing: { custom: '@item.level + @mod' } },
+  ])
+  spell('mending', 'Mending Light', [], [{ id: 'mending-heal', type: 'heal', healing: { number: 0, bonus: '5', scaling: 1 } }])
+  thorin.items.set('fists', new Item5e(thorin, weapon('fists', 'Unarmed Strike', { id: 'fists-hit', damage: [{ custom: '1 + @mod', types: ['slashing'] }] })))
+  drake1.actor.items.set('scales', new Item5e(drake1.actor, feat('scales', 'Mending Scales',
+    [{ id: 'scales-heal', type: 'heal', healing: { custom: '2' }, consumption: [{ type: 'itemUses', value: '1' }] }], { uses: { max: 2, spent: 0, recovery: [] } })))
+  const rolling = (item, activity) => fields => aloneOf({ item, activity, dice: [], ...fields })
+  const heroism = rolling('heroism', 'heroism-heal')
+  const mending = rolling('mending', 'mending-heal')
+  const strike = rolling('fists', 'fists-hit')
+  const planOf = id => {
+    const { normal, critical } = rowIn(sheetOf(), id).tableDamage
+    return [normal, critical].map(plan => plan && [plan.plannable, ...plan.rolls.map(roll => [roll.formula, roll.dice])])
+  }
+  /** Each roll of its result, as its formula, its total and its dice, its card's the same. */
+  const rolled = made => {
+    const rolls = made.rolls.map(({ formula, total, dice }) => [formula, total, dice])
+    assert.deepEqual(doneOf(made).rolls.map(roll => [roll.formula, roll.total, roll.dice]), rolls, 'its card the same as its result')
+    return rolls
+  }
+  const kindOf = card => (DND5E6 ? card.type : card.flags.dnd5e.roll.type)
+  const MODIFIER = [['2', 2, []]]
+
+  // Heroism, not held: its plan with no dice; its healing card, naming no target, told to the app
+  // as made on its own, with that number.
+  assert.deepEqual(planOf('heroism-heal'), [[true, ['2', []]], null], "Heroism's plan: a number alone, no dice")
+  let made = await heroism()
+  let card = doneOf(made)
+  assert.deepEqual([rolled(made), made.rolls[0].damageType, made.rolls[0].damageLabel, 'alone' in made], [MODIFIER, 'temphp', 'Temporary HP', false], 'its modifier in temporary hit points, named so, nothing to say of what was spent')
+  assert.deepEqual([kindOf(card), card.flavor, chosenOf(card), cardTargets(card), card.author.id], ['healing', 'Heroism - Healing Roll · nothing spent', { consume: false }, [], 'alice'])
+  const told = serializeMessage(card, ashlands)
+  assert.deepEqual([told.alone, told.rolls], [true, made.rolls], "its chat message, made on its own, its roll the result's")
+  assert.deepEqual([slots(), holds()], [[2, 1], []], 'nothing spent, nothing begun')
+
+  // Cast so at the 2nd, then given again at the level its concentration says, that level's one slot
+  // spent.
+  made = await heroism({ slot: 'spell2', consume: true })
+  card = doneOf(made)
+  const held = holds()
+  assert.deepEqual([rolled(made), made.alone, slots(), held.length], [MODIFIER, { spent: ['slot'], concentrating: true }, [2, 0], 1], 'cast at the 2nd: its slot spent, its concentration begun')
+  assert.deepEqual([card.flavor, chosenOf(card)], ['Heroism - Healing Roll · 2nd Level · spell slot spent · concentrating', { level: 2, consume: true, spent: ['slot'], concentrating: true }])
+  assert.deepEqual(characterSheet(thorin, undefined, { heldAt: 2 }).concentration.effects, [{ id: held[0], name: 'Heroism', item: 'heroism', level: 2, spendsSlot: [] }], 'held at the 2nd, to an app reading heldAt 2')
+  made = await heroism({ slot: 'spell2' })
+  card = doneOf(made)
+  assert.deepEqual([rolled(made), card.flavor, 'alone' in made, slots(), holds()], [MODIFIER, 'Heroism - Healing Roll · 2nd Level · nothing spent', false, [2, 0], held], 'again while held: nothing spent, its concentration the same one')
+  assert.equal(messageOf((await heroism({ typed: true })).id)?.flags['sending-stone'].typed, true, 'by a player who types their dice, though it has none')
+  assert.deepEqual(rolled(await heroism({ modifiers: { maximize: true } })), MODIFIER, 'at its highest, the same')
+  for (const id of held) await thorin.endConcentration(id)
+
+  // Lasting Light's later part, held at the 3rd, its number at that level; with consume, no slot
+  // spent and its concentration kept.
+  const lit = await thorin.beginConcentrating(thorin.items.get('light').system.activities.get('light-cast'), { 'flags.dnd5e.scaling': 2 })
+  made = await aloneOf({ item: 'light', activity: 'light-heal', consume: true, dice: [] })
+  card = doneOf(made)
+  assert.deepEqual([rolled(made), card.flavor, made.alone, slots(), holds()], [[['3 + 2', 5, []]], 'Lasting Light - Healing Roll · 3rd Level · nothing spent', { spent: [] }, [2, 0], [lit.id]], 'a held later part, at the 3rd')
+  await thorin.endConcentration(lit.id)
+
+  // Mending Light: no dice at its own level, and at the 2nd its die.
+  assert.deepEqual(rowIn(sheetOf(), 'mending-heal').tableDamage.choices.map(({ level, normal }) => [level, normal.rolls.map(roll => [roll.formula, roll.dice])]), [[2, [['1d8 + 5', [{ faces: 8, number: 1 }]]]]], 'a die at the 2nd')
+  assert.deepEqual([rolled(await mending()), doneOf(await mending({ slot: 'spell2', dice: [d(8, 4)] })).rolls[0].total], [[['5', 5, []]], 9], 'none at its own level, one at the 2nd')
+
+  // The Unarmed Strike's damage, and a critical hit's, until its critical damage is a die.
+  made = await strike()
+  assert.deepEqual([rolled(made), kindOf(messageOf(made.id)), messageOf(made.id).flavor], [[['1 + 3', 4, []]], 'damage', 'Unarmed Strike - Damage Roll · nothing spent'], "damage that's a number alone")
+  made = await strike({ critical: true })
+  assert.deepEqual([rolled(made), made.rolls[0].critical], [[['1 + 3', 4, []]], true], "a critical hit's too")
+  thorin.items.get('fists').updateSource({ 'system.activities.fists-hit': { criticalBonus: '1d6' } })
+  assert.deepEqual(planOf('fists-hit'), [[true, ['1 + 3', []]], [true, ['1 + 3 + 1d6', [{ faces: 6, number: 1, added: true }]]]], 'its critical damage a die')
+  assert.deepEqual([rolled(await strike()), doneOf(await strike({ critical: true, dice: [d(6, 5)] })).rolls[0].total], [[['1 + 3', 4, []]], 9], 'its own none still, a critical hit its die')
+
+  // The drake's, on its token's creature, a use spent.
+  made = await aloneOf({ actorId: 'arena-drake1', of: 'thorin', item: 'scales', activity: 'scales-heal', consume: true, dice: [] })
+  card = doneOf(made)
+  assert.deepEqual([rolled(made), card.flavor, made.alone, drake1.actor.items.get('scales').system.uses.spent, card.flags['sending-stone'].companion, card.author.id],
+    [[['2', 2, []]], 'Mending Scales - Healing Roll · use spent', { spent: ['uses'] }, 1, 'arena-drake1', 'alice'], "a companion's, its use spent")
+
+  if (MIDI) {
+    thorin.effectsMade = [{ disabled: false, isSuppressed: false, system: { changes: [{ key: 'flags.midi-qol.rollModifiers.damage.all.all', value: 'min3', priority: 20 }] } }]
+    assert.deepEqual([rolled(await heroism()), rolled(await strike())], [MODIFIER, [['1 + 3', 4, []]]], "Midi's min3, on dice alone")
+    thorin.effectsMade = []
+    assert.equal(midi.made.length, workflows, 'no workflow made')
+  }
+
+  // Refused, nothing posted or spent.
+  const [posted, left] = [messages.size, slots()]
+  for (const refused of [
+    await rolling('longsword', 'ls-swing')(), await rolling('longsword', 'ls-swing')({ critical: true }), await rolling('cure', 'cure-heal')(),
+    await rolling('hands', 'hands-save')({ consume: true }), await mending({ slot: 'spell2' }), await strike({ critical: true }),
+    await heroism({ dice: [d(8, 5)] }), await heroism({ modifiers: { extra: 1 } }), await heroism({ dice: undefined }), await heroism({ dice: null }),
+  ]) failedAs(refused, 'invalid', 'dice')
+  assert.deepEqual([messages.size, slots()], [posted, left], 'nothing posted, nothing spent')
+
+  for (const id of ['heroism', 'light', 'mending', 'fists']) thorin.items.delete(id)
+  drake1.actor.items.delete('scales')
+  setSlot(thorin, 'spell2', 1)
+  ok(`a number alone, its dice []: Heroism's modifier in temporary hit points, dnd5e's healing card and the result that number with no dice, no target, told to the app as made on its own; cast so at the 2nd, its slot spent and concentration begun, and again while held at the 2nd for nothing, none of its slots left; a held later part at the 3rd, 3 + 2; an Unarmed Strike's 1 + 3, a critical hit's too; the drake's, its use spent; ${MIDI ? "no workflow made, Midi's modifiers changing nothing; " : ''}an empty list refused, invalid dice, wherever the plan throws any: a longsword's, its critical hit's, a heal's, with consume, at the level or on the critical hit that throws one; as are a die where it throws none, a die more, and dice left out, nothing posted or spent`)
 }
 
 console.log(`alone${MIDI ? ' (Midi)' : ''}${DND5E6 ? ' (dnd5e 6)' : ''}: done, ${oks} ok`)

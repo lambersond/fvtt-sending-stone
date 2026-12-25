@@ -5,7 +5,7 @@ import { summonFormat } from "./sheet-summon.mjs";
 import { moreTargetReader } from "./target-counts.mjs";
 import { inFoundryFormat } from "./in-foundry.mjs";
 import { featureSlotFormat } from "./feature-slots.mjs";
-import { heldAtReader } from "./held-at.mjs";
+import { heldAtFormat } from "./held-at.mjs";
 import { SET_FORMAT, transformFormat, transformReader } from "./sheet-transform.mjs";
 import { recheckCombats } from "./campaign-combats.mjs";
 import { getCampaigns } from "./campaigns.mjs";
@@ -349,8 +349,10 @@ function sendCompanion(campaign, entry, actor) {
       // Since 0.61.0 which of them are into set creatures, and the creature of one used as it is, to
       // an app that reads them at 2 or more.
       const namedTransforms = transformFormat(campaign.id) >= SET_FORMAT;
-      // Since 0.61.0 the level a held spell's later parts are used at named, to an app that reads it.
-      const heldAt = heldAtReader(campaign.id);
+      // Since 0.61.0 the level a held spell's later parts are used at named, to an app that reads
+      // it; since 0.63.0 what it concentrates on saying it too, where it's known, to one that reads
+      // it at 2 or more.
+      const heldAt = heldAtFormat(campaign.id);
       return {
         texts,
         data: {
@@ -649,14 +651,19 @@ export function listingDropped(campaignId, envelope) {
  * deltas, the active scene switched or deleted, NPCs given or taken from players, actors made or
  * deleted, users changed; and, after the world is ready, compare the list once, as a token's actor
  * is made up only once documents are. Since 0.51.0 a scene made, as one duplicated or imported with
- * its tokens, whose own tokens may tell of themselves no other way. Every client listens; only the
- * bridge sends.
+ * its tokens, whose own tokens may tell of themselves no other way. Since 0.63.0 an item made or
+ * deleted: a summon's entry names the one that summoned it, and whether that is still there may say
+ * whether a constant companion is that creature (`isKin` in creatures.mjs). Every client listens;
+ * only the bridge sends.
  * @returns {void}
  */
 export function registerCreatureHooks() {
   const has = (changes, keys) => Boolean(changes) && (typeof changes === "object")
     && keys.some(key => Object.hasOwn(changes, key));
-  const hooks = ["createToken", "deleteToken", "createScene", "deleteScene", "createActor", "deleteActor", "createUser", "deleteUser"];
+  const hooks = [
+    "createToken", "deleteToken", "createScene", "deleteScene", "createActor", "deleteActor", "createUser", "deleteUser",
+    "createItem", "deleteItem"
+  ];
   for ( const hook of hooks ) {
     Hooks.on(hook, () => listsChanged());
   }

@@ -184,24 +184,54 @@ scene's first); with none, dnd5e's linked copy of it kept for a summon, where a 
 one, with the summon's bonuses and its last hit points and uses, else the actor itself. From 0.62.0
 its other tokens fold into it, the app showing no tab of their own for its characters, but for a
 summon of several, each its own tab, a profile's count written as a formula among them, though it
-may place one. Where a player owns it but plays none of the characters it's marked for, their
-character's row in the app shows it too, and can show it twice: the constant tab, and a tab for each
-token of it listed for their character, their character's summon of it or an unlinked token of it
-they own. Its player rolls for it and uses its features with no token, its attacks and spells going
-without a target; its initiative needs a token in a fight, and it's asked its concentration saves as
-dnd5e's card asks the actor; the save cards that target tokens need a token. **Remove** takes it
-off; deleting the actor, or taking its character out of the campaign, does too. Nothing is kept
-until you **Save Changes**. Mark an NPC or dnd5e's copy of it for a summon, not both: marked both,
-they're two companions, the copy's row and its **Remove** saying it's dnd5e's copy for a summon; a
-token of the copy goes to the copy first, its linked token before any unlinked one, whatever the
-scene, and the NPC takes a token of its own or an unlinked one of the copy's. A mark the app doesn't
-show, as a linked token of it is another mark's copy, says so on its row, with whose that token is.
-A summon whose profile names another creature than the one marked is no token of it but a tab of its
-own: point a profile naming a creature at the NPC marked, or mark the NPC imported from the pack
-entry it names; for a Challenge Rating summon, mark the NPC imported from the pack entry it picks. A
-copy Foundry makes alone, a sidebar Duplicate or a compendium drag, is no copy of it either: one a
-player is given Owner of is that player's own tab; drag the marked NPC from the Actors sidebar
-instead.
+may place one. From 0.63.0 dnd5e's copy counts read from its other end too: where it is the one
+marked, the NPC it was made from folds into it, and so does the copy dnd5e makes of that NPC once
+the item that summoned it is granted again; and where a Duplicate of an NPC is marked, dnd5e's copy
+of that NPC folds into it, unless the Duplicate was renamed, as a pet made from it is. None of this
+is so while the one marked, or a copy of it, was made from dnd5e's copy itself, by Foundry's
+Duplicate or for an item whose profile names that copy, or from an NPC deleted since: it may be a
+creature of its own, so the NPC and dnd5e's other copies of it keep tabs of their own, as in 0.62.0.
+Nor is it so of dnd5e's linked copy summoned by another than those it's marked for, or by one in a
+form since ended. With dnd5e's copy or a Duplicate marked, what a one-use item summons of the NPC,
+its use destroying the item, is a tab of its own. With dnd5e's copy marked, while it's linked, so is
+what any item of another origin than that copy's own, there or gone, summons of the NPC; and with
+either marked, where dnd5e never placed that copy, or its copy of the Duplicate, the placement
+skipped, what any item summons of the NPC, until that copy is deleted. With either marked, the
+Duplicate not renamed, two items, both still there, that each summon the NPC, where it's linked,
+make two summons: the app can use only the first it may in the order above, and the other is a tab
+of its own. And where an item has summoned the marked Duplicate itself, any summon of the NPC is a
+tab of its own, the same item's too, by another profile: while the Duplicate's own is on a scene,
+or, where it's linked, as long as that item and dnd5e's copy for it are there. With the NPC itself
+marked, two summons share the one tab, as in 0.62.0. And a Duplicate that another player owns too
+takes in no summon of the NPC: it stays on that player's character's row, and the summon is a tab of
+its own. That is so of an NPC made in the world. Where it came from a compendium, dnd5e's copy folds
+into any marked NPC that names the same entry, as in 0.62.0, a renamed Duplicate too if Foundry kept
+the entry on it; and where dnd5e's marked copy came straight from a compendium, an NPC imported from
+the same entry folds into it only under the copy's name, while it's the one such NPC in the world,
+and not where an item summons it, each then a tab of its own. An NPC of these that another player
+owns too is listed on that player's character's row, and is no second tab for the characters it's
+marked for; but where no other row has it, as where that player is a spectator, or their character
+has a copy of it marked too, it stays a tab of its own beside the constant one. Where a player owns
+the constant one but plays none of the characters it's marked for, their character's row in the app
+shows it too, but not while the app uses a summon or dnd5e's copy of it, and can show it twice: the
+constant tab, and a tab for each token of it listed for their character, their character's summon of
+it or an unlinked token of it they own. Its player rolls for it and uses its features with no token,
+its attacks and spells going without a target; its initiative needs a token in a fight, and it's
+asked its concentration saves as dnd5e's card asks the actor; the save cards that target tokens need
+a token. **Remove** takes it off; deleting the actor, or taking its character out of the campaign,
+does too. Nothing is kept until you **Save Changes**. Mark an NPC or dnd5e's copy of it for a
+summon, not both: marked both, they're two companions, the copy's row and its **Remove** saying it's
+dnd5e's copy for a summon; a token of the copy goes to the copy first, its linked token before any
+unlinked one, whatever the scene, and the NPC takes a token of its own or an unlinked one of the
+copy's. A mark the app doesn't show, as a linked token of it is another mark's copy, says so on its
+row, with whose that token is. A summon whose profile names another creature than the one marked is
+no token of it but a tab of its own, but for dnd5e's copy of the linked NPC a marked Duplicate, not
+renamed, was made from: point a profile naming a creature at the NPC marked, or mark the NPC
+imported from the pack entry it names; for a Challenge Rating summon, mark the NPC imported from the
+pack entry it picks. A copy Foundry makes alone of an NPC marked, a sidebar Duplicate or a
+compendium drag, is no copy of it either: one a player is given Owner of is that player's own tab,
+and so is an NPC they own whose Duplicate is the one marked; drag the marked NPC from the Actors
+sidebar instead.
 
 ### Players' rolls
 
@@ -424,7 +454,13 @@ an attack hit only where the game shows players.
   creatures fight, is used at the level the spell was cast at instead, whatever the player picks,
   spending no slot and beginning no concentration, under Midi-QOL too; an app that reads it shows
   that level. Its damage on its own is rolled at that level too, for every app, offering no other.
-  Since 0.62.0 the damage its row shows is that level's too, for every app.
+  Since 0.62.0 the damage its row shows is that level's too, for every app, and since 0.63.0 so is a
+  roll of its own, such as a utility's `1d8 + @item.level`, as shown and as rolled. Since 0.63.0 an
+  app that reads it is also told the level the spell itself is held at, so that it can roll the
+  spell's own damage again at that level. Under Midi-QOL that level is on the casting's chat card
+  alone: the sheet goes again as Midi marks that card and as you delete it, and once it's deleted
+  the spell's later activities are used at its own level, and the app asks the level for its own
+  damage.
 - **Midi-QOL's names, since 0.55.0.** Midi-QOL's own names for an activity's kind, such as
   "Midi Attack", aren't sent where an activity has no name of its own: players see dnd5e's, and a
   free casting that dnd5e named from Midi's word reads as dnd5e names it without Midi, as a
@@ -466,13 +502,13 @@ an attack hit only where the game shows players.
   dnd5e's free casting, a forward, which the app lists beneath it: cast from the app, it spends the
   use, never a slot, at the spell's own level, or a warlock's at their pact slots' level, as dnd5e
   casts it, and its card is the spell's. Since 0.62.0 the damage the app shows for it is at that
-  level too. Repeats of the same free casting, as dnd5e gives a spell granted more than once, are
-  listed once; forwards that each spend uses of their own are each listed. A forward to a
-  transformation, an enchantment or a Cast activity, or one whose level may be chosen, is left to
-  Foundry (or Wild Shape from the app, where the campaign allows it), and so is a free casting of a
-  check that isn't the spell cast, as the 2014 Silent Image's. Since 0.61.0 a free casting of a
-  spell's activity used as it is, below, is used so too, from an app that reads it, except one whose
-  level may be chosen, or one of a check that isn't the spell cast, as above.
+  level too, and since 0.63.0 a roll of its own. Repeats of the same free casting, as dnd5e gives a
+  spell granted more than once, are listed once; forwards that each spend uses of their own are each
+  listed. A forward to a transformation, an enchantment or a Cast activity, or one whose level may
+  be chosen, is left to Foundry (or Wild Shape from the app, where the campaign allows it), and so
+  is a free casting of a check that isn't the spell cast, as the 2014 Silent Image's. Since 0.61.0 a
+  free casting of a spell's activity used as it is, below, is used so too, from an app that reads
+  it, except one whose level may be chosen, or one of a check that isn't the spell cast, as above.
 - **Enchantments.** An enchant activity, such as Magic Weapon, Shillelagh, True Strike, Sacred
   Weapon or Pact of the Blade, is used from the app on one of the character's own items: the player
   picks the profile, from those dnd5e offers at the level it's cast at, such as Magic Weapon's +2 at
@@ -594,7 +630,8 @@ an attack hit only where the game shows players.
   mode and the ammunition, and what was spent, or "nothing spent". Since 0.61.0 a held spell's later
   part, such as the 2024 Conjure Animals' save's damage while its creatures fight, is rolled at the
   level the spell was cast at, whatever slot the player names, spending no slot and beginning no
-  concentration, as its use is.
+  concentration, as its use is. Since 0.63.0 the damage or healing may be a number alone, with no
+  dice to roll, such as the temporary hit points the 2024 Heroism gives each turn.
 - **Nothing asks you, where it can be helped.** An enchantment's profile and item are chosen in the
   app, so dnd5e's usage dialog never opens. Area attacks Midi targets itself around their user,
   placing a summoned creature, transforming (but Wild Shape from the app where the campaign allows
@@ -1535,20 +1572,20 @@ workflow checks the archive, and fails the release where it holds any of them, o
 | `scripts/sheet-enchant.mjs` | Which enchant activities the app may use, with their profiles and the items each may enchant, as dnd5e's rules have it; and the enchantments an item carries, and which of them its player may end |
 | `scripts/sheet-summon.mjs` | From 0.54.0, which summon activities may be cast from the app, and the creatures, creature types and sizes each offers, labelled at each level as dnd5e's usage dialog labels them; whether dnd5e's card would ask which; and which campaigns' apps read them, from 0.58.0 in which format: a summoning by Challenge Rating marked choosable for an app that reads 2, and the most Challenge Rating a profile summons at a level; the profiles dnd5e offers an activity at its level, and an activity as it's cast at a spell level, which from 0.59.0 `sheet-transform.mjs` reads for a transformation too |
 | `scripts/sheet-transform.mjs` | From 0.59.0, which transformations with a choice may be cast from the app, one by Challenge Rating or into one of several creatures, and under Midi-QOL its own; the ways each offers, labelled at each level as dnd5e's usage dialog labels them; the most Challenge Rating a way transforms into at a level, and whether a compendium's creature fits it, as dnd5e's compendium browser filters them; and which campaigns' apps read them, and from 0.61.0 in which format: for an app that reads 2, whether a transformation is into set creatures, and the one creature one used as it is becomes |
-| `scripts/sheet-rolls.mjs` | What an action, spell, feature or inventory item rolls, and each activity it's used through; the levels an item may cast its spell at, and their cost; the checks a check activity calls for, and what a forward is used through and spends; what each use spends; from 0.59.0, for an app that reads them, the spell slot an activity of a feature or an item spends and the levels it may spend it at, and a transformation with a choice, as `sheet-transform.mjs` describes it; from 0.61.0, for an app that reads them, a transformation's `set` and `form`, the levels an activity of anything but a spell gives a spell slot back at, and their costs (`slotBack`), any spell's activity of any kind it doesn't use itself, marked to be used as it is, and the level a held spell's later parts are used at, spending none (`heldAt`); from 0.62.0, for every app, a held spell's later part's damage at the level held, as dnd5e labels a copy of its item scaled to it, and a forward's at the level it casts its spell at; and for an app that reads `inFoundry` 3, a use made as it is that the game makes only at someone marked so (`someone`) |
+| `scripts/sheet-rolls.mjs` | What an action, spell, feature or inventory item rolls, and each activity it's used through; the levels an item may cast its spell at, and their cost; the checks a check activity calls for, and what a forward is used through and spends; what each use spends; from 0.59.0, for an app that reads them, the spell slot an activity of a feature or an item spends and the levels it may spend it at, and a transformation with a choice, as `sheet-transform.mjs` describes it; from 0.61.0, for an app that reads them, a transformation's `set` and `form`, the levels an activity of anything but a spell gives a spell slot back at, and their costs (`slotBack`), any spell's activity of any kind it doesn't use itself, marked to be used as it is, and the level a held spell's later parts are used at, spending none (`heldAt`); from 0.62.0, for every app, a held spell's later part's damage at the level held, as dnd5e labels a copy of its item scaled to it, and a forward's at the level it casts its spell at; and for an app that reads `inFoundry` 3, a use made as it is that the game makes only at someone marked so (`someone`); from 0.63.0, for an app that reads `heldAt` 2, the level a held spell was cast at, where it's known, and which of its later parts spend a slot while it isn't held; and, for every app, a held spell's later part's own roll at the level held too, and a forward's at the level it casts its spell at |
 | `scripts/sheet-texts.mjs` | Sheets' descriptions: enriched, their links marked, hashed, and sent only when a campaign lacks them; a group's without secrets and without links to act on, under hashes of their own |
 | `scripts/sheet-links.mjs` | The links in a description the app can act on, marked as its own spans, and one read back from a description by its number; from 0.60.0 the words plain text is read by, the names of the game's abilities, skills, damage types and conditions, which a description's hash holds |
 | `scripts/check-abilities.mjs` | Which abilities a check sent to a campaign's app may be made with, from 0.52.0: dnd5e's six to an app before 0.52.0, and any the game has, by a key the app takes, to one that reads them. It imports nothing: every script that sends a check, from the sheets up, asks it |
 | `scripts/target-counts.mjs` | How many targets a use is made at past its count, from 0.56.0: which campaigns' apps send more and read which counts the game holds, and where Midi-QOL holds a use to its count, a formula as Midi reads one or any count while its Requires Targets is "always"; from 0.57.0, whether Midi-QOL reads a creature as in a fight for its Requires Targets, as its own `isInCombat` does; and, from 0.62.0, which transformations Midi-QOL makes only at their targets (`midiTransformsTargets`): its own, but under dnd5e 6 not one of mode "form", which dnd5e puts on its user. It imports midi-economy.mjs and, for dnd5e's generation, dnd5e-generation.mjs: the sheets mark those uses, and the uses refuse past them, and refuse at no one a transformation Midi makes only at its targets |
 | `scripts/in-foundry.mjs` | Which campaigns' apps read uses finished in Foundry, from 0.58.0: a summoning whose creature isn't found, or a transformation into one set creature, used from the app as it is, its card left for the Gamemaster to finish; and from 0.61.0 in which format: for an app that reads 2, any spell's activity of any kind it doesn't use itself, read by its structure; and from 0.62.0, for an app that reads 3, which of the uses made as they are the game makes only at someone (`someone`). It imports nothing: the sheets mark those uses for those apps, and the uses take them from them |
 | `scripts/feature-slots.mjs` | Which campaigns' apps read the spell slot a feature's or an item's activity spends, from 0.59.0, such as Wild Companion's, and may choose a higher one where its activity scales by the slot's level; and from 0.61.0 in which format: for an app that reads 2, the levels one that gives a slot back, such as Font of Magic's, may give it back at, and their costs. It imports nothing: the sheets name the slot for those apps, and the uses take the level chosen from them |
-| `scripts/held-at.mjs` | Which campaigns' apps read the level a held spell's later parts are used at, from 0.61.0: while a character concentrates on a leveled spell, not one an item casts, each of its activities after the first, used at the level the spell was cast at and spending no slot, is named so on the sheet (`heldAt`). It imports nothing: the sheets name the level for those apps |
+| `scripts/held-at.mjs` | Which campaigns' apps read the level a held spell's later parts are used at, from 0.61.0: while a character concentrates on a leveled spell, not one an item casts, each of its activities after the first, used at the level the spell was cast at and spending no slot, is named so on the sheet (`heldAt`); and from 0.63.0 in which format: for an app that reads 2, what the character concentrates on says that level too, where it's known (`level`), and which of those activities spend a slot while the spell isn't held (`spendsSlot`). It imports nothing: the sheets name these for those apps |
 | `scripts/sheet-values.mjs` | Helpers for describing a sheet as plain JSON; which counter a count is, and whether its player may spend it; whether a spell is the copy an item casts, and whether an item is a leveled spell; the kinds of item the inventory lists, and its sections |
 | `scripts/groups.mjs` | A campaign's groups (party sheets): the world's Group actors to pick from, the primary party first, and which of the campaign's characters see each, by their players' ownership |
 | `scripts/sheet-group.mjs` | A group's sheet: its members' names and portraits, its description, and its inventory without what items roll or are used through |
 | `scripts/sheet-slim.mjs` | A sheet in the smaller shape the app expands: actions by reference, defaults left out, and since 0.41.0 damage on its own's choices with only what isn't their row's own |
-| `scripts/character-sync.mjs` | The hello's roster of a campaign's characters; sending each character's sheet after its campaign's hello, in a post of its own, and again when it changes, then each of the campaign's groups, again when it, its members' names or portraits, or its characters' ownership change, or one of its characters is deleted, and its removal when deleted, after the hello if one was on its way; withholding a sheet too large to post or a group's no player sees; sending again what was lost; from 0.41.0, which apps read damage on its own's choices |
-| `scripts/creatures.mjs` | A campaign's characters' companions, from 0.36.0: the creatures each summoned, while their tokens are on the active scene (from 0.51.0, for an app that reads them there, on every scene, each saying whether it's away), and the NPCs its players own by name, its players from 0.45.0 those who own it by name, else those it's assigned to, each read as its live actor, a token's synthetic actor for an unlinked token; from 0.54.0, for an app that reads them, the Gamemaster's constant companions, each with its copy now: a token of it, else dnd5e's linked copy of it kept for a summon, else the NPC marked, from 0.62.0 each listed once, its other tokens folded into it; their keys, the characters each is a companion of, and the creature a command names; and the format each campaign's app reads them in, as its latest answer said |
+| `scripts/character-sync.mjs` | The hello's roster of a campaign's characters; sending each character's sheet after its campaign's hello, in a post of its own, and again when it changes, then each of the campaign's groups, again when it, its members' names or portraits, or its characters' ownership change, or one of its characters is deleted, and its removal when deleted, after the hello if one was on its way; withholding a sheet too large to post or a group's no player sees; sending again what was lost; from 0.41.0, which apps read damage on its own's choices; from 0.63.0, a sheet sent again too as the chat card of a spell its character concentrates on comes to name that concentration, or is deleted |
+| `scripts/creatures.mjs` | A campaign's characters' companions, from 0.36.0: the creatures each summoned, while their tokens are on the active scene (from 0.51.0, for an app that reads them there, on every scene, each saying whether it's away), and the NPCs its players own by name, its players from 0.45.0 those who own it by name, else those it's assigned to, each read as its live actor, a token's synthetic actor for an unlinked token; from 0.54.0, for an app that reads them, the Gamemaster's constant companions, each with its copy now: a token of it, else dnd5e's linked copy of it kept for a summon, else the NPC marked, from 0.62.0 each listed once, its other tokens folded into it, and from 0.63.0 those of its NPC by dnd5e's copy read from its other end; their keys, the characters each is a companion of, and the creature a command names; and the format each campaign's app reads them in, as its latest answer said |
 | `scripts/creature-sync.mjs` | Sending each campaign's companions to an app that reads them: the list in its hello and in `companions.listed` when it changes, each companion's sheet in `companion.updated` after the hello and when it changes, without secrets where its players don't own it in Foundry; from 0.41.0, whether the app reads what the game asks of companions (by the format `creatures.mjs` keeps), and who left the list, for the prompts; from 0.54.0, for an app that reads them, the constant companions too, a sheet sent again, and its prompts told, as its copy changes |
 | `scripts/chat.mjs` | Chat hooks, and which campaigns a message belongs to: from 0.45.0, not a public one that's another campaign's alone as it's made, nor its edits |
 | `scripts/chat-data.mjs` | Chat message serialization and audience, its GM roll, and each roll's damage marks: whether it's damage, its type's label, its part of Midi-QOL's card and a bonus's name, and whether it's the attack; whether an attack hit each target, who saved and whether a save or check succeeded, by the rules of `results.mjs`; dnd5e 6's typed messages, and their data without what players don't see; its content without what cards keep from players; the Gamemaster's rolls on Midi-QOL's cards trimmed as Midi shows them to players |
@@ -1569,7 +1606,7 @@ workflow checks the archive, and fails the release where it holds any of them, o
 | `scripts/command-texts.mjs` | Asking the table for a description's save or check, and rolling a description's damage, healing or roll with a player's dice |
 | `scripts/command-uses.mjs` | Making a player's attack, spell or feature and its damage or healing, through dnd5e's cards or Midi-QOL's workflow; a spell an item casts at the level chosen; check activities, and forwards used through the activity they name; an enchant activity used, by dnd5e's card or Midi-QOL's workflow, with what `command-enchant.mjs` chose and applies; from 0.54.0 a summon activity cast with nothing placed; from 0.58.0 a summoning whose creature isn't found, or a transformation into one set creature, used as it is, its card left for the Gamemaster to finish; from 0.59.0 an activity of a feature or an item spending a spell slot at the level of the slot chosen (from 0.61.0 giving one back at it too, and what else it spends checked at that level), and a transformation with a choice cast at the targets picked, with the way and creature chosen, as `command-transform.mjs` checks and answers them, under Midi-QOL one whose target is Self at its user's token; from 0.61.0 any spell's activity of any kind used as it is, for an app that reads it, through a free casting too, dnd5e taking the first profile or enchantment it offers, and one used as it is, from any app, at the player's targets; a held spell's later part at the level the spell was cast at, spending no slot and beginning no concentration, under Midi-QOL too; under dnd5e 6, the picks named in the card's own `system.targets` and in its attack's and its later damage's; the card of an area use or attack from the app, not used as it is, left without dnd5e's Place Template, Place area's place (`area-check.mjs`), the picks kept on it; from 0.62.0, under Midi-QOL, its own transformation used as it is on its user alone, of any mode, at its user's token, which isn't counted against its count, and one used as it is refused at no one only where Midi makes it only at its targets (`midiTransformsTargets`); and for `area-check.mjs`, the activity a card was made with and the use kept on it, whether Midi-QOL is making a use and what its Auto Target and its own area around a use's user are, and the Gamemaster's targets, read and set |
 | `scripts/area-check.mjs` | From 0.61.0, Place area on the card of an area use or attack from the app, for the Gamemaster, where dnd5e's rules would show Place Template, read from the activity and never from a list of spells: the area placed as dnd5e places it, unlinked under Midi-QOL and, where Midi's Auto Target is on, offered once the use's damage is rolled, or at once where the app rolls none of it, and the Gamemaster's targets put back after it; who it catches, by any part of each token's space, written on the card as a line with Select those inside and Place again, and checked again when the area moves; and, under Midi-QOL where the card keeps Midi's Place Measured Template, as where Auto Target was off as it was cast, the line telling the two apart |
-| `scripts/command-alone.mjs` | An action's damage or healing on its own, dnd5e's card with no targets for the Gamemaster to apply, and a spent recharge rolled, each with the player's dice, outside Midi-QOL's workflow; from 0.41.0, at the level, in the attack mode and with the ammunition chosen, spending what its use would where asked; from 0.61.0, a held spell's later part at the level the spell was cast at, spending no slot |
+| `scripts/command-alone.mjs` | An action's damage or healing on its own, dnd5e's card with no targets for the Gamemaster to apply, and a spent recharge rolled, each with the player's dice, outside Midi-QOL's workflow; from 0.41.0, at the level, in the attack mode and with the ammunition chosen, spending what its use would where asked; from 0.61.0, a held spell's later part at the level the spell was cast at, spending no slot; from 0.63.0, damage or healing that is a number alone, with no dice |
 | `scripts/midi-economy.mjs` | Midi-QOL's Bonus Actions and reactions, from 0.41.0: whether Midi makes uses and enforces them for an actor, whether one is used, and marking one used, for uses, damage on its own and Wild Shape; from 0.53.0, which encounter a creature fights in, which a use at its user reads too, and taking off at its next turn there a mark written in an encounter you don't have up; and from 0.56.0 which activities are Midi's, read by the uses and the sheets' marks alike |
 | `scripts/dnd5e-generation.mjs` | Which generation of dnd5e the world runs, 5 or 6, by the first number of the system's version: from 0.60.0 for every script that asks, among them damage on its own, a plain roll, the dishes, how hurt a creature is and which of a chat card's uuids dnd5e stores, for a Wild Shape form's cards |
 | `scripts/command-enchant.mjs` | Enchant activities (Magic Weapon, Shillelagh, Flame Tongue…) on the character's own items: the profile and item a use is made with, as the player chose them, the enchantment applied as the card's tray would, and enchantments ended; sending a character's sheet ahead of what a command changed |

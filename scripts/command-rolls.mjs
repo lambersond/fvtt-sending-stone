@@ -21,7 +21,7 @@ import {
 } from "./midi-prompts.mjs";
 import { findPrompt, outcomeOf } from "./prompts.mjs";
 import { MOST_LINKS } from "./sheet-links.mjs";
-import { castSpellOf, checkOf, forwardTarget, shownActivity } from "./sheet-rolls.mjs";
+import { atRollLevel, castSpellOf, checkOf, forwardTarget, shownActivity } from "./sheet-rolls.mjs";
 import { castFrom } from "./sheet-spells.mjs";
 
 /**
@@ -1110,8 +1110,9 @@ const NOT_ALONE = ["use", "targets", "target", "text", "link", "enchant", "summo
  * Why a fetched action's damage on its own isn't one to make, if it isn't: it names the item and
  * the activity, and none of what a use names; since 0.41.0 a spell slot, an attack mode and
  * ammunition, each a key or an id, and `consume`, true; it's thrown as it is; it may be a critical
- * hit's; and it has the dice the activity throws, which are checked against them when it's made,
- * and the kind of damage chosen for each of its rolls, as a use's damage has.
+ * hit's; and it has the dice the activity throws, if any, which are checked against them when it's
+ * made, and the kind of damage chosen for each of its rolls, as a use's damage has. Since 0.63.0 it
+ * may have none, as damage or healing that is a number alone throws none.
  * @param {object} command
  * @returns {string|null}
  */
@@ -1125,7 +1126,7 @@ export function checkItemDamageCommand(command) {
   if ( !plain(command) ) return "mode";
   if ( !isOptional(command.critical, critical => critical === true) ) return "critical";
   const { dice, types } = command;
-  if ( !Array.isArray(dice) || !dice.length || (dice.length > 20) || !dice.every(isRolled) ) return "dice";
+  if ( !Array.isArray(dice) || (dice.length > 20) || !dice.every(isRolled) ) return "dice";
   if ( given(types) && (!Array.isArray(types) || (types.length > 20) || !types.every(type => (type === null) || isKey(type))) ) {
     return "types";
   }
@@ -1399,7 +1400,9 @@ function spentOf(actor, denomination) {
  * The utility activity whose own roll a player rolls, as the sheet lists it: of an item that's
  * identified, and for a spell an item casts, one the item can cast now; or the activity of the
  * spell a Cast activity casts, by the Cast activity's id; or the one a forward is used through, by
- * the forward's id. Its formula's dice must be ones a player can roll, and the ones they rolled.
+ * the forward's id. Since 0.63.0 it's at the level the sheet's formula is, as `atRollLevel` has it:
+ * a held spell's later part at the level held, or a forward's at the level it casts at. Its
+ * formula's dice must be ones a player can roll, and the ones they rolled.
  * @param {object} command
  * @param {Actor} actor
  * @returns {{refusal?: string, activity?: Activity}}
@@ -1408,7 +1411,8 @@ function formulaActivity(command, actor) {
   const item = actor.items?.get(command.item);
   // Nor of a spell an item casts while the item can't cast it, as a use of it is refused.
   if ( !item || (item.system?.identified === false) || (castFrom(item)?.usable === false) ) return { refusal: "item" };
-  const activity = activityNamed(command, item);
+  const used = item.system?.activities?.get?.(command.activity);
+  const activity = atRollLevel(activityNamed(command, item), (used?.type === "forward") ? used : null);
   const roll = formulaRoll(activity);
   const planned = roll ? plannedDice(roll) : null;
   if ( !planned?.plannable ) return { refusal: "activity" };

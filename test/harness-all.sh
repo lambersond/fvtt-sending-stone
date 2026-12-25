@@ -91,7 +91,10 @@ for v in X=1 "X=1 DND5E6=1"; do run tidy-journal $v; done
 # damage on its own of a held spell's later part at the level held, Midi-QOL's as its card names it.
 # Since module 0.62.0, such a part's row damage at the level held too, a forward's at its cast's.
 # Since module 0.62.0 too, to an app at 4, a constant companion's other tokens folded into its one
-# tab for the characters it's marked for, another player's token its copy last.
+# tab for the characters it's marked for, another player's token its copy last. Since module 0.63.0,
+# its kin's too: the NPC dnd5e's marked copy was made from, and its copy for an item granted again.
+# Since module 0.63.0 too, a held spell's later part's own roll at the level held, as its damage is;
+# and damage or healing that is a number alone made on its own, with no dice.
 for v in "X=1 SLIM_CHECK=1" MIDI=1 "X=1 DND5E6=1"; do run companions $v; done
 for v in X=1 MIDI=1 "X=1 DND5E6=1"; do run alone $v; done
 # Module 0.41.0: the saves the game asks of companions, by dnd5e's cards and Midi-QOL's (dnd5e 5.3.3 and 6.0.5).
@@ -168,7 +171,11 @@ for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "M
 # makes it only at its targets: dnd5e 6's mode "form" posted at no one as any use, refused under
 # dnd5e 5; one on its user alone, made as it is, of any mode, cast at its user's token. And to an
 # app that reads format 3, such a use says so (someone), as the refusal at no one has it, never on
-# its user alone, never what Requires Targets alone refuses, never without Midi-QOL.
+# its user alone, never what Requires Targets alone refuses, never without Midi-QOL. Since module
+# 0.63.0, to an app that reads heldAt 2, what's concentrated on says the level it was cast at, where
+# it's known, and which of its later parts spend a slot while it isn't held; one that reads 1, or
+# none, as before. And the sheet sent again as the casting's card comes to name what's concentrated
+# on, or is deleted, where that card alone says the level.
 for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "MIDI=1 DND5E6=1"; do run in-foundry $v; done
 # Module 0.59.0: the spell slot a feature's activity spends, named to an app that reads it with the
 # levels dnd5e's usage dialog lets it spend, and none to an older app; resent as a heartbeat's answer

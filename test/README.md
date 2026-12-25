@@ -36,7 +36,7 @@ loads but this repository doesn't hold (`pins.env`):
 
 Each run prints one line, `name variables oks=N exit=C`: how many `ok` lines it printed, and its exit
 code. A failed run also prints up to 15 of its lines that aren't `ok`, and `npm test` exits 1 when any
-run failed. A full pass takes about seven minutes.
+run failed. A full pass takes about half an hour, one run after another.
 
 Before the runs, `npm test` runs `node test/import-layers.mjs`, the guard on the scripts' imports
 (below). It is not one of the runs: where nothing is wrong it prints nothing, and the runs follow;

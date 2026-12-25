@@ -21,7 +21,7 @@ Authorization: Bearer <the campaign's secret>     (only when one is configured)
 
 | Your answer | What the module does |
 | --- | --- |
-| Any `2xx` | Delivered. `204 No Content` is fine. A JSON body of `{"resend": "hello"}` asks for the campaign's full state again; see [Keeping in step](#keeping-in-step). In answer to a `bridge.hello` or `bridge.heartbeat`, `{"features": {"commands": true}}` says the listener has players' rolls for the module to fetch; see [Rolls from the app](#rolls-from-the-app). Since module 0.22.0, in answer to those and to a `character.updated`, `features`' `slimSheets` and `maxBytes` say what the listener takes of sheets and posts; see [below](#post-size-and-slim-sheets). Since module 0.27.0, in answer to a `bridge.hello` or `bridge.heartbeat`, `features`' `midiPrompts` says the listener reads [Midi-QOL's prompts](#midi-qols-own-saves). Since module 0.30.0, in answer to those, `features`' `groups` says it reads [groups](#group), and `settings` that it reads [`bridge.settings`](#bridgesettings); and a `group.updated`'s answer says what it takes of sheets, as a `character.updated`'s does. Since module 0.38.0, in answer to a `bridge.hello` or `bridge.heartbeat`, `features`' `dishes` says the listener takes [dishes from the Magical Recipe Book](#dishes-from-the-magical-recipe-book). Since module 0.41.0, in answer to those, `features`' `companions` at 2 or more says it reads the [saves the game asks](#saves-the-game-asks-for) of companions, as well as companions. Since module 0.44.0, in answer to those, `features`' `hitPoints` says it takes [hit points set](#hit-points) from the app, and `diceAsks` that it reads [dice asks](#dice-the-game-rolls-later), the dice the game rolls later asked of a player typing theirs. Since module 0.50.0, in answer to those, `features`' `health` says it reads how hurt [other creatures](#combatant) in a fight are, and `quiet` that it answers [fetches](#fetching-rolls) quietly while nobody is in it. Since module 0.51.0, in answer to those, `features`' `companions` at 3 or more says it reads companions on every scene, each with `away` ([Companions](#companions)). Since module 0.52.0, in answer to those, `features`' `anyAbility` says it reads checks on any ability the game has ([Links in descriptions](#links-in-descriptions)); a heartbeat's answer that starts or stops saying so has the campaign's sheets, and its companions', sent again. Since module 0.53.0, in answer to those, `features`' `gmRollMessages` says it reads every chat message one of the Gamemaster's commands makes, up to 21, in a [`command.result`](#commandresult)'s `messages`. Since module 0.54.0, in answer to those, `features`' `companions` at 4 or more says it reads the Gamemaster's constant companions ([Companions](#companions), rule 9), `wildShape` at 2 or more says it takes known forms from anywhere a character's players could use in Foundry ([Wild Shape](#wild-shape)), and `summons` says it reads [summon activities](#summons); a heartbeat's answer that starts or stops saying `summons` has the campaign's sheets, and its companions', sent again. Since module 0.56.0, in answer to those, `features`' `moreTargets` says the listener may send a use, or an area attack, more targets than its `count`, and reads `capped` ([Spells and features](#spells-and-features)); a heartbeat's answer that starts or stops saying so has the campaign's sheets, and its companions', sent again. Since module 0.58.0, in answer to those, `features`' `inFoundry` says the listener reads activities [used as they are](#uses-finished-in-foundry), their cards finished in Foundry; a heartbeat's answer that starts or stops saying so has the campaign's sheets, and its companions', sent again. Since module 0.58.0 too, `features`' `summons` at 2 or more says it has its players choose the creature of a summoning by Challenge Rating ([Choosing the creature](#choosing-the-creature)); a heartbeat's answer that changes the number has the campaign's sheets, and its companions', sent again. Since module 0.59.0, in answer to those, `features`' `featureSlots` says the listener reads the spell slot a feature's activity spends, `spellSlot` ([What an item rolls](#what-an-item-rolls)), and sends a higher one where it may ([Spells and features](#spells-and-features)); a heartbeat's answer that starts or stops saying so has the campaign's sheets, and its companions', sent again. Since module 0.59.0 too, `features`' `transforms` says the listener reads [transformations with a choice](#transformations), cast from the app; a heartbeat's answer that starts or stops saying so has the campaign's sheets, and its companions', sent again. Since module 0.61.0, in answer to those, `features`' `transforms` at 2 or more says it reads which transformations are into set creatures, `set`, and the one creature a transformation [used as it is](#uses-finished-in-foundry) turns into, `form`; a heartbeat's answer that changes the number has the campaign's sheets, and its companions', sent again. Since module 0.61.0 too, `features`' `inFoundry` at 2 or more says the listener reads any spell's activity the app doesn't use itself [used as it is](#uses-finished-in-foundry), whatever its kind, another module's included; a heartbeat's answer that changes the number has the campaign's sheets, and its companions', sent again. Since module 0.61.0 too, `features`' `heldAt` at 1 or more says it reads the level a held spell's later activities are used at, [`heldAt`](#what-an-item-rolls); a heartbeat's answer that changes it has them sent again alike. Since module 0.61.0 too, `features`' `featureSlots` at 2 or more says the listener reads the spell slot a feature's activity gives back, [`slotBack`](#what-an-item-rolls), and sends the level it's given back at ([Spells and features](#spells-and-features)); a heartbeat's answer that changes the number has the campaign's sheets, and its companions', sent again. Since module 0.62.0, `features`' `inFoundry` at 3 or more says the listener reads `someone` on a use [finished in Foundry](#uses-finished-in-foundry) that needs someone; a heartbeat's answer that changes the number has the campaign's sheets, and its companions', sent again. All may be in one body. Anything else is ignored. |
+| Any `2xx` | Delivered. `204 No Content` is fine. A JSON body of `{"resend": "hello"}` asks for the campaign's full state again; see [Keeping in step](#keeping-in-step). In answer to a `bridge.hello` or `bridge.heartbeat`, `{"features": {"commands": true}}` says the listener has players' rolls for the module to fetch; see [Rolls from the app](#rolls-from-the-app). Since module 0.22.0, in answer to those and to a `character.updated`, `features`' `slimSheets` and `maxBytes` say what the listener takes of sheets and posts; see [below](#post-size-and-slim-sheets). Since module 0.27.0, in answer to a `bridge.hello` or `bridge.heartbeat`, `features`' `midiPrompts` says the listener reads [Midi-QOL's prompts](#midi-qols-own-saves). Since module 0.30.0, in answer to those, `features`' `groups` says it reads [groups](#group), and `settings` that it reads [`bridge.settings`](#bridgesettings); and a `group.updated`'s answer says what it takes of sheets, as a `character.updated`'s does. Since module 0.38.0, in answer to a `bridge.hello` or `bridge.heartbeat`, `features`' `dishes` says the listener takes [dishes from the Magical Recipe Book](#dishes-from-the-magical-recipe-book). Since module 0.41.0, in answer to those, `features`' `companions` at 2 or more says it reads the [saves the game asks](#saves-the-game-asks-for) of companions, as well as companions. Since module 0.44.0, in answer to those, `features`' `hitPoints` says it takes [hit points set](#hit-points) from the app, and `diceAsks` that it reads [dice asks](#dice-the-game-rolls-later), the dice the game rolls later asked of a player typing theirs. Since module 0.50.0, in answer to those, `features`' `health` says it reads how hurt [other creatures](#combatant) in a fight are, and `quiet` that it answers [fetches](#fetching-rolls) quietly while nobody is in it. Since module 0.51.0, in answer to those, `features`' `companions` at 3 or more says it reads companions on every scene, each with `away` ([Companions](#companions)). Since module 0.52.0, in answer to those, `features`' `anyAbility` says it reads checks on any ability the game has ([Links in descriptions](#links-in-descriptions)); a heartbeat's answer that starts or stops saying so has the campaign's sheets, and its companions', sent again. Since module 0.53.0, in answer to those, `features`' `gmRollMessages` says it reads every chat message one of the Gamemaster's commands makes, up to 21, in a [`command.result`](#commandresult)'s `messages`. Since module 0.54.0, in answer to those, `features`' `companions` at 4 or more says it reads the Gamemaster's constant companions ([Companions](#companions), rule 9), `wildShape` at 2 or more says it takes known forms from anywhere a character's players could use in Foundry ([Wild Shape](#wild-shape)), and `summons` says it reads [summon activities](#summons); a heartbeat's answer that starts or stops saying `summons` has the campaign's sheets, and its companions', sent again. Since module 0.56.0, in answer to those, `features`' `moreTargets` says the listener may send a use, or an area attack, more targets than its `count`, and reads `capped` ([Spells and features](#spells-and-features)); a heartbeat's answer that starts or stops saying so has the campaign's sheets, and its companions', sent again. Since module 0.58.0, in answer to those, `features`' `inFoundry` says the listener reads activities [used as they are](#uses-finished-in-foundry), their cards finished in Foundry; a heartbeat's answer that starts or stops saying so has the campaign's sheets, and its companions', sent again. Since module 0.58.0 too, `features`' `summons` at 2 or more says it has its players choose the creature of a summoning by Challenge Rating ([Choosing the creature](#choosing-the-creature)); a heartbeat's answer that changes the number has the campaign's sheets, and its companions', sent again. Since module 0.59.0, in answer to those, `features`' `featureSlots` says the listener reads the spell slot a feature's activity spends, `spellSlot` ([What an item rolls](#what-an-item-rolls)), and sends a higher one where it may ([Spells and features](#spells-and-features)); a heartbeat's answer that starts or stops saying so has the campaign's sheets, and its companions', sent again. Since module 0.59.0 too, `features`' `transforms` says the listener reads [transformations with a choice](#transformations), cast from the app; a heartbeat's answer that starts or stops saying so has the campaign's sheets, and its companions', sent again. Since module 0.61.0, in answer to those, `features`' `transforms` at 2 or more says it reads which transformations are into set creatures, `set`, and the one creature a transformation [used as it is](#uses-finished-in-foundry) turns into, `form`; a heartbeat's answer that changes the number has the campaign's sheets, and its companions', sent again. Since module 0.61.0 too, `features`' `inFoundry` at 2 or more says the listener reads any spell's activity the app doesn't use itself [used as it is](#uses-finished-in-foundry), whatever its kind, another module's included; a heartbeat's answer that changes the number has the campaign's sheets, and its companions', sent again. Since module 0.61.0 too, `features`' `heldAt` at 1 or more says it reads the level a held spell's later activities are used at, [`heldAt`](#what-an-item-rolls); a heartbeat's answer that changes it has them sent again alike. Since module 0.61.0 too, `features`' `featureSlots` at 2 or more says the listener reads the spell slot a feature's activity gives back, [`slotBack`](#what-an-item-rolls), and sends the level it's given back at ([Spells and features](#spells-and-features)); a heartbeat's answer that changes the number has the campaign's sheets, and its companions', sent again. Since module 0.62.0, `features`' `inFoundry` at 3 or more says the listener reads `someone` on a use [finished in Foundry](#uses-finished-in-foundry) that needs someone; a heartbeat's answer that changes the number has the campaign's sheets, and its companions', sent again. Since module 0.63.0, `features`' `heldAt` at 2 or more says the listener reads too, of a spell the character [concentrates on](#character-sheet), the level it was cast at, where it's known, `level`, and which of its later activities spend a slot while it isn't held, `spendsSlot`; a heartbeat's answer that changes the number has the campaign's sheets, and its companions', sent again where that changes them. All may be in one body. Anything else is ignored. |
 | `408`, `425`, `429`, any `5xx`, no answer, or no answer within 10 s | Retried after 1 s, then again after 3 s, with the same envelope. Dropped after the third failure. |
 | Any other status, such as `400` or `401` | Dropped immediately. |
 
@@ -450,7 +450,7 @@ character's own actor's sheet, without either.
 | `tools` | The tools the character has, as dnd5e keeps them with their proficiency, sorted by `name`, as dnd5e names the tool: each with its `ability`, and `total`, `passive`, `proficiency` and `mode` as a skill has them. A tool the character doesn't have can still be checked, with the ability's `check`, as dnd5e does. Module 0.18.0; left out before. |
 | `checkMode`, `saveMode`, `mode` | Whether that roll is made with advantage (`1`) or disadvantage (`-1`) from the character's conditions and features, else `0`. A skill's or tool's combines its ability's, as dnd5e does. |
 | `conditions` | The character's statuses that the game names, by `name`: conditions such as Poisoned, and others such as Concentrating or Dead. `level` is Exhaustion's level, otherwise `null`; `detail`, for Concentrating, what the character is concentrating on. `text` is the rules for it. |
-| `concentration` | Since module 0.29.0, what the character concentrates on, for its player to [end](#concentration-charges-and-heroic-inspiration) from the app: `{ effects }`, each of dnd5e's concentration effects on them, in dnd5e's order, `{ id, name, item }`. `id` is the effect's, the one `endConcentration` names; `name` the name of the item it's on as dnd5e prepares it, so as its player knows it, an unidentified scroll's by its unidentified name, never the name the effect keeps of a spent item's source; or else dnd5e's words for a concentration with no item, such as "Concentration With No Source"; `item` that item's `id` while it's on the character, else `null`, as for a scroll spent to cast it. `{ "effects": [] }` while the character concentrates on nothing, or can't concentrate at all (dnd5e's limit `0`). Always there from 0.29.0; left out before. |
+| `concentration` | Since module 0.29.0, what the character concentrates on, for its player to [end](#concentration-charges-and-heroic-inspiration) from the app: `{ effects }`, each of dnd5e's concentration effects on them, in dnd5e's order, `{ id, name, item }`. `id` is the effect's, the one `endConcentration` names; `name` the name of the item it's on as dnd5e prepares it, so as its player knows it, an unidentified scroll's by its unidentified name, never the name the effect keeps of a spent item's source; or else dnd5e's words for a concentration with no item, such as "Concentration With No Source"; `item` that item's `id` while it's on the character, else `null`, as for a scroll spent to cast it. Since module 0.63.0, to a listener that answers `"heldAt": 2`, an effect on a leveled spell of the character's own has two more: `level`, the level the spell was cast at, as its activities' [`heldAt`](#what-an-item-rolls) has it, left out where it isn't known, neither the effect nor a chat card of the casting saying its scaling, as under Midi-QOL until that card names the concentration and once it's deleted, each of which sends the sheet again, or for a concentration begun by hand that notes none: a listener then asks the level, as it does of a module before 0.63.0; and `spendsSlot`, there whether `level` is or not, the `id`s of its activities after the first that are free, their `consumesSlot` `false`, only because the spell is held, such as Wall of Fire's Create Ring, another way to cast it, for which dnd5e spends a slot while it isn't; an empty list where there are none. Neither for a cantrip, the copy of a spell an item casts, or anything but a spell on the character. `{ "effects": [] }` while the character concentrates on nothing, or can't concentrate at all (dnd5e's limit `0`). Always there from 0.29.0; left out before. |
 | `features` | Grouped as dnd5e's Features tab groups them: a section for each class (with `id` its identifier), then `"species"`, `"background"` and `"other"`, each with its `label` and the `text` of the class, species or background. Empty sections are left out. |
 | `features[].features` | In the order the player keeps them in Foundry. `kind`, such as Class Feature; `requirements`, such as Fighter 1; `activation`, such as 1 Bonus Action; `passive` for a trait or anything with nothing to use; `uses`, if limited, as `{ value, max, recovery }`, with `value` the uses left and `recovery` when they come back, such as Short Rest, Long Rest or Recharge [5–6]; and since module 0.29.0 `counter` and `spendable`, as [below](#counters). A feature that rolls or is used through anything also has [what it rolls](#what-an-item-rolls), with its `range`, `target` and `concentration`, as an action's. |
 | `effects` | Grouped as dnd5e's Effects tab groups them, by `id`: `"temporary"`, `"passive"`, `"inactive"` (turned off or expired) and `"suppressed"` (unavailable, as from an unequipped item). Empty groups are left out. Conditions are listed in `conditions` instead, except concentration under dnd5e 6. |
@@ -524,7 +524,7 @@ activity also lists each in `activities`, its first first, so that each can be r
 | `form` | Since module 0.61.0, to a listener that also answers `"transforms": 2` or more: on a Transform activity with `inFoundry`, the name of the one creature it turns into, such as `"Wolf"`, where every profile it has names the same creature and that creature can be found, up to 200 characters ([Uses finished in Foundry](#uses-finished-in-foundry)). Left out otherwise. |
 | `spellSlot` | Since module 0.59.0, to a listener that answers `"featureSlots": 1`, on a use of anything but a spell with one spell-slot consumption target, spending 1 or more: `{ level, amount, levels? }`, the level it spends at by default and how many, and where its activity scales by the slot's level, the levels it may spend, two or more, rising, as dnd5e's usage dialog reaches them. Left out otherwise, and for a forward. |
 | `slotBack` | Since module 0.61.0, to a listener that answers `"featureSlots": 2`, on a use of anything but a spell whose one spell-slot consumption target gives one back, as Font of Magic's Regain Spell Slot does: `{ levels, costs? }`, the levels it may give back, as dnd5e's usage dialog reaches them, of those the character has slots of (`max` above 0), one or more, rising; and where its activity spends one other thing, such as Sorcery Points, what that costs at each of them, worked out as dnd5e scales the use to that level, a whole number, or `null` for one that throws dice, left out where every level costs the same. Never with `spellSlot`. Left out otherwise, for a forward, and where the character has slots of none of its levels. |
-| `heldAt` | Since module 0.61.0, to a listener that answers `"heldAt": 1`, on a leveled spell's activity after its first while its character concentrates on the spell: the level the spell was cast at, the spell's own and the casting's scaling, at which a use of it is made; its `consumesSlot` is `false`. Since module 0.62.0 its `damage` is at that level, to every listener, whether it reads `heldAt` or not, as its `tableDamage` is: dnd5e's labels of it on a copy of its item scaled to that level. Left out otherwise, and for a forward, a Cast activity or the copy of a spell an item casts. |
+| `heldAt` | Since module 0.61.0, to a listener that answers `"heldAt": 1`, on a leveled spell's activity after its first while its character concentrates on the spell: the level the spell was cast at, the spell's own and the casting's scaling, at which a use of it is made, or the spell's own alone where neither the concentration's effect nor a chat card of the casting says that scaling, the sheet sent again since module 0.63.0 as such a card comes to say it or is deleted; its `consumesSlot` is `false`. Since module 0.62.0 its `damage` is at that level, to every listener, whether it reads `heldAt` or not, as its `tableDamage` is: dnd5e's labels of it on a copy of its item scaled to that level; and since module 0.63.0 so is its `rollFormula`. Left out otherwise, and for a forward, a Cast activity or the copy of a spell an item casts. Since module 0.63.0 too, to a listener that answers `"heldAt": 2`, the sheet's [`concentration`](#character-sheet) says the same level of the spell itself, `level`, where that scaling is known, and which of these activities spend a slot while it isn't held, `spendsSlot`; the spell's first activity has no `heldAt` still, as a use of it casts the spell anew. |
 | `activation`, `activationType`, `range`, `target`, `uses` | As on an action, for this activity alone. A Cast activity's `uses` are those casting its spell spends, such as the item's charges. |
 | `toHit`, `attackId`, `activity`, `attackModes`, `ammunition`, `save`, `damage`, `attackArea`, `rollFormula`, `consumesSlot` | What it rolls, and what it's used through, as on an action. |
 | `check` | For a check activity, `{ checks, dc, own }`, the checks it calls for, as below. Module 0.21.0. |
@@ -593,7 +593,7 @@ that doesn't know them sees nothing new:
 | Field | Meaning |
 | --- | --- |
 | `attackArea` | For an attack made at an area, such as a breath weapon's cone: `{ count, perLevel, affects, capped }`, whom it's made at, as an `activity`'s `targets` say it: `count` the most targets it takes, or `null` for no limit, `perLevel` how many more for each level a spell is cast above its own, or `null`, for a spell cast from an item each level above its `cast`'s `level` (before module 0.20.0, always `null` on a Cast activity, and on its copy where the Cast activity is above the spell's own level), worked out only from a count written as a formula, a count written as a number taking that many at every level, as in Foundry, with `perLevel` `null`, and `affects` dnd5e's kind of target; and since module 0.56.0 `capped`, as an `activity`'s `targets` have it. The app has it [made at the targets the player picks](#attacks) in the area. |
-| `rollFormula` | For a utility activity with a roll of its own, such as a d4 of luck: `{ formula, name }`, its `formula` with the character's numbers in, such as `"1d4 + 3"` for `1d4 + @abilities.wis.mod`, and its `name` as dnd5e's card's button has it, or `null`. The app rolls its dice and has it [rolled in the game](#hit-dice-and-formulas). |
+| `rollFormula` | For a utility activity with a roll of its own, such as a d4 of luck: `{ formula, name }`, its `formula` with the character's numbers in, such as `"1d4 + 3"` for `1d4 + @abilities.wis.mod`, and its `name` as dnd5e's card's button has it, or `null`. Since module 0.63.0 a held spell's later part's `formula` is at the level held, to every listener, as its `damage` is (`heldAt`, above): `"1d8 + 3"` for `1d8 + @item.level` of a 1st-level spell held at the 3rd. The app rolls its dice and has it [rolled in the game](#hit-dice-and-formulas). |
 
 A Cast activity has its spell's first activity's, by its own id, as for its other fields.
 
@@ -631,14 +631,14 @@ Its `range`, `target` and `duration`, of which dnd5e gives a forward none, are t
 `activation` and `activationType` its own. A spell's is marked `consumesSlot` `false`, and never
 held (no `heldAt`): it's cast with no slot, at the level dnd5e casts it at, the spell's own, or for
 a Pact Magic spell its pact slots', so its `activity`'s `targets` and its `attackArea` have the
-`count` at that level and `perLevel` `null`, and since module 0.62.0 its `damage` is at that level,
-never the level its spell is held at; its `targets`, `capped` among them since module 0.56.0,
-are the activity's it's used through. Its `uses` are those it spends, and `forward`,
-`{ charges, short }`, says how many: `charges` `0` where it spends nothing (none to spend, or the
-activity it's used through is a spell's that spends no slot, for which dnd5e spends none of the
-forward's); a whole number of uses, the first of the item's uses, another item's or the forward's
-own it spends; or `null` where what it spends can't be counted, such as a formula; and `short`
-whether fewer are left, `false` for `0` and `null`. One used through a Cast activity, a
+`count` at that level and `perLevel` `null`, and since module 0.62.0 its `damage`, and since module
+0.63.0 its `rollFormula`, is at that level, never the level its spell is held at; its `targets`,
+`capped` among them since module 0.56.0, are the activity's it's used through. Its `uses` are those
+it spends, and `forward`, `{ charges, short }`, says how many: `charges` `0` where it spends nothing
+(none to spend, or the activity it's used through is a spell's that spends no slot, for which dnd5e
+spends none of the forward's); a whole number of uses, the first of the item's uses, another item's
+or the forward's own it spends; or `null` where what it spends can't be counted, such as a formula;
+and `short` whether fewer are left, `false` for `0` and `null`. One used through a Cast activity, a
 transformation, an enchantment or anything else the app doesn't use (a summoning too, but since
 module 0.54.0 to a listener that reads summons), or a spell's check with no activation of its own,
 as above;
@@ -1035,8 +1035,10 @@ through `default` too, so a character shared with *All Players: Owner* had every
    only through `default`; a summon's template; a token with no live actor yet.
 4. **Once each:** a token both summoned by `C` and owned by `U` is listed once, as summoned. Since
    module 0.54.0 a constant companion's copy is listed once, as constant (rule 9). Since
-   module 0.62.0, to a listener that answers 4, the other tokens of its lineage that rule 9 folds
-   into it are listed in it, for the characters it's marked for.
+   module 0.62.0, to a listener that answers 4, the other tokens of its lineage, and since module
+   0.63.0 of its kin, that rule 9 folds into it are listed in it, for the characters it's marked
+   for; but two summons that rule 9 says are two creatures, each one's item there or gone, are
+   listed as two.
 5. **Whose:** `of`, every campaign character it's a companion of: a summon's summoner; an owned
    NPC's every character played by a user who owns it.
 6. **Order:** per character, owned first, then summoned, then since module 0.54.0 constant, each by
@@ -1076,6 +1078,55 @@ through `default` too, so a character shared with *All Players: Owner* had every
      marked actor's uuid and whose own `flags.dnd5e.summon.origin` names one of its characters, the
      first in their order, with the summon's bonuses and its last hit points and uses; else the
      marked actor.
+   - Since module 0.63.0, its **kin** are the world NPCs that are the same creature by dnd5e's copy
+     read from its other end, none of them of a mark's lineage (a marked actor and dnd5e's copies of
+     it, flagged as above) or a campaign character. Either the marked actor is dnd5e's copy, and the
+     other the NPC it was made from: the one its `_stats.duplicateSource` names, or, where it names
+     none, the one NPC in the world, dnd5e's copies apart, with its `_stats.compendiumSource` and
+     its name, as of two or more nothing says which it is. Or the other is dnd5e's copy, with the
+     marked actor's own `_stats.duplicateSource`, and the item its `flags.dnd5e.summon.origin` names
+     is still there, while the marked one's item is gone, or it names none, as Foundry's Duplicate
+     of the NPC; or both items are there and have one id. Two of different ids are two summons, and
+     dnd5e deletes an item its use destroys before it places what that summons, so another item
+     that's gone may be another creature's. A marked actor that isn't flagged as dnd5e's copy, as
+     that Duplicate, has such kin only while it has the other's name, or the one core gives a
+     Duplicate of it (`DOCUMENT.CopyOf`).
+   - It has no kin while an actor of its lineage, the marked one or another, may be made from one of
+     dnd5e's copies: its `_stats.duplicateSource` names an actor flagged so, or one that isn't in
+     the world, as one since deleted. Such are Foundry's Duplicate of dnd5e's copy, which keeps its
+     flags, and dnd5e's copy of that copy, for an item whose profile names it. Each may be a
+     creature of its own, on a scene as the constant companion's copy, and with a token of its kin
+     as that copy it would be listed no more.
+   - Nor has it any where the marked actor itself, with one of them its copy, would no longer be
+     listed as it is, the constant companion having its key: one neither a summon nor a summon's
+     template, as Foundry's Duplicate, whose `ownership` gives Owner by id to a user, not a
+     Gamemaster, who plays none of its characters, and which is listed for that player's character
+     too while it's its own copy; one itself summoned among several at once; and a summon of none of
+     its characters, as another character's, or a druid's once the form it was made in has ended,
+     whose own linked token, by the first bullet, is never its copy.
+   - A token of its kin is taken for its copy in the order above, but only where its creature is its
+     characters' alone: dnd5e's copy, flagged as above, summoned by one of them, by an item still
+     there, not among several at once, and, where the marked actor is a summon too, by the same
+     character and a profile of the same id (`flags.dnd5e.summon.profile`), but never while one of
+     dnd5e's copies in its lineage, the marked one or another, has no `flags.dnd5e.summon`; or
+     neither a summon nor a summon's template, and its `ownership` giving Owner by id to a player of
+     one of them and to no other player. An item granted again is the same character's and keeps its
+     profiles' ids. What any other summons may be another creature: another character's item, or one
+     whose profiles have ids of their own. But two items of one character's, both made from one, or
+     one from the other, as its Duplicate, have the same ids, and the one reads as the other granted
+     again. dnd5e writes `flags.dnd5e.summon` on a copy only where it's linked, else on each token
+     of it, and only as it's placed, so one whose placement was skipped doesn't say which item it
+     was made for, and any summon of its kin may be another creature. And a summon of the world's
+     own NPC, which dnd5e places uncopied where it's unlinked, is never its copy: the item may be
+     another than the one dnd5e's marked copy was made for. Nor is any summon of its kin where an
+     item summoned its lineage for one of its characters, as that one's is its own: an item still
+     there, whose summon is on a scene or is dnd5e's linked copy kept for a summon; or one since
+     gone, as its use destroys a one-use item, while a token of its summon is on a scene, hidden or
+     not, unless the origin that token names is the marked actor's own `flags.dnd5e.summon.origin`,
+     as that item may have been granted again. That is so of one item too, whose profiles name both,
+     but not of the item dnd5e's marked copy was made for: a form's copy of an item is the same
+     item, and two characters' items are two, whatever their ids. With no token, its copy is never
+     one of its kin.
    - Each copy is one constant companion's, as both an NPC and dnd5e's copy of it may be marked: a
      token goes to the mark of its own actor first, then to the first mark in the campaign's order
      it counts for, and the others go on to their next token. A linked token is its world actor, so
@@ -1097,7 +1148,17 @@ through `default` too, so a character shared with *All Players: Owner* had every
      for other characters being listed for those alone, but for one summoned among several at once,
      whose summon's profile's count is other than 1, one whose count is written as a formula among
      them, though it may place one, listed by rules 1 and 2 as before; before 0.62.0, any other
-     token of it is listed by rules 1 and 2.
+     token of it is listed by rules 1 and 2. Since module 0.63.0 the same is so of a token of its
+     kin, and of a linked actor of its kin its players own, but for one that can't be its copy by
+     the bullets above, which may be another creature: where that would leave it no character, it is
+     listed by rules 1 and 2 as before. Such are a summon whose item is gone, or by another
+     character, or a profile of another id, than the marked one's, or by any item while one of
+     dnd5e's copies in its lineage names none, or of the world's own NPC, or beside an item's summon
+     of its lineage; an NPC owned too by a user who plays none of the campaign's characters; and one
+     two players own, where each one's character has a copy of it marked. And where two items or
+     more, all still there, each summoned one of its kin that can be its copy, nothing says which of
+     theirs it is: each that isn't its copy by the order above may be another creature too, and is
+     listed so.
    - One marked for several characters, or whose copy a player owns by rule 2, is listed once, its
      `of` each of those characters in the roster's order.
    - Not listed: a mark whose actor is deleted, isn't an NPC, is transformed or is a campaign
@@ -1131,7 +1192,7 @@ dismissed or moved.
 | `uuid` | Its live actor's, a token's creature's `Scene.<s>.Token.<t>.Actor.<base>`. |
 | `name` | The token's name for a token's creature, else the actor's, cut to 200 characters; a constant companion's, its marked actor's. |
 | `img` | Its live actor's portrait, or `null` where it has none or one longer than 2,000 characters; a constant companion's, its marked actor's portrait. |
-| `summon` | A summoned one's `{ itemId, item, activityId }`: the summoning item's id and name, and its activity's id or `null`; `null` for an owned one. |
+| `summon` | A summoned one's `{ itemId, item, activityId }`: the summoning item's id and name, the name empty once the item is deleted, and its activity's id or `null`; `null` for an owned one. |
 | `away` | Since module 0.51.0, to a listener that answers `"companions": 3` only, last: on another scene than the active one (rule 8). Absent for any other listener. |
 | `placed` | Since module 0.54.0, a constant companion's only, last: its copy is a token, on a scene (rule 9). |
 | `sheetWithheld` | In `companion.updated` only, where its sheet was too large: `{ reason: "tooLarge", bytes, limit }`, as a character's. |
@@ -1515,10 +1576,13 @@ Sent when it changes between `bridge.hello`s, such as taking damage, levelling u
 or gaining a condition: a change to the actor, its items or its effects. A burst of changes is
 sent once it settles, and nothing is sent if the character is unchanged from what the campaign
 was last told. Time passing in the game, or a new round or turn of combat, counts as a change for
-a character with a temporary effect, whose time left is on its sheet. Since module 0.21.0, an
-enchantment applied or ended from the app is sent at once, ahead of the
-[`command.result`](#commandresult) that says so, so that a listener checking what the player asks
-next against the sheet it was sent, as a switch turned straight back, has it as it now is.
+a character with a temporary effect, whose time left is on its sheet. Since module 0.63.0 the chat
+card of a spell the character concentrates on counts too, as it comes to name that concentration or
+is deleted: under Midi-QOL, whose effect notes no scaling, that card alone says the level the spell
+was cast at ([`heldAt`](#what-an-item-rolls)). Since module 0.21.0, an enchantment applied or ended
+from the app is sent at once, ahead of the [`command.result`](#commandresult) that says so, so that
+a listener checking what the player asks next against the sheet it was sent, as a switch turned
+straight back, has it as it now is.
 
 Since module 0.22.0 it also follows every `bridge.hello` that's answered, once for each character,
 whose sheets the hello no longer carries; and every character is sent again when what the listener
@@ -1583,15 +1647,18 @@ Since module 0.36.0, `{ companions }`: the campaign's characters' [companions](#
 whole list, as the hello's `companions`. Part of the event stream, and sent only to a listener whose
 latest answer said `"companions": 1` or more: whenever the list differs from the last it was told,
 as a familiar is summoned onto the active scene, a token is hidden or deleted, the active scene
-changes, or a player is given or loses Owner of an NPC, 250 ms after the change was heard; and since
-0.51.0, to a listener that answers `"companions": 3`, when a companion's `away` changes, or a scene
-is made with its tokens, as one duplicated; and at once when a heartbeat's answer moves to or
+changes, or a player is given or loses Owner of an NPC, 250 ms after the change was heard; since
+0.63.0, to any such listener, as the item that summoned a listed creature is deleted, its entry's
+`summon.item` then empty, and as it's made again, where before it went with the next change; and
+since 0.51.0, to a listener that answers `"companions": 3`, when a companion's `away` changes, or a
+scene is made with its tokens, as one duplicated; and at once when a heartbeat's answer moves to or
 from 3; and since 0.54.0, to a listener that answers 4, when a constant companion's copy changes, as
-a token of it is placed, deleted or moved, its sheet following; and at once when a heartbeat's
-answer moves to or from 4. A delivered hello's list counts as told. Replace the list, and drop the sheets of companions
-no longer in it. One lost to failures that might not last is sent again, and so are the sheets of
-the companions it listed, after the list the listener next takes: those posted after the lost one
-named companions it didn't list.
+a token of it is placed, deleted or moved, or since 0.63.0 as the item that summoned it, or one of
+its kin, is deleted or made again, its sheet following; and at once when a heartbeat's answer moves
+to or from 4. A delivered hello's list counts as told. Replace the list, and drop the sheets of
+companions no longer in it. One lost to failures that might not last is sent again, and so are the
+sheets of the companions it listed, after the list the listener next takes: those posted after the
+lost one named companions it didn't list.
 
 ### `companion.updated`
 
@@ -3134,6 +3201,58 @@ An ask:
   several, one whose profile's count is written as a formula among them, being listed as before;
   then the active scene's, then Foundry's order of scenes; within a scene, one not hidden first,
   then a scene's tokens from its last ([Companions](#companions), rule 9). Only values change.
+- Module 0.63.0 sends a held spell's later part's `rollFormula` at the level held, to every
+  listener, as its `damage` already was ([What an item rolls](#what-an-item-rolls)): its formula
+  with the numbers of a copy of its item scaled to that level, as dnd5e's card's button rolls it, or
+  its own where that copy can't be had; and a forward's at the level the forward casts its spell at,
+  never the level held. A [formula](#hit-dice-and-formulas) of either is rolled at the same level.
+  Nothing new is sent or read: only values change. A module before 0.63.0 sends and rolls each at
+  the spell's own level.
+- Module 0.63.0 lists a constant companion once, to a listener that answers `"companions": 4`, where
+  dnd5e's copy of its NPC is the one marked, or is a copy of the NPC the marked one was itself made
+  from: the NPC dnd5e's marked copy was made from, and dnd5e's copy of that NPC for an item granted
+  again, are its kin, whose tokens aren't listed beside it for the characters it's marked for, and
+  may be its copy where they are those characters' alone ([Companions](#companions), rules 4 and 9);
+  one of its kin that can't be, as a one-use item's summon, its item gone, another item's, another
+  character's or by a profile of another id than the marked one's, or any item's where dnd5e's
+  marked copy, or its copy of a marked Duplicate, names none, its placement skipped, or an NPC given
+  to a spectator too, is listed as before where no other character has it. So is the other summon
+  where two items still there each made one, and a summon of its kin where another item, or the same
+  one by another profile, summoned its lineage: an item still there, or one gone, not the marked
+  one's own, while its summon is on a scene. So is an NPC imported from the entry dnd5e's marked
+  copy came from while another in the world is of that entry and has the copy's name too, and so is
+  all that would be its kin while a copy of dnd5e's copy, or of an actor since deleted, is of its
+  lineage. A marked Duplicate that another player owns too has no kin, and is listed for that
+  player's character as before; nor has a marked summon of none of its characters, as another
+  character's, or a druid's once the form it was made in has ended. Nothing new is sent: a creature
+  listed beside it as summoned or owned leaves the list, or its `of` loses those characters. A
+  listener that answers 3 or less is listed as before, as is any by a module before 0.63.0.
+- Module 0.63.0 sends [`companions.listed`](#companionslisted) again as an item is made or deleted,
+  where that changes the list, to any listener that reads companions: a summon's entry names no
+  item while the item that summoned it is gone.
+- Module 0.63.0, to a listener that answers `"heldAt": 2`, says of each held spell in a sheet's
+  `concentration`, a companion's too, the level it was cast at, `level`, and which of its activities
+  after the first spend a slot while it isn't held, `spendsSlot` ([Character
+  sheet](#character-sheet)): of a leveled spell of the character's own, never of a cantrip or the
+  copy of a spell an item casts. Where nothing says the casting's scaling, `level` is left out, so
+  that a listener asks it, though those activities' `heldAt` is then the spell's own level. A
+  heartbeat's answer that changes `heldAt`, from 1 to 2 among them, sends again the sheets it
+  changes. A listener that answers 1, or nothing, is sent what it was before; a module before 0.63.0
+  says neither, and takes 2 as it does 1.
+- Module 0.63.0 sends a character's sheet again, or a companion's, to each listener whose copy it
+  changes, as the chat card of a spell they concentrate on comes to name that concentration, or is
+  deleted ([`character.updated`](#characterupdated)). Under Midi-QOL, whose effect notes no scaling,
+  that card alone says the level the spell was cast at: it may come to name the effect after the
+  sheet was sent, and once it's deleted the game uses the spell's later activities at the spell's
+  own level. A module before 0.63.0 says either only with their next change. Nothing is sent where
+  the effect notes its scaling, as dnd5e's does; and no field is new, only when a sheet is sent.
+- Module 0.63.0 takes an [`itemDamage`](#damage-on-its-own-and-recharges) with no dice, `dice` `[]`,
+  where its plan throws none: damage or healing that is a number alone, such as the temporary hit
+  points of the 2024 Heroism or the hit point of the 2024 Aura of Life. It's made as any other, its
+  card and its result having that number and no dice. Where the plan throws any, `[]` is refused
+  `"invalid"`, `"dice"`, as before; a module before 0.63.0 refuses it always. Nothing new is sent:
+  that a held spell's is taken, a listener reads from the `spendsSlot` above, which only such a
+  module sends. A listener before 0.63.0 never sends one.
 
 ## Changes from protocol 1
 
@@ -3469,10 +3588,13 @@ Shape](#wild-shape)).
   one. It has the dice the formula throws: one `{ faces, results }` for each of its dice terms, in
   order, with as many results as the term has dice. It's rolled as the card's button rolls it,
   without its dialog, as the character's player, its card naming none of the Gamemaster's targets;
-  even with Midi-QOL, it's the roll alone. Refused: `"item"` for no such item, one not
-  identified yet, or a spell an item casts while the item can't cast it; `"activity"` for no such activity, one without a roll of its own, or one whose
-  formula has a die no player rolls, such as a d3, or dice inside parentheses or a function; and
-  `"dice"` for dice that aren't the ones its formula throws.
+  even with Midi-QOL, it's the roll alone. Since module 0.63.0 it's rolled at the level its
+  `rollFormula` is at: a held spell's later part's at the level held, as the button of a card used
+  at that level rolls it, and a forward's at the level it casts its spell at. Refused: `"item"` for
+  no such item, one not identified yet, or a spell an item casts while the item can't cast it;
+  `"activity"` for no such activity, one without a roll of its own, or one whose formula has a die
+  no player rolls, such as a d3, or dice inside parentheses or a function; and `"dice"` for dice
+  that aren't the ones its formula throws.
 
 A module may change any of these rolls before it's made, as dnd5e's hooks allow, each of several
 hit dice too. Where the player's dice can then no longer reach it, as inside a function, the roll
@@ -5857,7 +5979,11 @@ Since module 0.36.0, where the hello's `rolls` `kinds` have them:
   0.41.0, it asks to (below). `dice` are those of
   the row's
   [`tableDamage`](#what-an-item-rolls) `normal`, or `critical` with `critical: true`, changed by
-  `modifiers` as a use's damage is, in order; `types` as a use's damage's. dnd5e's own `rollDamage` is
+  `modifiers` as a use's damage is, in order; `types` as a use's damage's. Since module 0.63.0
+  `dice` is `[]` where that plan throws none, as damage or healing that is a number alone does, such
+  as the temporary hit points of the 2024 Heroism: the card and the result then have that number and
+  no dice. Where the plan throws any, `[]` is refused, as any dice but the plan's are; a module
+  before 0.63.0 refuses it always. dnd5e's own `rollDamage` is
   called, never a module's in its place: under Midi-QOL no workflow starts and nothing is applied
   until the Gamemaster applies it, Midi's own damage roll modifiers still applying as they do to its
   sheet's Damage button (one that changes the dice is refused `"invalid"`, `error` `"dice"`), and

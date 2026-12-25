@@ -8,7 +8,7 @@ import { effectDiceField } from "./sheet-effect-dice.mjs";
 import { favoritesOf } from "./sheet-favorites.mjs";
 import { classesOf, featureSections } from "./sheet-features.mjs";
 import { inventoryOf } from "./sheet-inventory.mjs";
-import { tablingSheet } from "./sheet-rolls.mjs";
+import { heldSpellOf, tablingSheet } from "./sheet-rolls.mjs";
 import { spellbookOf, spellcastingOf } from "./sheet-spells.mjs";
 import { SheetTexts } from "./sheet-texts.mjs";
 import { combinedMode, finite, localize, rollMode } from "./sheet-values.mjs";
@@ -47,7 +47,9 @@ import { combinedMode, finite, localize, rollMode } from "./sheet-values.mjs";
  * creature of one used as it is; for an app that reads `inFoundry` 2, any spell's activity it
  * doesn't use itself is marked; for an app that reads it (`heldAt`), the level a held spell's
  * later parts are used at named; and for an app that reads `featureSlots` 2, a slot a feature gives
- * back is named too.
+ * back is named too. Since 0.63.0, for an app that reads `heldAt` 2, what the character
+ * concentrates on says the level a spell was cast at, where it's known, and which of its later
+ * parts spend a slot while it isn't held.
  * @param {Actor} actor
  * @param {SheetTexts} [texts]  Collects the descriptions the sheet refers to.
  * @param {object} [options]
@@ -70,13 +72,15 @@ import { combinedMode, finite, localize, rollMode } from "./sheet-values.mjs";
  *                                          choosing a transformation's creature.
  * @param {boolean} [options.namedTransforms] Since 0.61.0, are the transformations into set
  *                                          creatures, and the creature of one used as it is, said?
- * @param {boolean} [options.heldAt]        Since 0.61.0, is the level a held spell's later parts are
- *                                          used at named?
+ * @param {number} [options.heldAt]         Since 0.61.0, is the level a held spell's later parts
+ *                                          are used at named? The format its app reads it in: 0 for
+ *                                          none, 1, or since 0.63.0 2 or more, for which what's
+ *                                          concentrated on says it too, where it's known.
  * @returns {object|null}
  */
 export function characterSheet(actor, texts=new SheetTexts(), {
   secrets=true, ops=true, aloneChoices=false, anyAbility=false, summons=0, capped=false, inFoundry=0, featureSlots=0,
-  transforms=0, namedTransforms=false, heldAt=false
+  transforms=0, namedTransforms=false, heldAt=0
 }={}) {
   return enchantingSheet(() => tablingSheet(() => sheetOf(actor, texts, { secrets, ops }),
     { choices: aloneChoices, anyAbility, summons, capped, inFoundry, featureSlots, transforms, namedTransforms,
@@ -119,7 +123,7 @@ function sheetOf(actor, texts, { secrets=true, ops=true }={}) {
       .map(([id, tool]) => describeTool(actor, id, tool))
       .sort((a, b) => a.name.localeCompare(b.name, game.i18n.lang)),
     conditions: conditionsOf(actor, texts),
-    concentration: concentrationOf(actor),
+    concentration: concentrationOf(actor, heldSpellOf),
     features: featureSections(actor, texts),
     effects: effectSections(actor, texts, { ops }),
     inventory: inventoryOf(actor, texts),
