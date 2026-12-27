@@ -1224,7 +1224,7 @@ Gamemaster-only information switched on.
   Foundry; Bless's and Bane's are on every attack.
 - **An effect's die that isn't one plain die term**, such as `1d4 + 1` or one written with roll
   data, or a d20, is rolled by Foundry.
-- **Under dnd5e 6**, no effect's die is asked for (dnd5e 6 is v2.0).
+- **Under dnd5e 6**, no effect's die is asked for (dnd5e 6 comes with v1.0).
 - **Bardic Inspiration isn't offered** on what Midi-QOL asks, with typing off, on a roll not sent to
   the table, or on initiative (which can't fail): Modify Roll's extra dice, or the Gamemaster in
   Foundry. The 2014 Bardic Inspiration, which leaves no effect, and Midi-QOL's own Bardic
