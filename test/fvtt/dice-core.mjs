@@ -9,7 +9,10 @@
 // lone negative die after `+` a die within parentheses, or a roll throw copies of the dice it adds;
 // and since module 0.44.0 have a die not wait for a value its fulfillment promises. Since module
 // 0.59.0 chat messages are written in a batch too (`ChatMessage.updateDocuments`), each batch noted
-// with who wrote it, and a write made to throw (`messageWrites`).
+// with who wrote it, and a write made to throw (`messageWrites`). Since module 0.64.0 a number of
+// dice or a size in brackets, as `(1 + 1)d6`'s, is a roll of its own kept on the die, worked out
+// only as the die is thrown or when it's asked, as Foundry's; and a switch has a roll not evaluated
+// yet say 0 for its total, rather than nothing.
 
 export const core = {
   /** Leave `_root` off a roll's own dice, as Foundry might. */
@@ -46,6 +49,12 @@ export const core = {
    * unverified: Foundry v14's DiceTerm#_roll is documented to return a Promise].
    */
   unawaitedRoll: false,
+  /**
+   * Since module 0.64.0: a roll not evaluated yet says 0 for its total, and so a die its number is
+   * still to be worked out for, rather than undefined [core, unverified: Foundry v14's Roll#total
+   * is documented as a number].
+   */
+  zeroTotal: false,
 }
 
 /** Rolls that asked the Gamemaster for their dice. */
@@ -165,6 +174,8 @@ class RollTerm {
     const Cls = classes.find(cls => cls?.name === data.class)
     if (!Cls) throw new Error(`No term class ${data.class}`)
     const term = new Cls({ ...data })
+    // A die's number or size that was a roll of its own is one again.
+    for (const key of ['_number', '_faces']) if (data[key]) term[key] = innerRoll(data[key].formula)
     term._evaluated = data.evaluated === true
     return term
   }
@@ -177,11 +188,34 @@ class StringTerm extends RollTerm {
   get expression() { return this.term }
 }
 
-/** A term in parentheses: none is made here, but dnd5e's damage rolls look for them. */
+/**
+ * A term in parentheses, as Foundry's: what's in them as text, which is a sum of numbers, worked
+ * out when it's asked, or has dice, thrown as a roll of its own once it's evaluated. Since module
+ * 0.64.0 made of a term wholly in brackets, a die's number or size among them; before, none was
+ * made here.
+ */
 class ParentheticalTerm extends RollTerm {
   constructor({ term, options } = {}) { super({ options }); this.term = term }
   _data() { return { term: this.term } }
   get expression() { return `(${this.term})` }
+  /** No die in it: no `d` before a number or a bracket, but a function's last letter, round()'s. */
+  get isDeterministic() { return !/(?<![a-z])d[\d(]/i.test(this.term) }
+  get dice() { return this.roll?.dice ?? [] }
+  get total() { return this.isDeterministic ? Roll.safeEval(this.term) : this.roll?.total }
+  async evaluate(options = {}) {
+    if (!this.isDeterministic) {
+      this.roll = new Roll(this.term)
+      this.roll._root = this._root
+      await this.roll.evaluate(options)
+    }
+    this._evaluated = true
+    return this
+  }
+  evaluateSync(options = {}) {
+    if (!this.isDeterministic) this.roll = new Roll(this.term).evaluateSync(options)
+    this._evaluated = true
+    return this
+  }
 }
 
 /**
@@ -249,10 +283,20 @@ class DiceTerm extends RollTerm {
     this.results = [...results]
     this.method = method
   }
-  _data() { return { number: this._number, faces: this._faces, modifiers: [...this.modifiers], results: this.results.map(r => ({ ...r })), method: this.method } }
-  get number() { return this._number }
+  _data() {
+    return {
+      number: this.number, faces: this.faces, modifiers: [...this.modifiers], results: this.results.map(r => ({ ...r })), method: this.method,
+      ...((this._number instanceof Roll) && { _number: this._number.toJSON() }), ...((this._faces instanceof Roll) && { _faces: this._faces.toJSON() }),
+    }
+  }
+  /**
+   * As Foundry's, since module 0.64.0: a number or a size in brackets is a roll of its own, on
+   * `_number` or `_faces`, and until it's evaluated the die's is what that roll says: nothing, or 0
+   * with `core.zeroTotal`.
+   */
+  get number() { return (this._number instanceof Roll) ? this._number.total : this._number }
   set number(value) { this._number = value }
-  get faces() { return this._faces }
+  get faces() { return (this._faces instanceof Roll) ? this._faces.total : this._faces }
   set faces(value) { this._faces = value }
   get expression() { return `${this._number}d${this._faces}${this.modifiers.join('')}` }
   /** Foundry's: a result raised or lowered by a modifier, or counted as a success, counts as its count. */
@@ -261,9 +305,14 @@ class DiceTerm extends RollTerm {
   get values() { return this.results.filter(r => r.active).map(r => r.result) }
   get isDeterministic() { return false }
 
-  /** Foundry's: multiply the number of dice, then add some, as a critical hit does. */
+  /** Foundry's: multiply the number of dice, then add some, as a critical hit does; a roll too. */
   alter(multiply, add) {
     if (this._evaluated) throw new Error('An evaluated DiceTerm cannot be altered')
+    if (this._number instanceof Roll) {
+      if (multiply !== undefined) this._number = innerRoll(`(${this._number} * ${multiply})`)
+      if (add) this._number = innerRoll(`(${this._number} + ${add})`)
+      return this
+    }
     if (multiply !== undefined) this._number = Math.floor(this._number * multiply)
     if (add !== undefined) this._number += add
     return this
@@ -276,6 +325,12 @@ class DiceTerm extends RollTerm {
     return this
   }
   async _evaluateAsync(options = {}) {
+    // Its size and number first, where they're rolls of their own, as dnd5e's BasicDie has them.
+    for (const roll of [this._faces, this._number]) {
+      if (!(roll instanceof Roll)) continue
+      if (this._root) roll._root = this._root
+      await roll.evaluate(options)
+    }
     for (let n = this.results.length; n < this.number; n++) await this.roll(options)
     await this._evaluateModifiers()
     return this
@@ -521,6 +576,19 @@ class Die extends DiceTerm {
 
 const ROLL = Symbol('roll')
 
+// Something in brackets, with others within it up to three deep in all, as `(floor((5 + 1) / 6))`.
+const bracketed = within => `\\((?:[^()]|${within})*\\)`
+const BRACKET = bracketed(bracketed('\\([^()]*\\)'))
+/** A formula's pieces: each + and - outside brackets, and what stands between them. */
+const PIECES = new RegExp(`[+-]|(?:${BRACKET}|[^+-])+`, 'g')
+/** A die: its number and its size, each a number or in brackets, and its modifiers. */
+const DIE = new RegExp(`^(${BRACKET}|\\d*)d(${BRACKET}|\\d+)(.*)$`, 'i')
+/** A term wholly in brackets, what's in them apart. */
+const GROUP = new RegExp(`^(?=${BRACKET}$)\\((.*)\\)$`, 's')
+
+/** The roll a die keeps of a number or a size in brackets: of Foundry's default class, dnd5e's. */
+const innerRoll = formula => new (CONFIG.Dice.BasicRoll ?? Roll)(formula)
+
 class Roll {
   constructor(formula, data = {}, options = {}) {
     this.data = data
@@ -537,16 +605,13 @@ class Roll {
     const number = '\\s*(-?\\d+(?:\\.\\d+)?)\\s*'
     const read = this.replaceFormulaData(String(formula), data, { missing: '0' })
       .replace(new RegExp(`\\b(min|max)\\(${number},${number}\\)`, 'gi'), (match, fn, a, b) => String(Math[fn.toLowerCase()](Number(a), Number(b))))
-      // Module 0.41.0: a number of dice in parentheses, as dnd5e's `(@item.level)d8` makes once its
-      // data is in, a die of that many, as Foundry simplifies a deterministic one [core, unverified].
-      .replace(/\((\d+)\)(?=d\d)/g, '$1')
     // Module 0.42.0, with `core.nestNegative`: a die after `+ -`, and one so nested as a roll made
     // again from its formula has it, a NegativeGroup.
     const nested = core.nestNegative
       ? read.replace(/\(\s*(\d*d\d+)\s*\*\s*-1\s*\)/gi, '~$1').replace(/\+\s*-\s*(\d*d\d+)/gi, '+ ~$1') : read
     const text = nested.replace(/\+\s*-/g, '-').replace(/-\s*-/g, '+')
     const terms = []
-    for (const piece of text.split(/([+-])/).map(p => p.trim()).filter(Boolean)) {
+    for (const piece of (text.match(PIECES) ?? []).map(p => p.trim()).filter(Boolean)) {
       if ((piece === '+') || (piece === '-')) terms.push(new OperatorTerm({ operator: piece }))
       else terms.push(this.parseTerm(piece))
     }
@@ -558,13 +623,19 @@ class Roll {
     // As Foundry's: a term's flavor, in brackets after it, kept in its options, as "1d6[fire]".
     const [, body, flavor] = /^(.*?)(?:\[([^\]]+)\])?$/s.exec(piece)
     const options = flavor ? { flavor } : {}
-    const dice = body.match(/^(\d*)d(\d+)(.*)$/i)
+    const group = GROUP.exec(body)
+    if (group) return new ParentheticalTerm({ term: group[1].trim(), options })
+    const dice = body.match(DIE)
     if (!dice) return new NumericTerm({ number: body, options })
     // Its modifiers, split as Foundry splits them (DiceTerm.MODIFIER_REGEXP): letters, then what
     // follows them up to the next letter, as "r<=2", "kh3" or "cs>=5".
     const modifiers = Array.from(dice[3].matchAll(/([A-z]+)([^A-z\s()+\-*/]+)?/g), ([text]) => text)
     const Cls = CONFIG.Dice.terms?.d ?? Die
-    return new Cls({ number: Number(dice[1] || 1), faces: Number(dice[2]), modifiers, options })
+    const read = text => (text.startsWith('(') ? innerRoll(text) : Number(text || 1))
+    // A flavor right after a size in brackets is the brackets', as `1d(2 * 3)[fire]`'s.
+    const theirs = flavor && dice[2].startsWith('(') && !dice[3]
+    const faces = theirs ? `${dice[2]}[${flavor}]` : dice[2]
+    return new Cls({ number: read(dice[1]), faces: read(faces), modifiers, options: theirs ? {} : options })
   }
 
   static replaceFormulaData(formula, data, { missing } = {}) {
@@ -606,21 +677,26 @@ class Roll {
     while (simplified.at(-1) instanceof OperatorTerm) simplified.pop()
     return simplified
   }
-  // As Foundry's: arithmetic of numbers and operators, as dnd5e's simplifyRollFormula adds them up.
+  // As Foundry's: arithmetic of numbers and operators, as dnd5e's simplifyRollFormula adds them up,
+  // and since module 0.64.0 of Math's functions by their names, as `floor(5 / 2)`.
   static safeEval(expression) {
-    const result = new Function(`return (${expression})`)()
+    const result = new Function('math', `with (math) { return (${expression}) }`)(Math)
     if (!Number.isFinite(result)) throw new Error(`Roll.safeEval produced a non-numeric result from expression "${expression}"`)
     return result
   }
   // As Foundry's: the formula as last reset, which evaluating doesn't change.
   get formula() { return this._formula }
+  toString() { return this._formula }
   resetFormula() { return (this._formula = this.constructor.getFormula(this.terms)) }
   get dice() { return this.terms.filter(term => term instanceof DiceTerm) }
-  get total() { return this._total }
+  get total() { return (this._evaluated || !core.zeroTotal) ? this._total : 0 }
   get isDeterministic() { return this.terms.every(term => term.isDeterministic) }
 
+  // A roll with no terms can't be evaluated, since module 0.64.0: there is nothing for Foundry's
+  // parser to put in order [core, unverified].
   async evaluate(options = {}) {
     if (this._evaluated) throw new Error(`The ${this.constructor.name} has already been evaluated`)
+    if (!this.terms.length) throw new Error('A roll of nothing cannot be evaluated')
     this._evaluated = true
     const { allowInteractive = true, minimize = false, maximize = false } = options
     // Manual dice ask the Gamemaster for every die of the roll, in a dialog.
@@ -633,7 +709,7 @@ class Roll {
       this.terms = this.terms.map((term, index) => {
         const added = (term instanceof DiceTerm) && !term._evaluated && (this.terms[index - 1]?.operator === '+')
         if (!added) return term
-        return new term.constructor({ number: term.number, faces: term.faces, modifiers: [...term.modifiers], options: { ...term.options } })
+        return new term.constructor({ number: term._number, faces: term._faces, modifiers: [...term.modifiers], options: { ...term.options } })
       })
     }
     for (const term of this.terms) {
@@ -653,6 +729,7 @@ class Roll {
   /** Evaluate a roll whose dice are all maximized or minimized, as Foundry allows synchronously. */
   evaluateSync({ maximize = false, minimize = false } = {}) {
     if (this._evaluated) throw new Error(`The ${this.constructor.name} has already been evaluated`)
+    if (!this.terms.length) throw new Error('A roll of nothing cannot be evaluated')
     this._evaluated = true
     let sign = 1
     let total = 0
@@ -660,10 +737,12 @@ class Roll {
       if (term instanceof OperatorTerm) { sign = term.operator === '-' ? -1 : 1; continue }
       if (term instanceof DiceTerm) {
         if (!maximize && !minimize) throw new Error('Only deterministic rolls can be evaluated synchronously')
+        for (const roll of [term._faces, term._number]) if (roll instanceof Roll) roll.evaluateSync({ maximize, minimize })
         const value = maximize ? term.faces : 1
         for (let n = 0; n < term.number; n++) term.results.push({ result: value, active: true })
         term._evaluated = true
       }
+      if ((term instanceof ParentheticalTerm) && !term._evaluated) term.evaluateSync({ maximize, minimize })
       total += sign * term.total
     }
     this._total = total

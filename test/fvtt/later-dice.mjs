@@ -283,6 +283,12 @@ equip(thorin, {
     ] },
     // A charm whose utility formula Midi rolls itself, in the use's workflow.
     { id: 'luck', name: 'Charm of Luck', type: 'equipment', system: { properties: [], quantity: 1 }, activities: [{ id: 'luck-roll', name: 'Luck', type: 'utility', formula: '1d4' }] },
+    // And one whose numbers of dice are sums (module 0.64.0), some of them none.
+    { id: 'doubles', name: 'Charm of Doubles', type: 'equipment', system: { properties: [], quantity: 1 }, activities: [
+      { id: 'doubles-two', type: 'utility', formula: '(1 + 1)d6kh' },
+      { id: 'doubles-one', type: 'utility', formula: '1d8 + (0 * 2)d8' },
+      { id: 'doubles-none', type: 'utility', formula: '(0)d6kh' },
+    ] },
     // A longbow, and arrows whose own activity Midi rolls with the bow's damage.
     { id: 'bow', name: 'Longbow', type: 'weapon', system: { properties: ['amm'], quantity: 1, attackType: 'ranged' }, activities: [
       { id: 'bow-shot', name: 'Shot', attack: { ability: 'dex' }, damage: [{ number: 1, denomination: 8, types: ['piercing'] }] },
@@ -2002,6 +2008,27 @@ assert.ok((await luckCode)?.[0]?.total >= 1)
 assert.deepEqual([used.status, workflowOf(used.id)?.utilityRolls?.map(roll => roll.total), closeOf(luckStray.id), early(luckStray, closedAt(luckStray.id)), checks()],
   ['done', [4], { id: luckStray.id, reason: 'expired' }, true, []])
 ok("a utility's formula Midi rolls in the use's workflow, Charm of Luck's 1d4: asked, purpose formula, label Charm of Luck: Luck, typed 4, the workflow's utility roll 4; the Gamemaster's code's roll of the same formula meanwhile asked as the run's, closed expired once the use is made and its workflow completed, well before its minute is out")
+
+// Since module 0.64.0, one whose number of dice is a sum: worked out, as on its row, and every die
+// of it asked; one with dice there are none of, asked without them; and one with none at all, as
+// the 2024 Mirror Image's as it's cast, asked of no one, and rolled all the same.
+for (const [activity, formula, terms, results, total] of [
+  ['doubles-two', '2d6kh', [{ faces: 6, number: 2 }], [2, 6], 6],
+  ['doubles-one', '1d8', [{ faces: 8, number: 1 }], [7], 7],
+  ['doubles-none', '0d6kh', null, null, 0],
+]) {
+  count = asked().length
+  using = make(typed({ id: `use-${++ids}`, kind: 'use', item: 'doubles', activity, targets: [], slot: null }))
+  if (terms) {
+    ask = await nextAsk(count)
+    assert.deepEqual([ask.purpose, ask.rolls.map(roll => [roll.formula, roll.terms])], ['formula', [[formula, terms]]])
+    await make(answerOf(ask, [{ roll: 0, term: 0, results }]))
+  }
+  used = await using
+  await until(() => workflowOf(used.id)?.utilityRolls?.length, `${activity}'s roll`)
+  assert.deepEqual([used.status, workflowOf(used.id).utilityRolls.map(roll => [roll.formula, roll.total]), asked().length - count, checks()], ['done', [[formula, total]], terms ? 1 : 0, []])
+}
+ok("a utility's formula with its number of dice a sum, which Midi rolls: Charm of Doubles' (1 + 1)d6kh asked as 2d6kh, typed 2 and 6, the workflow's utility roll 6; its 1d8 + (0 * 2)d8 asked as 1d8, typed 7; its (0)d6kh, of no dice at all, asked of no one and rolled as 0, the use made")
 
 // Ammunition's own activity, which Midi rolls with the bow's damage: Arrows of Frost's 1d6 cold.
 count = asked().length

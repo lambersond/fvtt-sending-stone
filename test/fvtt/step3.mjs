@@ -56,8 +56,9 @@ CONFIG.DND5E = {
   healingTypes: { healing: { label: 'DND5E.Healing' }, temphp: { label: 'DND5E.HealingTemp' } },
 }
 CONFIG.statusEffects = []
-// dnd5e's BasicRoll, as far as a formula's text goes: the roll data put in.
+// dnd5e's BasicRoll, as far as a formula's text goes: the roll data put in, and a term, no die.
 CONFIG.Dice.BasicRoll = class {
+  terms = [{}]
   constructor(formula, data) { this.formula = formula.replace(/@([\w.]+)/g, (match, path) => String(foundry.utils.getProperty(data, path) ?? 0)) }
 }
 CONFIG.Item = { typeLabels: {}, dataModels: {} }

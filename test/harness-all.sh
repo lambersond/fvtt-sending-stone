@@ -94,8 +94,9 @@ for v in X=1 "X=1 DND5E6=1"; do run tidy-journal $v; done
 # tab for the characters it's marked for, another player's token its copy last. Since module 0.63.0,
 # its kin's too: the NPC dnd5e's marked copy was made from, and its copy for an item granted again.
 # Since module 0.63.0 too, a held spell's later part's own roll at the level held, as its damage is;
-# and damage or healing that is a number alone made on its own, with no dice.
-# Since module 0.64.0 a use's own damage or healing, refused where it was rolled from the use's card
+# and damage or healing that is a number alone made on its own, with no dice. Since module 0.64.0, a
+# number of dice written as a sum worked out, in a utility's own roll and in damage, on the row and
+# as it's rolled; and a use's own damage or healing, refused where it was rolled from the use's card
 # in Foundry first, by dnd5e's cards and Midi-QOL's.
 for v in "X=1 SLIM_CHECK=1" MIDI=1 "X=1 DND5E6=1"; do run companions $v; done
 for v in X=1 MIDI=1 "X=1 DND5E6=1"; do run alone $v; done
@@ -135,6 +136,7 @@ for v in X=1 "X=1 DND5E6=1" MIDI=1 LIBWRAPPER=1; do run plain $v; done
 # macros, dice a use spends, a die thrown again), through libWrapper, off under dnd5e 6.0.5, an app
 # before them asked nothing, and a core whose die doesn't await its fulfillment failing the self-test,
 # with dnd5e alone and Midi-QOL's stand-ins, whose own check of a use's cost stays on computer dice.
+# Since module 0.64.0, a utility's number of dice written as a sum, worked out before it's asked.
 for v in X=1 "X=1 DND5E6=1" MIDI=1 "MIDI=1 DND5E6=1" "MIDI=1 LIBWRAPPER=1" OLD_APP=1 BREAK_ASK=1 "MIDI=1 BREAK_ASK=1"; do run later-dice $v; done
 # Module 0.49.0: coins added to a character and taken away, the rule of paying in coins by worked and
 # random cases, fetched with every other switch off (dnd5e 5.3.3 and 6.0.5 stand-ins).

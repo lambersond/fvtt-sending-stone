@@ -113,7 +113,8 @@ export class Actor5e {
   /** Core's testUserPermission for Owner, by its ownership: the user's own level, else its default. */
   testUserPermission(user) { return ((this.ownership[user.id] ?? this.ownership.default ?? 0) >= 3) }
   getFlag(scope, key) { return this.flags?.[scope]?.[key] }
-  getRollData() { return { abilities: deepClone(this.system.abilities), prof: this.system.attributes.prof } }
+  /** actor.mjs:509-522: its abilities and proficiency bonus, and since module 0.64.0 its flags. */
+  getRollData() { return { abilities: deepClone(this.system.abilities), prof: this.system.attributes.prof, flags: { ...this.flags } } }
   get isToken() { return false }
   async update(changes) {
     for (const [path, value] of Object.entries(changes)) foundry.utils.setProperty(this, path, value)
