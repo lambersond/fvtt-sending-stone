@@ -519,7 +519,8 @@ export const LAST_DONE = ["usage", "rest"];
  * Sleep's does, which throws more dice cast with a higher slot: as far above its item's own as its
  * use's chat card says, as the button on that card rolls it. Null once its character has used
  * anything else, or rested, whose card is then the newest, or once the card is deleted: such dice
- * are rolled once, as part of the use, so a level kept any longer would be wrong the next time.
+ * are rolled once, as part of the use, so a level kept any longer would be wrong the next time. A
+ * Wild Shape made from the app posts neither kind of card, so it doesn't end it.
  * @param {Item} item
  * @param {Activity} activity
  * @returns {number|null}   Null too for a card that can't be read, as one may be whose item its use
