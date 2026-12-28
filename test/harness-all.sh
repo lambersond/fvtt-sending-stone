@@ -95,6 +95,8 @@ for v in X=1 "X=1 DND5E6=1"; do run tidy-journal $v; done
 # its kin's too: the NPC dnd5e's marked copy was made from, and its copy for an item granted again.
 # Since module 0.63.0 too, a held spell's later part's own roll at the level held, as its damage is;
 # and damage or healing that is a number alone made on its own, with no dice.
+# Since module 0.64.0 a use's own damage or healing, refused where it was rolled from the use's card
+# in Foundry first, by dnd5e's cards and Midi-QOL's.
 for v in "X=1 SLIM_CHECK=1" MIDI=1 "X=1 DND5E6=1"; do run companions $v; done
 for v in X=1 MIDI=1 "X=1 DND5E6=1"; do run alone $v; done
 # Module 0.41.0: the saves the game asks of companions, by dnd5e's cards and Midi-QOL's (dnd5e 5.3.3 and 6.0.5).

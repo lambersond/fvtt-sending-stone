@@ -3,12 +3,13 @@
 // card with no targets, for the Gamemaster to apply from its tray, outside Midi-QOL's workflow; its
 // preview on every damaging row, `tableDamage`; and `recharge`, a spent recharge rolled as dnd5e's
 // own, with the player's d6; and the damage card's mark, `alone`, in its flags and its chat message
-// (§20 item 1). The real module; dnd5e 5.3.3's real dice classes, or 6.0.5's with
-// DND5E6=1, whose damage and recharge cards this ports (mixin.mjs:857-914, uses-field.mjs:269-347);
-// dnd5e's items and activities ported (activity5e.mjs), rollRecharge among them; with MIDI=1,
-// midi-fake.mjs's workflow, its damage roll modifiers and the ammunition it keeps; a companion's
-// token (token-core.mjs); a stand-in Foundry core and app. Run with --import ./unref-timers.mjs
-// --import ./dnd5e-register.mjs.
+// (§20 item 1). Since module 0.64.0 also a use's own damage or healing, refused where it was rolled
+// from the use's card in Foundry first. The real module; dnd5e 5.3.3's real dice classes, or 6.0.5's
+// with DND5E6=1, whose damage and recharge cards this ports (mixin.mjs:857-914,
+// uses-field.mjs:269-347); dnd5e's items and activities ported (activity5e.mjs), rollRecharge among
+// them; with MIDI=1, midi-fake.mjs's workflow, its damage roll modifiers and the ammunition it keeps;
+// a companion's token (token-core.mjs); a stand-in Foundry core and app. Run with --import
+// ./unref-timers.mjs --import ./dnd5e-register.mjs.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { isDeepStrictEqual } from 'node:util'
@@ -539,6 +540,70 @@ settings.set('chatEvents', true)
   assert.equal(serializeMessage(messageOf(sword.id), unread).companion, undefined, 'a listener reading no companions')
   assert.equal(serializeMessage(messageOf(sword.id), unread).alone, true, 'is told it too')
   ok(`the card damage on its own makes is flagged alone, a heal's too, and the app is told it in its chat message, as a listener that reads no companions is; ${MIDI ? "Midi's card of an attack and its damage" : "an attack's damage, made on its use,"} and a recharge's card are neither, nor a message flagged "true"`)
+}
+
+/* -------------------------------------------- */
+/*  Rolled from its card first (module 0.64.0)  */
+/* -------------------------------------------- */
+
+// Item 214: the damage or healing a use left for the app to roll, rolled from the use's card in
+// Foundry before the app asks for it. dnd5e's own buildPost finds the card by where the click was.
+{
+  const activity = (item, id) => thorin.items.get(item).system.activities.get(id)
+  const swing = activity('longsword', 'ls-swing')
+  const cardOf = use => [...messages.values()].find(m => m.flags?.['sending-stone']?.use === use.id)
+  /** A click in a card, on one of its buttons or on a link. */
+  const clickIn = card => ({ event: { target: { closest: () => ({ dataset: { messageId: card.id } }) } } })
+  const use = async command => {
+    const made = await send({ id: `use-${++ids}`, actorId: 'thorin', ...command })
+    assert.equal(made.status, 'done', JSON.stringify(made))
+    return made
+  }
+  const hit = () => use({ kind: 'attack', item: 'longsword', activity: 'ls-swing', target: { combatId: 'fight', combatantId: 'cb-gob' }, ...plain, dice: [{ faces: 20, results: [15] }] })
+  /** What comes of a use's damage or healing as the app asks for it: done, or why not. */
+  const asked = async ({ id }) => {
+    const made = await send({ id: `dmg-${++ids}`, actorId: 'thorin', kind: 'damage', use: id, dice: [{ faces: 8, results: [4] }] })
+    return made.reason ?? made.status
+  }
+  const struck = await hit()
+  const card = cardOf(struck)
+  if (MIDI) {
+    // Midi's card rolls it into the workflow that waited for it, which then waits no more.
+    const workflow = MidiQOL.Workflow.getWorkflow(card.uuid)
+    await workflow.activity.rollDamage({ workflow, midiOptions: { fastForwardDamage: true, workflowOptions: workflow.workflowOptions } }, { configure: false }, { create: false })
+    assert.equal(await asked(struck), 'not-waiting')
+    assert.equal(card.rolls.filter(roll => roll instanceof DamageRoll).length, 1, 'rolled once at the table')
+  } else {
+    const rolled = () => [...messages.values()].filter(m => ((m.system?.origin ?? m.flags?.dnd5e?.originatingMessage) === card.id)
+      && m.rolls.some(roll => roll instanceof DamageRoll))
+    // By the Gamemaster, whose rolls here are private: that hit's damage all the same.
+    await swing.rollDamage(clickIn(card), { configure: false })
+    assert.deepEqual(rolled().map(m => m.whisper), [['gm']])
+    assert.equal(await asked(struck), 'not-waiting')
+    assert.equal(rolled().length, 1, 'rolled once at the table')
+    const cured = await use({ kind: 'use', item: 'cure', activity: 'cure-heal', targets: [], slot: null })
+    await activity('cure', 'cure-heal').rollDamage(clickIn(cardOf(cured)), { configure: false })
+    assert.equal(await asked(cured), 'not-waiting', 'a heal')
+    // Deleted from the chat since, it's the app's to roll again.
+    await rolled()[0].delete()
+    assert.equal(await asked(struck), 'done')
+    // Another activity's isn't it, as a link in the card rolls.
+    const linked = await hit()
+    await activity('smite', 'smite-hit').rollDamage(clickIn(cardOf(linked)), { configure: false })
+    assert.equal(await asked(linked), 'done')
+    // Nor is one rolled after another attack from the card, by when each was made, whatever order
+    // the log holds them in. dnd5e 6's attack is typed; the one ported here writes dnd5e 5's flags.
+    const again = await hit()
+    const [ray] = await swing.rollAttack(clickIn(cardOf(again)), { configure: false }, DND5E6 ? { data: { type: 'attack' } } : {})
+    await swing.rollDamage(clickIn(cardOf(again)), { configure: false })
+    ray.parent.timestamp -= 1000
+    messages.delete(ray.parent.id)
+    messages.set(ray.parent.id, ray.parent)
+    assert.equal(await asked(again), 'done')
+    // dnd5e 6's Damage button finds a card's attack, and so a critical hit's dice, by this alone.
+    if (DND5E6) assert.equal(messageOf(struck.id).system.origin, card.id, "the app's attack names its card")
+  }
+  ok(`a use's damage rolled from its card in Foundry before the app asks for it: refused, not-waiting, rolled once${MIDI ? ", into Midi's workflow" : `, the Gamemaster's private roll too, and a heal's; made once that roll is deleted, after another activity's by a link in the card, and after another attack from it and its damage${DND5E6 ? '; an attack names its card in system.origin' : ''}`}`)
 }
 
 /* -------------------------------------------- */
