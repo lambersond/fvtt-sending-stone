@@ -1945,7 +1945,7 @@ if (MIDI) {
   // later part stays at the level held. Damage on its own isn't a use; and only the very part used
   // counts, never another of its spell's, nor another item's, whose id is the same here: the one
   // dnd5e's own items give their one part. A card that can't be read leaves the sheet whole, at the
-  // spell's own level, and an older one last in the log does nothing.
+  // spell's own level; an older one does nothing, unreadable or last in the log.
   const PART = 'dnd5eactivity000'
   const has = (actor, data) => actor.items.set(data.id, new Item5e(actor, data))
   const utility = (formula, fields = {}) => ({ id: PART, type: 'utility', duration: { override: false }, formula, ...fields })
@@ -2110,6 +2110,11 @@ if (MIDI) {
   assert.deepEqual([await after(hurt(1)), sentSheet().hp.value, await rolled('sleep', FIVE)], [[1, OWN], hp.value, [`${OWN} = 15`]], 'its card unreadable')
   delete card.getAssociatedActivity
   assert.deepEqual(await after(hurt(-1)), [1, SECOND], 'its card read again')
+  // An older card isn't asked whose it is: one whose token can't be made again does nothing.
+  const [oldest] = [...messages.values()].filter(message => message.type === 'usage')
+  oldest.getAssociatedActor = () => { throw new Error('A token that cannot be made again') }
+  assert.deepEqual([now('sleep'), await rolled('sleep', SEVEN)], [SECOND, [`${SECOND} = 28`]], "an older one's token unreadable")
+  delete oldest.getAssociatedActor
 
   // An older card last in the log, as it might be once the Gamemaster's page is loaded again.
   await fresh()
@@ -2120,7 +2125,7 @@ if (MIDI) {
 
   for (const id of ['sleep', 'spray']) thorin.items.delete(id)
   slotsFull()
-  ok("the level last used at: Sleep cast from the app with a 2nd-level slot 5d8 + 2d8 on its row and as rolled, seven d8 taken and five or eight refused, still so once rolled, its name kept and another spell as it was; cast again at the 1st, 5d8; cast by hand in Foundry with nothing spent, its sheet sent for its card alone; 5d8 again once something else is used, an attack and another spell's part of the same id among them, after a rest, and with its card deleted, each sent for the card alone and never one unchanged, not for damage on its own; Wren's at her pact slot's 3rd 5d8 + 4d8, Thorin's as it was; the drake's for three charges 3d6, in its own pane alone; so a feature's, a number alone and a rod's for a charge more, and a wand's always at its own 3rd; a held spell's first part at the level just cast, its later part at the level held, and a part its spell isn't cast by at its own; a card that can't be read, the sheet whole, 5d8, as with an older card last in the log")
+  ok("the level last used at: Sleep cast from the app with a 2nd-level slot 5d8 + 2d8 on its row and as rolled, seven d8 taken and five or eight refused, still so once rolled, its name kept and another spell as it was; cast again at the 1st, 5d8; cast by hand in Foundry with nothing spent, its sheet sent for its card alone; 5d8 again once something else is used, an attack and another spell's part of the same id among them, after a rest, and with its card deleted, each sent for the card alone and never one unchanged, not for damage on its own; Wren's at her pact slot's 3rd 5d8 + 4d8, Thorin's as it was; the drake's for three charges 3d6, in its own pane alone; so a feature's, a number alone and a rod's for a charge more, and a wand's always at its own 3rd; a held spell's first part at the level just cast, its later part at the level held, and a part its spell isn't cast by at its own; a card that can't be read, the sheet whole, 5d8, as with an older card last in the log, and an older one that can't, nothing")
 }
 
 console.log(`alone${MIDI ? ' (Midi)' : ''}${DND5E6 ? ' (dnd5e 6)' : ''}: done, ${oks} ok`)
