@@ -600,10 +600,15 @@ settings.set('chatEvents', true)
     messages.delete(ray.parent.id)
     messages.set(ray.parent.id, ray.parent)
     assert.equal(await asked(again), 'done')
+    // Rolled before another attack from the card, it's this hit's all the same.
+    const first = await hit()
+    await swing.rollDamage(clickIn(cardOf(first)), { configure: false })
+    await swing.rollAttack(clickIn(cardOf(first)), { configure: false }, DND5E6 ? { data: { type: 'attack' } } : {})
+    assert.equal(await asked(first), 'not-waiting')
     // dnd5e 6's Damage button finds a card's attack, and so a critical hit's dice, by this alone.
     if (DND5E6) assert.equal(messageOf(struck.id).system.origin, card.id, "the app's attack names its card")
   }
-  ok(`a use's damage rolled from its card in Foundry before the app asks for it: refused, not-waiting, rolled once${MIDI ? ", into Midi's workflow" : `, the Gamemaster's private roll too, and a heal's; made once that roll is deleted, after another activity's by a link in the card, and after another attack from it and its damage${DND5E6 ? '; an attack names its card in system.origin' : ''}`}`)
+  ok(`a use's damage rolled from its card in Foundry before the app asks for it: refused, not-waiting, rolled once${MIDI ? ", into Midi's workflow" : `, the Gamemaster's private roll too, a heal's, and one with another attack from the card after it; made once that roll is deleted, after another activity's by a link in the card, and after another attack from it and its damage${DND5E6 ? '; an attack names its card in system.origin' : ''}`}`)
 }
 
 /* -------------------------------------------- */
