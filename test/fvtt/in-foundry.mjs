@@ -1859,13 +1859,14 @@ if (MIDI) {
   // player's, the Gamemaster's at that player's seat, an attack as a use, and a companion's; no
   // slot spent, nothing posted and Hedge Charm held still. One that never spends a slot is made all
   // the same, beginning and ending no concentration. Anything but true, false or nothing is
-  // refused, "held". And with nothing said, as from an older app, or false, the save casts its
-  // spell anew, as before.
+  // refused, "held". With nothing said, as from an older app, or false, the save casts its spell
+  // anew, as before. And said of a free casting, a forward, or of a staff's Cast, it's ignored.
   const conjure = thorin.items.get('conjureLost')
   const bolt = new Item5e(thorin, {
     id: 'thornBolt000000', name: 'Thorn Bolt', type: 'spell', system: { level: 1, method: 'spell', properties: ['concentration'] },
-    activities: [{ id: 'thornBoltCall000', type: 'utility' },
-      { id: 'thornBoltHit0000', type: 'attack', ability: 'int', damage: [{ number: 1, denomination: 12, types: ['slashing'] }] }],
+    activities: [{ id: 'thornBoltCall000', type: 'utility', duration: { override: false } },
+      { id: 'thornBoltHit0000', type: 'attack', ability: 'int', damage: [{ number: 1, denomination: 12, types: ['slashing'] }] },
+      { id: 'thornBoltFree000', type: 'forward', name: 'Free casting', activity: { id: 'thornBoltCall000' } }],
   })
   thorin.items.set(bolt.id, bolt)
   const save = (fields = {}) => use('conjureLost', 'caDexSave0000000', { held: true, ...fields })
@@ -1903,9 +1904,13 @@ if (MIDI) {
     assert.deepEqual([slots(thorin).spell3, heldNow()], [spell3 - 1, ['conjureLost']], `held ${held}: cast anew, as before`)
     await thorin.endConcentration(heldEffects('conjureLost')[0].id)
   }
+  const others = [await use('thornBolt000000', 'thornBoltFree000', { held: true }), await use('staffLost', 'slCast', { held: true })]
+  assert.deepEqual(others.map(refusalOf), others.map(() => ['done', null, null]), "a forward and a staff's Cast: made")
+  assert.deepEqual(heldNow(), ['thornBolt000000'], 'the free casting begun, as ever')
+  await thorin.endConcentration(heldEffects('thornBolt000000')[0].id)
   thorin.items.delete(bolt.id)
   await settle()
-  ok(`F28: Conjure Animals' save from an app that counts on its being held (held): made while it is; ended, Hedge Charm held since, refused "concentration"${MIDI ? ', no workflow made' : ''}, the Gamemaster's, an attack and a companion's alike, no slot spent, nothing posted, Hedge Charm held still; one that never spends a slot made, none begun or ended; "yes" refused, "held"; nothing said, or false, cast anew at the 3rd, as before`)
+  ok(`F28: Conjure Animals' save from an app that counts on its being held (held): made while it is; ended, Hedge Charm held since, refused "concentration"${MIDI ? ', no workflow made' : ''}, the Gamemaster's, an attack and a companion's alike, no slot spent, nothing posted, Hedge Charm held still; one that never spends a slot made, none begun or ended; "yes" refused, "held"; nothing said, or false, cast anew at the 3rd, as before; said of a free casting or a staff's Cast, ignored`)
 }
 if (MIDI) {
   // F13: Midi-QOL with its Replace dnd5e activities off: Midi registers its own beside dnd5e's, as
