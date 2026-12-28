@@ -149,8 +149,9 @@ const slotFeature = (id, name, activity, consumption, scaling, more = {}) => ({
 // Font of Magic as dnd5e has it (classes24 font-of-magic.yml): Sorcery Points its uses; Regain Spell
 // Slot gives a slot back for points, its most 5, the points dnd5e's `1 + @scaling + floor(@scaling / 3)`,
 // 2, 3, 5, 6 and 7 at the 1st to the 5th; Regain Sorcery Points spends a slot for points, its most 9.
-// The points' formula isn't the item's: the stand-in's rolls take no floor(), so it's written to
-// the same numbers, with dnd5e's own `@scaling`, one more than the levels above the 1st.
+// The points' formula isn't the item's: the stand-in's rolls take no floor() outside brackets, so
+// it's written to the same numbers, with dnd5e's own `@scaling`, one more than the levels above the
+// 1st.
 const REGAIN_POINTS = '1 + @scaling + min(@scaling, 3) - min(@scaling, 2)'
 const FONT_SCALING = { allowed: true, max: '5' }
 /** Sorcery Points, as Font of Magic's uses: 10, 5 of them spent. */

@@ -648,8 +648,8 @@ class Roll {
   static create(formula, data = {}, options = {}) { return new this(formula, data, options) }
 
   // As Foundry's: whether a formula can be rolled, with any data in it taken as 1. This parser
-  // reads only dice, with their modifiers' comparisons (module 0.22.0), numbers, + and -, so
-  // anything else it can't read is invalid here. As Foundry's,
+  // reads dice, with their modifiers' comparisons (module 0.22.0), numbers, terms in brackets
+  // (module 0.64.0), + and -; only dice and numbers are taken as valid here. As Foundry's,
   // which evaluates it: a leading sign is accepted, as in dnd5e's "- 1d4 + 4" for a dice-less attack
   // less Reduce's d4 (module 0.21.0). This parser reads it as an operator, as dnd5e's own terms have
   // it; Foundry's may wrap a leading die in parentheses instead (RollParser#_wrapNegativeTerm), which
