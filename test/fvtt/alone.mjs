@@ -1796,12 +1796,13 @@ if (MIDI) {
   // homebrew spell's d6 for each of its levels, are on their rows as they come to, and rolled so
   // from the app; the 2024 Mirror Image throws a d6 for each image left, the highest kept, and has
   // no roll with none. Of a table of formulas, each is worked out, or stays as it's written and is
-  // refused: a number itself rolled, below 0, not whole, or that can't be worked out at all, more
-  // dice than a player rolls, and a d3. And damage so written: on its own at its level and at a
-  // slot's, critical, with a die more, of another die and at its highest; a use's; and an attack's,
-  // as under the 2024 True Strike, which dnd5e 5 works out and dnd5e 6 for a critical hit alone,
-  // with critical damage of its own, and with a critical hit's extra die on a first die there are
-  // none of. All of it twice: a sum not worked out yet says its total is nothing, or 0.
+  // refused: a number itself rolled, below 0, not whole, or that can't be worked out at all, a die
+  // within brackets, its size a sum, more dice than a player rolls, and a d3. And damage so
+  // written: on its own at its level and at a slot's, critical, with a die more, of another die and
+  // at its highest; a use's; and an attack's, as under the 2024 True Strike, which dnd5e 5 works
+  // out and dnd5e 6 for a critical hit alone, with critical damage of its own, and with a critical
+  // hit's extra die on a first die there are none of. All of it twice: a sum not worked out yet
+  // says its total is nothing, or 0.
   const has = data => thorin.items.set(data.id, new Item5e(thorin, data))
   const spell = (id, name, level, activity) => has({ id, name, type: 'spell', system: { level, method: 'spell', properties: [] }, activities: [activity] })
   const utility = (id, formula) => ({ id, type: 'utility', duration: { override: false }, formula })
@@ -1867,11 +1868,13 @@ if (MIDI) {
       ['1d(2 * 3)[fire] + 1', '1d6[fire] + 1', [d(6, 4)], 5],
       ['(floor(7 / 2))d8', '3d8', [d(8, 1, 2, 3)], 6],
       ['(max(1, 3))d8[fire]', '3d8[fire]', [d(8, 1, 2, 3)], 6],
+      ['1d8 + (round(5 / 2))', '1d8 + (round(5 / 2))', [d(8, 3)], 6],
       ['(0)d6', null],
       ['(1d4)d6', '(1d4)d6'],
       ['(0)d8 + (1d4)d6', '(1d4)d6'],
       ['(1 + 1)d8 + (1d4)d6', '2d8 + (1d4)d6'],
       ['1d(1d4 + 4)', '1d(1d4 + 4)'],
+      ['1d6 + (1d(4 + 4))', '1d6 + (1d(4 + 4))'],
       ['(2 - 3)d10', '(2 - 3)d10'],
       ['(3 / 2)d10', '(3 / 2)d10'],
       ['(1 / 0)d10', '(1 / 0)d10'],
@@ -1932,8 +1935,9 @@ if (MIDI) {
     has(weapon('trueaxe', 'Axe of True Strike', { id: 'trueaxe-swing', damage: [custom('(0)d6 + 1d8', 'slashing')] }))
     is(await struck('trueaxe', 'trueaxe-swing', 20, [d(6, 5), d(8, 4, 3)]), [true, [['1d6 + 2d8', '1d6 2d8']], ['1d6 + 2d8 = 12']], "a critical hit's extra die, on a first there are none of")
     delete thorin.flags.dnd5e.meleeCriticalDamageDice
-    // One whose number is itself rolled, or isn't whole, is the game's to throw still.
-    for (const [written, d20] of [['(1d4)d6', 15], ['(1d4)d6', 20], ['(5 / 2)d6', 15]]) {
+    // One whose number is itself rolled, or isn't whole, is the game's to throw still, and so is
+    // one within brackets, its size a sum.
+    for (const [written, d20] of [['(1d4)d6', 15], ['(1d4)d6', 20], ['(5 / 2)d6', 15], ['(1d(2 * 3))', 15]]) {
       has(weapon('trueaxe', 'Axe of True Strike', { id: 'trueaxe-swing', damage: [custom(written, 'radiant')] }))
       const [plannable, , made] = await struck('trueaxe', 'trueaxe-swing', d20, [])
       is([plannable, made.map(each => / = \d+$/.test(each))], [false, [true]], `${written}, the game's to throw, on a ${d20}: ${made.join(', ')}`)
@@ -1943,7 +1947,7 @@ if (MIDI) {
   core.zeroTotal = false
   thorin.flags = flagsBefore
   for (const id of ['sleep', 'spray', 'brew', 'mirror', 'odd', 'pyre', 'frenzy', 'truebow', 'trueaxe']) thorin.items.delete(id)
-  ok("a number of dice that's worked out, with a sum's total nothing or 0 until it is: Sleep's 5d8 + (0 * 2)d8 5d8 on its row and rolled from the app, seven refused, Color Spray's 6d10, a homebrew spell's d6 for each of its levels; Mirror Image's 3d6kh with three images, typed, the highest kept, three dice refused as one falls, nothing posted, 2d6kh with two, no roll with none; dice added, taken away and none of, one and two of those, kept high and low, rerolled, a size and a function worked out, a flavor kept; a number itself rolled, below 0, not whole or none at all as written and refused, 42d6 and a d3 refused; damage on its own at its level and the 2nd, critical, a die more, d8s, at its highest; a use's; and an attack's under True Strike, a bow's and an axe's, a hit and a critical hit, no die of it at the 1st level, with critical damage of its own, and with a critical hit's extra die on a first there are none of")
+  ok("a number of dice that's worked out, with a sum's total nothing or 0 until it is: Sleep's 5d8 + (0 * 2)d8 5d8 on its row and rolled from the app, seven refused, Color Spray's 6d10, a homebrew spell's d6 for each of its levels; Mirror Image's 3d6kh with three images, typed, the highest kept, three dice refused as one falls, nothing posted, 2d6kh with two, no roll with none; dice added, taken away and none of, one and two of those, kept high and low, rerolled, a size and a function worked out, a flavor kept; a number itself rolled, below 0, not whole or none at all as written and refused, as is a die within brackets whose size is a sum, but not round()'s d, 42d6 and a d3 refused; damage on its own at its level and the 2nd, critical, a die more, d8s, at its highest; a use's; and an attack's under True Strike, a bow's and an axe's, a hit and a critical hit, no die of it at the 1st level, with critical damage of its own, and with a critical hit's extra die on a first there are none of")
 }
 
 {

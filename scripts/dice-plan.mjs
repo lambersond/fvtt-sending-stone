@@ -991,7 +991,8 @@ export function plannedDice(roll) {
         faces, number, ...(criticalDamageTerm(term) && { added: true }), ...(taken.has(term) && { subtracted: true })
       });
     }
-    else if ( /d\d/i.test(term.formula ?? term.expression ?? "") ) return { plannable: false, dice: [] };
+    // A die within brackets or a function: a d before a number or a bracket, but not round()'s.
+    else if ( /(?<![a-z])d[\d(]/i.test(term.formula ?? term.expression ?? "") ) return { plannable: false, dice: [] };
   }
   return { plannable: true, dice };
 }
