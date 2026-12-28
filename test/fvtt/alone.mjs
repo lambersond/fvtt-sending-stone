@@ -1800,8 +1800,8 @@ if (MIDI) {
   // dice than a player rolls, and a d3. And damage so written: on its own at its level and at a
   // slot's, critical, with a die more, of another die and at its highest; a use's; and an attack's,
   // as under the 2024 True Strike, which dnd5e 5 works out and dnd5e 6 for a critical hit alone,
-  // and critical damage of its own. All of it twice: a sum not worked out yet says its total is
-  // nothing, or 0.
+  // with critical damage of its own, and with a critical hit's extra die on a first die there are
+  // none of. All of it twice: a sum not worked out yet says its total is nothing, or 0.
   const has = data => thorin.items.set(data.id, new Item5e(thorin, data))
   const spell = (id, name, level, activity) => has({ id, name, type: 'spell', system: { level, method: 'spell', properties: [] }, activities: [activity] })
   const utility = (id, formula) => ({ id, type: 'utility', duration: { override: false }, formula })
@@ -1857,6 +1857,8 @@ if (MIDI) {
       ['2d6 - (1 + 1)d4', '2d6 - 2d4', [d(6, 4, 5), d(4, 1, 2)], 6],
       ['(0)d6 + 1d4 + 2', '1d4 + 2', [d(4, 3)], 5],
       ['1d4 - (0)d6 + 2', '1d4 + 2', [d(4, 3)], 5],
+      ['(0)d6 + (0)d8 + 1d4', '1d4', [d(4, 3)], 3],
+      ['1d4 + (0)d6 + (0)d8', '1d4', [d(4, 3)], 3],
       ['1d8 + 0d6', '1d8', [d(8, 3)], 3],
       ['(0)d8 - 1d4', '0d8 - 1d4', [d(4, 3)], -3],
       ['(2)d20kl + 1', '2d20kl + 1', [d(20, 14, 6)], 7],
@@ -1924,6 +1926,12 @@ if (MIDI) {
     is(await struck('trueaxe', 'trueaxe-swing', 15, [d(8, 4)]), [true, [['1d8 + 3', '1d8'], ['0d6[radiant]', '']], ['1d8 + 3 = 7', '0d6[radiant] = 0']], "an axe's hit at the 1st level, no radiant die")
     axe(1, { criticalBonus: '(1 + 1)d6' })
     is(await struck('trueaxe', 'trueaxe-swing', 20, [d(8, 4, 3), d(6, 5, 2)]), [true, [['2d8 + 3 + 2d6', '2d8 2d6'], ['0d6[radiant]', '']], ['2d8 + 3 + 2d6 = 17', '0d6[radiant] = 0']], 'its own critical damage')
+    // Damage keeps a die there are none of: a critical hit's extra die goes to the first die, which
+    // is that one here.
+    thorin.flags.dnd5e = { ...flagsBefore.dnd5e, meleeCriticalDamageDice: 1 }
+    has(weapon('trueaxe', 'Axe of True Strike', { id: 'trueaxe-swing', damage: [custom('(0)d6 + 1d8', 'slashing')] }))
+    is(await struck('trueaxe', 'trueaxe-swing', 20, [d(6, 5), d(8, 4, 3)]), [true, [['1d6 + 2d8', '1d6 2d8']], ['1d6 + 2d8 = 12']], "a critical hit's extra die, on a first there are none of")
+    delete thorin.flags.dnd5e.meleeCriticalDamageDice
     // One whose number is itself rolled, or isn't whole, is the game's to throw still.
     for (const [written, d20] of [['(1d4)d6', 15], ['(1d4)d6', 20], ['(5 / 2)d6', 15]]) {
       has(weapon('trueaxe', 'Axe of True Strike', { id: 'trueaxe-swing', damage: [custom(written, 'radiant')] }))
@@ -1935,7 +1943,7 @@ if (MIDI) {
   core.zeroTotal = false
   thorin.flags = flagsBefore
   for (const id of ['sleep', 'spray', 'brew', 'mirror', 'odd', 'pyre', 'frenzy', 'truebow', 'trueaxe']) thorin.items.delete(id)
-  ok("a number of dice that's worked out, with a sum's total nothing or 0 until it is: Sleep's 5d8 + (0 * 2)d8 5d8 on its row and rolled from the app, seven refused, Color Spray's 6d10, a homebrew spell's d6 for each of its levels; Mirror Image's 3d6kh with three images, typed, the highest kept, three dice refused as one falls, nothing posted, 2d6kh with two, no roll with none; dice added, taken away and none of, kept high and low, rerolled, a size and a function worked out, a flavor kept; a number itself rolled, below 0, not whole or none at all as written and refused, 42d6 and a d3 refused; damage on its own at its level and the 2nd, critical, a die more, d8s, at its highest; a use's; and an attack's under True Strike, a bow's and an axe's, a hit and a critical hit, no die of it at the 1st level, and with critical damage of its own")
+  ok("a number of dice that's worked out, with a sum's total nothing or 0 until it is: Sleep's 5d8 + (0 * 2)d8 5d8 on its row and rolled from the app, seven refused, Color Spray's 6d10, a homebrew spell's d6 for each of its levels; Mirror Image's 3d6kh with three images, typed, the highest kept, three dice refused as one falls, nothing posted, 2d6kh with two, no roll with none; dice added, taken away and none of, one and two of those, kept high and low, rerolled, a size and a function worked out, a flavor kept; a number itself rolled, below 0, not whole or none at all as written and refused, 42d6 and a d3 refused; damage on its own at its level and the 2nd, critical, a die more, d8s, at its highest; a use's; and an attack's under True Strike, a bow's and an axe's, a hit and a critical hit, no die of it at the 1st level, with critical damage of its own, and with a critical hit's extra die on a first there are none of")
 }
 
 {
