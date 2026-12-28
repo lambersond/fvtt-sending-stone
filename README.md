@@ -1485,14 +1485,14 @@ Gamemaster-only information switched on.
 - **Module 0.38.x's dish dialog served only the characters ticked as it opened,** whatever you
   ticked, and a card whose cook had left the campaign could never be served: if you used it, check
   who ate each dish served then.
-- **While nobody is in the app, your Foundry asks it less.** A minute or two after the last page of a
-  campaign in the app closes or goes to the background, yours or a player's, Sending Stone asks it
-  every 20 seconds whether there is anything to fetch, where it fetched every 10, with a full fetch
-  every five minutes. Someone opening the app is noticed within about 20 seconds, and their first
-  roll, note or move reaches the game then; after that, at once. A dish from the Magical Recipe Book
-  reaches you within about 20 seconds. For two minutes after Foundry connects it fetches as usual,
-  and notes written in the app while Foundry was closed reach it as it connects. With an older app,
-  nothing changes.
+- **While nobody is in the app, your Foundry asks it less.** A quarter of an hour after the last
+  page of a campaign in the app closes or goes to the background, yours or a player's (with an app
+  before v0.64.0, a minute or two), Sending Stone asks it every 20 seconds whether there is anything
+  to fetch, where it fetched every 10, with a full fetch every five minutes. Someone opening the app
+  is noticed within about 20 seconds, and their first roll, note or move reaches the game then;
+  after that, at once. A dish from the Magical Recipe Book reaches you within about 20 seconds. For
+  two minutes after Foundry connects it fetches as usual, and notes written in the app while Foundry
+  was closed reach it as it connects. With an app before v0.50.0, nothing changes.
 
 ## Reporting a problem or an idea
 

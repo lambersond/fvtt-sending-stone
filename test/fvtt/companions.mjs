@@ -1103,7 +1103,7 @@ if (MIDI) {
   const thorins = await send(attack())
   assert.equal(thorins.damage ?? null, null, "Thorin's averaged under character")
   midi.settings.averageDamage = 'none'
-  ok("Midi's averaged damage: under npc, Brakka's attack has no damage due; under none, due as ever; Thorin's none due under character")
+  ok("Midi's averaged damage: an attack whose damage Midi-QOL has rolled itself, at its average, leaves none due: Brakka's with its setting at npc, Thorin's at character; at none, Brakka's is due (what the module makes of that setting itself, uses and later-dice hold)")
 }
 
 /* -------------------------------------------- */
