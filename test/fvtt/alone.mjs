@@ -1958,11 +1958,12 @@ if (MIDI) {
   // cast with a 2nd-level slot throws two d8 more, a group of their own, as on its card in Foundry:
   // from the app or by hand, Wren's at her pact slot's 3rd, a rod's for a charge more; and so do a
   // feature's d6 for each charge spent, a companion's, its token's creature's own, and a number
-  // alone. A wand's Sleep is at the level the wand casts it at, used or not, and a held spell's
-  // later part stays at the level held. Damage on its own isn't a use; and only the very part used
-  // counts, never another of its spell's, nor another item's, whose id is the same here: the one
-  // dnd5e's own items give their one part. A card that can't be read leaves the sheet whole, at the
-  // spell's own level; an older one does nothing, unreadable or last in the log.
+  // alone. The card of a character's token that isn't linked to them is theirs all the same. A
+  // wand's Sleep is at the level the wand casts it at, used or not, and a held spell's later part
+  // stays at the level held. Damage on its own isn't a use; and only the very part used counts,
+  // never another of its spell's, nor another item's, whose id is the same here: the one dnd5e's
+  // own items give their one part. A card that can't be read leaves the sheet whole, at the spell's
+  // own level; an older one does nothing, unreadable or last in the log.
   const PART = 'dnd5eactivity000'
   const has = (actor, data) => actor.items.set(data.id, new Item5e(actor, data))
   const utility = (formula, fields = {}) => ({ id: PART, type: 'utility', duration: { override: false }, formula, ...fields })
@@ -2053,6 +2054,19 @@ if (MIDI) {
   await byHand(thorin, 'lance', { spell: { slot: 'spell2' } }, 'lance-hit')
   assert.deepEqual([lastCard().system.scaling, lance()], [1, own], 'a spell of damage cast at the 2nd, its row as it was')
 
+  // Cast at the 2nd with no token on the scene, then at the 1st with one that isn't linked to him:
+  // Foundry names that token on his use's card, which is his all the same.
+  await sleepByHand()
+  assert.deepEqual([now('sleep'), lastCard().getAssociatedActor()], [SECOND, thorin], 'at the 2nd, with no token')
+  thorin.make = () => { const his = new Actor5e({ id: 'thorin', name: 'Thorin' }); equip(his, { items: [sleep()] }); return his }
+  thorin.speakerToken = placeToken(arena, thorin, { id: 'thorin1' })
+  assert.deepEqual(await after(() => byHand(thorin, 'sleep', { spell: { slot: 'spell1' } })), [1, OWN], 'at the 1st, his token not linked to him')
+  assert.equal(lastCard().getAssociatedActor().uuid, 'Scene.arena.Token.thorin1.Actor.thorin')
+  assert.deepEqual([await rolled('sleep', SEVEN), await rolled('sleep', FIVE)], [REFUSED, [`${OWN} = 15`]], 'five d8, his token not linked to him')
+  delete thorin.speakerToken
+  delete thorin.make
+  arena.tokens.delete('thorin1')
+
   // Each character's own: Wren's Sleep has the same ids.
   await sleepByHand()
   has(wren, sleep('sleep', { method: 'pact' }))
@@ -2142,7 +2156,7 @@ if (MIDI) {
 
   for (const id of ['sleep', 'spray']) thorin.items.delete(id)
   slotsFull()
-  ok("the level last used at: Sleep cast from the app with a 2nd-level slot 5d8 + 2d8 on its row and as rolled, seven d8 taken and five or eight refused, still so once rolled, its name kept and another spell as it was; cast again at the 1st, 5d8; cast by hand in Foundry with nothing spent, its sheet sent for its card alone; 5d8 again once something else is used, an attack and another spell's part of the same id among them, after a rest, and with its card deleted, each sent for the card alone and never one unchanged, not for damage on its own; Wren's at her pact slot's 3rd 5d8 + 4d8, Thorin's as it was; the drake's for three charges 3d6, in its own pane alone; so a feature's, a number alone and a rod's for a charge more, and a wand's always at its own 3rd; a held spell's first part at the level just cast, its later part at the level held, and a part its spell isn't cast by at its own; a card that can't be read, the sheet whole, 5d8, as with an older card last in the log, and an older one that can't, nothing")
+  ok("the level last used at: Sleep cast from the app with a 2nd-level slot 5d8 + 2d8 on its row and as rolled, seven d8 taken and five or eight refused, still so once rolled, its name kept and another spell as it was; cast again at the 1st, 5d8; cast by hand in Foundry with nothing spent, its sheet sent for its card alone; 5d8 again once something else is used, an attack and another spell's part of the same id among them, after a rest, and with its card deleted, each sent for the card alone and never one unchanged, not for damage on its own; cast at the 1st with a token not linked to him, whose card it is, 5d8, five d8 taken and seven refused; Wren's at her pact slot's 3rd 5d8 + 4d8, Thorin's as it was; the drake's for three charges 3d6, in its own pane alone; so a feature's, a number alone and a rod's for a charge more, and a wand's always at its own 3rd; a held spell's first part at the level just cast, its later part at the level held, and a part its spell isn't cast by at its own; a card that can't be read, the sheet whole, 5d8, as with an older card last in the log, and an older one that can't, nothing")
 }
 
 console.log(`alone${MIDI ? ' (Midi)' : ''}${DND5E6 ? ' (dnd5e 6)' : ''}: done, ${oks} ok`)
