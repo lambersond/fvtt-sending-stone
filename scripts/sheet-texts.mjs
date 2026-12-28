@@ -33,7 +33,8 @@ import { sendLater } from "./transport.mjs";
  * damage link's types are, so that no link is numbered as it was. 10: with the words plain text is
  * read by in the hash, since 0.60.0: the names of the game's abilities, skills, damage types and
  * conditions, so that one hash never numbers links two ways. 11: since 0.64.0, as damage whose
- * number of dice is itself rolled, `(1d4)d6`, is never a link, so that none is numbered as it was.
+ * number of dice is itself rolled, `(1d4)d6`, or with a die in brackets whose size is a sum,
+ * `1d6 + (1d(4 + 4))`, is never a link, so that none is numbered as it was.
  * @type {number}
  */
 const TEXT_FORMAT = 11;
