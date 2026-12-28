@@ -2064,9 +2064,18 @@ if (MIDI) {
   assert.deepEqual(await after(() => byHand(thorin, 'sleep', { spell: { slot: 'spell1' } })), [1, OWN], 'at the 1st, his token not linked to him')
   assert.equal(lastCard().getAssociatedActor().uuid, 'Scene.arena.Token.thorin1.Actor.thorin')
   assert.deepEqual([await rolled('sleep', SEVEN), await rolled('sleep', FIVE)], [REFUSED, [`${OWN} = 15`]], 'five d8, his token not linked to him')
-  delete thorin.speakerToken
   delete thorin.make
   arena.tokens.delete('thorin1')
+  // Cast at the 2nd as himself, then in a form, whose token his own becomes: at the 2nd there too.
+  thorin.speakerToken = placeToken(arena, thorin, { id: 'thorin2', actorLink: true })
+  await sleepByHand()
+  const form = add(new Actor5e({ id: 'form', name: 'Wolf' }))
+  equip(form, { items: [sleep()] })
+  thorin.speakerToken.actorId = form.id
+  assert.deepEqual([now('sleep', form), lastCard().speaker.actor], [SECOND, 'thorin'], 'cast as himself, in a form since')
+  delete thorin.speakerToken
+  arena.tokens.delete('thorin2')
+  game.actors.delete('form')
 
   // Each character's own: Wren's Sleep has the same ids.
   await sleepByHand()
@@ -2147,6 +2156,13 @@ if (MIDI) {
   oldest.getAssociatedActor = () => { throw new Error('A token that cannot be made again') }
   assert.deepEqual([now('sleep'), await rolled('sleep', SEVEN)], [SECOND, [`${SECOND} = 28`]], "an older one's token unreadable")
   delete oldest.getAssociatedActor
+  // Nor does a newer one of another creature's, whose token Foundry would build it from to say so.
+  const stray = await ChatMessage.create({ type: 'rest', speaker: { scene: 'arena', token: 'rat1', actor: 'rat', alias: 'Rat' }, system: { type: 'short' } })
+  const rat = placeToken(arena, { id: 'rat', name: 'Rat' }, { id: 'rat1' })
+  Object.defineProperty(rat, 'actor', { get() { throw new Error('A creature built to say whose a card is') } })
+  assert.deepEqual([now('sleep'), await rolled('sleep', SEVEN)], [SECOND, [`${SECOND} = 28`]], "another creature's, never built")
+  arena.tokens.delete('rat1')
+  messages.delete(stray.id)
 
   // An older card last in the log, as it might be once the Gamemaster's page is loaded again.
   await fresh()
@@ -2157,7 +2173,7 @@ if (MIDI) {
 
   for (const id of ['sleep', 'spray']) thorin.items.delete(id)
   slotsFull()
-  ok("the level last used at: Sleep cast from the app with a 2nd-level slot 5d8 + 2d8 on its row and as rolled, seven d8 taken and five or eight refused, still so once rolled, its name kept and another spell as it was; cast again at the 1st, 5d8; cast by hand in Foundry with nothing spent, its sheet sent for its card alone; 5d8 again once something else is used, an attack and another spell's part of the same id among them, after a rest, and with its card deleted, each sent for the card alone and never one unchanged, not for damage on its own; cast at the 1st with a token not linked to him, whose card it is, 5d8, five d8 taken and seven refused; Wren's at her pact slot's 3rd 5d8 + 4d8, Thorin's as it was; the drake's for three charges 3d6, in its own pane alone; so a feature's, a number alone and a rod's for a charge more, and a wand's always at its own 3rd; a held spell's first part at the level just cast, its later part at the level held, and a part its spell isn't cast by at its own; a card that can't be read, the sheet whole, 5d8, as with an older card last in the log, and an older one that can't, nothing")
+  ok("the level last used at: Sleep cast from the app with a 2nd-level slot 5d8 + 2d8 on its row and as rolled, seven d8 taken and five or eight refused, still so once rolled, its name kept and another spell as it was; cast again at the 1st, 5d8; cast by hand in Foundry with nothing spent, its sheet sent for its card alone; 5d8 again once something else is used, an attack and another spell's part of the same id among them, after a rest, and with its card deleted, each sent for the card alone and never one unchanged, not for damage on its own; cast at the 1st with a token not linked to him, whose card it is, 5d8, five d8 taken and seven refused; cast as himself at the 2nd, the same in a form his token becomes; Wren's at her pact slot's 3rd 5d8 + 4d8, Thorin's as it was; the drake's for three charges 3d6, in its own pane alone; so a feature's, a number alone and a rod's for a charge more, and a wand's always at its own 3rd; a held spell's first part at the level just cast, its later part at the level held, and a part its spell isn't cast by at its own; a card that can't be read, the sheet whole, 5d8, as with an older card last in the log, and an older one that can't, nothing, nor another creature's newer one, the creature never built to say whose it is")
 }
 
 console.log(`alone${MIDI ? ' (Midi)' : ''}${DND5E6 ? ' (dnd5e 6)' : ''}: done, ${oks} ok`)

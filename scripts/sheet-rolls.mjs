@@ -533,10 +533,13 @@ function usedLevelOf(item, activity) {
     // characters.mjs's `campaignCharacterId` has it; any other's is a creature of its own.
     const whose = (item.actor.type === "character") ? "id" : "uuid";
     // The newest by its time, as dnd5e finds one, whatever order the log is in. Each is asked whose
-    // it is from the newest back, and none older than theirs: a log may hold thousands.
+    // it is from the newest back, and none older than theirs: a log may hold thousands. One whose
+    // token is another actor's isn't asked: Foundry builds an unlinked token's creature to answer.
+    const speakerOf = ({ scene, token, actor }) => game.scenes?.get(scene)?.tokens.get(token)?.actorId ?? actor;
     const card = game.messages.contents.filter(message => LAST_DONE.includes(message.type))
       .sort((one, other) => one.timestamp - other.timestamp)
-      .findLast(message => message.getAssociatedActor()?.[whose] === item.actor[whose]);
+      .findLast(message => (speakerOf(message.speaker ?? {}) === item.actor.id)
+        && (message.getAssociatedActor()?.[whose] === item.actor[whose]));
     const used = card?.getAssociatedActivity();
     if ( (used?.id !== activity.id) || (used.item.id !== item.id) ) return null;
     return (finite(item.system.level) ?? 0) + (finite(card.system.scaling) ?? 0);
