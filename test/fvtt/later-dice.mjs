@@ -294,7 +294,7 @@ equip(thorin, {
       { id: 'bow-shot', name: 'Shot', attack: { ability: 'dex' }, damage: [{ number: 1, denomination: 8, types: ['piercing'] }] },
     ] },
     { id: 'arrows', name: 'Arrows of Frost', type: 'consumable', system: { type: { value: 'ammo' }, quantity: 20, properties: [] }, activities: [
-      { id: 'arrows-frost', name: 'Frost', type: 'damage', damage: [{ number: 1, denomination: 6, types: ['cold'] }] },
+      { id: 'arrows-frost', name: 'Frost', type: 'damage', damage: [{ custom: { enabled: true, formula: '1d6 + (0 * 2)d4' }, types: ['cold'] }] },
     ] },
   ],
 })
@@ -2030,16 +2030,17 @@ for (const [activity, formula, terms, results, total] of [
 }
 ok("a utility's formula with its number of dice a sum, which Midi rolls: Charm of Doubles' (1 + 1)d6kh asked as 2d6kh, typed 2 and 6, the workflow's utility roll 6; its 1d8 + (0 * 2)d8 asked as 1d8, typed 7; its (0)d6kh, of no dice at all, asked of no one and rolled as 0, the use made")
 
-// Ammunition's own activity, which Midi rolls with the bow's damage: Arrows of Frost's 1d6 cold.
+// Ammunition's own activity, which Midi rolls with the bow's damage: Arrows of Frost's 1d6 cold, and
+// d4s there are none of: they aren't asked, but stay in its formula, where a utility's are left out.
 count = asked().length
 const shot = await attack('bow', 'bow-shot', 16, { ammunition: 'arrows' })
 assert.equal(shot.status, 'done', JSON.stringify(shot))
 dealing = damage(shot.id, [{ faces: 8, results: [5] }])
 ask = await nextAsk(count)
-assert.deepEqual([ask.purpose, ask.label, ask.rolls.map(roll => [roll.type, roll.terms])], ['damage', 'Arrows of Frost: Frost', [['cold', [{ faces: 6, number: 1 }]]]])
+assert.deepEqual([ask.purpose, ask.label, ask.rolls.map(roll => [roll.type, roll.formula, roll.terms])], ['damage', 'Arrows of Frost: Frost', [['cold', '1d6 + 0d4', [{ faces: 6, number: 1 }]]]])
 await make(answerOf(ask, [{ roll: 0, term: 0, results: [6] }]))
 dealt = await dealing
-assert.deepEqual([dealt.status, faces(workflowOf(shot.id).damageRolls[0]), faces(workflowOf(shot.id).otherDamageRolls[0]), checks()], ['done', [[5]], [[6]], []])
+assert.deepEqual([dealt.status, faces(workflowOf(shot.id).damageRolls[0]), faces(workflowOf(shot.id).otherDamageRolls[0]), checks()], ['done', [[5]], [[6], []], []])
 ok("an ammunition's own activity, Arrows of Frost's Frost, which Midi rolls with the Longbow's damage: asked within the damage, label Arrows of Frost: Frost, 1d6 cold, typed 6, the bow's 1d8 typed 5")
 
 // The Gamemaster's own Midi use of Ice Knife while the player's waits: never asked.
