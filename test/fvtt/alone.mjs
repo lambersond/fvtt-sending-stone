@@ -4,11 +4,11 @@
 // preview on every damaging row, `tableDamage`; and `recharge`, a spent recharge rolled as dnd5e's
 // own, with the player's d6; and the damage card's mark, `alone`, in its flags and its chat message
 // (§20 item 1). Since module 0.64.0 also a use's own damage or healing, refused where it was rolled
-// from the use's card in Foundry first. The real module; dnd5e 5.3.3's real dice classes, or 6.0.5's
-// with DND5E6=1, whose damage and recharge cards this ports (mixin.mjs:857-914,
+// from the use's card in Foundry first. The real module; dnd5e 5.3.3's real dice classes, or
+// 6.0.5's with DND5E6=1, whose damage and recharge cards this ports (mixin.mjs:857-914,
 // uses-field.mjs:269-347); dnd5e's items and activities ported (activity5e.mjs), rollRecharge among
-// them; with MIDI=1, midi-fake.mjs's workflow, its damage roll modifiers and the ammunition it keeps;
-// a companion's token (token-core.mjs); a stand-in Foundry core and app. Run with --import
+// them; with MIDI=1, midi-fake.mjs's workflow, its damage roll modifiers and the ammunition it
+// keeps; a companion's token (token-core.mjs); a stand-in Foundry core and app. Run with --import
 // ./unref-timers.mjs --import ./dnd5e-register.mjs.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'

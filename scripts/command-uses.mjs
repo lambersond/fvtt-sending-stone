@@ -877,8 +877,9 @@ async function dnd5eAttack(command, campaign, actor, use) {
       rollMode: PUBLIC,
       data: {
         author: author.id,
-        // Since 0.64.0, under dnd5e 6, its card in `system.origin` too, by which alone dnd5e 6 finds a
-        // card's attack: Damage pressed there rolls a critical hit's dice, with its mode and ammunition.
+        // Since 0.64.0, under dnd5e 6, its card in `system.origin` too, by which alone dnd5e 6
+        // finds a card's attack: Damage pressed there rolls a critical hit's dice, with its mode
+        // and ammunition.
         ...(sixth.system && { system: { ...sixth.system, origin: card.id } }),
         flags: { dnd5e: { originatingMessage: card.id, targets }, [MODULE_ID]: appFlags(command) }
       }
@@ -1839,8 +1840,8 @@ export function offersTypes(types, preview) {
  * card used it, in an attack's mode, with its ammunition, a critical hit's if the attack was one.
  * Since 0.61.0, under dnd5e 6, at the targets its card names in dnd5e 6's own shape, which the
  * module wrote there, rather than the Gamemaster's of the moment; a card from before, which kept no
- * `pickTokens`, as before. Since 0.64.0 `"not-waiting"` where it was rolled from that card in Foundry
- * meanwhile, as `midiDamage` has it once Midi's workflow waits no more.
+ * `pickTokens`, as before. Since 0.64.0 `"not-waiting"` where it was rolled from that card in
+ * Foundry meanwhile, as `midiDamage` has it once Midi's workflow waits no more.
  * @param {object} command
  * @param {ChatMessage} card
  * @param {object} stored   What the use kept on the card.
