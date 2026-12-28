@@ -1048,7 +1048,7 @@ function totalOf(sum) {
  * Leave out each die of a roll's own there are none of, as the `0d8` of `5d8 + 0d8`, which adds
  * nothing and which the app can't read: with the sign before it, or where it's the first with the +
  * after it. One bound by another operator, as `*`, stays, and so do the first before a - and one
- * that is all there is: a roll of nothing isn't one Foundry can throw.
+ * that is all there is, any sign before it left out: a roll of nothing isn't one Foundry can throw.
  * @param {RollTerm[]} terms   The roll's, changed in place.
  * @returns {boolean}          Whether it left any out.
  */
@@ -1059,7 +1059,7 @@ function dropNone(terms) {
   for ( let at = terms.length - 1; at >= 0; at-- ) {
     if ( !(terms[at] instanceof DiceTerm) || (terms[at]._number !== 0) ) continue;
     if ( !free(terms[at - 1]) || !free(terms[at + 1]) ) continue;
-    if ( at > 0 ) terms.splice(at - 1, 2);
+    if ( at > 0 ) terms.splice(at - 1, (terms.length > 2) ? 2 : 1);
     else if ( terms[1]?.operator === "+" ) terms.splice(0, 2);
   }
   return terms.length < before;

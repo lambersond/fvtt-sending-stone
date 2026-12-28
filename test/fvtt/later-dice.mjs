@@ -288,6 +288,7 @@ equip(thorin, {
       { id: 'doubles-two', type: 'utility', formula: '(1 + 1)d6kh' },
       { id: 'doubles-one', type: 'utility', formula: '1d8 + (0 * 2)d8' },
       { id: 'doubles-none', type: 'utility', formula: '(0)d6kh' },
+      { id: 'doubles-less', type: 'utility', formula: '- (0)d4' },
     ] },
     // A longbow, and arrows whose own activity Midi rolls with the bow's damage.
     { id: 'bow', name: 'Longbow', type: 'weapon', system: { properties: ['amm'], quantity: 1, attackType: 'ranged' }, activities: [
@@ -2011,11 +2012,13 @@ ok("a utility's formula Midi rolls in the use's workflow, Charm of Luck's 1d4: a
 
 // Since module 0.64.0, one whose number of dice is a sum: worked out, as on its row, and every die
 // of it asked; one with dice there are none of, asked without them; and one with none at all, as
-// the 2024 Mirror Image's as it's cast, asked of no one, and rolled all the same.
+// the 2024 Mirror Image's as it's cast, a sign before them or not, asked of no one, and rolled all
+// the same.
 for (const [activity, formula, terms, results, total] of [
   ['doubles-two', '2d6kh', [{ faces: 6, number: 2 }], [2, 6], 6],
   ['doubles-one', '1d8', [{ faces: 8, number: 1 }], [7], 7],
   ['doubles-none', '0d6kh', null, null, 0],
+  ['doubles-less', '0d4', null, null, 0],
 ]) {
   count = asked().length
   using = make(typed({ id: `use-${++ids}`, kind: 'use', item: 'doubles', activity, targets: [], slot: null }))
@@ -2028,7 +2031,7 @@ for (const [activity, formula, terms, results, total] of [
   await until(() => workflowOf(used.id)?.utilityRolls?.length, `${activity}'s roll`)
   assert.deepEqual([used.status, workflowOf(used.id).utilityRolls.map(roll => [roll.formula, roll.total]), asked().length - count, checks()], ['done', [[formula, total]], terms ? 1 : 0, []])
 }
-ok("a utility's formula with its number of dice a sum, which Midi rolls: Charm of Doubles' (1 + 1)d6kh asked as 2d6kh, typed 2 and 6, the workflow's utility roll 6; its 1d8 + (0 * 2)d8 asked as 1d8, typed 7; its (0)d6kh, of no dice at all, asked of no one and rolled as 0, the use made")
+ok("a utility's formula with its number of dice a sum, which Midi rolls: Charm of Doubles' (1 + 1)d6kh asked as 2d6kh, typed 2 and 6, the workflow's utility roll 6; its 1d8 + (0 * 2)d8 asked as 1d8, typed 7; its (0)d6kh and its - (0)d4, of no dice at all, asked of no one and rolled as 0, the use made")
 
 // Ammunition's own activity, which Midi rolls with the bow's damage: Arrows of Frost's 1d6 cold, and
 // d4s there are none of: they aren't asked, but stay in its formula, where a utility's are left out.
