@@ -1402,8 +1402,9 @@ function spentOf(actor, denomination) {
  * identified, and for a spell an item casts, one the item can cast now; or the activity of the
  * spell a Cast activity casts, by the Cast activity's id; or the one a forward is used through, by
  * the forward's id. Since 0.63.0 it's at the level the sheet's formula is, as `atRollLevel` has it:
- * a held spell's later part at the level held, or a forward's at the level it casts at. Its
- * formula's dice must be ones a player can roll, and the ones they rolled.
+ * a held spell's later part at the level held, a forward's at the level it casts at, or since
+ * 0.64.0 any other at the level it was last used at. Its formula's dice must be ones a player can
+ * roll, and the ones they rolled.
  * @param {object} command
  * @param {Actor} actor
  * @returns {{refusal?: string, activity?: Activity}}
