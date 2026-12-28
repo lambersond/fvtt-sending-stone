@@ -222,8 +222,8 @@ export async function runUseCommand(command, campaign, { signal }={}) {
  * Midi-QOL, its own transformation used as it is on its user alone, of any mode, at their token, as
  * one chosen as it's cast is. And since 0.64.0, where the app says that it counts on the spell
  * being held (`held`), a later part whose spell no longer is, its concentration just ended in
- * Foundry, is refused where it would spend a slot, casting the spell anew; one that never spends
- * any, as `neverSpendsSlot` has it, is made, beginning no concentration either.
+ * Foundry, is refused where it would cast the spell anew, an at-will or an innate spell's too; one
+ * that never spends a slot, as `neverSpendsSlot` has it, is made, beginning no concentration either.
  * @param {object} command
  * @param {Actor} actor
  * @param {object} [options]
@@ -315,8 +315,9 @@ async function prepareUse(command, actor, {
   const freeOf = forward ? forwardUsage(forward) : null;
   const held = (!forward && !linked) ? heldLevelOf(item, activity) : null;
   // Since 0.64.0, where the app counts on the spell being held and it has ended meanwhile, a later
-  // part that would spend a slot, casting the spell anew, is refused here, before anything is spent
-  // or posted. One that never spends any is made, and begins no concentration either.
+  // part that would cast the spell anew, an at-will or an innate spell's too, is refused here,
+  // before anything is spent or posted. One that never spends a slot is made, and begins no
+  // concentration either.
   const asHeld = (command.held === true) && !forward && !linked;
   if ( asHeld && (held === null) && !neverSpendsSlot(item, activity) ) return { refusal: "concentration" };
   const keeps = asHeld || (held !== null);

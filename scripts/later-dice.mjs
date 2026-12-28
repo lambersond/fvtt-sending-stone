@@ -661,8 +661,8 @@ export function midiAverages(actor) {
 /**
  * Once dnd5e has configured a step of rolls, just before they're thrown: note it as a later step of
  * the run it belongs to, if any, to be asked as its first roll is thrown. Since 0.64.0 its numbers
- * of dice are worked out first, for all of them to be asked, a utility's with none left out, as on
- * its row.
+ * of dice are worked out first, for all of them to be asked; a die there are none of, as `0d8`, is
+ * left out of a utility's, as on its row.
  * @param {Roll[]} rolls
  * @param {object} process
  * @returns {void}
