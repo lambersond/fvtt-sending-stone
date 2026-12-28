@@ -177,7 +177,9 @@ for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "M
 # 0.63.0, to an app that reads heldAt 2, what's concentrated on says the level it was cast at, where
 # it's known, and which of its later parts spend a slot while it isn't held; one that reads 1, or
 # none, as before. And the sheet sent again as the casting's card comes to name what's concentrated
-# on, or is deleted, where that card alone says the level.
+# on, or is deleted, where that card alone says the level. Since module 0.64.0, from an app that
+# says it counts on the spell being held (held), a later part that would spend a slot refused once
+# its spell has ended, never cast anew.
 for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "MIDI=1 DND5E6=1"; do run in-foundry $v; done
 # Module 0.59.0: the spell slot a feature's activity spends, named to an app that reads it with the
 # levels dnd5e's usage dialog lets it spend, and none to an older app; resent as a heartbeat's answer

@@ -16,13 +16,14 @@ const { checkCommand } = await import(`${MODULE}/scripts/command-rolls.mjs`)
 const { runDiceAnswer } = await import(`${MODULE}/scripts/later-dice.mjs`)
 
 // Every field a roll names, PROTOCOL.md's "Rolls from the app": its key, combat and hit dice, its
-// item, activity, targets, spell slot, what it spends, attack mode and ammunition, the use its
-// damage is of, its damage's kinds, changes and critical hit, a prompt, a description's link, an
-// enchantment, a summoning's creature, a transformation's choice, and typed dice and kept rerolls.
+// item, activity, targets, spell slot, that it counts on its spell being held, what it spends,
+// attack mode and ammunition, the use its damage is of, its damage's kinds, changes and critical
+// hit, a prompt, a description's link, an enchantment, a summoning's creature, a transformation's
+// choice, and typed dice and kept rerolls.
 const ROLL = [
-  'key', 'combatId', 'denomination', 'hitDice', 'item', 'activity', 'target', 'targets', 'self', 'slot', 'consume',
-  'ammunition', 'attackMode', 'use', 'types', 'modifiers', 'critical', 'prompt', 'text', 'link', 'enchant', 'summon',
-  'transform', 'typed', 'rerolls',
+  'key', 'combatId', 'denomination', 'hitDice', 'item', 'activity', 'target', 'targets', 'self', 'slot', 'held',
+  'consume', 'ammunition', 'attackMode', 'use', 'types', 'modifiers', 'critical', 'prompt', 'text', 'link', 'enchant',
+  'summon', 'transform', 'typed', 'rerolls',
 ]
 
 // What every command names, a roll's dice among them, thrown as none.

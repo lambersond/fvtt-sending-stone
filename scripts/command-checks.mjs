@@ -24,17 +24,18 @@ import { HIT_POINT_OPS, MOST_HIT_POINTS } from "./constants.mjs";
 
 /**
  * The fields a roll names: its key, combat and hit dice; its item and activity, the use its damage
- * is of, its targets, spell slot, attack mode and ammunition, and its ask to spend what it uses; its
- * damage's kinds, changes and critical hit; the prompt it answers and a description's link; an
- * enchantment, a summoning's creature and a transformation's choice; and that its dice were typed in
- * and their rerolls kept. Some are also the ask's own (`text`, `link`), the plain roll's (`typed`,
- * `rerolls`) or a dice answer's (`typed`), as OWN_FIELDS has them.
+ * is of, its targets, spell slot, that it counts on its spell being held, attack mode and
+ * ammunition, and its ask to spend what it uses; its damage's kinds, changes and critical hit; the
+ * prompt it answers and a description's link; an enchantment, a summoning's creature and a
+ * transformation's choice; and that its dice were typed in and their rerolls kept. Some are also
+ * the ask's own (`text`, `link`), the plain roll's (`typed`, `rerolls`) or a dice answer's
+ * (`typed`), as OWN_FIELDS has them.
  * @type {readonly string[]}
  */
 const ROLL_FIELDS = Object.freeze([
-  "key", "combatId", "denomination", "hitDice", "item", "activity", "target", "targets", "self", "slot", "consume",
-  "ammunition", "attackMode", "use", "types", "modifiers", "critical", "prompt", "text", "link", "enchant", "summon",
-  "transform", "typed", "rerolls"
+  "key", "combatId", "denomination", "hitDice", "item", "activity", "target", "targets", "self", "slot", "held",
+  "consume", "ammunition", "attackMode", "use", "types", "modifiers", "critical", "prompt", "text", "link", "enchant",
+  "summon", "transform", "typed", "rerolls"
 ]);
 
 /**

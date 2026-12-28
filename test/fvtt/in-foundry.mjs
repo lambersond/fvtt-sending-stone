@@ -28,6 +28,9 @@
 // held (`spendsSlot`); to one at 1, or none, what it said before, byte for byte (F1, F16, F23,
 // F25). And where the casting's card alone says that level, as under Midi-QOL, the sheet sent again
 // as the card comes to name the concentration, or is deleted, a token's creature's too (F23).
+// Since module 0.64.0, from an app that says it counts on the spell being held (`held`), a later
+// part that would spend a slot refused once its spell has ended, never cast anew; one that never
+// spends any made, beginning no concentration (F28).
 // Since module 0.62.0, under Midi-QOL, its own transformation refused at no one only where Midi
 // makes it only at its targets: one of dnd5e 6's mode "form" posted at no one as any use, refused
 // under dnd5e 5; one on its user alone, made as it is, of any mode, cast at its user's token (F26).
@@ -1848,6 +1851,61 @@ if (MIDI) {
   assert.deepEqual(['consumesSlot' in ended, 'heldAt' in ended], [false, false], 'neither free nor held')
   assert.deepEqual([0, 1, 2].map(heldAt => heldSheet(heldAt).concentration), Array.from({ length: 3 }, () => ({ effects: [] })), 'nothing concentrated on, at any format')
   ok(`F25: Conjure Animals cast again at the 3rd${MIDI ? " through Midi-QOL's workflow" : ''}: a 3rd-level slot spent, its concentration begun anew, the held one ended, its save held at the 3rd, and at heldAt 2 what he concentrates on at level 3; a heartbeat's answer dropping heldAt sends the sheet once without it, consumesSlot false kept; the concentration ended, its save neither`)
+}
+{
+  // F28, since module 0.64.0, from an app that says it counts on the spell being held (`held`).
+  // Held, Conjure Animals' save is made as ever. Ended in Foundry since, Hedge Charm held in its
+  // place, what would spend a slot and cast its spell anew isn't made, "concentration": the
+  // player's, the Gamemaster's at that player's seat, an attack as a use, and a companion's; no
+  // slot spent, nothing posted and Hedge Charm held still. One that never spends a slot is made all
+  // the same, beginning and ending no concentration. Anything but true, false or nothing is
+  // refused, "held". And with nothing said, as from an older app, or false, the save casts its
+  // spell anew, as before.
+  const conjure = thorin.items.get('conjureLost')
+  const bolt = new Item5e(thorin, {
+    id: 'thornBolt000000', name: 'Thorn Bolt', type: 'spell', system: { level: 1, method: 'spell', properties: ['concentration'] },
+    activities: [{ id: 'thornBoltCall000', type: 'utility' },
+      { id: 'thornBoltHit0000', type: 'attack', ability: 'int', damage: [{ number: 1, denomination: 12, types: ['slashing'] }] }],
+  })
+  thorin.items.set(bolt.id, bolt)
+  const save = (fields = {}) => use('conjureLost', 'caDexSave0000000', { held: true, ...fields })
+  const heldNow = () => [...thorin.concentration.effects.values()].map(effect => effect.flags.dnd5e.item.id)
+  const now = () => [slots(thorin), messages.size, midi.made.length, heldNow()]
+  const conjuring = await thorin.beginConcentrating(conjure.system.activities.get('phbsplConjureAni'), { 'flags.dnd5e.scaling': 1 })
+  const before = slots(thorin)
+  assert.equal((await save()).status, 'done', 'held: made')
+  assert.deepEqual([slots(thorin), [...thorin.concentration.effects.keys()]], [before, [conjuring.id]], 'held: no slot spent, the same concentration')
+
+  await thorin.endConcentration(conjuring.id)
+  await thorin.beginConcentrating(thorin.items.get('hedgeCharm00000').system.activities.get('hedgeCharmUse000'))
+  const ended = now()
+  const refused = [
+    await save(),
+    await save({ by: 'gm' }),
+    await use('thornBolt000000', 'thornBoltHit0000', { kind: 'attack', held: true, targets: null, target: null, mode: 0, explicit: false, extras: [], dice: [{ faces: 20, results: [15] }] }),
+    await use('brakkaBriars000', 'brakkaBriarsSave', { held: true, actorId: 'brakka', of: 'thorin' }),
+  ]
+  assert.deepEqual(refused.map(refusalOf), refused.map(() => ['failed', 'concentration', null]), "ended: the player's, the Gamemaster's, an attack and a companion's not made")
+  assert.deepEqual(refusalOf(await save({ held: 'yes' })), ['failed', 'invalid', 'held'], 'held: "yes"')
+  assert.deepEqual(now(), ended, 'no slot spent, nothing posted, Hedge Charm held still')
+
+  conjure.updateSource({ 'system.activities.caDexSave0000000': { spellSlot: false } })
+  try {
+    assert.equal((await save()).status, 'done', 'one that never spends a slot: made')
+    assert.deepEqual([slots(thorin), heldNow()], [ended[0], ['hedgeCharm00000']], 'no slot spent, none begun or ended')
+  } finally {
+    conjure.updateSource({ 'system.activities.caDexSave0000000': { spellSlot: true } })
+  }
+
+  for (const held of [undefined, false]) {
+    const { spell3 } = slots(thorin)
+    assert.equal((await save({ held, slot: 'spell3' })).status, 'done', `held ${held}: made`)
+    assert.deepEqual([slots(thorin).spell3, heldNow()], [spell3 - 1, ['conjureLost']], `held ${held}: cast anew, as before`)
+    await thorin.endConcentration(heldEffects('conjureLost')[0].id)
+  }
+  thorin.items.delete(bolt.id)
+  await settle()
+  ok(`F28: Conjure Animals' save from an app that counts on its being held (held): made while it is; ended, Hedge Charm held since, refused "concentration"${MIDI ? ', no workflow made' : ''}, the Gamemaster's, an attack and a companion's alike, no slot spent, nothing posted, Hedge Charm held still; one that never spends a slot made, none begun or ended; "yes" refused, "held"; nothing said, or false, cast anew at the 3rd, as before`)
 }
 if (MIDI) {
   // F13: Midi-QOL with its Replace dnd5e activities off: Midi registers its own beside dnd5e's, as

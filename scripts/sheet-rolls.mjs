@@ -1399,7 +1399,7 @@ function spendsNoSlot(item, activity) {
  * @param {Activity} activity
  * @returns {boolean}
  */
-function neverSpendsSlot(item, activity) {
+export function neverSpendsSlot(item, activity) {
   if ( item.type !== "spell" ) return false;
   if ( ["forward", "cast"].includes(activity.type) || freeCheck(item, activity) ) return true;
   if ( activity.consumption?.spellSlot !== false ) return false;

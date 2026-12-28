@@ -760,7 +760,8 @@ const keys = Object.keys(rollsOf('camp-a'))
 // Changed on purpose (module 0.61.0, item 135): and `gmCreatures` after it, last.
 // Changed on purpose (module 0.61.0, item 174): and `asIsTargets` after it, last.
 // Changed on purpose (module 0.61.0, item 175): and `areaCheck` after it, last.
-assert.deepEqual(keys.slice(keys.indexOf('keptRerolls')), ['keptRerolls', 'diceAsks', 'diceAsksReason', 'anyAbility', 'summons', 'moreTargets', 'transforms', 'gmCreatures', 'asIsTargets', 'areaCheck'])
+// Changed on purpose (module 0.64.0, item 203): and `heldUses` after it, last.
+assert.deepEqual(keys.slice(keys.indexOf('keptRerolls')), ['keptRerolls', 'diceAsks', 'diceAsksReason', 'anyAbility', 'summons', 'moreTargets', 'transforms', 'gmCreatures', 'asIsTargets', 'areaCheck', 'heldUses'])
 assert.deepEqual([rollsOf('camp-a').diceAsks, rollsOf('camp-a').diceAsksReason, rollsOf('camp-a').kinds.at(-1)], [true, null, 'dice'])
 assert.equal(helloOf('camp-a').data.features.companions.kinds.at(-1), 'dice', "among companions' kinds")
 assert.deepEqual(helloOf('camp-a').data.diceAsks, [], 'none open')
