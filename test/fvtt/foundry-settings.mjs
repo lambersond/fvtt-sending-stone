@@ -187,6 +187,12 @@ if (MIDI) {
     showGM: 'GM Sees all whispered messages', ReplaceDefaultActivities: 'Replace dnd5e activities with midi-qol equivalents',
     ForceHideRoll: 'Really Hide private/blind/self-rolls (this browser)', EnableWorkflow: 'Enable roll automation support (this browser)',
   }
+  // Since module 0.65.0 one of Midi's own settings it no longer has, as 14.7 hasn't Replace dnd5e activities, has no row.
+  const idsOf = value => value.sections.find(section => section.id === 'midi-qol').rows.map(r => r.id)
+  const PLAIN = ['showGM', 'ReplaceDefaultActivities', 'ForceHideRoll', 'EnableWorkflow']
+  assert.deepEqual(idsOf(sent).filter(id => PLAIN.includes(id)), [], 'none registered')
+  for (const key of PLAIN) settings.set(key, key === 'ReplaceDefaultActivities')
+  sent = foundrySettings(campaign())
   const midiRows = sent.sections.find(section => section.id === 'midi-qol').rows
   assert.equal(sent.sections.find(section => section.id === 'midi-qol').title, 'Midi-QOL')
   assert.deepEqual(Object.fromEntries(midiRows.map(r => [r.id, r.label])), MIDI_LABELS, "Midi's own labels, exactly")
@@ -199,7 +205,7 @@ if (MIDI) {
     const value = foundrySettings(campaign())
     assert.deepEqual([row(value, 'midi-qol', 'rollChecksBlind').text, row(value, 'midi-qol', 'rollSkillsBlind').text], ['All', 'prc, ste'])
   })
-  assert.deepEqual(row(sent, 'midi-qol', 'showGM'), { id: 'showGM', label: MIDI_LABELS.showGM, value: null, text: '—' })
+  assert.deepEqual(row(sent, 'midi-qol', 'showGM'), { id: 'showGM', label: MIDI_LABELS.showGM, value: false, text: 'Off' })
   midiLanguage(false)
   const raw = foundrySettings(campaign())
   assert.deepEqual([row(raw, 'midi-qol', 'autoCheckHit').text, row(raw, 'midi-qol', 'gmAttackDisplay').text], ['none', 'full'], "without Midi's language, as stored")

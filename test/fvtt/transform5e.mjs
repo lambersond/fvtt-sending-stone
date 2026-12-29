@@ -132,9 +132,9 @@ const TRANSFORMATION = {
         effects: new Set(['otherOrigin', 'origin', 'feat', 'spell', 'class', 'background']),
         keep: new Set(['bio', 'class', 'feats', 'hp', 'languages', 'mental', 'tempHP', 'type']),
         merge: new Set(['saves', 'skills']),
-        minimumAC: '(13 + @abilities.wis.mod) * sign(@subclasses.moon.levels)',
-        spellLists: new Set(['subclass:moon']),
-        tempFormula: 'max(@classes.druid.levels, @subclasses.moon.levels * 3)',
+        minimumAC: '(13 + @abilities.wis.mod) * sign(@subclasses.circle-moon.levels)',
+        spellLists: new Set(['subclass:circle-moon']),
+        tempFormula: 'max(@classes.druid.levels, @subclasses.circle-moon.levels * 3)',
       },
     },
     polymorph: {
@@ -177,8 +177,9 @@ export class TransformationSetting {
 /**
  * utils.mjs:434-444's simplifyBonus, for the formulas transformations use: numbers, `@` paths of the
  * roll data, + - * /, parentheses, `max`, `min` and `sign`. A path the roll data hasn't, as a druid's
- * `@subclasses.moon.levels` outside the Moon, counts as 0 [core, unverified: how core's Roll treats an
- * unmatched key, map §1.8]; anything else unreadable is 0, as simplifyBonus answers a parse error.
+ * `@subclasses.circle-moon.levels` outside the Moon, counts as 0 [core, unverified: how core's Roll
+ * treats an unmatched key, map §1.8]; anything else unreadable is 0, as simplifyBonus answers a parse
+ * error.
  */
 export function simplifyBonus(formula, data = {}) {
   const text = String(formula ?? '').trim()
@@ -294,7 +295,7 @@ export function installTransformCore() {
   // Since module 0.58.0, dnd5e's registry of dependents (effects-core.mjs): no other harness installs one.
   dnd5e.registry.dependents ??= new DependentsRegistry()
   dnd5e.registry.spellLists = {
-    forType: id => ((id === 'subclass:moon') && port.faults.moonSpellList ? MOON_SPELLS : null),
+    forType: id => ((id === 'subclass:circle-moon') && port.faults.moonSpellList ? MOON_SPELLS : null),
   }
   foundry.utils.escapeHTML ??= value => String(value).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#x27;' })[ch])
   foundry.utils.randomID ??= () => Math.random().toString(36).slice(2, 18).padEnd(16, '0')
@@ -1484,7 +1485,7 @@ class ScaleValue {
 
 /** dnd5e's registry's Circle of the Moon spell list, as far as transformInto reads it: whose spells a Moon druid keeps. */
 const MOON_SPELLS = {
-  metadata: { identifier: 'moon', type: 'subclass' },
+  metadata: { identifier: 'circle-moon', type: 'subclass' },
   identifiers: new Set(['cure-wounds', 'moonbeam', 'starry-wisp', 'conjure-animals', 'fount-of-moonlight', 'mass-cure-wounds']),
 }
 
@@ -1884,7 +1885,7 @@ export function transformWorld({ owners = {} } = {}) {
     ],
   }))
   const rowan = make(character({
-    id: 'rowan', name: 'Rowan', owners: owners.rowan ?? ['bob'], level: 6, wis: 17, subclass: 'moon', hp: 45,
+    id: 'rowan', name: 'Rowan', owners: owners.rowan ?? ['bob'], level: 6, wis: 17, subclass: 'circle-moon', hp: 45,
     items: [spell('rowanMoonbeam000', 'Moonbeam', 2, true), spell('rowanShillelagh0', 'Shillelagh', 0), spell('rowanBless000000', 'Bless', 1, true)],
   }))
   const oak = make(character({ id: 'oak', name: 'Oak', owners: owners.oak ?? ['bob'], level: 8, hp: 59 }))

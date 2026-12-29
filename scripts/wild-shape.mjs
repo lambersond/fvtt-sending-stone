@@ -4,6 +4,7 @@ import { getCampaigns } from "./campaigns.mjs";
 import { recheckCombats } from "./campaign-combats.mjs";
 import { characterPlayers, endedForms, madeForm, originalOf, playerOwners, transformed } from "./characters.mjs";
 import { dnd5eGeneration } from "./dnd5e-generation.mjs";
+import { setExhaustion } from "./exhaustion.mjs";
 import { damageOf, toHitOf } from "./sheet-rolls.mjs";
 import { CREATURE_INDEX_FIELDS, indexAc, isMadeCreature, packEntryOf, sizeLabel, speedsOf } from "./pack-creatures.mjs";
 import { finite, localize } from "./sheet-values.mjs";
@@ -216,7 +217,8 @@ export function wildShapeItemOf(actor) {
 
 /**
  * What the 2024 rules allow a druid now, from her own class and scale values: null for an actor
- * with no 2024 Wild Shape. Moon by her subclass's identifier, `moon`, as dnd5e's preset reads it.
+ * with no 2024 Wild Shape. Moon by her subclass's identifier, `circle-moon`, as dnd5e's preset reads
+ * it: its `moon` until 6.1, which dnd5e now renames as it loads a druid's subclass.
  * @param {Actor|null|undefined} actor
  * @returns {{item: Item, activity: object, level: number, moon: boolean, cr: number, count: number,
  *   fly: boolean, hours: number, temp: number, acFloor: number|null}|null}
@@ -226,7 +228,7 @@ export function wildShapeRules(actor) {
   const scale = actor?.system?.scale?.druid ?? {};
   const level = actor?.classes?.druid?.system?.levels ?? 0;
   if ( !found || !(level >= 2) || !Number.isFinite(scale["known-forms"]?.value) ) return null;
-  const moon = (actor.getRollData().subclasses?.moon?.levels ?? 0) > 0;
+  const moon = (actor.getRollData().subclasses?.["circle-moon"]?.levels ?? 0) > 0;
   const cr = Math.max(scale["wild-shape"]?.value ?? 0, moon && (level >= 3) ? Math.floor(level / 3) : 0);
   const wis = actor.system.abilities?.wis?.mod ?? 0;
   return {
@@ -948,7 +950,10 @@ export function snapshot(form, original) {
       exhaustion: finite(attributes.exhaustion) ?? 0,
       death: { success: finite(attributes.death?.success) ?? 0, failure: finite(attributes.death?.failure) ?? 0 },
       effects: effects.map(effect => effect.id),
-      conditions: effects.map(effect => ({ id: effect.id, status: keptStatusOf(effect), name: effect.name })).filter(each => each.status),
+      conditions: effects.map(effect => ({
+        id: effect.id, status: keptStatusOf(effect), name: effect.name,
+        ...((effect.getFlag?.("dnd5e", "autoDowned") === true) && { downed: true })
+      })).filter(each => each.status),
       gained,
       unread: [...begun.unread, ...unread, ...changed.unread],
       moved: begun.moved,
@@ -1118,8 +1123,6 @@ export async function carryBack(kept, original, { gained=true }={}) {
 
   const attributes = original.system?.attributes ?? {};
   const changes = {};
-  const exhaustion = sum(attributes.exhaustion, f.exhaustion, b.exhaustion, 6);
-  if ( exhaustion !== (finite(attributes.exhaustion) ?? 0) ) changes["system.attributes.exhaustion"] = exhaustion;
   for ( const key of ["success", "failure"] ) {
     const value = sum(attributes.death?.[key], f.death?.[key], b.death?.[key], 3);
     if ( value !== (finite(attributes.death?.[key]) ?? 0) ) changes[`system.attributes.death.${key}`] = value;
@@ -1127,6 +1130,7 @@ export async function carryBack(kept, original, { gained=true }={}) {
   const inspiration = (f.inspiration !== b.inspiration) ? f.inspiration : (attributes.inspiration === true);
   if ( inspiration !== (attributes.inspiration === true) ) changes["system.attributes.inspiration"] = inspiration;
   if ( Object.keys(changes).length ) await original.update(changes, options);
+  await setExhaustion(original, sum(attributes.exhaustion, f.exhaustion, b.exhaustion, 6), options);
 
   // Since module 0.58.0, her effects changed in form, each as the form left it, where she holds it
   // still and it is neither gone from the form nor run out on it (taken off below).
@@ -1178,9 +1182,11 @@ export async function carryBack(kept, original, { gained=true }={}) {
  * it, and the module's own would race it, one of the two creations of its id failing. So those no
  * other brings go first, then one that is a rider, only where nothing put on before it brings it.
  * Each alone: one that can't be put on is logged by its name, unless she holds it by then, as when
- * dnd5e's rider was made first, and never stops the next, nor the rest of the return.
+ * dnd5e's rider was made first, and never stops the next, nor the rest of the return. Since 0.65.0
+ * one dnd5e's Auto-Apply Downed put on the form keeps its mark on her (`downed`), by which dnd5e takes
+ * it off as she's healed.
  * @param {Actor} original
- * @param {{id: string, status: string, name?: string}[]} [conditions]   snapshot's.
+ * @param {{id: string, status: string, name?: string, downed?: boolean}[]} [conditions]   snapshot's.
  * @returns {Promise<void>}
  */
 async function putConditions(original, conditions) {
@@ -1192,6 +1198,7 @@ async function putConditions(original, conditions) {
     if ( brought.has(each.status) || hers().has(each.id) ) continue;
     try {
       await original.toggleStatusEffect(each.status, { active: true });
+      if ( each.downed ) await ownEffect(original, each.id)?.update({ "flags.dnd5e.autoDowned": true });
       for ( const rider of ridersOf(each.status) ) brought.add(rider);
     } catch (err) {
       if ( !hers().has(each.id) ) console.error(`${MODULE_ID} | Could not keep ${each.name ?? each.status} on ${original.name}`, err);

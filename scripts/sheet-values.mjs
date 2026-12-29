@@ -13,6 +13,17 @@ export function finite(value) {
 }
 
 /**
+ * Those of an actor's items that dnd5e's own sheet lists: since module 0.65.0 none an effect hides,
+ * as dnd5e 6 lets one (`hiddenItems`).
+ * @param {Actor} actor
+ * @param {Iterable<Item>|null|undefined} items
+ * @returns {Item[]}
+ */
+export function shownItems(actor, items) {
+  return Array.from(items ?? []).filter(item => !actor.hiddenItems?.has(item.id));
+}
+
+/**
  * A translation, or "" if there is no key.
  * @param {string|undefined} key
  * @returns {string}

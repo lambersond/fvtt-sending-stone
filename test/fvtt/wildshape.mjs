@@ -309,11 +309,11 @@ assert.deepEqual(helloOf().features.wildShape, ON)
 ok(`the hello's features.wildShape, last, after effects: off with the switch off, a campaign saved without it among them; "system" with it on under another system, "off" before it; on under dnd5e; a saved switch sends the hello again; never among the rolls' or a companion's kinds`)
 
 /**
- * Round 0.42.1 §U.7.1 case 10 (11c): one of her spell slots spent from the app, for an app that takes Wild Shape, is refused while she's shaped, neither her own pool
- * nor the form's changed and nothing posted; once she's back, it's spent from her own. While she's
- * shaped, a count gone stale and a pool she lacks are refused "shaped" as well, since §U.3.2 checks
- * the form before the pool and its count ("slot", "changed"). The campaign, her Wild Shape's uses,
- * hit points and slots are left as they were.
+ * Round 0.42.1 §U.7.1 case 10 (11c): one of her spell slots spent from the app, for an app that takes
+ * Wild Shape, is refused while she's shaped, neither her own pool nor the form's changed and nothing
+ * posted; once she's back, it's spent from her own. While she's shaped, a count gone stale and a pool
+ * she lacks are refused "shaped" as well, since §U.3.2 checks the form before the pool and its count
+ * ("slot", "changed"). The campaign, her Wild Shape's uses, hit points and slots are left as they were.
  * @param {string} formId   The known form she takes.
  */
 async function slotWhileShaped(formId) {
@@ -344,13 +344,13 @@ async function slotWhileShaped(formId) {
 }
 
 /**
- * Round 0.42.1 §P.6.1 (11d), after 0.42.1's spell slot: one of her spells prepared from the app is refused while she's shaped, neither her spell nor a copy her form
- * holds changed and nothing posted; once she's back, her own is prepared. While she's shaped, a spell
- * she lacks, her quarterstaff and a spell she doesn't prepare are refused "shaped" as well, since
- * §P.2.2 checks the form before the spell ("gone") and whether it prepares ("prepare"). Her Moonbeam is
- * made one she prepares, unprepared, for the case: `method` "spell" and `canPrepare` as dnd5e's getter
- * gives it, then put back as it was. The campaign, her Wild Shape's uses and hit points are left as
- * they were.
+ * Round 0.42.1 §P.6.1 (11d), after 0.42.1's spell slot: one of her spells prepared from the app is
+ * refused while she's shaped, neither her spell nor a copy her form holds changed and nothing posted;
+ * once she's back, her own is prepared. While she's shaped, a spell she lacks, her quarterstaff and a
+ * spell she doesn't prepare are refused "shaped" as well, since §P.2.2 checks the form before the spell
+ * ("gone") and whether it prepares ("prepare"). Her Moonbeam is made one she prepares, unprepared, for
+ * the case: `method` "spell" and `canPrepare` as dnd5e's getter gives it, then put back as it was. The
+ * campaign, her Wild Shape's uses and hit points are left as they were.
  * @param {string} formId   The known form she takes.
  */
 async function prepareWhileShaped(formId) {
@@ -386,12 +386,13 @@ async function prepareWhileShaped(formId) {
 }
 
 /**
- * Module 0.44.0 (the v0.44 plan's item 4, 13b): hit points set from the app while she's shaped, for an app that takes Wild Shape and hit points, are set on her form, the
- * sheet she's sent, her own actor untouched until the return carries them back; one from a number the
- * form no longer has is refused "changed"; and the form set to 0 ends her Wild Shape at 0 hit points,
- * with its line, once the setting is done, never before its result; held after its write, the form at
- * 0, it isn't ended until the setting is done, by her queue alone. She starts at her maximum, and her
- * Wild Shape's uses and hit points are put back as they were.
+ * Module 0.44.0 (the v0.44 plan's item 4, 13b): hit points set from the app while she's shaped, for an
+ * app that takes Wild Shape and hit points, are set on her form, the sheet she's sent, her own actor
+ * untouched until the return carries them back; one from a number the form no longer has is refused
+ * "changed"; and the form set to 0 ends her Wild Shape at 0 hit points, with its line, once the setting
+ * is done, never before its result; held after its write, the form at 0, it isn't ended until the
+ * setting is done, by her queue alone. She starts at her maximum, and her Wild Shape's uses and hit
+ * points are put back as they were.
  * @param {string} formId   The known form she takes.
  */
 async function hitPointsWhileShaped(formId) {
@@ -794,6 +795,46 @@ async function effectsCarriedBack(formId) {
     assert.deepEqual([count(ENCUMBERED), count(EXHAUSTION), elowen.system.attributes.exhaustion, elowenWrites(mark), errors], [1, 1, 0, [], []],
       "her Encumbered, deleted on the form as dnd5e does a wolf's, still hers; exhaustion cured in form 0 by the sum, its effect not deleted by the module; nothing logged")
     await clear(ENCUMBERED, EXHAUSTION)
+
+    // 5a. Since module 0.65.0, on a druid who keeps her exhaustion as dnd5e 6 does, twice: the level is
+    // the condition's (D6 data/actor/templates/attributes.mjs:454-456), a number stored beside it follows
+    // (D6 documents/actor/actor.mjs:3485-3561, :3688-3693; data/active-effect/condition.mjs:139-164), and
+    // a right click on the condition changes the first alone. Both are the same once she's back, so that
+    // the next long rest, which writes the level less one (D6 documents/actor/actor.mjs:2424-2428), takes
+    // one off.
+    class KeptTwice {
+      name = 'Elowen'
+      items = new Map()
+      effects = new Map()
+      constructor(level, stored) { this.stored = stored; if (level) this.effects.set(EXHAUSTION, { id: EXHAUSTION, level, statuses: new Set(['exhaustion']) }) }
+      get level() { return this.effects.get(EXHAUSTION)?.level ?? 0 }
+      get system() { return { attributes: { exhaustion: this.level, death: {}, inspiration: false } } }
+      get _source() { return { system: { attributes: { exhaustion: this.stored } } } }
+      async update({ 'system.attributes.exhaustion': number }) {
+        if ((number === undefined) || (number === this.stored)) return
+        const by = number - this.level
+        this.stored = number
+        if (by) await this.toggleStatusEffect('exhaustion', { levels: by })
+      }
+      async toggleStatusEffect(id, { levels = 1 } = {}) {
+        const level = Math.min(6, this.level + levels)
+        const [had, mine] = [this.level > 0, this.effects.get(EXHAUSTION) ?? { id: EXHAUSTION, statuses: new Set(['exhaustion']) }]
+        if (level > 0) this.effects.set(EXHAUSTION, Object.assign(mine, { level }))
+        else this.effects.delete(EXHAUSTION)
+        if (!had && (level > 0) && !this.stored) await this.update({ 'system.attributes.exhaustion': 1 })
+        else if (had && (level <= 0)) await this.update({ 'system.attributes.exhaustion': 0 })
+      }
+    }
+    const tiredness = exhaustion => ({ exhaustion, items: {}, hd: {}, death: {}, inspiration: false, effects: [], expired: [], conditions: [], changed: [], gained: [] })
+    for (const [what, level, stored, after, want] of [
+      ['none, two gained in the form', 0, 0, 2, 2], ['two, one taken off by a click, one gained in it', 1, 2, 2, 2],
+      ['two, one cured in it', 2, 2, 1, 1], ['one, cured in it', 1, 1, 0, 0], ['five, one gained in it', 5, 5, 6, 6],
+      ['one, one gained in it', 1, 1, 2, 2], ['one, one more by a click, one gained in it', 2, 1, 3, 3], ['one, one more by a click, one cured in it', 2, 1, 1, 1],
+    ]) {
+      const druid = new KeptTwice(level, stored)
+      await carryBack({ baseline: tiredness(level), form: tiredness(after) }, druid)
+      assert.deepEqual([druid.level, druid.stored], [want, want], `exhaustion after a form, the level and the number stored: ${what}`)
+    }
 
     // 5b. Since module 0.58.0 (item 78, the owner's Q1 B), the status effects that are no condition and
     // that a Gamemaster puts on from the token's menu (D5 config.mjs:3806-3880): Dodging, Ethereal,
@@ -1446,6 +1487,28 @@ async function effectsCarriedBack(formId) {
         await b.gone()
       }
       ok("0.58.0, items 76 and 78: the Wolf put to Sleep, or knocked Unconscious, from the token's menu while it concentrates on Moonbeam begun as a beast, the form's concentration ended first: she comes back Sleeping, or Unconscious, and Prone, each once, Prone made by dnd5e's rider as the status is put on her and never by the module beside it; her tokens hers again, the chat line posted, nothing logged")
+
+      // Module 0.65.0 (item 134): in a fight dnd5e's own Auto-Apply Downed knocks the Wolf Unconscious
+      // at 0 hit points, and marks that condition as its own, to take it off above 0. She comes back
+      // with the mark on hers, so that healed she wakes; one put on by hand has none, and stays.
+      for (const downed of [true, false]) {
+        const hp = elowen.system.attributes.hp.value
+        const wolf = await shapeAs()
+        errors.length = 0
+        if (downed) {
+          await wolf.createEmbeddedDocuments('ActiveEffect', [{
+            _id: staticID('unconscious'), name: 'Unconscious', statuses: ['unconscious', 'incapacitated'], flags: { dnd5e: { autoDowned: true } },
+            type: 'condition', system: { type: 'unconscious' },
+          }], { keepId: true })
+        } else await wolf.toggleStatusEffect('unconscious', { active: true })
+        if (game.actors.get(wolf.id)) await wolf.update({ 'system.attributes.hp.value': 0 }).catch(() => null)
+        await until(() => !game.actors.get(wolf.id), 'Unconscious ends the Wolf')
+        await settle(160)
+        assert.deepEqual([count(staticID('unconscious')), hers(staticID('unconscious'))?.getFlag('dnd5e', 'autoDowned') ?? null, errors], [1, downed || null, []], downed ? "dnd5e's own" : 'put on by hand')
+        for (const id of [staticID('unconscious'), PRONE11F, staticID('incapacitated')]) while (hers(id)) await hers(id).delete()
+        await elowen.update({ 'system.attributes.hp.value': hp })
+      }
+      ok("0.65.0, item 134: a druid whose beast dnd5e itself knocked Unconscious comes back Unconscious with dnd5e's own mark on it, by which dnd5e wakes her as she's healed; one put on by hand has none")
 
       // Row 2c: what can't be put on or taken off at the return never stops the rest of it. Blinded
       // refused as it is put on her: logged by its name, Poisoned after it put on all the same. A
@@ -2501,8 +2564,8 @@ function untypedAbilityCase() {
 }
 
 /**
- * Module 0.54.0 (item 60), case 15b, after 15: known forms from anywhere, H0 to Hz. Elowen is herself, a Wolf of the 2024 Actors among her known forms; the
- * world is left as it was found.
+ * Module 0.54.0 (item 60), case 15b, after 15: known forms from anywhere, H0 to Hz. Elowen is herself,
+ * a Wolf of the 2024 Actors among her known forms; the world is left as it was found.
  * @returns {Promise<void>}
  */
 async function formsFromAnywhere() {
@@ -3220,7 +3283,7 @@ const call = port.transforms.at(-1)
 assert.deepEqual([call.host, call.source], ['elowen', uuidOf('Wolf')])
 assert.deepEqual(call.settings, {
   effects: ['otherOrigin', 'origin', 'feat', 'spell', 'class', 'background'], keep: ['bio', 'class', 'feats', 'hp', 'languages', 'mental', 'tempHP', 'type'],
-  merge: ['saves', 'skills'], other: [], minimumAC: '0', preset: 'wildshape', spellLists: ['subclass:moon'], tempFormula: '5', transformTokens: false,
+  merge: ['saves', 'skills'], other: [], minimumAC: '0', preset: 'wildshape', spellLists: ['subclass:circle-moon'], tempFormula: '5', transformTokens: false,
 }, "dnd5e's Wild Shape preset, the module's numbers, no token switch of dnd5e's")
 assert.deepEqual(call.options, { renderSheet: false, sendingStone: { request: it.command.id, profile: wolfId } })
 const record = recordOf(wolf)

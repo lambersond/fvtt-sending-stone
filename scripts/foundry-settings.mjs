@@ -270,7 +270,8 @@ function dnd5eRows() {
 
 /**
  * Midi-QOL's settings that decide what players see, each by Midi's own label; a choice in Midi's
- * words where its language has them.
+ * words where its language has them. Since 0.65.0 one this Midi-QOL hasn't registered has no row, as
+ * 14.7 has no Replace dnd5e activities.
  * @returns {object[]}
  */
 function midiRows() {
@@ -280,8 +281,9 @@ function midiRows() {
     return row(key, localize(`SENDINGSTONE.Settings.Midi.${key}`), listValue(value), midiValueText(key, value));
   });
   for ( const { key, client } of MIDI_PLAIN ) {
-    const label = localize(`SENDINGSTONE.Settings.Midi.${key}`);
     const value = readSetting("midi-qol", key);
+    if ( value === undefined ) continue;
+    const label = localize(`SENDINGSTONE.Settings.Midi.${key}`);
     rows.push(row(key, client ? thisBrowser(label) : label, value, midiValueText(key, value)));
   }
   return rows;

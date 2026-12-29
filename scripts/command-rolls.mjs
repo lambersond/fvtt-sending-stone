@@ -1997,6 +1997,8 @@ async function rollInitiative(command, actor, { author, flags }) {
     messageMode: PUBLIC,
     messageOptions: { rollMode: PUBLIC, author: author.id, flags }
   };
+  // Before a fight dnd5e 6 rolls once for creatures alike: this one's roll is its player's own.
+  waiting.getInitiativeGroupingKey = () => waiting.id;
   try {
     if ( roller.isToken || (combat.id !== game.combat?.id) ) {
       if ( Hooks.call("dnd5e.preRollInitiative", roller, roller._cachedInitiativeRoll) === false ) return null;
@@ -2005,6 +2007,7 @@ async function rollInitiative(command, actor, { author, flags }) {
     }
     else await roller.rollInitiative({ createCombatants: false, initiativeOptions });
   } finally {
+    delete waiting.getInitiativeGroupingKey;
     // Left by a roll that failed part way, it would be the Gamemaster's next roll.
     if ( roller._cachedInitiativeRoll?.options?.[ROLL_TAG] === command.id ) delete roller._cachedInitiativeRoll;
   }

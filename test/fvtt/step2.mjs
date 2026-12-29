@@ -331,7 +331,8 @@ ok("every item's, spell's and the biography's description goes in character.text
 
 // ---- dnd5e 6.0 ----
 CONFIG.DND5E.senses = { darkvision: { label: 'DND5E.SenseDarkvision' } }
-vex.system.attributes.movement = { speeds: { walk: 35, fly: 0 }, units: 'ft', hover: false, walk: 99 }
+CONFIG.DND5E.movementTypes.jump = { label: 'DND5E.MOVEMENT.Type.Jump', hidden: true }
+vex.system.attributes.movement = { speeds: { walk: 35, fly: 0, jump: 16 }, units: 'ft', hover: false, walk: 99 }
 items.get('staff').system.rarity = undefined
 items.get('staff').system.rarities = { first: () => 'rare' }
 dnd5eSettings.encumbrance = 'normal'
@@ -345,7 +346,30 @@ assert.deepEqual(sheet6.traits.find(t => t.id === 'speeds').values, ['Walk 35 ft
 assert.equal(sheet6.inventory.sections[0].items[0].rarity, 'Rare')
 assert.deepEqual([sheet6.inventory.encumbrance.encumbered, sheet6.inventory.encumbrance.heavilyEncumbered], [null, null])
 assert.deepEqual(sheet6.inventory.sections.map(s => s.id), ['weapons', 'equipment', 'consumables', 'tool', 'loot'])
-ok("dnd5e 6.0: senses labelled by objects, speeds under movement.speeds, rarity from its set; and without the variant rule, no thresholds")
+ok("dnd5e 6.0: senses labelled by objects, speeds under movement.speeds, its hidden Jump left out, rarity from its set; and without the variant rule, no thresholds")
+
+// Module 0.65.0: an item an effect hides from dnd5e 6's own sheet is on none of the app's.
+vex.itemTypes = { ...byType, feat: [item('trance', 'feat', 'Trance')] }
+sendCharacter('vex')
+await wait(50)
+const sheet65 = take().find(e => e.type === 'character.updated').data.character.sheet
+const idsOf = value => [...value.inventory.sections.flatMap(section => section.items), ...value.inventory.containers.flatMap(function deep(box) { return [box, ...(box.contents ?? []).flatMap(each => (each.contents === undefined) ? [each] : deep(each))] }), ...value.features.flatMap(section => section.features)].map(({ id }) => id)
+const shown = idsOf(sheet65)
+const feature = sheet65.features.flatMap(section => section.features)[0]?.id
+const inside = sheet65.inventory.containers.flatMap(box => box.contents ?? []).find(each => each.contents === undefined)?.id
+const hide = ['staff', inside, feature]
+assert.ok(feature && inside && hide.every(id => shown.includes(id)), JSON.stringify(shown))
+vex.hiddenItems = new Set(hide)
+sendCharacter('vex')
+await wait(50)
+assert.deepEqual(idsOf(take().find(e => e.type === 'character.updated').data.character.sheet), shown.filter(id => !hide.includes(id)))
+vex.hiddenItems = new Set()
+items.delete('trance')
+vex.itemTypes = byType
+sendCharacter('vex')
+await wait(50)
+take()
+ok("an item an effect hides from dnd5e 6's own sheet, carried, in a container or a feature, is left out of the app's")
 
 // ---- nothing to show ----
 dnd5eSettings.encumbrance = 'none'

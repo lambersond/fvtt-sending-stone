@@ -1352,6 +1352,14 @@ const lineWords = async (made, { asGm = true } = {}) => linesOf(await renderCard
   assert.deepEqual(['Wolf', 'Panther', 'Owl'].map(name => [name, creature(name).size, creature(name).cr, creature(name).ac, creature(name).speeds]), [
     ['Wolf', 'Medium', 0.25, 13, ['Walk 40 ft']], ['Panther', 'Medium', 0.25, 12, ['Walk 50 ft', 'Climb 40 ft']], ['Owl', 'Tiny', 0, 11, ['Walk 5 ft', 'Fly 60 ft']],
   ], 'natural armor or by Dexterity, every speed')
+  // Since module 0.65.0, each way dnd5e 6 stores an armor class, then as it was before: null where it
+  // takes more than the index has to work it out.
+  const { indexAc } = await import(`${MODULE}/scripts/pack-creatures.mjs`)
+  const acOf = ac => indexAc({ system: { attributes: { ac }, abilities: { dex: { value: 14 } } } })
+  assert.deepEqual([
+    { override: 17, flat: 13, calcs: ['natural'] }, { flat: 13, calcs: ['natural'] }, { calcs: ['unarmored', 'armored'] }, {}, { calcs: ['unarmored', 'armored', 'mage'] },
+    { calc: 'natural', flat: 13 }, { calc: 'flat', flat: 15 }, { calc: 'default' }, { calc: 'mage' },
+  ].map(acOf), [17, 13, 12, 12, null, 13, 15, 12, null], 'an armor class, however it is stored')
   assert.deepEqual([cardsMade(), slots(thorin)], [cards, before], 'nothing posted, nothing spent')
   // Conjure Fey at the 7th: Beasts and Fey of 7 or lower, the Giant Ape, the Giant Elk and the Blink
   // Dog among them; at its own 6th, of 6 or lower, as it's cast there: not the Giant Ape.

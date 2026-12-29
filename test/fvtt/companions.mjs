@@ -966,6 +966,19 @@ const madeBy = made => messageOf(made.id) ?? useCard(made.id)
   ok("the second wolf's initiative sets the second wolf's combatant, never the first's, with the Gamemaster on the scene or another")
 }
 {
+  // Module 0.65.0: before the fight begins dnd5e 6 rolls once for creatures alike, and gives the second the first's.
+  const { round } = fight
+  fight.round = 0
+  await fight.setInitiative(fight.combatants.get('cb-wolf1'), 7)
+  const second = await send({ id: `init-${++ids}`, actorId: 'arena-wolf2', of: 'thorin', kind: 'initiative', combatId: 'fight', ...plain, dice: [{ faces: 20, results: [12] }] })
+  assert.deepEqual([second.status, second.rolls?.map(roll => roll.total)], ['done', [14]], JSON.stringify(second))
+  assert.deepEqual(['cb-wolf1', 'cb-wolf2'].map(id => fight.combatants.get(id).initiative), [7, 14])
+  assert.equal(Object.hasOwn(fight.combatants.get('cb-wolf2'), 'getInitiativeGroupingKey'), false, 'alike again for the Gamemaster')
+  for (const id of ['cb-wolf1', 'cb-wolf2']) await fight.setInitiative(fight.combatants.get(id), null)
+  fight.round = round
+  ok("two wolves alike each roll their own initiative before the fight begins, though dnd5e 6 gives the second the first's")
+}
+{
   const made = await send(use({ actorId: 'arena-wolf1', of: 'thorin', item: 'howl', activity: 'howl-use', self: true }))
   assert.equal(made.status, 'done', JSON.stringify(made))
   const card = useCard(made.id)

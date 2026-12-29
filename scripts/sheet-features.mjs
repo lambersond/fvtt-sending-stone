@@ -1,5 +1,5 @@
 import { enchantmentsOf } from "./sheet-enchant.mjs";
-import { countedUses, finite, limitedUses, localize } from "./sheet-values.mjs";
+import { countedUses, finite, limitedUses, localize, shownItems } from "./sheet-values.mjs";
 import { rollsIfAny, usageOf } from "./sheet-rolls.mjs";
 
 /**
@@ -96,7 +96,7 @@ function featureGroups(actor) {
     group("other", localize("DND5E.FeaturesOther"))
   ].filter(Boolean);
 
-  const features = [...(types.feat ?? []), ...(types.subclass ?? [])]
+  const features = shownItems(actor, [...(types.feat ?? []), ...(types.subclass ?? [])])
     .sort((a, b) => ((a.sort ?? 0) - (b.sort ?? 0)) || a.name.localeCompare(b.name, game.i18n.lang));
   const sorted = features.map(item => {
     const id = originOf(actor, item);

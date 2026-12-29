@@ -1,7 +1,7 @@
 import { enchantmentsOf } from "./sheet-enchant.mjs";
 import { usesOf } from "./sheet-features.mjs";
 import { rollsIfAny, usageOf } from "./sheet-rolls.mjs";
-import { finite, inventorySections, localize } from "./sheet-values.mjs";
+import { finite, inventorySections, localize, shownItems } from "./sheet-values.mjs";
 
 /**
  * A character's inventory, as dnd5e's Inventory tab shows it to the character's player: items by
@@ -32,7 +32,7 @@ const DEEPEST = 5;
  * @returns {object}
  */
 export function inventoryOf(actor, texts, { usable=true }={}) {
-  const items = Array.from(actor.items ?? []);
+  const items = shownItems(actor, actor.items);
   const topLevel = items.filter(item => !containerOf(actor, item));
   const sort = list => list.sort((a, b) => ((a.sort ?? 0) - (b.sort ?? 0)) || a.name.localeCompare(b.name, game.i18n.lang));
 
@@ -140,7 +140,7 @@ function usableFields(item, texts) {
 function describeContainer(actor, container, texts, depth, usable=true) {
   const system = container.system ?? {};
   const hidden = hidesContents(container);
-  const contents = (hidden || (depth > DEEPEST)) ? null : Array.from(actor.items ?? [])
+  const contents = (hidden || (depth > DEEPEST)) ? null : shownItems(actor, actor.items)
     .filter(item => containerOf(actor, item) === container)
     .sort((a, b) => ((a.sort ?? 0) - (b.sort ?? 0)) || a.name.localeCompare(b.name, game.i18n.lang))
     .map(item => (item.type === "container")
