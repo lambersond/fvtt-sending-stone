@@ -323,8 +323,10 @@ function sourceOf(effect) {
   } catch {
     return null;
   }
-  // An effect applied from another effect comes from what that effect is on.
+  // An effect applied from another effect comes from what that effect is on; and from an activity, as
+  // dnd5e 6 names it, from its item.
   if ( source?.documentName === "ActiveEffect" ) source = source.parent;
+  if ( source?.documentName === "Activity" ) source = source.item;
   return source?.name ?? null;
 }
 

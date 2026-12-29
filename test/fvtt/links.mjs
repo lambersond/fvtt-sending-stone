@@ -1087,10 +1087,10 @@ ok("findLink reads a link from the description on the character's sheet now, wit
 {
   const staff = { documentName: 'Item', id: 'staff', name: 'Worn Bardic Eternal Flame', type: 'equipment' }
   const wisp = { documentName: 'Item', id: 'wisp', name: 'Starry Wisp', type: 'spell', flags: { dnd5e: { cachedFor: '.Item.staff.Activity.cast' } }, system: { linkedActivity: { item: staff } } }
-  assert.deepEqual(originOf(thorin, { relativeTo: wand }), { name: 'Wand of Frost', item: wand })
-  assert.deepEqual(originOf(thorin, { relativeTo: wisp }), { name: 'Starry Wisp (Worn Bardic Eternal Flame)', item: staff, spell: wisp })
+  assert.deepEqual(originOf(thorin, { relativeTo: wand }), { name: 'Wand of Frost' })
+  assert.deepEqual(originOf(thorin, { relativeTo: wisp }), { name: 'Starry Wisp (Worn Bardic Eternal Flame)' })
   assert.deepEqual(originOf(thorin, { relativeTo: { ...hiddenWand, name: 'Unidentified Rod' } }).name, 'Unidentified Rod')
   assert.deepEqual(originOf(thorin, { relativeTo: { documentName: 'ActiveEffect', name: 'Hex', parent: thorin } }), { name: 'Hex' })
   assert.deepEqual(originOf(thorin, { relativeTo: thorin }), { name: 'Thorin' })
 }
-ok('a link comes from its item, as players know it; a spell an item casts, with the item and the spell; an effect; or the character')
+ok('a link comes from its item, as players know it; a spell an item casts, named with the item; an effect; or the character')

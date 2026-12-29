@@ -96,7 +96,8 @@ globalThis.dnd5e = {
 // ---- The world ----
 const users = game.users
 users.activeGM = user('gm', 'Gamemaster', true)
-users.get('gm').targets = new Set()
+// The Gamemaster has a goblin targeted all along, which no enchantment's card names (module 0.65.0).
+users.get('gm').targets = new Set([{ id: 'goblin', uuid: 'Scene.s.Token.goblin', name: 'Goblin', texture: { src: 'goblin.webp' }, actor: { uuid: 'Actor.goblin', statuses: new Set(), system: { attributes: { ac: { value: 15 } } } } }])
 const alice = user('alice', 'Alice')
 user('bob', 'Bob')
 if (MIDI) {
@@ -951,6 +952,7 @@ if (MIDI) {
   assert.ok(workflow, 'a workflow')
   const [focus] = concentration()
   assert.equal(card.system.concentration, focus.id, 'the workflow named the concentration it began on the card')
+  assert.deepEqual(card.system.targets, [], "at no one, whatever the Gamemaster has targeted")
   const [applied] = enchantmentsOn('longsword', ORIGIN.mw)
   assert.equal(applied.getFlag('dnd5e', 'dependentOn'), focus.uuid)
   assert.deepEqual(midi.usages.at(-1).usage.concentration, { begin: true, end: null })

@@ -58,7 +58,7 @@ settings.set('criticalDamageMaxDice', false)
 settings.set('attackRollVisibility', 'hideAC')
 
 const { Actor5e } = await import('./actor5e.mjs')
-const { AttackActivity, equip, screen } = await import('./activity5e.mjs')
+const { AttackActivity, equip, Item5e, screen } = await import('./activity5e.mjs')
 const { midi, placeables, installMidi } = await import('./midi-fake.mjs')
 // dnd5e's registry of messages linked to a use's card, and its own attack activity's prototype.
 globalThis.dnd5e = {
@@ -712,6 +712,34 @@ async function gmAttacks() {
   ok(`the Gamemaster's attack and its damage each list the messages they made, in order, never the other's or a player's copy${MIDI ? ', through Midi' : ''}; the player's list none`)
 }
 
+// ---- Since module 0.65.0: the ability an attack is made with ----
+// dnd5e 6 makes an attack with the ability last used on its item, which its dialog in Foundry changes; the app's is made with
+// the one its sheet shows and its damage is rolled with, and leaves an item never attacked with alone.
+{
+  const knife = new Item5e(thorin, weapon('knife', 'Knife', ['fin', 'lgt'], { id: 'knife-stab', attack: { ability: '' }, damage: [{ number: 1, denomination: 4, bonus: '@mod', types: ['piercing'] }] }))
+  thorin.items.set('knife', knife)
+  const written = []
+  const setFlag = knife.setFlag
+  knife.setFlag = function (scope, key, value) { written.push([key, value]); return setFlag.call(this, scope, key, value) }
+  const last = () => knife.getFlag('dnd5e', 'last.knife-stab.ability')
+  const stab = async () => {
+    written.length = 0
+    const made = await attack({ item: 'knife', activity: 'knife-stab' })
+    assert.equal(made.status, 'done', JSON.stringify(made))
+    const roll = MIDI ? workflowOf(made.id).attackRoll : attackMessage(made.id).rolls[0]
+    return [roll.formula, made.damage.rolls[0].formula, written.filter(([, value]) => !('attackMode' in value)).length]
+  }
+  assert.deepEqual(await stab(), ['1d20 + 3 + 3', '1d4 + 3', 0], 'never used: its best, and nothing written first')
+  await knife.setFlag('dnd5e', 'last.knife-stab', { ability: 'dex' })
+  assert.deepEqual(await stab(), ['1d20 + 3 + 3', '1d4 + 3', MIDI ? 1 : 0], 'Dexterity chosen in Foundry, Strength the better')
+  assert.equal(last(), 'str')
+  thorin.system.abilities.dex.mod = 5
+  assert.deepEqual(await stab(), ['1d20 + 5 + 3', '1d4 + 5', MIDI ? 1 : 0], 'a score raised since')
+  thorin.system.abilities.dex.mod = 2
+  thorin.items.delete('knife')
+  ok(`since module 0.65.0: an attack from the app is made with the ability its damage is, the best, whatever was last chosen on the item in Foundry${MIDI ? ", through Midi-QOL's workflow too, with no ammunition" : ''}`)
+}
+
 if (!MIDI) {
   // ---- dnd5e's path ----
   const hit = await attack()
@@ -805,6 +833,44 @@ if (!MIDI) {
   const empty = await attack({ item: 'bow', activity: 'bow-shot' })
   assert.deepEqual([empty.status, empty.reason], ['failed', 'ammo'])
   ok('spends ammunition as dnd5e does, and refuses a weapon with none left')
+
+  // Since module 0.65.0: an arrow's own damage told and rolled, as its card's Damage button rolls it; and the last one's too,
+  // which dnd5e deletes as it's fired and keeps on the attack's own message.
+  const { Item } = globalThis
+  globalThis.Item = class extends Item5e {
+    constructor(data, { parent }) { super(parent, data) }
+    static get implementation() { return this }
+    static [Symbol.hasInstance](value) { return value?.constructor?.name === 'Item5e' }
+    prepareFinalAttributes() {}
+  }
+  for (const uses of [{}, { autoDestroy: true }]) {
+    thorin.items.set('fire', new Item5e(thorin, { id: 'fire', _id: 'fire', name: 'Arrow of Fire', type: 'consumable', activities: [],
+      system: { type: { value: 'ammo' }, quantity: 1, properties: [], uses, damage: { base: { number: 1, denomination: 4, types: ['fire'] } } } }))
+    const lit = await attack({ item: 'bow', activity: 'bow-shot', ammunition: 'fire' })
+    assert.deepEqual(lit.damage?.rolls.map(({ formula }) => formula), ['1d8 + 2', '1d4'], JSON.stringify(lit))
+    const burnt = await damage(lit.id, [{ faces: 8, results: [5] }, { faces: 4, results: [3] }])
+    assert.deepEqual([burnt.status, burnt.rolls.map(({ total }) => total)], ['done', [7, 3]], JSON.stringify(burnt))
+    assert.equal(thorin.items.has('fire'), !uses.autoDestroy, 'the last one deleted where it destroys itself')
+    // Field by field what the card's own Damage button posts (attack.mjs:303-311), at the same target, but for the module's own marks.
+    const card = useCard(lit.id)
+    const { ability, ammunitionItem, mode } = attackMessage(lit.id).system
+    const before = new Set(messages.keys())
+    const theirs = game.user.targets
+    game.user.targets = new Set([placeables.get('tok-goblin')])
+    const event = { target: { closest: () => ({ dataset: { messageId: card.id } }) } }
+    await card.getAssociatedActivity().rollDamage({ event, ability, ammunition: ammunitionItem, attackMode: mode, isCritical: false }, { configure: false })
+    game.user.targets = theirs
+    const bare = ({ type, flavor, speaker, system, rolls }) => ({
+      type, flavor, speaker, system: system.toObject(),
+      rolls: rolls.map(({ formula, options: { sendingStone, ...options } }) => ({ formula, options })),
+    })
+    const pressed = [...messages.values()].find(m => !before.has(m.id))
+    const fromApp = [...messages.values()].find(m => m.flags?.['sending-stone']?.request === burnt.id)
+    assert.deepEqual(bare(fromApp), bare(pressed))
+    thorin.items.delete('fire')
+  }
+  globalThis.Item = Item
+  ok("since module 0.65.0: what an arrow adds is told and rolled, 1d8 + 2 and 1d4, the last one's too, which dnd5e deletes as it's fired")
 
   const bolt = await attack({ item: 'bolt', activity: 'bolt-cast' })
   assert.equal(bolt.status, 'done', JSON.stringify(bolt))

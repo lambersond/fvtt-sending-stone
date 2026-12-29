@@ -21,7 +21,7 @@ import { dishSystem } from "./dish-effects.mjs";
  * answers the card's being posted, never the Gamemaster's choice.
  *
  * Each campaign takes dishes by its own switch, off until its Gamemaster turns it on, and only under
- * dnd5e 5; and only from an app that says it takes them, `features.dishes`, which then fetches for
+ * dnd5e; and only from an app that says it takes them, `features.dishes`, which then fetches for
  * them with every other switch off. A cook who has left the campaign still gets a card: the player's
  * dish was already taken, and a roster change mustn't lose it.
  */
@@ -37,7 +37,7 @@ const inFlight = new Map();
 /* -------------------------------------------- */
 
 /**
- * Does a campaign take dishes: by its own switch, under dnd5e 5.
+ * Does a campaign take dishes: by its own switch, under a dnd5e they were tried on.
  * @param {Campaign} campaign
  * @returns {boolean}
  */

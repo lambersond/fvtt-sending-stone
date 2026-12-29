@@ -492,12 +492,12 @@ const sprayCard = useCard(sprayed.id)
   const told = chatEvents(card.id).length
   const before = chatEvents(card.id).at(-1).data.message
   // Since module 0.62.0 (item 183): under dnd5e 6, the card as the app was told it is told by its
-  // type, its targets the four picks the module's flags name; under Midi-QOL, whose card's `system`
-  // names only the three drawn, the Bandit, on another scene, kept by the flags alone.
+  // type, its targets the four picks its `system` names: since 0.65.0 under Midi-QOL too, which draws only
+  // three, the Bandit being on another scene.
   const picked = ['Goblin', 'Orc', 'Wolf', 'Bandit']
   assert.deepEqual([before.dnd5e.messageType, before.dnd5e.roll], ['usage', null], 'the card told by its type')
   assert.deepEqual(before.dnd5e.targets.map(target => target.name), picked, "the card's targets the four picks")
-  assert.deepEqual(card.system.targets.map(target => target.name), MIDI ? picked.slice(0, 3) : picked, MIDI ? '`system` naming the three drawn' : '`system` naming the four')
+  assert.deepEqual(card.system.targets.map(target => target.name), picked, '`system` naming the four')
   frozen = new Date(2026, 11, 16, 20, 12).getTime()
   let check
   try {

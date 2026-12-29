@@ -30,7 +30,6 @@ import { castCopy, finite } from "./sheet-values.mjs";
 import { midiRequiresTargets, midiScalesCount, midiTransformsTargets, moreTargetReader } from "./target-counts.mjs";
 import { ANY_KIND, inFoundryFormat } from "./in-foundry.mjs";
 import { featureSlotFormat, SLOT_BACK } from "./feature-slots.mjs";
-import { dnd5eGeneration } from "./dnd5e-generation.mjs";
 
 /**
  * Making a player's attack, spell or feature from the Sending Stone app: using the item as in
@@ -67,9 +66,9 @@ import { dnd5eGeneration } from "./dnd5e-generation.mjs";
  * spell's activity of any kind so, and one through a forward; its card keeps its Place Template;
  * and one used as it is is used at the targets the player picked, as any use is.
  *
- * Since 0.61.0, under dnd5e 6 without Midi-QOL, a use's card, an attack's roll and the damage
- * rolled later name the player's picks in dnd5e 6's own `system.targets`, which dnd5e 6 would fill
- * with the Gamemaster's targets of the moment, as well as in the flags dnd5e 5 reads.
+ * Since 0.61.0, without Midi-QOL, a use's card, an attack's roll and the damage rolled later name the
+ * player's picks in dnd5e's own `system.targets`, which dnd5e would fill with the Gamemaster's
+ * targets of the moment.
  *
  * Since 0.61.0, without Midi-QOL, an area's card has no Place Template either, unless it's used as
  * it is: area-check.mjs gives the Gamemaster Place area on it, which checks who the area catches,
@@ -804,16 +803,16 @@ function namedTargets({ activity, targets }, actor) {
 }
 
 /**
- * Since 0.61.0, the targets a card names as dnd5e 6 keeps them in its own `system.targets`, in
- * order: one with a token as dnd5e 6's TargetsField describes it; any other by its actor, with no
- * token, which dnd5e 6 resolves to the actor's token on the scene viewed, or the actor alone. Its
+ * Since 0.61.0, the targets a card names as dnd5e keeps them in its own `system.targets`, in
+ * order: one with a token as dnd5e's TargetsField describes it; any other by its actor, with no
+ * token, which dnd5e resolves to the actor's token on the scene viewed, or the actor alone. Its
  * armor class is read as `targetDescriptor` reads it, none under total cover. (Each token given has
  * its actor, as `targetOf` and `selfTarget` find it, so TargetsField, which skips a token with none,
  * describes each.)
  * @param {{token: TokenDocument|null, actor: Actor}[]} targets
  * @returns {{ac: number|null, actor: string, img: string, name: string, token: string|null}[]}
  */
-function sixthTargets(targets) {
+function describedTargets(targets) {
   const field = globalThis.dnd5e?.dataModels?.chatMessage?.fields?.TargetsField;
   return targets.map(({ token, actor }) => {
     const [described] = (token && field) ? field.getDescriptors([token]) : [];
@@ -821,16 +820,6 @@ function sixthTargets(targets) {
     const { ac } = targetDescriptor({ token: null, actor });
     return { ac, actor: actor.uuid, img: actor.img, name: actor.name, token: null };
   });
-}
-
-/**
- * Since 0.61.0, under dnd5e 6, a card's or roll's own data naming the targets given, which dnd5e 6
- * would otherwise fill with the Gamemaster's targets of the moment; nothing under dnd5e 5.
- * @param {{token: TokenDocument|null, actor: Actor}[]} targets
- * @returns {{system?: {targets: object[]}}}
- */
-function sixthData(targets) {
-  return (dnd5eGeneration() >= 6) ? { system: { targets: sixthTargets(targets) } } : {};
 }
 
 /**
@@ -858,8 +847,7 @@ async function dnd5eAttack(command, campaign, actor, use) {
   const { activity, usage, attackMode, ammunition } = use;
   const author = authorFor(actor, use.character);
   const targets = use.targets.map(targetDescriptor);
-  // Since 0.61.0, under dnd5e 6, the picks in its own shape too, on the card and the roll alike.
-  const sixth = sixthData(use.targets);
+  const named = describedTargets(use.targets);
   // Since 0.61.0 an area's card has Place area for the Gamemaster in place of dnd5e's Place Template,
   // as dnd5eUse's has.
   const noPlaceTemplate = placeTemplateOff(command);
@@ -867,7 +855,7 @@ async function dnd5eAttack(command, campaign, actor, use) {
   // A forward has the activity it names used, as dnd5e's forward does; the attack is that activity's.
   const results = await (use.forward ?? activity).use(usage, { configure: false }, {
     rollMode: PUBLIC,
-    data: { author: author.id, ...sixth, flags: { dnd5e: { targets }, [MODULE_ID]: appFlags(command, "use") } }
+    data: { author: author.id, system: { targets: named }, flags: { [MODULE_ID]: appFlags(command, "use") } }
   }).finally(() => Hooks.off("dnd5e.preCreateUsageMessage", noPlaceTemplate));
   castFromItem(use, results);
   const card = results?.message;
@@ -877,6 +865,9 @@ async function dnd5eAttack(command, campaign, actor, use) {
     {
       attackMode,
       ammunition,
+      // Since 0.65.0 the ability its sheet shows and its damage is rolled with, the best of those it may
+      // be made with: dnd5e takes the one last used on the item instead, as `readyAttack` says.
+      ability: activity.ability,
       // The target's armor class, or none, rather than the Gamemaster's own target's; none for an
       // area's targets, as dnd5e gives none for more than one.
       target: (targets.length === 1) ? targets[0].ac : null,
@@ -887,11 +878,10 @@ async function dnd5eAttack(command, campaign, actor, use) {
       rollMode: PUBLIC,
       data: {
         author: author.id,
-        // Since 0.64.0, under dnd5e 6, its card in `system.origin` too, by which alone dnd5e 6
-        // finds a card's attack: Damage pressed there rolls a critical hit's dice, with its mode
-        // and ammunition.
-        ...(sixth.system && { system: { ...sixth.system, origin: card.id } }),
-        flags: { dnd5e: { originatingMessage: card.id, targets }, [MODULE_ID]: appFlags(command) }
+        // Since 0.64.0 its card in `system.origin`, by which alone dnd5e finds a card's attack: Damage
+        // pressed there rolls a critical hit's dice, with its mode and ammunition.
+        system: { targets: named, origin: card.id },
+        flags: { [MODULE_ID]: appFlags(command) }
       }
     }
   ));
@@ -900,7 +890,7 @@ async function dnd5eAttack(command, campaign, actor, use) {
   if ( !roll || !message ) return failedResult(command, "no-attack");
 
   const critical = roll.isCritical === true;
-  const ammo = ammunitionOf(message, actor);
+  const ammo = message.system?.ammunitionItem ?? null;
   const preview = previewDamage(cardActivity(card), { attackMode, ammunition: ammo, isCritical: critical });
   await storeUse(card, {
     path: "dnd5e", type: "attack", attackMode: attackMode ?? null, ammunition: ammo?.id ?? null, critical, targets,
@@ -932,8 +922,6 @@ async function dnd5eUse(command, campaign, actor, use) {
   const { activity, usage } = use;
   const author = authorFor(actor, use.character);
   const targets = cardTargets(use, actor);
-  // Since 0.61.0, under dnd5e 6, the same targets in its own shape too.
-  const sixth = sixthData(namedTargets(use, actor));
   // A forward has the activity it names used, as dnd5e's forward does: the card is that activity's.
   // Since 0.54.0 a summoning's carries the player's choice, where dnd5e's would ask; since 0.59.0 a
   // transformation's too, its creature answered as it's cast in place of dnd5e's browser.
@@ -946,8 +934,8 @@ async function dnd5eUse(command, campaign, actor, use) {
     rollMode: PUBLIC,
     data: {
       author: author.id,
-      ...sixth,
-      flags: { dnd5e: { targets }, [MODULE_ID]: { ...appFlags(command, "use"), ...summonFlag(use), ...transformFlag(use) } }
+      system: { targets: describedTargets(namedTargets(use, actor)) },
+      flags: { [MODULE_ID]: { ...appFlags(command, "use"), ...summonFlag(use), ...transformFlag(use) } }
     }
   }).finally(() => {
     unanswer();
@@ -982,7 +970,7 @@ async function dnd5eEnchant(command, campaign, actor, use) {
   const author = authorFor(actor, use.character);
   const results = await activity.use(usage, { configure: false }, {
     rollMode: PUBLIC,
-    data: { author: author.id, flags: { dnd5e: { targets: [] }, [MODULE_ID]: appFlags(command, "use") } }
+    data: { author: author.id, system: { targets: [] }, flags: { [MODULE_ID]: appFlags(command, "use") } }
   });
   castFromItem(use, results);
   if ( !results ) return failedResult(command, "cancelled");
@@ -1015,20 +1003,6 @@ function hits(use, outcome) {
 }
 
 /**
- * The ammunition an attack used, as dnd5e's Damage button finds it: as it was, if it was used up
- * and deleted, otherwise the item.
- * @param {ChatMessage|null} message   The attack's message.
- * @param {Actor} actor
- * @returns {Item|null}
- */
-function ammunitionOf(message, actor) {
-  const stored = message?.getFlag?.("dnd5e", "roll.ammunitionData");
-  if ( stored ) return new Item.implementation(stored, { parent: actor });
-  const id = message?.getFlag?.("dnd5e", "roll.ammunition");
-  return id ? (actor.items.get(id) ?? null) : null;
-}
-
-/**
  * An activity as its card has it used, as dnd5e's card does for its buttons: with what it
  * consumed, and the scaling of the spell slot it was cast with.
  * @param {ChatMessage} card   The use's card.
@@ -1043,6 +1017,15 @@ export function cardActivity(card) {
     ? activity.item.clone({ "flags.dnd5e": { consumed, scaling } }, { keepId: true })
     : activity.item;
   return item.system.activities.get(activity.id) ?? null;
+}
+
+/**
+ * The targets a use's card names, as a message of its damage names them too.
+ * @param {ChatMessage} card
+ * @returns {object[]}
+ */
+function targetsOn(card) {
+  return Array.from(card.system?.targets ?? [], target => ({ ...target }));
 }
 
 /**
@@ -1064,8 +1047,8 @@ export function storedUseOf(card) {
  *                       the `sceneId` they're on, and whether it's an `area`'s; since 0.61.0 `asIs`
  *                       on one used as it is, its card finished in Foundry, and on no other; and
  *                       `pickTokens`, each pick's token uuid or null, in the order of `targets`
- *                       wherever there are picks, none for a use at no one picked: on dnd5e's, what
- *                       the damage reads it by, and on both, who area-check.mjs checks an area for.
+ *                       wherever there are picks, none for a use at no one picked, by which
+ *                       area-check.mjs checks who an area catches.
  * @returns {Promise<void>}
  */
 async function storeUse(card, use) {
@@ -1398,7 +1381,7 @@ async function midiUseNow(command, campaign, actor, use) {
   const sceneId = canvas?.scene?.id ?? null;
   const targets = use.targets.map(targetDescriptor);
   const offCanvas = tokens.length < use.targets.length;
-  if ( attack && ammunition ) await fireAmmunition(activity, ammunition);
+  if ( attack ) await readyAttack(activity, ammunition);
   // Midi sets the Gamemaster's targets to the workflow's, and takes theirs for an area, or where it
   // has none.
   const saved = currentTargets();
@@ -1453,15 +1436,10 @@ async function midiUseNow(command, campaign, actor, use) {
     const noPlaceTemplate = placeTemplateOff(command);
     // Midi names the workflow's targets on the card, which can't hold one the canvas lacks; the card
     // names every target, for the Gamemaster to apply what Midi can't. Since 0.55.0 so does the card
-    // of an area Midi targets by its user's surroundings as the card is made; and where dnd5e 6
-    // names the targets on it, there too, in dnd5e 6's shape, as Midi writes them.
+    // of an area Midi targets by its user's surroundings as the card is made.
     const ownCard = (used, message) => {
       if ( message?.data?.flags?.[MODULE_ID]?.use !== command.id ) return;
-      foundry.utils.setProperty(message.data, "flags.dnd5e.targets", targets);
-      const field = globalThis.dnd5e?.dataModels?.chatMessage?.fields?.TargetsField;
-      if ( (around === "range") && Array.isArray(message.data.system?.targets) && field ) {
-        message.data.system.targets = field.getDescriptors(tokens.map(token => token.document));
-      }
+      foundry.utils.setProperty(message.data, "system.targets", describedTargets(use.targets));
     };
     // Since 0.55.0, the picks put back as Midi confirms an area's targets, the last before it takes
     // them, the Gamemaster's and the workflow's alike: whatever Midi targeted as it placed its
@@ -1653,7 +1631,7 @@ async function midiEnchantNow(command, campaign, actor, use) {
     const unrefuse = refuseHeldConcentration(use, actor);
     const results = await activity.use(checkedUntilSpent(midiUsage), { configure: false }, {
       rollMode: PUBLIC,
-      data: { flags: { dnd5e: { targets: [] }, [MODULE_ID]: appFlags(command, "use") } }
+      data: { system: { targets: [] }, flags: { [MODULE_ID]: appFlags(command, "use") } }
     }).finally(unrefuse);
     castFromItem(use, results);
     if ( !results ) return failedResult(command, "midi");
@@ -1692,16 +1670,26 @@ async function midiEnchantNow(command, campaign, actor, use) {
 }
 
 /**
- * Have an attack made through Midi-QOL fire this ammunition: Midi fires the ammunition its activity
- * names, and dnd5e the ammunition last fired, as each keeps it once its own dialog has been used.
+ * Ready an attack made through Midi-QOL, whose roll can't be handed anything from here: dnd5e makes it
+ * with the ammunition and, since dnd5e 6, the ability last used on the item in Foundry, which the item
+ * keeps, so each is set there where it isn't the player's. Midi fires the ammunition its activity
+ * names. The ability, since 0.65.0, is the best of those the attack may be made with, which its sheet
+ * shows and its damage is rolled with; where the item keeps none, dnd5e takes the best itself.
  * @param {Activity} activity
- * @param {string} ammunition   The ammunition item's id.
+ * @param {string|null|undefined} ammunition   The ammunition item's id, for a weapon that fires one.
  * @returns {Promise<void>}
  */
-async function fireAmmunition(activity, ammunition) {
-  const key = `last.${activity.id}.ammunition`;
-  if ( activity.item.getFlag("dnd5e", key) !== ammunition ) await activity.item.setFlag("dnd5e", key, ammunition);
-  if ( ("ammunition" in activity) && (activity.ammunition !== ammunition) ) await activity.update?.({ ammunition });
+async function readyAttack(activity, ammunition) {
+  const { ability } = activity;
+  const last = activity.item.getFlag("dnd5e", `last.${activity.id}`) ?? {};
+  const changes = {
+    ...((ammunition && (last.ammunition !== ammunition)) && { ammunition }),
+    ...((ability && last.ability && (last.ability !== ability)) && { ability })
+  };
+  if ( !foundry.utils.isEmpty(changes) ) await activity.item.setFlag("dnd5e", `last.${activity.id}`, changes);
+  if ( ammunition && ("ammunition" in activity) && (activity.ammunition !== ammunition) ) {
+    await activity.update?.({ ammunition });
+  }
 }
 
 /**
@@ -1850,10 +1838,10 @@ export function offersTypes(types, preview) {
 /**
  * Roll damage through dnd5e, as its card's Damage or Healing button would: for the activity as the
  * card used it, in an attack's mode, with its ammunition, a critical hit's if the attack was one.
- * Since 0.61.0, under dnd5e 6, at the targets its card names in dnd5e 6's own shape, which the
- * module wrote there, rather than the Gamemaster's of the moment; a card from before, which kept no
- * `pickTokens`, as before. Since 0.64.0 `"not-waiting"` where it was rolled from that card in
- * Foundry meanwhile, as `midiDamage` has it once Midi's workflow waits no more.
+ * Since 0.61.0 at the targets its card names, which the module wrote there, rather than the
+ * Gamemaster's of the moment. Since 0.64.0 `"not-waiting"` where it was rolled from that card in
+ * Foundry meanwhile, as `midiDamage` has it once Midi's workflow waits no more. Since 0.65.0 it names
+ * its card, by which dnd5e's tray gives a target that saved half of it or none.
  * @param {object} command
  * @param {ChatMessage} card
  * @param {object} stored   What the use kept on the card.
@@ -1866,11 +1854,9 @@ async function dnd5eDamage(command, card, stored, actor, made, character=actor) 
   const activity = cardActivity(card);
   if ( !activity ) return "gone";
   if ( damageRolledFrom(card, command.use) ) return "not-waiting";
-  const ammunition = ammunitionOf(findMessage(command.use), actor)
+  const ammunition = findMessage(command.use)?.system?.ammunitionItem
     ?? (stored.ammunition ? actor.items.get(stored.ammunition) : null);
   const author = authorFor(actor, character);
-  const named = card.system?.targets;
-  const sixth = (dnd5eGeneration() >= 6) && Array.isArray(stored.pickTokens) && Array.isArray(named);
   return withPlan(command, plan => {
     made.plan = plan;
     return activity.rollDamage(
@@ -1881,8 +1867,8 @@ async function dnd5eDamage(command, card, stored, actor, made, character=actor) 
         rollMode: PUBLIC,
         data: {
           author: author.id,
-          ...(sixth && { system: { targets: named.map(target => ({ ...target })) } }),
-          flags: { dnd5e: { originatingMessage: card.id, targets: stored.targets }, [MODULE_ID]: appFlags(command) }
+          system: { origin: card.id, targets: targetsOn(card) },
+          flags: { [MODULE_ID]: appFlags(command) }
         }
       }
     );
@@ -1926,7 +1912,7 @@ async function midiDamage(command, card, stored, made) {
           [ROLL_TAG]: command.id
         },
         { configure: false },
-        { create: false, data: { flags: { dnd5e: { targets: stored.targets } } } }
+        { create: false, data: { system: { targets: targetsOn(card) } } }
       );
     });
   };

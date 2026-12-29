@@ -547,17 +547,6 @@ if (!MIDI) {
   assert.deepEqual(targetsOf(shatterCard), [sixth(goblin), sixth(ogre)], 'T176a: the card names the two picks in dnd5e 6\'s shape, not the Gamemaster\'s Vex')
   assert.deepEqual(targetsOf(shatterDamage), [sixth(goblin), sixth(ogre)], 'T176c: the damage rolled later, the picks, not the Gamemaster\'s hobgoblin')
 
-  // T176c: a card from before 0.61.0, which kept no pickTokens, rolled as before: dnd5e 6's own
-  // targets, the Gamemaster's.
-  gmOn('tok-vex')
-  const older = await use('shatter', 'shatter-burst', { targets: [target('cb-gob')], slot: 'spell2' })
-  const olderCard = useCard(older.id)
-  assert.deepEqual(olderCard.flags['sending-stone'].usage.pickTokens, ['Scene.scene.Token.tok-goblin'], 'the pick\'s token kept with the use')
-  delete olderCard.flags['sending-stone'].usage.pickTokens
-  gmOn('tok-kobold')
-  assert.equal((await damage(older.id, diceFor(older.damage, 4))).status, 'done')
-  assert.deepEqual(targetsOf(rollOf(olderCard, 'damage')), [sixth(kobold)], 'T176c: a card from before 0.61.0, the Gamemaster\'s targets, as before')
-
   // T176b: Vex's spell attack at the goblin, hit and missed, the Gamemaster targeting the ogre; and
   // Lyra's area attack at the goblin and the ogre, while they target Vex.
   gmOn('tok-ogre')

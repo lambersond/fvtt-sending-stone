@@ -299,7 +299,29 @@ assert.deepEqual(helloOf().features.dishes, SYSTEM, 'under another system')
 game.system.id = 'dnd5e'
 await hello()
 assert.deepEqual(helloOf().features.dishes, ON)
-ok(`the hello's features.dishes, last, after favorites: off with the switch off; "system" with it on, under dnd5e 6.0.5; "system" under another system`)
+ok(`the hello's features.dishes, last, after favorites: off with the switch off; on with it on; "system" under another system`)
+
+// A dnd5e 7 nobody has tried: what dnd5e 6 was tried for is off, as the hello says; a dish left on a character ends all the same.
+{
+  const { version } = game.system
+  game.system.version = '7.0.0'
+  await hello()
+  const { dishes, rolls } = helloOf().features
+  assert.deepEqual([dishes, rolls.activityChecks, rolls.effectDice, rolls.diceAsks, rolls.diceAsksReason], [SYSTEM, false, false, false, 'system'])
+  assert.deepEqual(['textRoll', 'textDamage', 'dice', 'dish'].filter(kind => rolls.kinds.includes(kind)), [], 'nor their kinds')
+  await setWorldTime(1000)
+  await ActiveEffect.implementation.create({
+    name: 'Last Week\'s Stew (Boon)', type: 'base', duration: { value: 24, units: 'hours', expiry: null },
+    start: { time: 1000 }, system: { changes: [] },
+    flags: { 'sending-stone': { dish: { id: 'old', app: 'old', card: 'x', recipe: 'Last Week\'s Stew', appliedAt: 1000, expiresAt: 87_400, seconds: 86_400, maxHp: 7 } } },
+  }, { parent: thorin })
+  await setWorldTime(87_400)
+  await until(() => !dishEffects(thorin).length, 'the old dish to end')
+  game.system.version = version
+  game.time.worldTime = 0
+  await hello()
+  ok('under a dnd5e 7: no dishes, checks of items, dice of effects, later dice or descriptions\' rolls, and the hello says so; a dish left from before ends at its time')
+}
 
 
 /* -------------------------------------------- */
@@ -694,6 +716,15 @@ await applyDish(grill3, ['full'])
 assert.equal(flagsOf(grill3).applied[0].healed, 7)
 assert.deepEqual([dishPort(full).source.hp.value, full.system.attributes.hp.value, full.system.attributes.hp.effectiveMax], [47, 47, 47],
   'healed from the maximum without the dish it replaces')
+// A right click lowers dnd5e 6's condition alone, the number stored staying as it was: the dish's level is
+// added to what's left. And one to who has one, and two at once to who has none. The number stored, which a
+// long rest lowers by one, is the level each time: left behind, the next rest would take nothing off.
+for (const [had, taken, added, left] of [[2, -1, 1, 2], [0, 0, 2, 2], [1, 0, 1, 2], [2, -1, 2, 3]]) {
+  await full.update({ 'system.attributes.exhaustion': had })
+  if (taken) await full.toggleStatusEffect('exhaustion', { levels: taken })
+  await applyDish((await serve(dishOf(RISOTTO(added)))).card, ['full'])
+  assert.deepEqual([full.system.attributes.exhaustion, dishPort(full).source.exhaustion], [left, left], `${had + taken} and ${added}, the level and the number stored`)
+}
 ok('exhaustion capped at 6, skipped "immune" for a character immune to it; +7 and -3 heal the net 4 at most, never past the new maximum, worked out once the dish it replaces is gone')
 
 /* -------------------------------------------- */

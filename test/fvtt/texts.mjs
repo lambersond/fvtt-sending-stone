@@ -491,13 +491,13 @@ const vexBlade = item(vex, 'blade', 'Frost Brand', 'weapon')
 const fixtures = new Map()
 globalThis.textFixtures = fixtures
 let hashes = 0
-/** A description on a character's sheet, with links to act on: its hash. */
-function description(actor, origin, links) {
+/** A description on a character's sheet, an item's or their own, with links to act on: its hash. */
+function description(actor, { name, item }, links) {
   const hash = (0xe00000 + ++hashes).toString(16).padStart(14, '0')
   fixtures.set(hash, (who, n) => {
     if (who.id !== actor.id) return { refusal: 'gone' }
     const link = links[n]
-    return link ? { source: { html: '', relativeTo: origin.item ?? actor }, origin, link } : { refusal: 'link' }
+    return link ? { source: { html: '', relativeTo: item ?? actor }, origin: { name }, link } : { refusal: 'link' }
   })
   return hash
 }
@@ -539,8 +539,8 @@ const flameText = description(thorin, flameOrigin, [
   damage([{ formula: '1d8 + 3', types: ['fire'] }]),
   damage([{ formula: '3', types: ['fire'] }, { formula: '1d6', types: ['cold'] }]),
 ])
-// The copy of a spell an item casts, as findLink finds it: the item, and the spell's copy.
-const wispText = description(thorin, { name: 'Starry Wisp (Worn Bardic Eternal Flame)', item: flame, spell: wisp }, [
+// A spell an item casts, named with the item.
+const wispText = description(thorin, { name: 'Starry Wisp (Worn Bardic Eternal Flame)', item: wisp }, [
   damage([{ formula: '1d8', types: ['radiant'] }]),
 ])
 const biography = description(thorin, { name: 'Thorin' }, [save(['con'], 14), roll('1d6')])

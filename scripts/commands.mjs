@@ -217,9 +217,9 @@ const made = new Map();
  * their dice. Where their damage is, an attack's or a description's, whether players may change it
  * in the app, as the self-test found. Whether its players are asked in the app for the saves the
  * game asks of them. And whether a check their check activities call for, such as Fast Hands'
- * Sleight of Hand, may be rolled for the activity, against its DC, under dnd5e 5.x, where check
- * activities are made here. And, from module 0.21.0, that more dice and another die change only a
- * die the damage adds, never one it takes away, which previews mark (`signedDice`); from 0.22.0,
+ * Sleight of Hand, may be rolled for the activity, against its DC, where check activities are made
+ * here. And, from module 0.21.0, that more dice and another die change only a die the damage adds,
+ * never one it takes away, which previews mark (`signedDice`); from 0.22.0,
  * that a use may be made at its user, `self`, beside those picked, wherever uses are made
  * (`selfTargets`); and from 0.23.0, that a command may say it's the Gamemaster's, `by`, made as
  * the character's and marked as theirs, wherever rolls are made (`gmRolls`); from 0.25.0, that
@@ -233,19 +233,20 @@ const made = new Map();
  * Gamemaster lets them attack and cast from the app, whether or not those can be made here now,
  * as neither throws dice or goes through Midi-QOL. Since 0.36.0, among the kinds, an action's damage
  * or healing on its own and a spent recharge rolled, where players may attack and damage takes
- * their dice, as a description's damage is offered, under dnd5e 5.x and 6, Midi-QOL or not; and
- * that players may change damage there too; and ending the current turn, their character's or one
- * of its companions', wherever their rolls are made, as ending a concentration is. And from 0.41.0,
+ * their dice, as a description's damage is offered, Midi-QOL or not; and that players may change
+ * damage there too; and ending the current turn, their character's or one of its companions',
+ * wherever their rolls are made, as ending a concentration is. And from 0.41.0,
  * that damage on its own may name its level, attack mode and ammunition and spend what it uses
  * (`aloneChoices`), wherever it's offered; and that companions' saves are asked of an app that reads
  * them (`companionPrompts`), wherever its players are asked for theirs. And from 0.42.0, whether a
- * typed roll's effects' dice are its player's (`effectDice`), under dnd5e 5, and whether its rerolls
- * may be (`keptRerolls`): each wherever its players may type in their dice and its self-test passed.
+ * typed roll's effects' dice are its player's (`effectDice`), under a dnd5e they were tried on, and
+ * whether its rerolls may be (`keptRerolls`): each wherever its players may type in their dice and
+ * its self-test passed.
  * And since 0.42.1, among the kinds right after the charges and wherever they are, one of their
  * spells prepared or unprepared, which throws no dice either. And since 0.44.0, right after a
  * utility's roll and wherever it is, a plain roll of the app's dice tray; and, last,
  * whether its players typing in their dice are asked for the dice the game rolls later
- * (`diceAsks`), under dnd5e 5 wherever they type them and the self-test passed, and if not, why not
+ * (`diceAsks`), wherever they type them and the self-test passed, and if not, why not
  * (`diceAsksReason`); with it, the answer to such an ask, `"dice"`, last among the kinds. And
  * since 0.52.0 `anyAbility`, true whatever the rolls, as descriptions and request cards carry
  * checks whatever they are: checks on any ability the game has are sent to an app that answers
@@ -371,7 +372,7 @@ export function registerCommandHooks() {
  * heartbeat's answer; and since 0.37.0, whether it takes favorites added and removed, for which it's
  * fetched from under dnd5e, wherever its app takes them, with everything else off; and since 0.38.0,
  * whether it takes dishes from the Magical Recipe Book, for which it's fetched from where the
- * campaign's Gamemaster takes them, under dnd5e 5, with everything else off, and to which the
+ * campaign's Gamemaster takes them, under dnd5e, with everything else off, and to which the
  * campaign's decided dishes are sent at once where it starts to in a heartbeat's answer; and since
  * 0.39.0, whether it takes a player's own effects turned off, on and deleted, for which it's fetched
  * from where the campaign's Gamemaster lets its players, under dnd5e, with everything else off; and
@@ -454,7 +455,7 @@ export function noteListenerFeatures(campaignId, features, type) {
  * takes them, or since 0.34.0 keep journal notes, under any system, wherever its app takes them, or
  * since 0.37.0 add and remove their characters' favorites, under dnd5e, wherever its app takes them,
  * or since 0.38.0 take their dishes from the Magical Recipe Book, where its Gamemaster takes them,
- * under dnd5e 5, wherever its app takes them, or since 0.39.0 change their own effects, where its
+ * under dnd5e, wherever its app takes them, or since 0.39.0 change their own effects, where its
  * Gamemaster lets them, under dnd5e, wherever its app takes them, or since 0.40.0 use Wild Shape, where
  * its Gamemaster lets them, under dnd5e, wherever its app takes it, or since 0.44.0 set their hit
  * points, where its Gamemaster lets them, under dnd5e, wherever its app takes them, or since 0.49.0
@@ -488,7 +489,7 @@ export function syncPollers({ retry=false }={}) {
  * wherever its app takes them, with rolls and moves off too; or since 0.34.0 journal notes, under
  * any system, wherever its app takes them; or since 0.37.0 favorites added and removed, under dnd5e,
  * wherever its app takes them, with rolls, moves, removals and notes off too; or since 0.38.0 dishes
- * from the Magical Recipe Book, by the campaign's own switch, under dnd5e 5, wherever its app takes
+ * from the Magical Recipe Book, by the campaign's own switch, under dnd5e, wherever its app takes
  * them, with rolls, moves, removals, notes and favorites off too; or since 0.39.0 a player's own effects
  * turned off, on and deleted, by the campaign's own switch, under dnd5e, wherever its app takes them,
  * with everything else off too; or since 0.40.0 Wild Shape, by the campaign's own switch, under dnd5e,

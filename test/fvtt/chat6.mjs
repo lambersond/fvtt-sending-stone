@@ -191,11 +191,10 @@ await withSettings({ chatResults: 'always', attackRollVisibility: 'none', challe
 ok('with Hit/miss and save results in the app Always and GM-only details off: every attack target told, and saves and checks to everyone, under Hide all; no `system`')
 
 // ---- The module's own attack, damage and use card (item 183) ----
-// Under dnd5e 6 the module writes `flags.dnd5e` on a use's card and on its attack and damage from
-// the app, the player's picks in `targets` and the card in `originatingMessage` (command-uses.mjs's
-// dnd5eUse, dnd5eAttack and dnd5eDamage), and the picks in `system.targets` too (sixthData), as
-// dnd5e 6 types each. Since module 0.62.0 each is told by its type, as dnd5e 6's own are, whatever
-// its flags; its targets the flags', where they're an array.
+// The player's picks are in `system.targets` of a use's card, of its attack and of its damage from the
+// app, and the card in `system.origin` (command-uses.mjs's dnd5eUse, dnd5eAttack and dnd5eDamage). A
+// module before 0.65.0 wrote both in `flags.dnd5e` too, as here. Since module 0.62.0 each is told by its
+// type, as dnd5e 6's own are, and since 0.65.0 its targets by its data alone, whatever its flags.
 {
   const sources = {
     activity: { id: 'atk', img: 'atk.webp', name: 'Attack', type: 'attack', uuid: 'Actor.thorin.Item.axe.Activity.atk' },
@@ -225,18 +224,25 @@ ok('with Hit/miss and save results in the app Always and GM-only details off: ev
   assert.deepEqual(sent.dnd5e.targets, named, "the card's targets the picks")
   ok("since module 0.62.0 (item 183): under dnd5e 6 the module's own attack, damage and card, with its flags on each, told by their type: the attack's picks hit or missed, total cover a miss, its card its origin; each one's targets the picks")
 
-  // A card on which the module names none, as an enchantment's or Midi-QOL's enchantment card,
-  // where dnd5e 6 names the Gamemaster's own target in `system`: the module's none.
+  // Since module 0.65.0: what a target that saves takes of a spell's damage, which dnd5e 6 keeps in `system.onSave`.
+  for ( const onSave of ['half', 'none'] ) {
+    const burst = await typed('damage', { ...sources, targets: picks, onSave }, { ...fromApp, rolls: [await damage('8d6', 'fire', { section: null, thrown: [1, 2, 3, 4, 5, 6, 1, 2] })] })
+    assert.deepEqual(told(burst).dnd5e.roll, { type: 'damage', damageOnSave: onSave })
+  }
+  ok("since module 0.65.0: damage says what a target that saves takes of it, as dnd5e 6's `system.onSave` has it; none where it says nothing")
+
+  // Since module 0.65.0 a card of the module's own is read as any other of dnd5e 6's, by the targets in
+  // its `system`: where it names no one, as an enchantment's, it writes none there.
   const none = await typed('usage', { ...sources, targets: [target(goblin, 12)] }, { ...fromApp, flags: { dnd5e: { targets: [] } } })
   sent = told(none)
-  assert.deepEqual([sent.dnd5e.messageType, sent.dnd5e.roll, sent.dnd5e.targets], ['usage', null, []], "a card naming none: no targets, not the Gamemaster's")
+  assert.deepEqual([sent.dnd5e.messageType, sent.dnd5e.roll, sent.dnd5e.targets], ['usage', null, [{ name: 'Goblin', uuid: 'Actor.goblin' }]], "a card's targets, by its `system` alone")
   // A hit die from the app, with the module's roll flag alone (command-rolls.mjs's rollHitDie), as
   // dnd5e 6 types it, naming no targets.
   throwing(6)
   const hitDie = await typed('hitDie', { targets: [] }, { ...fromApp, rolls: [await new CONFIG.Dice.BasicRoll('1d10 + 2').evaluate()], flags: { dnd5e: { roll: { type: 'hitDie' } } } })
   sent = told(hitDie)
   assert.deepEqual([sent.dnd5e.messageType, sent.dnd5e.roll, sent.dnd5e.targets], ['hitDie', { type: 'hitDie' }, []], 'a hit die from the app, by its type')
-  ok("since module 0.62.0 (item 183): under dnd5e 6 a card whose flags name no targets has none, whatever `system` names; a hit die from the app with the module's roll flag is told as dnd5e 6 types it")
+  ok("since module 0.65.0 a card is told the targets its `system` names, whatever its flags name; since module 0.62.0 (item 183) a hit die from the app with the module's roll flag is told as dnd5e 6 types it")
 
   // A damage roll whose dnd5e flags name another kind, as a world module's or Midi-QOL's might:
   // told by its type, the flags' `messageType` and `roll` never read on a typed message.

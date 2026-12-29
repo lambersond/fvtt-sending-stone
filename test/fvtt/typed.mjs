@@ -818,6 +818,9 @@ ok('the sheet: Bless applied from Vex\'s concentration lists {name "Bless", effe
   assert.deepEqual(tokens('attributes.init.bonus'), [['initiative']])
   assert.deepEqual(tokens('attributes.death.bonuses.save'), [['death']])
   assert.deepEqual(tokens('attributes.concentration.bonuses.save'), [['concentration']])
+  // The two that dnd5e 6 has and dnd5e 5 hadn't: every tool's check, and every kind of attack.
+  assert.deepEqual(tokens('rolls.ability.tool.bonus'), [['tool']])
+  assert.deepEqual(tokens('rolls.attack.bonus'), [['attack']])
   assert.deepEqual(read([on('bonuses.abilities.save', '2d4')], { 'bonuses.abilities.save': '2d4' }).map(each => each.count), [2])
   // One effect's changes of one die merge, its kind-wide roll standing for each of its own.
   const merged = new PlainEffect(sage, { name: 'Boon', system: { changes: [change('abilities.dex.bonuses.save', '1d6'), change('bonuses.abilities.save', '1d6'), change('skills.ath.bonuses.check', '1d6')] } })
@@ -893,6 +896,14 @@ assert.deepEqual([flags.diceAsks, flags.diceAsksReason, flags.kinds.at(-1) === '
 flags = await hello('camp-b')
 assert.deepEqual([flags.effectDice, flags.keptRerolls], [false, false], 'camp-b, manual dice off')
 assert.deepEqual([flags.diceAsks, flags.diceAsksReason, flags.kinds.includes('dice')], [false, 'manualDice', false], 'camp-b: no dice asks')
+// Since module 0.65.0 under dnd5e 6 alone: off under a dnd5e 7 nobody has tried.
+{
+  const { version } = game.system
+  game.system.version = '7.0.0'
+  assert.equal((await hello('camp-a')).effectDice, false, 'under a dnd5e 7')
+  game.system.version = version
+  assert.equal((await hello('camp-a')).effectDice, true)
+}
 // Each flag follows its own self-test.
 Object.assign(diceStatus, { effectDice: false })
 assert.deepEqual([(await hello('camp-a')).effectDice, (await hello('camp-a')).keptRerolls], [false, true], 'effectDice off with its self-test')
@@ -1235,6 +1246,15 @@ const inspiredBy = ({ actor, inspire }, data = {}, on = thorin) => new PlainEffe
   assert.deepEqual(slimSheet(sheet).effectDice, sheet.effectDice, 'kept by a slim sheet')
   having([inspiredBy(vexBard, { origin: vexBard.feat.uuid })], {})
   assert.deepEqual(effectDiceOf(thorin), [offered], 'its origin the feature itself')
+  // As dnd5e 6 applies it, its origin the activity it was applied from (module 0.65.0).
+  {
+    const found = globalThis.fromUuidSync
+    const inspires = { documentName: 'Activity', id: 'inspire', name: 'Inspire', item: vexBard.feat, uuid: `${vexBard.feat.uuid}.Activity.inspire` }
+    globalThis.fromUuidSync = (uuid, options) => ((uuid === inspires.uuid) ? inspires : found(uuid, options))
+    having([inspiredBy(vexBard, { origin: inspires.uuid })], {})
+    assert.deepEqual(effectDiceOf(thorin), [offered], 'its origin the activity it was applied from')
+    globalThis.fromUuidSync = found
+  }
   vexBard.feat.system.identifier = ''
   having([vexInspired], {})
   assert.deepEqual(effectDiceOf(thorin), [offered], "no identifier of its own: dnd5e's, from its name")

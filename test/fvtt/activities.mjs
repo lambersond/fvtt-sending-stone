@@ -948,6 +948,25 @@ await game.settings.set('sending-stone', 'campaigns', campaigns.map(c => ({ ...c
 await until(() => hellos().at(-1).data.features.rolls.activityChecks === false, 'a hello under dnd5e 7')
 game.system.version = DND5E_VERSION
 nothingAsked()
+// Since module 0.65.0: a check's own bonus, as dnd5e 6 has one, rolled with the check and told where it's a number;
+// one that rolls dice isn't rolled here; nor is a check dnd5e keeps to the Gamemaster.
+{
+  const { check } = rook.items.get('hands').system.activities.get('slt-check')
+  const told = () => entryOf(rook, 'hands', 'slt-check').check
+  check.bonus = '2'
+  assert.deepEqual(told(), { checks: [{ type: 'skill', ability: 'dex', key: 'slt', bonus: 2 }], dc: null, own: true })
+  const helped = await roll('rook', 'skill', 'slt', { item: 'hands', activity: 'slt-check' })
+  assert.deepEqual([helped.status, helped.rolls[0]?.total], ['done', 19], '12 + 5 + 2')
+  check.bonus = '1d4'
+  assert.equal(told(), undefined)
+  check.bonus = ''
+  check.visible = false
+  assert.equal(told(), undefined)
+  await refused(roll('rook', 'skill', 'slt', { item: 'hands', activity: 'slt-check' }), 'activity', 'kept to the Gamemaster')
+  delete check.visible
+  delete check.bonus
+  ok("since module 0.65.0: a check activity's own bonus is rolled with its check; one that rolls dice, or a check dnd5e keeps to the Gamemaster, isn't offered")
+}
 const opened = await roll('rook', 'skill', 'slt', { item: 'locked', activity: 'open-check', dice: [{ faces: 20, results: [7] }] })
 assert.deepEqual([opened.status, opened.rolls[0]?.total, opened.outcome], ['done', 12, 'success'], 'the one beside them that\'s to be used')
 ok('refuses another\'s check, one not offered, one not to be used, a check activity that isn\'t one made here, an item not the character\'s, and anything malformed; the hello under dnd5e 7 says no')

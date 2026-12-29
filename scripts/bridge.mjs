@@ -82,7 +82,7 @@ const resent = new Map();
  * described by the companions it lists. Since 0.37.0, whether a character's favorites may be added
  * and removed from the app, `features.favorites`, under dnd5e, with no switch. Since 0.38.0, whether
  * the campaign takes dishes from the Magical Recipe Book, `features.dishes`, by its own switch under
- * dnd5e 5. Since 0.39.0, whether its players may turn off, turn on and delete their own characters'
+ * dnd5e. Since 0.39.0, whether its players may turn off, turn on and delete their own characters'
  * effects from the app, `features.effects`, by its own switch under D&D Fifth Edition. Since 0.40.0,
  * whether its players may use Wild Shape from the app, `features.wildShape`, by its own switch under
  * D&D Fifth Edition. Since 0.44.0, whether its players may set their hit points from the app,

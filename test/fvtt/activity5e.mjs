@@ -615,8 +615,11 @@ export class AttackActivity extends Activity {
   /** attack-data.mjs:123-132 */
   get criticalThreshold() { return this._data.criticalThreshold ?? 20 }
 
-  /** attack-data.mjs's `attack`, as far as its ability: where it's given, as module 0.32.0's harness gives it. */
-  get attack() { return { ability: this._data.attack?.ability ?? '', abilities: new Set([this.ability].filter(Boolean)) } }
+  /** attack-data.mjs's `attack`, as far as its ability and those it may be made with: a finesse weapon's two where it names none. */
+  get attack() {
+    const either = (this._data.attack?.ability === '') && this.item.system.properties?.has?.('fin')
+    return { ability: this._data.attack?.ability ?? '', abilities: new Set(either ? ['str', 'dex'] : [this.ability].filter(Boolean)) }
+  }
 
   /**
    * attack-data.mjs:51-63, where its attack names an ability: none; its spellcasting ability; that
@@ -659,11 +662,11 @@ export class AttackActivity extends Activity {
    * since module 0.42.0 the actor's own bonus to its kind of attack, `ruleBonus`, where it has
    * one, as an effect such as Bless adds it, for the attack mode's kind (`rolls.attack.<kind>.bonus`).
    */
-  getAttackData({ attackMode } = {}) {
+  getAttackData({ ability, attackMode } = {}) {
     const rollData = this.getRollData()
     const parts = ['@mod', '@prof']
     if (this._data.magic) parts.push(String(this._data.magic))
-    const data = { ...rollData, mod: this.actor.system.abilities[this.ability].mod }
+    const data = { ...rollData, mod: this.actor.system.abilities[ability ?? this.ability].mod }
     const ruleBonus = this.actor?.system.rolls?.attack?.[this.getActionType(attackMode)]?.bonus
     if (ruleBonus) {
       parts.push('@ruleBonus')

@@ -21,7 +21,7 @@ import {
 } from "./midi-prompts.mjs";
 import { findPrompt, outcomeOf } from "./prompts.mjs";
 import { MOST_LINKS } from "./sheet-links.mjs";
-import { atRollLevel, castSpellOf, checkOf, forwardTarget, shownActivity } from "./sheet-rolls.mjs";
+import { atRollLevel, castSpellOf, checkOf, forwardTarget, shownActivity, wholeBonus } from "./sheet-rolls.mjs";
 import { castFrom } from "./sheet-spells.mjs";
 
 /**
@@ -197,7 +197,7 @@ export async function runRollCommand(command, campaign, { signal }={}) {
   if ( CHECK_TYPES[command.kind] && (typeof command.item === "string") ) {
     const checked = activityCheck(command, actor, anyAbility);
     if ( checked.refusal ) return failed(checked.refusal);
-    link = { dc: checked.dc, usingTool: null, tool: checked.tool };
+    link = { dc: checked.dc, usingTool: null, tool: checked.tool, bonus: checked.bonus };
     check = checked.check;
   }
   else if ( isTextHash(command.text) ) {
@@ -1467,6 +1467,7 @@ function activityCheck(command, actor, anyAbility=false) {
     check,
     // The DC the sheet sends, so that its outcome is the one the app shows: none for one it can't show.
     dc: offered.dc,
+    bonus: wholeBonus(activity.check?.bonus, activity) || null,
     tool: own ? { bonus: owner.system.bonus, prof: owner.system.prof, item: owner } : null
   };
 }
@@ -1709,11 +1710,10 @@ async function spendHitDice(command, actor, campaign, signal, character=actor) {
 async function rollFormula(command, actor, message) {
   const { activity } = formulaActivity(command, actor);
   if ( !activity ) return null;
-  const flags = { ...message.data.flags, dnd5e: { targets: [] } };
   return messageOf(await activity.rollFormula(
     { [ROLL_TAG]: command.id },
     { configure: false },
-    { ...message, data: { ...message.data, flags } }
+    { ...message, data: { ...message.data, system: { targets: [] } } }
   ));
 }
 
@@ -1932,7 +1932,7 @@ async function rollLinkedCheck(command, actor, link, check, character=actor) {
     ...((check.type === "skill") && { skill: check.key, ...(link.usingTool && { tool: link.usingTool }) }),
     ...((check.type === "tool") && { tool: check.key, ...tool }),
     ...((target !== null) && { target }),
-    rolls: [{ options: { [ROLL_TAG]: command.id } }]
+    rolls: [{ ...(link.bonus && { parts: [String(link.bonus)] }), options: { [ROLL_TAG]: command.id } }]
   };
   const dialog = { configure: false };
   const message = { rollMode: PUBLIC, data: { author: author.id, flags } };

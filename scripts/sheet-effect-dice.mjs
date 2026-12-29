@@ -1,17 +1,17 @@
 import { DIE_FACES, MOST_EFFECT_DICE } from "./constants.mjs";
 import { diceStatus } from "./dice-plan.mjs";
-import { dnd5eGeneration } from "./dnd5e-generation.mjs";
+import { dnd5eTried } from "./dnd5e-generation.mjs";
 import { effectIdOf, fromTheParty, hiddenFromPlayer } from "./sheet-effects.mjs";
 
 /**
  * Since module 0.42.0, the dice a character's effects add to its d20 rolls, as dnd5e will add them,
  * for its player to type in: Bless's d4 on attacks and saving throws, Bane's taken away from them,
- * Guidance's on its one skill. Read under dnd5e 5 alone, from the effects the player can see: each
- * change that adds one plain die, never a d20, to a field dnd5e adds to a d20 roll, kept only where
- * that field, as dnd5e prepared it, still holds the die. Each is named by the spell or item it comes
- * from, never by an actor, and says which rolls it's on (`on`). A die no effect explains, one written
- * otherwise, such as `1d4 + 1` or with roll data, or one on some kinds of attack alone is left out,
- * for Foundry to roll as ever.
+ * Guidance's on its one skill. Read from the effects the player can see: each change that adds one
+ * plain die, never a d20, to a field dnd5e adds to a d20 roll, kept only where that field, as dnd5e
+ * prepared it, still holds the die. Each is named by the spell or item it comes from, never by an
+ * actor, and says which rolls it's on (`on`). A die no effect explains, one written otherwise, such
+ * as `1d4 + 1` or with roll data, or one on some kinds of attack alone is left out, for Foundry to
+ * roll as ever.
  *
  * Since 0.42.1, the die the 2024 Bardic Inspiration another character gave this one offers, which
  * dnd5e never adds: marked `offer`, on every kind of d20 roll but initiative, for its player to add
@@ -74,57 +74,63 @@ const ATTACK_KINDS = ["mwak", "rwak", "msak", "rsak"];
 
 /**
  * The fields of a character dnd5e adds to a d20 roll, `system.` left off, each with the rolls it's
- * added to (D5 documents/actor/actor.mjs:1368-1383, :1486-1492, :1589-1590, :1613, :1724-1725,
- * :1747, :1801-1808; data/activity/attack-data.mjs:271): the death save adds the saving throws'
- * bonus too, as does a concentration check, which adds its ability's save bonus as well; an ability's
- * check bonus is added to that ability's checks, the skills and tools that use it and initiative
- * where it's initiative's ability. A `*` is one key: an ability's, a skill's, a tool's, or an attack
- * kind's.
+ * added to (D6 documents/actor/actor.mjs:1546-1551, :1672-1674, :1747-1749, :1835-1837, :1923-1925;
+ * documents/activity/attack.mjs:121-124): the death save adds the saving throws' bonus too, as does a
+ * concentration check, which adds its ability's save bonus as well; an ability's check bonus is added
+ * to that ability's checks, the skills and tools that use it and initiative where it's initiative's
+ * ability. A `*` is one key: an ability's, a skill's, a tool's, or an attack kind's.
  * @type {Readonly<Record<string, (system: object, key: string) => string[]>>}
  */
 const EFFECT_FIELDS = Object.freeze({
-  "bonuses.abilities.save": () => ["save", "death", "concentration"],
-  "bonuses.abilities.check": () => ["check", "skill", "tool", "initiative"],
-  "bonuses.abilities.skill": () => ["skill"],
-  "abilities.*.bonuses.save": (system, ability) => [
+  "rolls.ability.save.bonus": () => ["save", "death", "concentration"],
+  "rolls.ability.check.bonus": () => ["check", "skill", "tool", "initiative"],
+  "rolls.ability.skill.bonus": () => ["skill"],
+  "rolls.ability.tool.bonus": () => ["tool"],
+  "abilities.*.save.roll.bonus": (system, ability) => [
     `save.${ability}`, ...((concentrationAbility(system) === ability) ? ["concentration"] : [])
   ],
-  "abilities.*.bonuses.check": (system, ability) => [
+  "abilities.*.check.roll.bonus": (system, ability) => [
     `check.${ability}`,
     ...usingAbility(system.skills, ability).map(id => `skill.${id}`),
     ...usingAbility(system.tools, ability).map(id => `tool.${id}`),
     ...((initiativeAbility(system) === ability) ? ["initiative"] : [])
   ],
-  "skills.*.bonuses.check": (system, skill) => [`skill.${skill}`],
-  "tools.*.bonuses.check": (system, tool) => [`tool.${tool}`],
-  "attributes.init.bonus": () => ["initiative"],
-  "attributes.death.bonuses.save": () => ["death"],
-  "attributes.concentration.bonuses.save": () => ["concentration"],
-  "bonuses.*.attack": () => ["attack"]
+  "skills.*.roll.bonus": (system, skill) => [`skill.${skill}`],
+  "tools.*.roll.bonus": (system, tool) => [`tool.${tool}`],
+  "attributes.init.roll.bonus": () => ["initiative"],
+  "attributes.death.roll.bonus": () => ["death"],
+  "attributes.concentration.roll.bonus": () => ["concentration"],
+  "rolls.attack.*.bonus": () => ["attack"],
+  "rolls.attack.bonus": () => ["attack"]
 });
 
 /**
- * The fields of `EFFECT_FIELDS` with a key in them, each as the path it matches and its key.
- * @type {[RegExp, string][]}
+ * The keys an effect made for dnd5e 5 keeps, as dnd5e's own Bless does, each with the field dnd5e 6
+ * applies it to (D6 documents/active-effect.mjs:19, :76-104).
+ * @type {Readonly<Record<string, string>>}
  */
-const KEYED_FIELDS = [
-  [/^abilities\.([^.]+)\.bonuses\.save$/, "abilities.*.bonuses.save"],
-  [/^abilities\.([^.]+)\.bonuses\.check$/, "abilities.*.bonuses.check"],
-  [/^skills\.([^.]+)\.bonuses\.check$/, "skills.*.bonuses.check"],
-  [/^tools\.([^.]+)\.bonuses\.check$/, "tools.*.bonuses.check"],
-  [/^bonuses\.(mwak|rwak|msak|rsak)\.attack$/, "bonuses.*.attack"]
-];
+const OLD_KEYS = Object.freeze({
+  "bonuses.abilities.save": "rolls.ability.save.bonus",
+  "bonuses.abilities.check": "rolls.ability.check.bonus",
+  "bonuses.abilities.skill": "rolls.ability.skill.bonus",
+  "abilities.*.bonuses.save": "abilities.*.save.roll.bonus",
+  "abilities.*.bonuses.check": "abilities.*.check.roll.bonus",
+  "skills.*.bonuses.check": "skills.*.roll.bonus",
+  "tools.*.bonuses.check": "tools.*.roll.bonus",
+  "attributes.init.bonus": "attributes.init.roll.bonus",
+  "attributes.death.bonuses.save": "attributes.death.roll.bonus",
+  "attributes.concentration.bonuses.save": "attributes.concentration.roll.bonus",
+  "bonuses.*.attack": "rolls.attack.*.bonus"
+});
 
 /* -------------------------------------------- */
 
 /**
- * Are effects' dice read under this system: D&D Fifth Edition 5.x? dnd5e 6 keeps its bonuses
- * otherwise, and its support is to come.
+ * Are effects' dice read under this system: a dnd5e whose names for its bonuses `EFFECT_FIELDS` has?
  * @returns {boolean}
  */
 export function effectDiceSystem() {
-  if ( game.system?.id !== "dnd5e" ) return false;
-  return dnd5eGeneration() < 6;
+  return dnd5eTried();
 }
 
 /**
@@ -151,7 +157,7 @@ export function effectDiceField(actor) {
  * it, as dnd5e combines them, such as `1d4 - 1d4` for Bless and Bane: a change later overridden, or
  * one dnd5e didn't apply, holds none. A die on attacks only where the effect adds it to all four kinds
  * of attack. A die taken away only where this world's rolls take one away as their own, as the
- * self-test has seen (`negativeDice`). None under another system than dnd5e 5, or for anything that
+ * self-test has seen (`negativeDice`). None under a system they weren't tried on, or for anything that
  * can't be read.
  *
  * Since 0.42.1, the die the 2024 Bardic Inspiration another character gave this one offers, which
@@ -226,7 +232,7 @@ function effectEntries(effect, system, held) {
     const die = oneDie(change.value);
     const field = fieldOf(change.key);
     if ( !die || !field ) continue;
-    if ( field.field === "bonuses.*.attack" ) {
+    if ( field.field === "rolls.attack.*.bonus" ) {
       const id = `${die.count}d${die.faces}|${die.sign}`;
       if ( !attacks.has(id) ) attacks.set(id, { die, kinds: new Set() });
       attacks.get(id).kinds.add(field.key);
@@ -239,7 +245,7 @@ function effectEntries(effect, system, held) {
   }
   for ( const { die, kinds } of attacks.values() ) {
     if ( !ATTACK_KINDS.every(kind => kinds.has(kind)) ) continue;
-    const paths = ATTACK_KINDS.map(kind => `bonuses.${kind}.attack`);
+    const paths = ATTACK_KINDS.map(kind => `rolls.attack.${kind}.bonus`);
     if ( !paths.every(path => held(path).some(term => sameDie(term, die))) ) continue;
     for ( const path of paths ) takeTerm(held(path), die);
     entryOf(die).tokens.add("attack");
@@ -332,12 +338,27 @@ function oneDie(value) {
 function fieldOf(key) {
   if ( typeof key !== "string" ) return null;
   const path = key.replace(/^system\./, "");
-  if ( !path.includes("*") && Object.hasOwn(EFFECT_FIELDS, path) ) return { path, field: path, key: null };
-  for ( const [pattern, field] of KEYED_FIELDS ) {
-    const match = pattern.exec(path);
-    if ( match ) return { path, field, key: match[1] };
+  for ( const written of [...Object.keys(EFFECT_FIELDS), ...Object.keys(OLD_KEYS)] ) {
+    const within = keyWithin(path, written);
+    const field = OLD_KEYS[written] ?? written;
+    if ( within ) return { path: field.replace("*", within.key), field, key: within.key };
   }
   return null;
+}
+
+/**
+ * The key a path has where a field has its `*`: an attack kind's only one of the four.
+ * @param {string} path
+ * @param {string} field
+ * @returns {{key: string|null}|null}   Null where the path isn't that field's.
+ */
+function keyWithin(path, field) {
+  if ( !field.includes("*") ) return (path === field) ? { key: null } : null;
+  const [before, after] = field.split("*");
+  if ( !path.startsWith(before) || !path.endsWith(after) || (path.length <= before.length + after.length) ) return null;
+  const key = path.slice(before.length, path.length - after.length);
+  if ( key.includes(".") || (field.includes("attack") && !ATTACK_KINDS.includes(key)) ) return null;
+  return { key };
 }
 
 /**
@@ -507,6 +528,8 @@ function originOf(effect) {
   } catch {
     return none;
   }
+  // dnd5e names the activity an effect was applied from, and before dnd5e 6 the item's own effect.
+  if ( source?.documentName === "Activity" ) source = source.item;
   if ( source?.documentName === "ActiveEffect" ) {
     const parent = source.parent;
     // A caster's concentration, which dnd5e applies a concentration spell's effect from.

@@ -116,6 +116,7 @@ const LAYERS = [
       'combat-data.mjs',
       'campaign-combats.mjs',
       'dish-effects.mjs',           // what a dish does to the characters it is served to
+      'exhaustion.mjs',             // imports nothing: how a character's exhaustion is set, a dish's levels and a form's
       'coin-change.mjs',            // imports nothing: the rule of paying in coins, which the coins' commands read
     ],
   },

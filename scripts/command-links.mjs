@@ -25,8 +25,7 @@ import { characterSheet } from "./sheet.mjs";
  * @param {boolean} [options.anyAbility]   Since 0.52.0, were its checks on any ability the game has
  *                                         links, as to a campaign's app that reads them? A command
  *                                         is read against what its campaign was sent.
- * @returns {Promise<{source: object, origin: {name: string, item?: Item, spell?: Item}, link: object}
- *   |{refusal: "gone"|"link"}>}
+ * @returns {Promise<{source: object, origin: {name: string}, link: object}|{refusal: "gone"|"link"}>}
  *   The description, where it comes from, and the link: a saving throw or concentration check
  *   `{kind, abilities, dc, secret}`; a check `{kind: "check", checks: [{type, ability, key?}], dc,
  *   usingTool?, secret}`, a choice of the checks it offers; either with `hideDC: true` where its

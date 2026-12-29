@@ -1330,10 +1330,10 @@ await win.close()
 game.system.id = 'dnd5e'
 okay("Manage Campaigns' Player actions tab has \"Players move items and coins\", not greyed by the rolls; ticked and unticked it shows the window changed or not, and saves; a new campaign's is off; a note where the app has commands but takes no moves, and under another system")
 
-// Changed on purpose (round 0.38.0 §D8.3): the dish switch's notes, as the moves' above. Under dnd5e 6,
-// or another system, that dishes need dnd5e 5; with the switch on, where the app has commands but takes
-// no dishes, as one before 0.38.0, that it doesn't take them yet; neither once it does.
-const NEEDS_5 = 'Dishes need dnd5e 5.x for now.'
+// Changed on purpose (round 0.38.0 §D8.3): the dish switch's notes, as the moves' above. Under another
+// system, that dishes need dnd5e 6; with the switch on, where the app has commands but takes no dishes, as
+// one before 0.38.0, that it doesn't take them yet; neither once it does.
+const NEEDS_6 = 'Dishes need dnd5e 6.x for now.'
 const NOT_YET = "Your Sending Stone doesn't take dishes yet."
 const dishNotes = async () => {
   const opened = await openSettings()
@@ -1351,13 +1351,13 @@ announce({ campaignId: 'camp-a' })
 await settle()
 assert.deepEqual(await dishNotes(), underSystem, 'an app that takes dishes')
 game.system.id = 'pf2e'
-assert.deepEqual(await dishNotes(), [NEEDS_5], 'another system')
+assert.deepEqual(await dishNotes(), [NEEDS_6], 'another system')
 game.system.id = 'dnd5e'
 app.features = { commands: true, transfers: 1, groups: 1 }
 announce({ campaignId: 'camp-a' })
 await settle()
 campaignAs()
-okay(`Manage Campaigns' Dishes from the Magical Recipe Book notes: under dnd5e 6.0.5, that dishes need dnd5e 5; under another system, that they need dnd5e 5; with the switch on, where the app has commands but takes no dishes, that it doesn't yet, and not once it does`)
+okay(`Manage Campaigns' Dishes from the Magical Recipe Book notes: under another system, that they need dnd5e 6; with the switch on, where the app has commands but takes no dishes, that it doesn't yet, and not once it does`)
 
 /* -------------------------------------------- */
 /*  The settings report                         */
@@ -1374,12 +1374,12 @@ const rowsOf = (settings, id) => settings.sections.find(section => section.id ==
 assert.deepEqual(rowsOf(report(), 'campaign').map(row => row.id), ['rolls', 'attacks', 'prompts', 'manualDice', 'transfers', 'dishes', 'effects', 'wildShape', 'hitPoints', 'coins', 'coinChange', 'companionInitiative', 'health', 'healthHitPoints', 'groups'])
 assert.deepEqual(rowsOf(report(), 'campaign').find(row => row.id === 'dishes'), { id: 'dishes', label: 'Dishes from the Magical Recipe Book', value: false, text: 'Off' })
 assert.deepEqual(rowsOf(report(), 'campaign').find(row => row.id === 'effects'), { id: 'effects', label: 'Allow Players to disable & remove their own active effects', value: false, text: 'Off' })
-// Changed on purpose (round 0.38.0 §D8.3): on, it says why it does nothing under dnd5e 6 or another system.
+// Changed on purpose (round 0.38.0 §D8.3): on, it says why it does nothing under another system.
 campaignAs({ dishes: true })
 assert.deepEqual(rowsOf(report(), 'campaign').find(row => row.id === 'dishes'),
   { id: 'dishes', label: 'Dishes from the Magical Recipe Book', value: true, text: 'On' })
 game.system.id = 'pf2e'
-assert.equal(rowsOf(report(), 'campaign').find(row => row.id === 'dishes').note, 'Dishes need dnd5e 5.x for now.')
+assert.equal(rowsOf(report(), 'campaign').find(row => row.id === 'dishes').note, 'Dishes need dnd5e 6.x for now.')
 game.system.id = 'dnd5e'
 campaignAs()
 assert.deepEqual(rowsOf(report(), 'campaign').find(row => row.id === 'transfers'), { id: 'transfers', label: 'Players move items and coins', value: true, text: 'On' })
@@ -1396,7 +1396,7 @@ assert.deepEqual(rowsOf(report(), 'sending-stone')[2], { id: 'chatResults', labe
 settings.set('chatResults', 'sometimes')
 assert.equal(rowsOf(report(), 'sending-stone')[2].value, 'foundry', 'any other value follows Foundry')
 settings.delete('chatResults')
-okay("the settings report has the campaign's `transfers` after `manualDice`, On or Off, with a note under another system, and its `dishes` after them, with a note under dnd5e 6 or another system; and the world's `chatResults` after `chatScope`, Follow or Always")
+okay("the settings report has the campaign's `transfers` after `manualDice`, On or Off, with a note under another system, and its `dishes` after them, with a note under another system; and the world's `chatResults` after `chatScope`, Follow or Always")
 
 // ---- END ----
 console.log(`transfers (dnd5e 6): done, ${oks} ok`)

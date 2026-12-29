@@ -83,7 +83,7 @@ export function registerSettings() {
       // May its players move items and coins from the app? Apart from its rolls.
       transfers: new BooleanField({ initial: false }),
       // Does it take its players' dishes from the Magical Recipe Book, since 0.38.0? Apart from its
-      // rolls, under dnd5e 5.
+      // rolls.
       dishes: new BooleanField({ initial: false }),
       // May its players turn off, turn on and delete their own characters' effects from the app, since
       // 0.39.0? Apart from its rolls, under dnd5e.

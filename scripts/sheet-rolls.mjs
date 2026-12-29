@@ -3,7 +3,7 @@ import { describeEnchant, enchantInPlay } from "./sheet-enchant.mjs";
 import { availableProfiles, castAt, CHOOSE_FORMAT, describeSummon, summonInPlay } from "./sheet-summon.mjs";
 import { CHOOSE_TRANSFORM, describeTransform, setCreatureOf, transformInPlay } from "./sheet-transform.mjs";
 import { formulaRoll } from "./dice-plan.mjs";
-import { dnd5eGeneration } from "./dnd5e-generation.mjs";
+import { dnd5eTried } from "./dnd5e-generation.mjs";
 import {
   aloneSubject, challenge, checkOptions, criticalAdditions, DND5E_ACTIVITIES, eligibleSlots, ownDamageConfig,
   previewDamage, readsLevel, slotChoice
@@ -1545,19 +1545,17 @@ export function freeCheck(item, activity) {
 /* -------------------------------------------- */
 
 /**
- * Are check activities made here: under dnd5e 5.x, whose card for one is what this module posts and
- * rolls from; not yet under dnd5e 6, as a description's requests aren't.
+ * Are check activities made here: under a dnd5e whose card for one this module posts and rolls from?
  * @returns {boolean}
  */
 export function checksOffered() {
-  if ( game.system?.id !== "dnd5e" ) return false;
-  return dnd5eGeneration() < 6;
+  return dnd5eTried();
 }
 
 /**
- * Is a check activity one a player can use from the app: under dnd5e 5.x, and not one that scales,
- * whose DC is worked out from the level it's used at, or which an item lets be used at a level
- * chosen, such as the Hat of Many Spells' check, which are left to Foundry.
+ * Is a check activity one a player can use from the app: not one that scales, whose DC is worked out
+ * from the level it's used at, or which an item lets be used at a level chosen, such as the Hat of
+ * Many Spells' check, which are left to Foundry.
  * @param {Item} item
  * @param {Activity} activity
  * @returns {boolean}
@@ -1576,9 +1574,10 @@ export function checkUsable(item, activity) {
  * checks are: since 0.52.0 on an ability the campaign's app is sent checks on, whole or not at
  * all, none where one is on another (`checkOptions`). A tool item's check of its own tool adds
  * the item's bonus, as the card's button does; one whose bonus throws dice, which the app can't
- * add, is left out. With its DC, and whether the character makes it: not a spell's, whose target
- * makes it, such as Maze's. Null for a check activity not used here, or one with no check the app
- * can roll, such as one that names none.
+ * add, is left out. Since 0.65.0 each has the activity's own bonus too, which dnd5e 6 lets it give,
+ * and none is offered of an activity whose button dnd5e 6 keeps to the Gamemaster. With its DC, and
+ * whether the character makes it: not a spell's, whose target makes it, such as Maze's. Null for a
+ * check activity not used here, or one with no check the app can roll, such as one that names none.
  * @param {Item} item
  * @param {Activity} activity
  * @param {object} [options]
@@ -1588,44 +1587,48 @@ export function checkUsable(item, activity) {
  */
 export function checkOf(item, activity, { anyAbility=false }={}) {
   if ( (activity?.type !== "check") || !checkUsable(item, activity) ) return null;
+  if ( activity.check?.visible === false ) return null;
+  const given = wholeBonus(activity.check?.bonus, activity);
+  if ( given === null ) return null;
   const skills = CONFIG.DND5E?.skills ?? {};
   const tools = CONFIG.DND5E?.tools ?? {};
   const associated = Array.from(activity.check?.associated ?? []);
   if ( !associated.length && (item.type === "tool") ) associated.push(item.system?.type?.baseItem);
-  const named = associated.length
+  // dnd5e leaves the caster's own ability as it's written, "spellcasting".
+  const named = ability => ((ability === "spellcasting") ? activity.spellcastingAbility : ability) || null;
+  const called = associated.length
     ? associated.map(key => ({
       type: Object.hasOwn(skills, key ?? "") ? "skill" : Object.hasOwn(tools, key ?? "") ? "tool" : "check",
-      ability: activity.getAbility?.(key) ?? null,
+      ability: named(activity.getAbility?.(key)),
       key
     }))
-    : [{ type: "check", ability: activity.check?.ability || null }];
+    : [{ type: "check", ability: named(activity.check?.ability) }];
   const baseItem = (item.type === "tool") ? (item.system?.type?.baseItem || null) : undefined;
-  const checks = (checkOptions(named, { anyAbility }) ?? []).flatMap(check => {
+  const checks = (checkOptions(called, { anyAbility }) ?? []).flatMap(check => {
     // As dnd5e's button adds it: to a tool item's own tool, or any tool of one that's of none.
     const own = (check.type === "tool") && (baseItem !== undefined) && (!baseItem || (check.key === baseItem));
-    if ( !own ) return [check];
-    const bonus = toolBonus(item);
+    const bonus = own ? wholeBonus(item.system?.bonus, item) : 0;
     if ( bonus === null ) return [];
-    return [bonus ? { ...check, bonus } : check];
+    return [(bonus + given) ? { ...check, bonus: bonus + given } : check];
   });
   if ( !checks.length ) return null;
   return { checks, dc: challenge(activity.check?.dc?.value), own: item.type !== "spell" };
 }
 
 /**
- * A tool item's bonus to its checks, as dnd5e adds it to one rolled from its check activity's card:
- * a whole number, or one worked out from the character's; null for one that throws dice, or isn't a
- * whole number, which the app can't add.
- * @param {Item} item
+ * A bonus to checks as dnd5e adds it to one rolled from a check activity's card, a tool item's own or
+ * since dnd5e 6 the activity's: a whole number, or one worked out from the character's; null for one
+ * that throws dice, or isn't a whole number, which the app can't add.
+ * @param {unknown} bonus
+ * @param {Item|Activity} owner   Whose numbers it's worked out from.
  * @returns {number|null}
  */
-function toolBonus(item) {
-  const bonus = item.system?.bonus;
+export function wholeBonus(bonus, owner) {
   if ( (bonus === undefined) || (bonus === null) || (String(bonus).trim() === "") ) return 0;
   let total = Number(bonus);
   if ( !Number.isFinite(total) ) {
     try {
-      const roll = new foundry.dice.Roll(String(bonus), item.getRollData?.() ?? {});
+      const roll = new foundry.dice.Roll(String(bonus), owner.getRollData?.() ?? {});
       if ( !roll.isDeterministic ) return null;
       total = roll.evaluateSync().total;
     } catch {

@@ -792,10 +792,8 @@ function dnd5eSource(message) {
     roll: kind ? systemRoll(kind, system) : (own.roll ?? null),
     item: named("item"),
     activity: named("activity"),
-    // The module's own card of a use from the app still names whom the player chose in the flags,
-    // where Foundry's own target is the Gamemaster's.
-    targets: Array.isArray(own?.targets) ? own.targets : Array.from(system.targets ?? [])
-      .map(target => ({ name: target?.name, uuid: target?.actor, ac: target?.ac })),
+    targets: kind ? Array.from(system.targets ?? []).map(target => ({ name: target?.name, uuid: target?.actor, ac: target?.ac }))
+      : (own.targets ?? []),
     origin: originatingMessage ? (game.messages?.get(originatingMessage) ?? null) : null,
     originatingMessage,
     forceSuccess: (kind ? system.forceSuccess : own.roll?.forceSuccess) === true
@@ -822,11 +820,12 @@ function kindOf({ type, system }) {
 
 /**
  * The roll a dnd5e message is, as the app is told it: its kind, the ability, skill or tool it was
- * made with, and since 0.65.0 how a death save that ended them came out, which dnd5e writes on the
- * save itself (D6 documents/actor/actor.mjs:1804). Null for a message that is no roll.
+ * made with, what a save leaves of its damage, and since 0.65.0 how a death save that ended them
+ * came out, which dnd5e writes on the save itself (D6 documents/actor/actor.mjs:1804). Null for a
+ * message that is no roll.
  * @param {string} kind     The message's.
  * @param {object} system   Its data.
- * @returns {{type: string, ability?: string, skillId?: string, toolId?: string, outcome?: string}|null}
+ * @returns {{type: string, ability?: string, skillId?: string, toolId?: string, outcome?: string, damageOnSave?: string}|null}
  */
 function systemRoll(kind, system) {
   const type = systemRollType(kind, system);
@@ -835,7 +834,8 @@ function systemRoll(kind, system) {
     ...(system.ability && { ability: system.ability }),
     ...(system.skill && { skillId: system.skill }),
     ...(system.tool && { toolId: system.tool }),
-    ...(((type === "death") && system.outcome) && { outcome: system.outcome })
+    ...(((type === "death") && system.outcome) && { outcome: system.outcome }),
+    ...(system.onSave && { damageOnSave: system.onSave })
   } : null;
 }
 

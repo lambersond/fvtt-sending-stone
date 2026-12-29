@@ -134,7 +134,7 @@ function prepare(actor) {
     if (sense && (change.type === 'upgrade')) ranges[sense] = Math.max(Number(ranges[sense] ?? 0), Number(change.value))
   }
   actor.system.attributes.senses = { units: source.senses.units, ranges }
-  actor.system.attributes.exhaustion = source.exhaustion
+  actor.system.attributes.exhaustion = source.level
 }
 
 /**
@@ -160,7 +160,7 @@ export function withDishes(actor, { hp, exhaustion = 0, ci = [], dr = [], dv = [
     faults: { throwOnCreate: false }, creates: 0, updates: 0, actorUpdates: 0, log: [],
     source: {
       hp: { value: given.value ?? 30, max: given.max ?? 40, tempmax: given.tempmax ?? 0, temp: given.temp ?? 0 },
-      exhaustion, traits: { ci: new Set(ci), dr: new Set(dr), dv: new Set(dv) },
+      exhaustion, level: exhaustion, traits: { ci: new Set(ci), dr: new Set(dr), dv: new Set(dv) },
       senses: { units: senses.units ?? 'ft', ranges: { ...(senses.ranges ?? {}) } },
     },
   }
@@ -217,13 +217,29 @@ export function withDishes(actor, { hp, exhaustion = 0, ci = [], dr = [], dv = [
     for (const [path, value] of Object.entries(flatten(changes))) {
       const hit = /^system\.attributes\.hp\.(value|max|tempmax|temp)$/.exec(path)
       if (hit) port.source.hp[hit[1]] = value
-      else if (path === 'system.attributes.exhaustion') port.source.exhaustion = value
+      // Foundry writes nothing where nothing changes, and dnd5e 6 follows the number stored with its condition.
+      else if (path === 'system.attributes.exhaustion') {
+        if (value !== port.source.exhaustion) port.source.exhaustion = port.source.level = value
+      }
       else setProperty(actor, path, value)
     }
     prepare(actor)
     await Hooks.callAll('updateActor', actor, foundry.utils.expandObject(flatten(changes)), {}, game.user?.id)
     return actor
   }
+
+  // dnd5e 6 changes its condition's level alone; where there was none, it then stores 1, and follows that.
+  actor.toggleStatusEffect = async function (id, { levels = 1 } = {}) {
+    if (id !== 'exhaustion') throw new Error(`No ${id} here`)
+    const { source } = port
+    if (source.level) source.level = Math.min(Math.max(source.level + levels, 0), 6)
+    else if (levels > 0) source.level = source.exhaustion ? levels : (source.exhaustion = 1)
+    if (!source.level) source.exhaustion = 0
+    prepare(actor)
+  }
+
+  // The number stored, beside the level its condition has, as Foundry's documents keep what is stored.
+  Object.defineProperty(actor, '_source', { configurable: true, get: () => ({ system: { attributes: { exhaustion: port.source.exhaustion } } }) })
 
   prepare(actor)
   return port
