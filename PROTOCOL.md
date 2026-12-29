@@ -458,7 +458,7 @@ character's own actor's sheet, without either.
 | `features` | Grouped as dnd5e's Features tab groups them: a section for each class (with `id` its identifier), then `"species"`, `"background"` and `"other"`, each with its `label` and the `text` of the class, species or background. Empty sections are left out. Since module 0.65.0 without a feature that dnd5e 6 hides from the character's own sheet. |
 | `features[].features` | In the order the player keeps them in Foundry. `kind`, such as Class Feature; `requirements`, such as Fighter 1; `activation`, such as 1 Bonus Action; `passive` for a trait or anything with nothing to use; `uses`, if limited, as `{ value, max, recovery }`, with `value` the uses left and `recovery` when they come back, such as Short Rest, Long Rest or Recharge [5–6]; and since module 0.29.0 `counter` and `spendable`, as [below](#counters). A feature that rolls or is used through anything also has [what it rolls](#what-an-item-rolls), with its `range`, `target` and `concentration`, as an action's. |
 | `effects` | Grouped as dnd5e's Effects tab groups them, by `id`: `"temporary"`, `"passive"`, `"inactive"` (turned off or expired) and `"suppressed"` (unavailable, as from an unequipped item). Empty groups are left out. Conditions are listed in `conditions` instead, except concentration under dnd5e 6. |
-| `effects[].effects` | `source` names what it comes from, such as the item that carries it or the spell another character cast; `duration` is the time it has left, such as `"9 Rounds"` or `"End of Source's Next Turn"`, or `null`; `disabled` whether it's turned off. An `id` is unique within the sheet. Since module 0.39.0, `ops`: what its player may do to it from the app, where the campaign lets them ([their own effects](#a-players-own-effects)): `"disable"`, `"enable"`, `"delete"`, in that order, or none; none on a companion's sheet. |
+| `effects[].effects` | `source` names what it comes from, such as the item that carries it or the spell another character cast, since module 0.65.0 where dnd5e 6 names the spell's activity too; `duration` is the time it has left, such as `"9 Rounds"` or `"End of Source's Next Turn"`, or `null`; `disabled` whether it's turned off. An `id` is unique within the sheet. Since module 0.39.0, `ops`: what its player may do to it from the app, where the campaign lets them ([their own effects](#a-players-own-effects)): `"disable"`, `"enable"`, `"delete"`, in that order, or none; none on a companion's sheet. |
 | `inventory.sections` | Items by type, in dnd5e's order: weapons, equipment, consumables, tools, loot. Only items in no container; empty sections are left out. Since module 0.65.0 without an item, in a container or not, that dnd5e 6 hides from the character's own sheet. |
 | `inventory.sections[].items` | In the order the player keeps them in Foundry. `weight` is the item's and its quantity's together, in its `units`, or `null` for none; `price` dnd5e's label for it, such as `"15 GP"`; `equipped` whether it is, or `null` for a type that never is; `attunement` whether it is `"required"` or `"optional"`, with `attuned`; `uses` as on a feature; `rarity` and `properties` dnd5e's labels. An item that rolls or is used through anything, such as a weapon, a potion or a wand, also has [what it rolls](#what-an-item-rolls), with its `activation`, `range`, `target` and `concentration`, as an action's, whether it's equipped or not. |
 | `inventory.containers` | Each container the character holds, in no other container, as an item with `capacity`, `{ value, max, units }` by count or weight, `null` without a limit, and `contents`: the items in it, containers among them with their own contents. |
@@ -3338,6 +3338,11 @@ An ask:
   character's own: items, features, and a speed, its Jump. It knows a druid of the Circle of the
   Moon by dnd5e 6.1's identifier, `circle-moon` ([Wild Shape](#wild-shape)), where a module before
   it gives them, under dnd5e 6.1, other druids' limits. Only values change.
+- Module 0.65.0 reads the armor class of a creature it lists, for [Wild Shape](#wild-shape), a
+  summoning or a transformation ([Choosing the creature](#choosing-the-creature)), as dnd5e 6.1
+  saves it in a compendium too, where a module before it has 10 and its Dexterity modifier for any
+  saved so; and names an effect's `source` ([Character sheet](#character-sheet)) by its item where
+  dnd5e 6 names one of the item's activities. Only values change.
 
 ## Changes from protocol 1
 
@@ -6513,13 +6518,14 @@ the druid may learn now, by the rules above, each `{ uuid, name, img, size, cr, 
 `uuid` its compendium Actor's; `img` its portrait or `null`; `size` dnd5e's label of its size, or
 `null`; `cr` its Challenge Rating, a number; `ac` its armor class as its compendium's index has it,
 its flat armor class where dnd5e works it out as natural or flat, 10 and its Dexterity modifier where
-dnd5e works it out by default (as a stat block's is with no armor), else `null`; `speeds` labelled as
-the sheet's are, `"Walk 40 ft"`, each speed saved as a plain number read as one, in the world's units
-of length where none are saved; `known` whether it's one of the druid's known forms already. No
-attack: an index holds none of a creature's items. They're sorted by Challenge Rating, then by name,
-at most 200, `more` `true` where there were more than that; `limits` is `{ count, cr, fly }`, as the
-sheet's `wildShape.limits`. Only the compendiums' indexes are read; nothing is loaded or written, and
-no sheet is sent.
+dnd5e works it out by default (as a stat block's is with no armor), else `null`, and since module
+0.65.0 the same of one saved under dnd5e 6.1, which names the ways apart (`ac.calcs`), or first the
+one set above them (`ac.override`); `speeds` labeled as the sheet's are, `"Walk 40 ft"`, each speed
+saved as a plain number read as one, in the world's units of length where none are saved; `known`
+whether it's one of the druid's known forms already. No attack: an index holds none of a creature's
+items. They're sorted by Challenge Rating, then by name, at most 200, `more` `true` where there were
+more than that; `limits` is `{ count, cr, fly }`, as the sheet's `wildShape.limits`. Only the
+compendiums' indexes are read; nothing is loaded or written, and no sheet is sent.
 
 **The replacement after a Long Rest.** dnd5e's `restCompleted` with a Long Rest, on the client that
 rested, for a druid of a campaign whose switch is on, with at least one known form, sets
