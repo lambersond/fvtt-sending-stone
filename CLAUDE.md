@@ -25,7 +25,8 @@ The scripts stand in seven layers, bottom to top:
 2. **The post.** The queue that posts events, and what became of each post.
 3. **The game.** Which characters and parties are a campaign's, who may type a character's dice, its
    combats as it is told them and how hurt a creature in them is, the rules of what players are
-   shown of results, a dish's effects, and the rule of paying in coins.
+   shown of results, a dish's effects, how a character's exhaustion is set, and the rule of paying
+   in coins.
 4. **Sheets.** A character's or a party's sheet as plain data, with its descriptions and their
    links, and the creatures its summonings and transformations offer; the creatures a compendium's
    index lists, read alike for Wild Shape's Beasts, a summoning's and a transformation's, and the
