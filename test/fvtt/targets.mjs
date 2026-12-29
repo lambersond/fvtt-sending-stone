@@ -1,71 +1,60 @@
-// Whom a spell from the app is used at, under Midi-QOL, where Midi would target an area around its
-// user itself, and how many a spell takes at the slot it's cast with (module 0.55.0, items 115 and
-// 114). The real module; dnd5e 5.3.3's real dice classes, or 6.0.5's with DND5E6=1; dnd5e's actors,
-// items and activities ported (actor5e.mjs, activity5e.mjs); with MIDI=1, midi-fake.mjs's workflow,
-// taught Midi's area around its user as the pinned source has it; a stand-in Foundry core and app.
-// Run with --import ./unref-timers.mjs --import ./dnd5e-register.mjs, and SLIM_CHECK=1 (every full
-// sheet posted slims and expands back).
-//
-// Item 114, every run: dnd5e's own Bless, the 2014 spell's `@item.level + 2` and the 2024 spell's
-// `2 + @item.level`, its count on the spell and its activity not overriding it, copied field for
-// field from dnd5e's packs (5.3.3's and 6.0.5's packs/_source/spells/1st-level/bless.yml and
-// spells24/1st-level/bless.yml, which agree on these fields): how many it takes, and one more for
-// each level higher, sent; four taken at a 2nd-level slot and a fifth refused; a Bless counting a
-// plain "3" taking no more. The 6.0.5 runs reuse activity5e.mjs's port of 5.3.3's preparation
-// (base-activity.mjs:829-839): they pin the port twice, not dnd5e 6's own.
-//
-// Item 115, MIDI=1: a spell around its user, a Self radius or squareRadius that Midi places, or its
-// emanation with no template, used at the creatures the player picked, and the caster only if Self
-// was ticked, whatever Midi would target itself, at its own level and higher, and where Midi
-// targets its template again before it confirms its targets (`midi.retargetsTemplate`, a supposed
-// path); a use of the Gamemaster's own while the player's waits on its saves, its targets its own.
-// And what was right before: a ranged sphere and a Self cone keep the picks. X=1: the same Self
-// radius and a sphere through dnd5e alone, the card naming the picks.
-//
-// Item 121 (module 0.56.0), every run: more targets than a use's count, from an app that answers
-// `moreTargets` 1 or later, as Foundry takes any number, the hello saying it does; an older app, and
-// any answer but a whole number of 1 or more, refused more, as before; never any target for one
-// used on its user alone, nor the same one twice; an area around its user, and an area attack, past
-// their counts. Under MIDI=1, past a count Midi-QOL reads as a formula refused beforehand, as Midi
+// Whom a spell from the app is used at, under Midi-QOL, where Midi would target an area around its user
+// itself, and how many a spell takes at the slot it's cast with (module 0.55.0, items 115 and 114). The
+// real module; dnd5e's real dice classes; dnd5e's actors, items and activities ported (actor5e.mjs,
+// activity5e.mjs); with MIDI=1, midi-fake.mjs's workflow, taught Midi's area around its user as the
+// pinned source has it; a stand-in Foundry core and app. Run with --import ./unref-timers.mjs --import
+// ./dnd5e-register.mjs, and SLIM_CHECK=1 (every full sheet posted slims and expands back). Item 114,
+// every run: dnd5e's own Bless, the 2014 spell's `@item.level + 2` and the 2024 spell's `2 +
+// @item.level`, its count on the spell and its activity not overriding it, copied field for field from
+// dnd5e's packs (5.3.3's and 6.0.5's packs/_source/spells/1st-level/bless.yml and
+// spells24/1st-level/bless.yml, which agree on these fields): how many it takes, and one more for each
+// level higher, sent; four taken at a 2nd-level slot and a fifth refused; a Bless counting a plain "3"
+// taking no more. They pin activity5e.mjs's port of that preparation (5.3.3 base-activity.mjs:829-839),
+// not dnd5e's own. Item 115, MIDI=1: a spell
+// around its user, a Self radius or squareRadius that Midi places, or its emanation with no template,
+// used at the creatures the player picked, and the caster only if Self was ticked, whatever Midi would
+// target itself, at its own level and higher, and where Midi targets its template again before it
+// confirms its targets (`midi.retargetsTemplate`, a supposed path); a use of the Gamemaster's own while
+// the player's waits on its saves, its targets its own. And what was right before: a ranged sphere and
+// a Self cone keep the picks. X=1: the same Self radius and a sphere through dnd5e alone, the card
+// naming the picks. Item 121 (module 0.56.0), every run: more targets than a use's count, from an app
+// that answers `moreTargets` 1 or later, as Foundry takes any number, the hello saying it does; an
+// older app, and any answer but a whole number of 1 or more, refused more, as before; never any target
+// for one used on its user alone, nor the same one twice; an area around its user, and an area attack,
+// past their counts. Under MIDI=1, past a count Midi-QOL reads as a formula refused beforehand, as Midi
 // would refuse it, and past any count while its Requires Targets applies ("always", "tokens" with
-// tokens on the scene, "combat" with the caster in a fight). And the sheet's mark, `capped`, for
-// that app alone: under MIDI=1, each use Midi holds to its count whatever the fight or the scene (a
-// count it reads as a formula, or any while its Requires Targets is "always"), a forward's and a
-// wand's Cast's too; never on one used on its user alone, even with a count, nor on a use with no
-// count; never without Midi-QOL; the sheet sent again where the app's answer or Midi's settings
-// change a mark, and once after a hello. (A companion's sheet and a Wild Shape form's carry the
-// mark as a character's does: companions.mjs and wildshape.mjs pin those.)
-//
-// Items 101 and 124 (module 0.57.0), MIDI=1: Requires Targets "combat" read as Midi reads it, by
-// any encounter Foundry has for the scene viewed (stub.mjs's `combats`): a caster only in a second
-// encounter, up or not, begun or not, linked to that scene or to none, refused beforehand past a
-// plain count and at no one; one linked to another scene, made. Called directly: a token's own
-// creature found by its token alone, a world actor by the actor id its combatant stored, a Wild
-// Shape form not by its druid's.
-//
-// Items 116 and 117 (module 0.57.0), MIDI=1: an area cast from the app whose Auto Target, the
-// activity's own or Midi's, would have Midi target whoever is in a template placed from its card has
-// no Place Template on its card, its save's button kept; with it off the button stays and a press
-// changes no target; another card made meanwhile keeps its own; a saves-only area alike; the card's
-// hook gone with the use. And an area's damage under Auto Target off refused (`"scene"`) while a
-// target it was used at is off the Gamemaster's canvas, another scene's or another level's, unless
-// they allow targets off their screen, and made once they're back; made as before for a target
-// deleted since, a use from before 0.57.0, an area under Auto Target on, an area attack and one
-// target; Auto Target read as the damage comes in, the activity's own before Midi's, "default" as
-// Midi's; the scene the picks are on read with them, though the Gamemaster moves as it's cast.
-//
-// Item 176 (module 0.61.0), without Midi-QOL: under dnd5e 6, a use's card, a spell attack's card and
-// roll, hit or missed, an area attack's, and the damage rolled later name the player's picks in
-// dnd5e 6's own `system.targets`, whoever the Gamemaster targets, one used on its user alone naming
-// her by no token; a card from before 0.61.0 rolls its damage as before. Under dnd5e 5, none.
+// tokens on the scene, "combat" with the caster in a fight). And the sheet's mark, `capped`, for that
+// app alone: under MIDI=1, each use Midi holds to its count whatever the fight or the scene (a count it
+// reads as a formula, or any while its Requires Targets is "always"), a forward's and a wand's Cast's
+// too; never on one used on its user alone, even with a count, nor on a use with no count; never
+// without Midi-QOL; the sheet sent again where the app's answer or Midi's settings change a mark, and
+// once after a hello. (A companion's sheet and a Wild Shape form's carry the mark as a character's
+// does: companions.mjs and wildshape.mjs pin those.) Items 101 and 124 (module 0.57.0), MIDI=1:
+// Requires Targets "combat" read as Midi reads it, by any encounter Foundry has for the scene viewed
+// (stub.mjs's `combats`): a caster only in a second encounter, up or not, begun or not, linked to that
+// scene or to none, refused beforehand past a plain count and at no one; one linked to another scene,
+// made. Called directly: a token's own creature found by its token alone, a world actor by the actor id
+// its combatant stored, a Wild Shape form not by its druid's. Items 116 and 117 (module 0.57.0),
+// MIDI=1: an area cast from the app whose Auto Target, the activity's own or Midi's, would have Midi
+// target whoever is in a template placed from its card has no Place Template on its card, its save's
+// button kept; with it off the button stays and a press changes no target; another card made meanwhile
+// keeps its own; a saves-only area alike; the card's hook gone with the use. And an area's damage under
+// Auto Target off refused (`"scene"`) while a target it was used at is off the Gamemaster's canvas,
+// another scene's or another level's, unless they allow targets off their screen, and made once they're
+// back; made as before for a target deleted since, a use from before 0.57.0, an area under Auto Target
+// on, an area attack and one target; Auto Target read as the damage comes in, the activity's own before
+// Midi's, "default" as Midi's; the scene the picks are on read with them, though the Gamemaster moves
+// as it's cast. Item 176 (module 0.61.0), without Midi-QOL: a use's card, a spell attack's card and
+// roll, hit or missed, an area attack's, and the damage rolled later name the player's picks in dnd5e
+// 6's own `system.targets`, whoever the Gamemaster targets, one used on its user alone naming her by no
+// token; a card from before 0.61.0 rolls its damage as before.
 import assert from 'node:assert/strict'
 import { settings, user, actors, combat, combatant } from './stub.mjs'
-import { DND5E5, DND5E6 as DND5E6_ROOT } from './paths.mjs'
+import { DND5E } from './paths.mjs'
 
 const MODULE = process.env.MODULE_DIR
 const MIDI = Boolean(process.env.MIDI)
-const DND5E6 = Boolean(process.env.DND5E6)
-const DND5E = DND5E6 ? `${DND5E6_ROOT}/module/dice` : `${DND5E5}/module/dice`
+const DICE = `${DND5E}/module/dice`
 let oks = 0
 const ok = message => { oks++; console.log('ok -', message) }
 
@@ -94,14 +83,13 @@ Date.now = () => realNow() + clock
 
 // ---- dnd5e ----
 const { messages } = await import('./dice-core.mjs')
-const { default: BasicDie } = await import(`${DND5E}/basic-die.mjs`)
-const { default: BasicRoll } = await import(`${DND5E}/basic-roll.mjs`)
-const { default: D20Die } = await import(`${DND5E}/d20-die.mjs`)
-const { default: D20Roll } = await import(`${DND5E}/d20-roll.mjs`)
-const { default: DamageRoll } = await import(`${DND5E}/damage-roll.mjs`)
+const { default: BasicDie } = await import(`${DICE}/basic-die.mjs`)
+const { default: BasicRoll } = await import(`${DICE}/basic-roll.mjs`)
+const { default: D20Die } = await import(`${DICE}/d20-die.mjs`)
+const { default: D20Roll } = await import(`${DICE}/d20-roll.mjs`)
+const { default: DamageRoll } = await import(`${DICE}/damage-roll.mjs`)
 Object.assign(CONFIG.Dice, { BasicDie, BasicRoll, D20Die, D20Roll, DamageRoll })
 CONFIG.Dice.terms.d = BasicDie
-if (DND5E6) game.system.version = '6.0.5'
 CONFIG.DND5E = {
   skills: { prc: { label: 'Perception', ability: 'wis' } },
   tools: {},
@@ -119,7 +107,6 @@ settings.set('attackRollVisibility', 'hideAC')
 game.i18n.format = function (key, data = {}) {
   return this.localize(key).replace(/\{(\w+)\}/g, (match, name) => ((name in data) ? String(data[name]) : match))
 }
-globalThis._loc ??= (key, data) => (data ? game.i18n.format(key, data) : game.i18n.localize(key))
 
 const { Actor5e } = await import('./actor5e.mjs')
 const { AttackActivity, SaveActivity, DamageActivity, HealActivity, Collection, equip, screen } = await import('./activity5e.mjs')
@@ -128,15 +115,7 @@ globalThis.dnd5e = {
   settings: { rulesVersion: 'modern' },
   dice: { DamageRoll },
   documents: { activity: { AttackActivity, SaveActivity, DamageActivity, HealActivity } },
-  registry: {
-    messages: {
-      get(id, type) {
-        return [...messages.values()].filter(m => (m.flags?.dnd5e?.originatingMessage === id) && (m.flags?.dnd5e?.roll?.type === type))
-      },
-    },
-  },
 }
-globalThis.Item = { implementation: class { constructor(data) { Object.assign(this, data); this.system ??= {} } } }
 
 // ---- The world ----
 const users = game.users
@@ -385,7 +364,7 @@ for (const [id, which] of BLESSES) {
   const blessed = await use(id, 'dnd5eactivity000', { targets: four, slot: 'spell2' })
   assert.equal(blessed.status, 'done', `${which}: ${JSON.stringify(blessed)}`)
   if (MIDI) assert.deepEqual(idsOf(workflowOf(blessed.id).targets), ['tok-goblin', 'tok-hobgoblin', 'tok-ogre', 'tok-vex'], `${which}: Midi's workflow`)
-  else assert.equal(useCard(blessed.id).flags.dnd5e.targets.length, 4, `${which}: the card`)
+  else assert.equal(useCard(blessed.id).system.targets.length, 4, `${which}: the card`)
   const five = await use(id, 'dnd5eactivity000', { targets: [...four, target('cb-kob')], slot: 'spell2' })
   assert.deepEqual([five.status, five.reason], ['failed', 'target'], `${which}: a fifth`)
 }
@@ -477,19 +456,16 @@ if (MIDI) {
   assert.equal(calm.status, 'done', JSON.stringify(calm))
   assert.deepEqual(savesAt(15), ['tok-goblin'], 'an emanation with no template asks the pick alone (case 7)')
   const card = useCard(calm.id)
-  assert.deepEqual(card.flags.dnd5e.targets.map(t => t.uuid), ['Actor.goblin'], 'its card names the pick alone')
   // T176e (module 0.61.0, item 176): Midi's path as it was, its card naming the pick in dnd5e 6's shape.
-  if (DND5E6) {
-    assert.deepEqual(card.system.targets, [{ actor: 'Actor.goblin', ac: 13, img: 'goblin-token.webp', name: 'Goblin', token: 'Scene.scene.Token.tok-goblin' }],
-      'and dnd5e 6\'s targets, in its own shape')
-  }
+  assert.deepEqual(card.system.targets, [{ actor: 'Actor.goblin', ac: 13, img: 'goblin-token.webp', name: 'Goblin', token: 'Scene.scene.Token.tok-goblin' }],
+    'its card names the pick alone, in dnd5e 6\'s own shape')
   fresh()
   const blaze = await use('blaze', 'blaze-aura', { targets: [target('cb-kob')] })
   assert.equal(blaze.status, 'done', JSON.stringify(blaze))
   await damage(blaze.id, diceFor(blaze.damage, 3))
   await until(() => midi.applied.length >= 1, 'the damage')
   assert.deepEqual([savesAt(15), hurt()], [['tok-kobold'], ['tok-kobold']], 'with damage, Auto Target on (case 7b)')
-  ok(`Midi's emanation with no template is used at the pick alone, its card naming them${DND5E6 ? ', dnd5e 6\'s targets too' : ''}; with damage, its saves and damage theirs`)
+  ok(`Midi's emanation with no template is used at the pick alone, its card naming them; with damage, its saves and damage theirs`)
 
   // 8: the Gamemaster's own use while the player's waits on its saves.
   fresh()
@@ -542,21 +518,19 @@ for (const [item, activity, why] of unchanged) {
   if (MIDI) fresh()
   const cast = await use(item, activity, { targets: [target('cb-gob'), target('cb-ogre')], slot: (item === 'shatter') ? 'spell2' : null })
   assert.equal(cast.status, 'done', `${why}: ${JSON.stringify(cast)}`)
-  assert.deepEqual(useCard(cast.id).flags.dnd5e.targets.map(t => t.uuid), ['Actor.goblin', 'Actor.ogre'], `${why}: its card`)
+  assert.deepEqual(useCard(cast.id).system.targets.map(t => t.actor), ['Actor.goblin', 'Actor.ogre'], `${why}: its card`)
   if (MIDI) assert.deepEqual(idsOf(workflowOf(cast.id).targets), ['tok-goblin', 'tok-ogre'], `${why}: Midi's workflow`)
   else assert.equal(screen.templates, 0, `${why}: nothing placed`)
 }
 ok(MIDI ? 'a ranged sphere and a Self cone keep the picks, as before' : 'through dnd5e alone, a Self radius and a sphere are used at the picks, the card naming them, nothing placed')
 
-// ---- Item 176 (module 0.61.0): under dnd5e 6 without Midi-QOL, a card names the player's picks ----
-// dnd5e 6 names the Gamemaster's targets of the moment in a use's card's, an attack roll's and a
-// damage roll's own `system.targets`, unless the message names its own (activity5e.mjs, as 6.0.5's
-// mixin.mjs:239-245, attack.mjs:84, :163 and mixin.mjs:884 have it). X=1 DND5E6=1, T176a to T176d:
-// the picks named there, in dnd5e 6's shape, while the Gamemaster targets someone else; the flags
-// as before. X=1, T176f: dnd5e 5's cards and rolls get none. (T176e, MIDI=1 DND5E6=1: case 7's.)
+// ---- Item 176 (module 0.61.0): without Midi-QOL, a card names the player's picks ----
+// dnd5e names the Gamemaster's targets of the moment in a use's card's, an attack roll's and a damage
+// roll's own `system.targets`, unless the message names its own. X=1, T176a to T176d: the picks named
+// there while the Gamemaster targets someone else. (T176e, MIDI=1: case 7's.)
 if (!MIDI) {
   const sixth = ({ actor, token }) => ({ actor: actor.uuid, ac: actor.system.attributes.ac.value, img: token.texture.src, name: token.name, token: token.uuid })
-  const rollOf = (card, type) => [...messages.values()].find(m => (m.flags?.dnd5e?.originatingMessage === card.id) && (m.flags?.dnd5e?.roll?.type === type))
+  const rollOf = (card, type) => [...messages.values()].find(m => (m.system?.origin?.id === card.id) && (m.type === type))
   const targetsOf = message => message.system?.targets
   const gmOn = id => { game.user.targets = new Set([placeables.get(id)]) }
 
@@ -566,19 +540,12 @@ if (!MIDI) {
   const shatter = await use('shatter', 'shatter-burst', { targets: [target('cb-gob'), target('cb-ogre')], slot: 'spell2' })
   assert.equal(shatter.status, 'done', JSON.stringify(shatter))
   const shatterCard = useCard(shatter.id)
-  assert.deepEqual(shatterCard.flags.dnd5e.targets.map(({ name, uuid, ac }) => [name, uuid, ac]), [['Goblin', 'Actor.goblin', 13], ['Ogre', 'Actor.ogre', 11]], 'T176a: the flags as before')
   gmOn('tok-hobgoblin')
   const shattered = await damage(shatter.id, diceFor(shatter.damage, 4))
   assert.equal(shattered.status, 'done', JSON.stringify(shattered))
   const shatterDamage = rollOf(shatterCard, 'damage')
-  assert.deepEqual(shatterDamage.flags.dnd5e.targets.map(t => t.uuid), ['Actor.goblin', 'Actor.ogre'], 'T176c: the damage\'s flags as before')
-  if (DND5E6) {
-    assert.deepEqual(targetsOf(shatterCard), [sixth(goblin), sixth(ogre)], 'T176a: the card names the two picks in dnd5e 6\'s shape, not the Gamemaster\'s Vex')
-    assert.deepEqual(targetsOf(shatterDamage), [sixth(goblin), sixth(ogre)], 'T176c: the damage rolled later, the picks, not the Gamemaster\'s hobgoblin')
-  } else {
-    assert.equal(targetsOf(shatterCard), undefined, 'T176f: no system.targets on dnd5e 5\'s card')
-    assert.equal(targetsOf(shatterDamage), undefined, 'T176f: nor on its damage')
-  }
+  assert.deepEqual(targetsOf(shatterCard), [sixth(goblin), sixth(ogre)], 'T176a: the card names the two picks in dnd5e 6\'s shape, not the Gamemaster\'s Vex')
+  assert.deepEqual(targetsOf(shatterDamage), [sixth(goblin), sixth(ogre)], 'T176c: the damage rolled later, the picks, not the Gamemaster\'s hobgoblin')
 
   // T176c: a card from before 0.61.0, which kept no pickTokens, rolled as before: dnd5e 6's own
   // targets, the Gamemaster's.
@@ -589,7 +556,7 @@ if (!MIDI) {
   delete olderCard.flags['sending-stone'].usage.pickTokens
   gmOn('tok-kobold')
   assert.equal((await damage(older.id, diceFor(older.damage, 4))).status, 'done')
-  assert.deepEqual(targetsOf(rollOf(olderCard, 'damage')), DND5E6 ? [sixth(kobold)] : undefined, 'T176c: a card from before 0.61.0, the Gamemaster\'s targets, as before')
+  assert.deepEqual(targetsOf(rollOf(olderCard, 'damage')), [sixth(kobold)], 'T176c: a card from before 0.61.0, the Gamemaster\'s targets, as before')
 
   // T176b: Vex's spell attack at the goblin, hit and missed, the Gamemaster targeting the ogre; and
   // Lyra's area attack at the goblin and the ogre, while they target Vex.
@@ -598,34 +565,31 @@ if (!MIDI) {
     const bolt = await attack('bolt', 'bolt-attack', { actorId: 'vex', target: target('cb-gob'), dice: [{ faces: 20, results: [roll] }] })
     assert.deepEqual([bolt.status, bolt.attack?.outcome], ['done', outcome], JSON.stringify(bolt))
     const boltCard = useCard(bolt.id)
-    assert.deepEqual([targetsOf(boltCard), targetsOf(rollOf(boltCard, 'attack'))], DND5E6 ? [[sixth(goblin)], [sixth(goblin)]] : [undefined, undefined],
-      `T176${DND5E6 ? 'b' : 'f'}: an attack ${outcome}, its card and its roll`)
+    assert.deepEqual([targetsOf(boltCard), targetsOf(rollOf(boltCard, 'attack'))], [[sixth(goblin)], [sixth(goblin)]],
+      `T176b: an attack ${outcome}, its card and its roll`)
   }
   gmOn('tok-vex')
   const sprayed = await attack('spray', 'spray-attack', { targets: [target('cb-gob'), target('cb-ogre')] })
   assert.equal(sprayed.status, 'done', JSON.stringify(sprayed))
   const sprayCard = useCard(sprayed.id)
   assert.deepEqual([targetsOf(sprayCard), targetsOf(rollOf(sprayCard, 'attack'))],
-    DND5E6 ? [[sixth(goblin), sixth(ogre)], [sixth(goblin), sixth(ogre)]] : [undefined, undefined], `T176${DND5E6 ? 'b' : 'f'}: an area attack at two`)
+    [[sixth(goblin), sixth(ogre)], [sixth(goblin), sixth(ogre)]], `T176b: an area attack at two`)
   // T176c: its damage rolled later while the Gamemaster targets the hobgoblin: the picks again, read
   // from its card as the attack kept them (pickTokens), not the Gamemaster's.
   gmOn('tok-hobgoblin')
   const sprayDamage = await damage(sprayed.id, diceFor(sprayed.damage, 4))
   assert.equal(sprayDamage.status, 'done', JSON.stringify(sprayDamage))
-  assert.deepEqual(targetsOf(rollOf(sprayCard, 'damage')), DND5E6 ? [sixth(goblin), sixth(ogre)] : undefined,
-    `T176${DND5E6 ? 'c' : 'f'}: an attack's damage rolled later, the picks, not the Gamemaster's hobgoblin`)
+  assert.deepEqual(targetsOf(rollOf(sprayCard, 'damage')), [sixth(goblin), sixth(ogre)],
+    `T176c: an attack's damage rolled later, the picks, not the Gamemaster's hobgoblin`)
 
   // T176d: one used on its user alone names her by no token, her actor's uuid.
   const ward = await use('ward', 'ward-self')
   assert.equal(ward.status, 'done', JSON.stringify(ward))
   const wardCard = useCard(ward.id)
-  assert.deepEqual(wardCard.flags.dnd5e.targets.map(t => t.uuid), ['Actor.lyra'], 'its card\'s flags name its user')
-  assert.deepEqual(targetsOf(wardCard), DND5E6 ? [{ ac: lyra.system.attributes?.ac?.value ?? null, actor: 'Actor.lyra', img: 'lyra.webp', name: 'Lyra', token: null }] : undefined,
-    `T176${DND5E6 ? 'd' : 'f'}: its user, by no token`)
+  assert.deepEqual(targetsOf(wardCard), [{ ac: lyra.system.attributes?.ac?.value ?? null, actor: 'Actor.lyra', img: 'lyra.webp', name: 'Lyra', token: null }],
+    `T176d: its user, by no token`)
   game.user.targets = new Set()
-  ok(DND5E6
-    ? "under dnd5e 6 without Midi-QOL, a use's card, an attack's card and roll, an area attack's, and the damage rolled later, a use's and an attack's, name the player's picks in dnd5e 6's own shape, not the Gamemaster's targets, and one used on its user alone names her by no token; a card from before 0.61.0 rolls its damage as before (T176a to T176d)"
-    : "under dnd5e 5, no system.targets on a use's card, an attack's card or roll, or a damage roll, a use's or an attack's (T176f)")
+  ok("under dnd5e 6 without Midi-QOL, a use's card, an attack's card and roll, an area attack's, and the damage rolled later, a use's and an attack's, name the player's picks in dnd5e 6's own shape, not the Gamemaster's targets, and one used on its user alone names her by no token; a card from before 0.61.0 rolls its damage as before (T176a to T176d)")
 }
 
 // ---- Items 116 and 117: an area's Place Template, and its damage, under Midi-QOL ----
@@ -647,11 +611,8 @@ if (MIDI) {
     midi.inArea = ['tok-goblin']
     lyra.system.spells.spell2.value = lyra.system.spells.spell2.max
   }
-  // The buttons a card shows, by action: drawn into its content under dnd5e 5, listed in
-  // `system.buttons` under dnd5e 6.
-  const actionsOf = card => (DND5E6
-    ? (card?.system?.buttons ?? []).map(button => button.action ?? button.dataset?.action)
-    : [...String(card?.content ?? '').matchAll(/data-action="(\w+)"/g)].map(match => match[1]))
+  // The buttons a card shows, by action.
+  const actionsOf = card => (card?.system?.buttons ?? []).map(button => button.action)
   // A cast, its card's buttons, a press of Place Template, then its damage: what the press did, who
   // saved and who was hurt.
   const castAndPress = async (item, activity, fields, dc, damaged = true) => {
@@ -695,8 +656,10 @@ if (MIDI) {
     for (const [id, token] of documents) sceneTokens.set(id, token)
     viewScene('scene')
   }
-  const NO_TEMPLATE = { buttons: ['rollSave'], pressed: false, drawn: 0, targets: BOTH, saved: BOTH, hurt: BOTH }
-  const TEMPLATE = { buttons: ['rollSave', 'placeTemplate'], pressed: true, drawn: 1, targets: BOTH, saved: BOTH, hurt: BOTH }
+  // dnd5e's own two to spend or give back what a use costs stand on the card of one that costs something.
+  const SPENT = ['consumeResource', 'refundResource']
+  const NO_TEMPLATE = { buttons: ['rollSave', ...SPENT], pressed: false, drawn: 0, targets: BOTH, saved: BOTH, hurt: BOTH }
+  const TEMPLATE = { buttons: ['rollSave', 'placeTemplate', ...SPENT], pressed: true, drawn: 1, targets: BOTH, saved: BOTH, hurt: BOTH }
   try {
     midi.placeTemplateButton = true
 
@@ -749,7 +712,7 @@ if (MIDI) {
 
     // P6: a ranged cube that asks saves and deals no damage, Vex's.
     area('wallsBlock')
-    assert.deepEqual(await castAndPress('mire', 'mire-pull', { actorId: 'vex' }, 17, false), { ...NO_TEMPLATE, hurt: [] }, 'an area with saves and no damage (P6)')
+    assert.deepEqual(await castAndPress('mire', 'mire-pull', { actorId: 'vex' }, 17, false), { ...NO_TEMPLATE, buttons: ['rollSave'], hurt: [] }, 'an area with saves and no damage (P6)')
     ok('an area that asks saves and deals no damage alike: no Place Template, its saves asked of the picks alone (P6)')
 
     // ---- Item 117: an area's damage while a target it was used at is off the Gamemaster's canvas ----
@@ -812,7 +775,7 @@ if (MIDI) {
     cast = await shatterAt()
     let named = null
     const naming = Hooks.once('dnd5e.preRollDamage', (config, dialog, message) => {
-      named = (message?.data?.flags?.dnd5e?.targets ?? []).map(target => target.uuid)
+      named = (message?.data?.system.targets ?? []).map(target => target.actor)
     })
     viewScene('away')
     try {
@@ -961,7 +924,7 @@ if (MIDI) {
     shatter._data.midiProperties = { autoTargetAction: 'default' }
     try {
       cast = await shatterAt()
-      assert.deepEqual(actionsOf(useCard(cast.id)), ['rollSave', 'placeTemplate'], `the spell's own Auto Target "default", Midi's off: its card (S13)`)
+      assert.deepEqual(actionsOf(useCard(cast.id)), ['rollSave', 'placeTemplate', ...SPENT], `the spell's own Auto Target "default", Midi's off: its card (S13)`)
       viewScene('away')
       try {
         offScreen(await rolled(cast), `the spell's own Auto Target "default", Midi's off (S13)`)
@@ -1053,7 +1016,7 @@ const midiConfig = async (rule, want = 0) => {
 const made = (result, why) => assert.equal(result.status, 'done', `${why}: ${JSON.stringify(result)}`)
 const refused = (result, why) => assert.deepEqual([result.status, result.reason], ['failed', 'target'], `${why}: ${JSON.stringify(result)}`)
 // How many a use was made at: in Midi's workflow, or on dnd5e's card.
-const madeAt = id => (MIDI ? idsOf(workflowOf(id).targets) : useCard(id).flags.dnd5e.targets.map(t => t.uuid)).length
+const madeAt = id => (MIDI ? idsOf(workflowOf(id).targets) : useCard(id).system.targets.map(t => t.actor)).length
 const foes = [target('cb-gob'), target('cb-ogre'), target('cb-hob'), target('cb-kob')]
 
 // L1: the hello says the module takes more targets, last of its rolls; the item-114 block above, its
@@ -1310,5 +1273,5 @@ ok('moreTargets read as a whole number of 1 or more: 2 and 1 take more; true, "1
     : "an answer that turns the reader off posts nothing without Midi-QOL; a hello answered moreTargets 1, Lyra's sheet once, unmarked")
 }
 
-console.log(`targets${MIDI ? ' (Midi)' : ''}${DND5E6 ? ' (dnd5e 6)' : ''}: done, ${oks} ok`)
+console.log(`targets${MIDI ? ' (Midi)' : ''} (dnd5e 6): done, ${oks} ok`)
 process.exit(0)

@@ -1,7 +1,7 @@
 // dnd5e's own handling of a change of hit points, for the harnesses (module 0.44.0): ported from
 // dnd5e 5.3.3's AttributesFields.preUpdateHP and onUpdateHP (module/data/actor/templates/
-// attributes.mjs:514-567) and, with `generation: 6`, dnd5e 6.0.5's (attributes.mjs:664-703), whose
-// onUpdateHP also runs Actor5e#updateDowned (module/documents/actor/actor.mjs:3649-3680) and
+// attributes.mjs:514-567), with what dnd5e 6.0.5's (attributes.mjs:664-703) adds: its onUpdateHP
+// also runs Actor5e#updateDowned (module/documents/actor/actor.mjs:3649-3680) and
 // applyFallProne, which does nothing without `options.dnd5e.fall` (rules/falling.mjs:80-81) and so
 // isn't ported. Around the actor's own update, as Foundry runs them: `preUpdateActor`, which may stop
 // the write, and dnd5e's _preUpdate, then the write, then dnd5e's _onUpdate and `updateActor`; for a
@@ -27,12 +27,11 @@ const concentrationDC = damage => Math.min(Math.max(Math.floor(damage / 2), 10),
  * Give an actor dnd5e's handling of its hit points around its own update.
  * @param {object} actor
  * @param {object} [options]
- * @param {5|6} [options.generation]     dnd5e's, 5.3.3's or 6.0.5's.
  * @param {boolean} [options.coreHooks]  Fire core's `preUpdateActor` and `updateActor` around it, as
  *                                       for a world actor whose own update fires none.
  * @returns {object}   The actor.
  */
-export function withHitPoints(actor, { generation = 5, coreHooks = true } = {}) {
+export function withHitPoints(actor, { coreHooks = true } = {}) {
   const own = actor.update.bind(actor)
   actor.downed ??= new Set()
   actor.update = async (changes = {}, options = {}) => {
@@ -42,7 +41,7 @@ export function withHitPoints(actor, { generation = 5, coreHooks = true } = {}) 
     const flatChanges = { ...changes }
     preUpdateHP(actor, flatChanges, expanded, options)
     await own(flatChanges, options)
-    if (expanded.system?.attributes?.hp) await onUpdateHP(actor, expanded, options, userId, generation)
+    if (expanded.system?.attributes?.hp) await onUpdateHP(actor, expanded, options, userId)
     if (coreHooks) await Hooks.callAll('updateActor', actor, expanded, options, userId)
     return actor
   }
@@ -68,8 +67,8 @@ function preUpdateHP(actor, flatChanges, expanded, options) {
  * where it went down and below the maximum or the temporary hit points went down, and dnd5e's damage
  * or healing hook.
  */
-async function onUpdateHP(actor, changed, options, userId, generation) {
-  if ( (generation >= 6) && (userId === game.user?.id) ) updateDowned(actor)
+async function onUpdateHP(actor, changed, options, userId) {
+  if ( userId === game.user?.id ) updateDowned(actor)
   const hp = options.dnd5e?.hp
   if ( !hp || options.isRest || options.isAdvancement ) return
   const curr = actor.system.attributes.hp

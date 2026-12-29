@@ -1,28 +1,25 @@
 // Dishes from the Magical Recipe Book (module 0.38.0, its contract D§3, D§8.2): the hello's
-// `features.dishes`, after `favorites`, by the campaign's own switch under dnd5e 5; the fetching it
-// needs with every other switch off; the `dish` command handed over until answered, posted once as a
-// card whispered to the Gamemasters and the campaign's players; its checks; the card's words and
-// buttons, a player's view of it, and its chat message in its own campaign alone; the dialog's content;
-// each character's Active Effect, its changes on dnd5e 5.3.3's paths, its one-offs, one dish at a
-// time; the app told in `dish.applied` and `dish.dismissed`, again after a temporary drop, after a
-// hello, each campaign its own, and after a heartbeat that starts the app reading them; a card
-// deleted kept as a tombstone, decided or not, its write held as a server's answer; enricher syntax
-// made inert; two Gamemasters; the long rest; the expiry sweep; and Apply… in a dialog drawn as core
-// draws one, its content copied or adopted. With DND5E6=1, dnd5e 6.0.5: off, and a 5.x dish effect
-// still ends. The real module and its language
-// file; dnd5e 5.3.3's real dice classes for the self-test; a stand-in Foundry core and app; the
-// characters dnd5e-cards.mjs's, given dishes by dish-core.mjs. Timers of a second or more run a
-// hundred times faster, and the clock may be moved on. Run with SLIM_CHECK=1 and --import
-// ./unref-timers.mjs --import ./dnd5e-register.mjs.
+// `features.dishes`, after `favorites`, by the campaign's own switch; the fetching it needs with every
+// other switch off; the `dish` command handed over until answered, posted once as a card whispered to
+// the Gamemasters and the campaign's players; its checks; the card's words and buttons, a player's view
+// of it, and its chat message in its own campaign alone; the dialog's content; each character's Active
+// Effect, its changes on dnd5e 6's own paths, its one-offs, one dish at a time; the app told in
+// `dish.applied` and `dish.dismissed`, again after a temporary drop, after a hello, each campaign its
+// own, and after a heartbeat that starts the app reading them; a card deleted kept as a tombstone,
+// decided or not, its write held as a server's answer; enricher syntax made inert; two Gamemasters; the
+// long rest; the expiry sweep; and Apply… in a dialog drawn as core draws one, its content copied or
+// adopted. The real module and its language file; dnd5e's real dice classes for the self-test; a
+// stand-in Foundry core and app; the characters dnd5e-cards.mjs's, given dishes by dish-core.mjs.
+// Timers of a second or more run a hundred times faster, and the clock may be moved on. Run with
+// SLIM_CHECK=1 and --import ./unref-timers.mjs --import ./dnd5e-register.mjs.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { JSDOM } from 'jsdom'
 import { settings, user, users, actors } from './stub.mjs'
 
 const MODULE = process.env.MODULE_DIR
-const DND5E6 = Boolean(process.env.DND5E6)
-import { DND5E5 } from './paths.mjs'
-const DICE = `${DND5E5}/module/dice`
+import { DND5E } from './paths.mjs'
+const DICE = `${DND5E}/module/dice`
 const ok = message => console.log('ok -', message)
 
 // ---- The clock: real, but movable forward, as `later(ms)` moves it. ----
@@ -61,7 +58,6 @@ foundry.utils.debounce = (fn, ms) => {
 }
 const { window } = new JSDOM('', { pretendToBeVisual: true })
 Object.assign(globalThis, { document: window.document, HTMLElement: window.HTMLElement })
-if (DND5E6) game.system.version = '6.0.5'
 
 const { messages } = await import('./dice-core.mjs')
 const { default: BasicDie } = await import(`${DICE}/basic-die.mjs`)
@@ -295,47 +291,16 @@ assert.deepEqual(helloOf().features.dishes, OFF, 'off by default')
 // Changed on purpose (module 0.50.0, item 58): `features.health`, whether its players see how hurt other creatures are, after coins.
 assert.deepEqual(Object.keys(helloOf().features), ['rolls', 'transfers', 'removals', 'notes', 'companions', 'favorites', 'dishes', 'effects', 'wildShape', 'hitPoints', 'coins', 'health'])
 await campaignAs({ dishes: true })
-assert.deepEqual(helloOf().features.dishes, DND5E6 ? SYSTEM : ON)
+assert.deepEqual(helloOf().features.dishes, ON)
 assert.deepEqual(helloOf('camp-b').features.dishes, OFF, "another campaign's switch is its own")
 game.system.id = 'pf2e'
 await hello()
 assert.deepEqual(helloOf().features.dishes, SYSTEM, 'under another system')
 game.system.id = 'dnd5e'
 await hello()
-assert.deepEqual(helloOf().features.dishes, DND5E6 ? SYSTEM : ON)
-ok(`the hello's features.dishes, last, after favorites: off with the switch off; ${DND5E6 ? '"system" with it on, under dnd5e 6.0.5' : 'on with it on, under dnd5e 5'}; "system" under another system`)
+assert.deepEqual(helloOf().features.dishes, ON)
+ok(`the hello's features.dishes, last, after favorites: off with the switch off; "system" with it on, under dnd5e 6.0.5; "system" under another system`)
 
-if (DND5E6) {
-  /* ------------------------------------------ */
-  /*  24. dnd5e 6.0.5                           */
-  /* ------------------------------------------ */
-  const polls = app.polls.filter(id => id === 'camp-a').length
-  await settle(150)
-  assert.equal(app.polls.filter(id => id === 'camp-a').length, polls, 'not fetched for, the app taking dishes though it does')
-  const command = dishOf(BOON())
-  const answer = await runDishCommand(command, getCampaigns()[0])
-  assert.deepEqual(answer, { id: command.id, status: 'failed', reason: 'off', error: null, messageId: null, visible: false, rolls: [] })
-  assert.equal(messages.filter(message => message.flags?.['sending-stone']?.dish).length, 0, 'no card')
-  const card = await postDishCard(dishOf(BOON()), getCampaigns()[0])
-  const drawn = await renderCard(card, { asGm: true })
-  assert.equal(drawn.querySelectorAll('.sending-stone-dish-actions button').length, 0, 'no controls for a Gamemaster')
-  ok('dnd5e 6.0.5: not fetched for; a dish handed over anyway answers "off" and posts no card; a card shows a Gamemaster no controls')
-  // A dish effect left from a dnd5e 5 world still ends: the sweep is never gated on the system.
-  await setWorldTime(1000)
-  await ActiveEffect.implementation.create({
-    name: 'Fireberry Glazed Skewers (Boon)', type: 'base', duration: { value: 24, units: 'hours', expiry: null },
-    start: { time: 1000 }, system: { changes: [] },
-    flags: { 'sending-stone': { dish: { id: 'old', app: 'old', card: 'x', recipe: 'Fireberry Glazed Skewers', appliedAt: 1000, expiresAt: 87_400, seconds: 86_400, maxHp: 7 } } },
-  }, { parent: thorin })
-  assert.equal(dishEffects(thorin).length, 1)
-  await setWorldTime(87_399)
-  await settle()
-  assert.equal(dishEffects(thorin).length, 1, 'not before its time')
-  await setWorldTime(87_400)
-  await until(() => !dishEffects(thorin).length, 'the old dish to end')
-  ok('dnd5e 6.0.5: a dish effect left from a dnd5e 5 world still ends at its time')
-  process.exit(0)
-}
 
 /* -------------------------------------------- */
 /*  2. Fetching                                 */
@@ -600,9 +565,9 @@ const EXPECTED = [
   [SENSE, vex, [add_('system.attributes.senses.ranges.darkvision', '18', 'upgrade'), add_('system.skills.prc.roll.mode', '1')], 0],
   // Changed on purpose (round 0.42.0 §8.2): a save bonus writes the saving throws' key alone, which a
   // death save adds too, so it counts once there.
-  [BONUSES, thorin, [add_('system.bonuses.abilities.check', '-1'), add_('system.bonuses.abilities.save', '-1')], 0],
-  [ATTACKS, thorin, [...['mwak', 'rwak', 'msak', 'rsak'].map(kind => add_(`system.bonuses.${kind}.attack`, '2')),
-    ...['mwak', 'rwak', 'msak', 'rsak'].map(kind => add_(`system.bonuses.${kind}.damage`, '1'))], 0],
+  [BONUSES, thorin, [add_('system.rolls.ability.check.bonus', '-1'), add_('system.rolls.ability.save.bonus', '-1')], 0],
+  [ATTACKS, thorin, [...['mwak', 'rwak', 'msak', 'rsak'].map(kind => add_(`system.rolls.attack.${kind}.bonus`, '2')),
+    ...['mwak', 'rwak', 'msak', 'rsak'].map(kind => add_(`system.rolls.damage.${kind}.bonus`, '1'))], 0],
   [() => RISOTTO(1), thorin, [add_('system.abilities.int.value', '-4')], 0],
 ]
 for (const [make, actor, changes, maxHp] of EXPECTED) {
@@ -626,7 +591,7 @@ for (const [make, actor, changes, maxHp] of EXPECTED) {
 assert.equal(madeFor(card, thorin), undefined, 'nothing made from a card no one was served')
 const boonDescription = created.find(each => each.data.name === 'Fireberry Glazed Skewers (Boon)').data.description
 assert.equal(boonDescription, '<p><strong>Fireberries.</strong> Gain 3+1d6 Maximum Hit Points and resistance to fire damage.</p><p><em>Rolled once for everyone: Maximum Hit Points +7 (3+1d6).</em></p>')
-ok("each dish's effect: its system.changes, their keys, types and string values, on dnd5e 5.3.3's paths, a sense in the character's own units; 24 hours from its start, the world time when applied; no origin; every flag, its seconds among them; no top-level changes")
+ok("each dish's effect: its system.changes, their keys, types and string values, on dnd5e 6's own paths, a sense in the character's own units; 24 hours from its start, the world time when applied; no origin; every flag, its seconds among them; no top-level changes")
 
 /* -------------------------------------------- */
 /*  8. Dice                                     */

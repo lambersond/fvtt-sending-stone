@@ -60,7 +60,7 @@ body:
     attributes:
       label: D&D Fifth Edition (dnd5e) version
       description: In Foundry's Settings sidebar, under the game system, or on the app's campaign card.
-      placeholder: "5.3.3"
+      placeholder: "6.1.2"
     validations:
       required: true
   - type: dropdown

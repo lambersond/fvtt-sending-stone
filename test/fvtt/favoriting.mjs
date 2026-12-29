@@ -1,29 +1,27 @@
-// A character's favorites added and removed from the app (module 0.37.0, its contract §4-§6, §6.7):
-// the hello's `features.favorites`, with no switch, after `companions`, and the fetching it needs
-// with the campaign's rolls, moves, removals and notes off; the `favorite` command's checks, in
-// their order; who may change whose favorites, never a group's, a companion's (`of`), nor a
-// character's without dnd5e's favorites; each of dnd5e's types stored by the id dnd5e's own menus
-// build, through dnd5e's own addFavorite and removeFavorite, a new one last; two wands' activities
-// of one id kept apart by their items; what's already so done with nothing written; a Remove of
-// something gone; what the sheet doesn't show refused `gone`; dnd5e's throw; the sheet ahead of
-// every `done`; no chat message; `off` where the system has changed or the campaign is gone by the
-// time it's made; and favorites made in their order behind the character's other commands. On
-// removals.mjs's stand-ins, as it copies transfers.mjs's: the real module and its language file,
-// dnd5e 5.3.3's real dice classes for its self-test, a stand-in Foundry core and app; the actors'
-// items as Foundry's embedded documents, here with their activities and effects; and dnd5e's
-// favorites ported in favorites-core.mjs, checked against dnd5e's own source, 5.3.3's or with
-// DND5E6=1 6.0.5's. Timers of a second or more run a hundred times faster. Run with SLIM_CHECK=1
-// and --import ./unref-timers.mjs --import ./dnd5e-register.mjs.
+// A character's favorites added and removed from the app (module 0.37.0, its contract §4-§6, §6.7): the
+// hello's `features.favorites`, with no switch, after `companions`, and the fetching it needs with the
+// campaign's rolls, moves, removals and notes off; the `favorite` command's checks, in their order; who
+// may change whose favorites, never a group's, a companion's (`of`), nor a character's without dnd5e's
+// favorites; each of dnd5e's types stored by the id dnd5e's own menus build, through dnd5e's own
+// addFavorite and removeFavorite, a new one last; two wands' activities of one id kept apart by their
+// items; what's already so done with nothing written; a Remove of something gone; what the sheet
+// doesn't show refused `gone`; dnd5e's throw; the sheet ahead of every `done`; no chat message; `off`
+// where the system has changed or the campaign is gone by the time it's made; and favorites made in
+// their order behind the character's other commands. On removals.mjs's stand-ins, as it copies
+// transfers.mjs's: the real module and its language file, dnd5e's real dice classes for its self-test,
+// a stand-in Foundry core and app; the actors' items as Foundry's embedded documents, here with their
+// activities and effects; and dnd5e's favorites ported in favorites-core.mjs, checked against dnd5e's
+// own source. Timers of a second or more run a hundred times faster. Run with SLIM_CHECK=1 and --import
+// ./unref-timers.mjs --import ./dnd5e-register.mjs.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { settings, user, users, actors } from './stub.mjs'
 import { withFavorites } from './favorites-core.mjs'
 
 const MODULE = process.env.MODULE_DIR
-const DND5E6 = Boolean(process.env.DND5E6)
-import { DND5E5, DND5E6 as DND5E6_ROOT } from './paths.mjs'
-const D = DND5E6 ? `${DND5E6_ROOT}/module` : `${DND5E5}/module`
-const DICE = `${DND5E5}/module/dice`
+import { DND5E } from './paths.mjs'
+const D = `${DND5E}/module`
+const DICE = `${DND5E}/module/dice`
 const ok = message => console.log('ok -', message)
 let oks = 0
 const okay = message => { oks++; ok(message) }
@@ -50,7 +48,6 @@ globalThis.document ??= { hidden: false }
 CONST.DOCUMENT_OWNERSHIP_LEVELS = { INHERIT: -1, NONE: 0, LIMITED: 1, OBSERVER: 2, OWNER: 3 }
 CONST.SORT_INTEGER_DENSITY = 100000
 game.documentTypes = { Actor: ['character', 'npc', 'vehicle', 'group', 'encounter'], Item: ['weapon', 'equipment', 'consumable', 'tool', 'loot', 'container', 'feat'] }
-if (DND5E6) game.system.version = '6.0.5'
 
 const { messages } = await import('./dice-core.mjs')
 const { default: BasicDie } = await import(`${DICE}/basic-die.mjs`)
@@ -101,7 +98,7 @@ for (const line of [
   'if ( favoriteId.startsWith("resources.") ) return this.parent.update({ [`system.${favoriteId}.max`]: 0 });',
   'const favorites = this.favorites.filter(f => f.id !== favoriteId);',
 ]) assert.ok(characterData.includes(line), `dnd5e's CharacterData has: ${line}`)
-okay(`dnd5e ${DND5E6 ? '6.0.5' : '5.3.3'}'s hasFavorite, addFavorite and removeFavorite are as favorites-core.mjs ports them`)
+okay(`dnd5e's hasFavorite, addFavorite and removeFavorite are as favorites-core.mjs ports them`)
 
 /* -------------------------------------------- */
 /*  Embedded items, as Foundry's documents      */
@@ -137,7 +134,7 @@ const turn = () => new Promise(resolve => setImmediate(resolve))
 /** An activity, as dnd5e's sheet reads one: a utility, shown or not, by dnd5e 6's `isHidden` or 5's `canUse`. */
 const activity = (id, name, { hidden = false } = {}) => ({
   id, type: 'utility', name, img: 'icons/activity.webp', activation: { type: 'action' }, labels: { activation: 'Action' },
-  ...(DND5E6 ? { isHidden: hidden } : { canUse: !hidden }),
+  isHidden: hidden,
 })
 /** An effect, as Foundry's ActiveEffect, on the actor or on an item. */
 const effectOn = (parent, { _id, name, ...fields }) => ({
@@ -841,5 +838,5 @@ thorin.update = update
 okay("refuses as `invalid` an order without `was`, with another key, of none, of a list not the same favorites as `was`, of one twice, of one not shown, of a resource, of one with an op, of an activity without its item, not a list, of more than 400, or with an add's fields (`favorite`); the Gamemaster's (`by`); with a die (`dice`): nothing written or sent")
 
 // ---- END ----
-console.log(`favoriting${DND5E6 ? ' (dnd5e 6)' : ''}: done, ${oks} ok`)
+console.log(`favoriting (dnd5e 6): done, ${oks} ok`)
 process.exit(0)

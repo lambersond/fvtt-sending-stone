@@ -12,7 +12,13 @@
 // with who wrote it, and a write made to throw (`messageWrites`). Since module 0.64.0 a number of
 // dice or a size in brackets, as `(1 + 1)d6`'s, is a roll of its own kept on the die, worked out
 // only as the die is thrown or when it's asked, as Foundry's; and a switch has a roll not evaluated
-// yet say 0 for its total, rather than nothing.
+// yet say 0 for its total, rather than nothing. Since module 0.65.0 the log's messages are dnd5e's own
+// ChatMessage5e over a core's of ours, and each message's `system` dnd5e's own model of its type, on
+// foundry-data.mjs's fields: what that model wouldn't keep of what a harness or the module gives it is
+// said as "NOT KEPT", and the run fails.
+
+import './foundry-data.mjs'
+import { DND5E } from './paths.mjs'
 
 export const core = {
   /** Leave `_root` off a roll's own dice, as Foundry might. */
@@ -132,7 +138,7 @@ Object.assign(foundry.utils, {
     if (typeof value === 'object') return isPlain(value) ? 'Object' : value.constructor.name
     return typeof value
   },
-  getProperty: (object, path) => path.split('.').reduce((o, key) => o?.[key], object),
+  getProperty: (object, path) => ((path && object) ? ((path in Object(object)) ? object[path] : path.split('.').reduce((o, key) => o?.[key], object)) : undefined),
   setProperty(object, path, value) {
     const keys = path.split('.')
     let o = object
@@ -140,7 +146,7 @@ Object.assign(foundry.utils, {
     o[keys.at(-1)] = value
     return true
   },
-  isEmpty: value => (value == null) || ((typeof value === 'object') && (Object.keys(value).length === 0)),
+  isEmpty: value => (value == null) || ((typeof value === 'object') && (((value instanceof Map) || (value instanceof Set)) ? (value.size === 0) : (Object.keys(value).length === 0))),
 })
 
 /* -------------------------------------------- */
@@ -169,6 +175,8 @@ class RollTerm {
    * terms as they were without it.
    */
   toJSON() { return { class: this.constructor.name, options: this.options, evaluated: this._evaluated, ...this._data() } }
+  // Foundry's RollTerm.fromJSON, which dnd5e 6.1's critical hits copy a term by (damage-roll.mjs:227).
+  static fromJSON(json) { return this.fromData(JSON.parse(json)) }
   static fromData(data) {
     const classes = [...Object.values(foundry.dice.terms), ...Object.values(CONFIG.Dice.terms ?? {}), ...Object.values(CONFIG.Dice)]
     const Cls = classes.find(cls => cls?.name === data.class)
@@ -688,6 +696,15 @@ class Roll {
   get formula() { return this._formula }
   toString() { return this._formula }
   resetFormula() { return (this._formula = this.constructor.getFormula(this.terms)) }
+  /** As Foundry's, since module 0.65.0: its dice grown, and its numbers multiplied where asked, as dnd5e scales a cost. */
+  alter(multiply, add, { multiplyNumeric = false } = {}) {
+    for (const term of this.terms) {
+      if (term instanceof DiceTerm) term.alter(multiply, add)
+      else if (multiplyNumeric && (term instanceof NumericTerm)) term.number *= multiply
+    }
+    this.resetFormula()
+    return this
+  }
   get dice() { return this.terms.filter(term => term instanceof DiceTerm) }
   get total() { return (this._evaluated || !core.zeroTotal) ? this._total : 0 }
   get isDeterministic() { return this.terms.every(term => term.isDeterministic) }
@@ -796,45 +813,120 @@ function applyMode(data, mode) {
 }
 
 /**
- * What a chat message can be asked, as dnd5e's ChatMessage5e has it: its flags, and the actor,
- * activity, item and rolls a use's card is associated with.
+ * What a message's `system` was given that dnd5e's own schema of its type doesn't keep, or keeps as
+ * something else: `{ type, path, given, kept }`. None is expected: whatever writes one, the module, a
+ * stand-in or a harness, writes what a real dnd5e throws away. Said as the run ends, which then fails.
  */
-const messageMethods = {
-  getFlag(scope, key) { return foundry.utils.getProperty(this.flags?.[scope] ?? {}, key) },
-  /** Since module 0.60.0 on every message, as dnd5e's (item 118): `associatedItem`. */
-  getAssociatedItem: associatedItem,
+const messageFaults = []
+process.on('exit', () => {
+  for (const { type, path, given, kept } of messageFaults) {
+    console.log(`NOT KEPT by dnd5e's ${type} message: ${path} ${JSON.stringify(given)?.slice(0, 90)}${(kept === undefined) ? '' : ` as ${JSON.stringify(kept)}`}`)
+  }
+  if (messageFaults.length) process.exitCode = 1
+})
+function noteFaults(type, given, kept, path = 'system') {
+  if (isPlain(given)) {
+    for (const [key, value] of Object.entries(given)) {
+      if ((value === undefined) || (typeof value === 'function')) continue
+      if (!isPlain(kept) || !(key in kept)) messageFaults.push({ type, path: `${path}.${key}`, given: value })
+      else noteFaults(type, value, kept[key], `${path}.${key}`)
+    }
+  } else if (Array.isArray(given) && Array.isArray(kept) && (given.length === kept.length)) given.forEach((value, i) => noteFaults(type, value, kept[i], `${path}.${i}`))
+  else if ((Array.isArray(given) || (typeof given !== 'object')) && (given !== kept)) messageFaults.push({ type, path, given, kept })
+}
+
+/** What a uuid names, as Foundry's `fromUuidSync` finds it, for a message's own activity and item. */
+function named(uuid) {
+  const parts = (typeof uuid === 'string') ? uuid.split('.') : []
+  let at = null
+  for (let i = 0; i + 1 < parts.length; i += 2) {
+    const [type, id] = [parts[i], parts[i + 1]]
+    if (type === 'Scene') at = game.scenes?.get?.(id)
+    else if (type === 'Token') at = at?.tokens?.get?.(id)
+    else if (type === 'Actor') at = i ? at?.actor : game.actors.get(id)
+    else if (type === 'Item') at = at?.items?.get?.(id)
+    else if (type === 'Activity') at = at?.system?.activities?.get?.(id)
+    else return null
+    if (!at) return null
+  }
+  return at
+}
+
+/**
+ * Foundry's ChatMessage, as far as dnd5e's own, which extends it, and the module use it. Its `system`
+ * is made by dnd5e's data model of its type (`CONFIG.ChatMessage.dataModels`), so that a message holds
+ * here what a real one holds, and nothing dnd5e's schema would throw away.
+ */
+class ChatMessage {
+  constructor(data = {}) {
+    const given = { author: game.user?.id ?? null, whisper: [], blind: false, ...data, flags: foundry.utils.deepClone(data.flags ?? {}) }
+    const source = this.constructor.migrateData(given)
+    const timestamp = source.timestamp ?? Date.now()
+    Object.assign(this, {
+      // Foundry's: when it was made, by the server's clock, which its timestamp is too.
+      id: source._id ?? null, uuid: source._id ? `ChatMessage.${source._id}` : null, type: source.type ?? 'base', style: 0, timestamp, _stats: { createdTime: timestamp },
+      author: game.users.get(source.author), _source: source,
+      speaker: source.speaker ?? {}, speakerActor: speakerTokenActor(source.speaker) ?? game.actors.get(source.speaker?.actor) ?? null,
+      alias: source.speaker?.alias ?? '', whisper: source.whisper, blind: source.blind, title: source.title ?? '',
+      flavor: source.flavor ?? '', content: source.content ?? '', rolls: source.rolls ?? [], flags: source.flags,
+    })
+    this._model(source.system)
+  }
+
+  static documentName = 'ChatMessage'
+  static metadata = {}
+  static migrateData(source) { return source }
+  /** As Foundry's: the class the system gives, whose messages are made. */
+  static get implementation() { return CONFIG.ChatMessage?.documentClass ?? this }
+
+  /** Its `system`, by dnd5e's data model of its type; for a message of no type of dnd5e's, as it's given. */
+  _model(given) {
+    const Model = CONFIG.ChatMessage?.dataModels?.[this.type]
+    this.system = Model ? new Model(given ?? {}, { parent: this }) : (given ?? {})
+    if (Model) noteFaults(this.type, given ?? {}, this.system._source)
+    this._source.system = Model ? this.system._source : this.system
+  }
+  /** Changes, whole or in part, to its `system`. */
+  _remodel(changes) {
+    if (!CONFIG.ChatMessage?.dataModels?.[this.type]) { foundry.utils.mergeObject(this.system, changes); return }
+    this.system.updateSource(changes)
+    noteFaults(this.type, changes, this.system._source)
+    this._source.system = this.system._source
+  }
+
+  toObject() { return { ...this._source, ...(this.system?._source && { system: foundry.utils.deepClone(this.system._source) }) } }
+  applyRollMode(mode) { applyMode(this._source, mode); this.whisper = this._source.whisper; this.blind = this._source.blind }
+  /** Foundry v14's, as dnd5e's BasicRoll#toMessage calls it (basic-roll.mjs:273). */
+  applyMode(mode) { this.applyRollMode(mode) }
+  prepareData() {}
+  get isRoll() { return this.rolls.length > 0 }
+  get isContentVisible() { return !this.blind || game.user.isGM }
+
+  getFlag(scope, key) { return foundry.utils.getProperty(this.flags?.[scope] ?? {}, key) }
   /** As Foundry's: an update of the flag, so the update hook fires with it. */
-  async setFlag(scope, key, value) {
-    return this.update({ [`flags.${scope}.${key}`]: value })
-  },
-  /**
-   * As dnd5e's (chat-message.mjs:972-979): the actor of the token its speaker names on its scene,
-   * a token's creature's own, where there is one (token-core.mjs's scenes); else the world actor.
-   */
-  getAssociatedActor() { return speakerTokenActor(this.speaker) ?? game.actors.get(this.speaker?.actor) ?? null },
-  /**
-   * As dnd5e's (chat-message.mjs:960-964): by the activity's uuid first, as dnd5e finds a token's
-   * creature's activity whatever its speaker says; here only for a token's (`Scene.` uuids, which only
-   * token-core.mjs makes), so that every other harness finds its activities as before.
-   */
-  getAssociatedActivity() {
-    const { item, activity } = this.flags?.dnd5e ?? {}
-    const uuid = activity?.uuid
-    const byUuid = ((typeof uuid === 'string') && uuid.startsWith('Scene.')) ? globalThis.fromUuidSync?.(uuid, { strict: false }) : null
-    if (byUuid) return byUuid
-    return this.getAssociatedActor()?.items?.get(item?.id)?.system.activities.get(activity?.id) ?? null
-  },
-  getAssociatedRolls(type) {
-    return [...messages.values()].filter(m => (m.flags?.dnd5e?.originatingMessage === this.id)
-      && (m.flags?.dnd5e?.roll?.type === type))
-  },
-  async delete() { messages.delete(this.id); this.deleted = true; return this },
+  async setFlag(scope, key, value) { return this.update({ [`flags.${scope}.${key}`]: value }) }
+
+  async _preCreate() {}
+  _onCreate() {}
+  _onUpdate() {}
+  _onDelete() {}
+  static async _preDeleteOperation() {}
+
+  async delete() {
+    messages.delete(this.id)
+    this.deleted = true
+    this._onDelete({}, game.user.id)
+    return this
+  }
   /** As Foundry's, before a message is made: changes, flat or nested, merged into what's made. */
   updateSource(changes = {}) {
     const changed = foundry.utils.expandObject(changes)
-    foundry.utils.mergeObject(this, changed)
+    const { system, type, ...rest } = changed
+    if (type && (type !== this.type)) { this.type = this._source.type = type; this._model(system) }
+    else if (system) this._remodel(system)
+    foundry.utils.mergeObject(this, rest)
     return changed
-  },
+  }
   /**
    * As Foundry's: changes, flat or nested, merged into the message, then the update hook, with the
    * operation's options. Since module 0.59.0 its `speakerActor` read again where its `speaker` changes,
@@ -842,80 +934,15 @@ const messageMethods = {
    */
   async update(changes = {}, options = {}) {
     const changed = foundry.utils.expandObject(changes)
-    foundry.utils.mergeObject(this, changed)
+    const { system, ...rest } = changed
+    if (system) this._remodel(system)
+    foundry.utils.mergeObject(this, rest)
     if (changed.speaker) respeak(this)
+    this._onUpdate(changed, options, game.user.id)
     Hooks.callAll('updateChatMessage', this, changed, options, game.user.id)
     return this
-  },
-}
+  }
 
-/**
- * Since module 0.59.0: a message's `speakerActor` again, as Foundry's ChatMessage#speakerActor reads
- * it each time, by its speaker's token on its scene and else the world actor of its id: the stand-in
- * sets it once as the message is made, so it's set again as its speaker changes. One a harness made
- * a getter of, read each time already, is left as it is.
- * @param {object} message
- */
-function respeak(message) {
-  const own = Object.getOwnPropertyDescriptor(message, 'speakerActor')
-  if (own && !('value' in own)) return
-  message.speakerActor = speakerTokenActor(message.speaker) ?? game.actors.get(message.speaker?.actor) ?? null
-}
-
-/**
- * Since module 0.55.0, as dnd5e's getAssociatedItem (5.3.3 chat-message.mjs:987-994, 6.0.5
- * :719-728): the item a message is of, by the uuid it records, dnd5e 6's `system.item` before its
- * flags; here, as `getAssociatedActivity` finds one, a token's by `fromUuidSync` and any other as
- * the associated actor's item of the id recorded; else one made of the item's data it or its
- * originating message stored (`flags.dnd5e.item.data`), its actor the parent, where the world has
- * an `Item.implementation`. Since module 0.60.0 (item 118) on every message by default, as dnd5e's
- * is, in every harness and in the app's e2e alike; `associateItems(false)` takes it off for a row
- * that reads a card whose item dnd5e can't find. Not dnd5e 6's look in a card's
- * `system.deltas.deleted` first (6.0.5 :736-739), which no stand-in card carries.
- * @this {ChatMessage}
- * @returns {Item|undefined}
- */
-function associatedItem() {
-  const { id, uuid } = this.system?.item ?? this.flags?.dnd5e?.item ?? {}
-  const byUuid = ((typeof uuid === 'string') && uuid.startsWith('Scene.')) ? globalThis.fromUuidSync?.(uuid, { strict: false }) : null
-  if (byUuid) return byUuid
-  const actor = this.getAssociatedActor()
-  if (!actor) return undefined
-  const own = (id !== undefined) ? actor.items?.get(id) : undefined
-  if (own) return own
-  const stored = this.getFlag('dnd5e', 'item.data') ?? messages.get(this.flags?.dnd5e?.originatingMessage)?.getFlag('dnd5e', 'item.data')
-  const Item = globalThis.Item?.implementation
-  return (stored && Item) ? new Item(stored, { parent: actor }) : undefined
-}
-
-/**
- * Since module 0.55.0: dnd5e's getAssociatedItem on every message from now on (`associatedItem`),
- * or, given false, taken off again. Since module 0.60.0 (item 118) it is on by default: a harness
- * calls this only to take it off for a card whose item can't be found, and to put it back after.
- * @param {boolean} [on=true]
- */
-export function associateItems(on = true) {
-  if (on) messageMethods.getAssociatedItem = associatedItem
-  else delete messageMethods.getAssociatedItem
-}
-
-/**
- * The actor of the token a speaker names on its scene, as Foundry's speakerActor and dnd5e's
- * getAssociatedActor find it, where the world has scenes (token-core.mjs's); null otherwise.
- * @param {object} [speaker]
- * @returns {Actor|null}
- */
-function speakerTokenActor(speaker) {
-  if (!speaker?.scene || !speaker?.token) return null
-  return game.scenes?.get?.(speaker.scene)?.tokens?.get?.(speaker.token)?.actor ?? null
-}
-
-class ChatMessage {
-  constructor(data = {}) { this._data = data }
-  toObject() { return { ...this._data } }
-  applyRollMode(mode) { applyMode(this._data, mode) }
-  /** Foundry v14's, as dnd5e 6's BasicRoll#toMessage calls it (basic-roll.mjs:273). */
-  applyMode(mode) { applyMode(this._data, mode) }
   /**
    * As Foundry's: the actor, and the token given, or else the actor's own as a token's synthetic
    * actor has it, or the one a harness says Foundry would find on the Gamemaster's scene
@@ -932,6 +959,7 @@ class ChatMessage {
     return { actor: actor?.id ?? null, ...(tokenId && { token: tokenId }), ...(sceneId && { scene: sceneId }), alias: actor?.name ?? null }
   }
   static applyRollMode(data, mode) { applyMode(data, mode) }
+  static applyMode(data, mode) { applyMode(data, mode) }
   /**
    * Since module 0.59.0, as Foundry's: several messages written in one operation, each by its `_id`,
    * its changes flat or nested, merged in and its `updateChatMessage` hook fired, as `update` does;
@@ -958,26 +986,123 @@ class ChatMessage {
   static async create(data, options = {}) {
     const source = { author: game.user.id, whisper: [], blind: false, ...data }
     applyMode(source, options.rollMode ?? options.messageMode ?? source.rollMode ?? 'public')
-    const id = `msg${String(++messageIds).padStart(13, '0')}`
-    const now = Date.now()
-    const message = Object.assign(Object.create(messageMethods), {
-      // Foundry's: when it was made, by the server's clock, which its timestamp is too.
-      id, uuid: `ChatMessage.${id}`, type: source.type ?? 'base', style: 0, timestamp: now, _stats: { createdTime: now },
-      author: game.users.get(source.author), _source: { author: source.author },
-      speaker: source.speaker ?? {}, speakerActor: speakerTokenActor(source.speaker) ?? game.actors.get(source.speaker?.actor) ?? null,
-      alias: source.speaker?.alias ?? '', whisper: source.whisper, blind: source.blind, title: source.title ?? '',
-      flavor: source.flavor ?? '', content: source.content ?? '', rolls: source.rolls ?? [],
-      flags: source.flags ?? {}, system: source.system ?? null,
-    })
+    const message = new this.implementation({ ...source, _id: `msg${String(++messageIds).padStart(13, '0')}`, timestamp: Date.now() })
+    if ((await message._preCreate(data, options, game.user)) === false) return undefined
     // As Foundry's: the creating client's own hook first, which may change what's made, through
     // updateSource, or stop it; only where the harness's hooks can be called so.
     if ((typeof Hooks.call === 'function') && (Hooks.call('preCreateChatMessage', message, source, options, game.user.id) === false)) return undefined
-    messages.set(id, message)
+    messages.set(message.id, message)
+    message.prepareData()
+    message._onCreate(source, options, game.user.id)
     // As Foundry's: with the options it was created with, and who created it, this client's user.
     Hooks.callAll('createChatMessage', message, options, game.user.id)
     return message
   }
 }
-ChatMessage.implementation = ChatMessage
+
+/**
+ * Since module 0.59.0: a message's `speakerActor` again, as Foundry's ChatMessage#speakerActor reads
+ * it each time, by its speaker's token on its scene and else the world actor of its id: the stand-in
+ * sets it once as the message is made, so it's set again as its speaker changes. One a harness made
+ * a getter of, read each time already, is left as it is.
+ * @param {object} message
+ */
+function respeak(message) {
+  const own = Object.getOwnPropertyDescriptor(message, 'speakerActor')
+  if (own && !('value' in own)) return
+  message.speakerActor = speakerTokenActor(message.speaker) ?? game.actors.get(message.speaker?.actor) ?? null
+}
+
+/**
+ * The actor of the token a speaker names on its scene, as Foundry's speakerActor finds it, where the
+ * world has scenes (token-core.mjs's); null otherwise.
+ * @param {object} [speaker]
+ * @returns {Actor|null}
+ */
+function speakerTokenActor(speaker) {
+  if (!speaker?.scene || !speaker?.token) return null
+  return game.scenes?.get?.(speaker.scene)?.tokens?.get?.(speaker.token)?.actor ?? null
+}
+
+// ---- dnd5e's own, over Foundry's ----
+foundry.documents = { ...foundry.documents, ChatMessage, BaseChatMessage: ChatMessage }
 globalThis.ChatMessage = ChatMessage
-globalThis.getDocumentClass = name => (name === 'ChatMessage' ? ChatMessage : undefined)
+CONFIG.DND5E ??= {}
+const own = async path => import(`${DND5E}/module/${path}`)
+const { default: ChatMessage5e } = await own('documents/chat-message.mjs')
+const { default: registry } = await own('registry.mjs')
+const { default: TargetsField } = await own('data/chat-message/fields/targets-field.mjs')
+/** An item a card keeps a copy of (`system.deltas.deleted`), made again of it, as dnd5e finds the item of a use that spent it. */
+class ItemOnCard {
+  constructor(data) { Object.assign(this, data); this.system ??= {} }
+  static get implementation() { return this }
+  static [Symbol.hasInstance](value) { return ['Item5e', 'ItemOnCard'].includes(value?.constructor?.name) }
+  scaledClone() { return this }
+}
+
+globalThis.Actor ??= class {}
+globalThis.Item ??= ItemOnCard
+/** dnd5e's own activities, whose data and items activity5e.mjs stands in for. */
+export const activities5e = Object.fromEntries(await Promise.all(['Attack', 'Check', 'Damage', 'Heal', 'Save', 'Transform', 'Utility']
+  .map(async kind => [`${kind}Activity`, (await own(`documents/activity/${kind.toLowerCase()}.mjs`)).default])))
+
+/** Whether dnd5e finds a message's item: a harness takes it off for a card whose item can't be found. */
+let itemsFound = true
+/**
+ * dnd5e's getAssociatedItem on every message, or, given false, taken off for a row that reads a card
+ * whose item dnd5e can't find, and put back after.
+ * @param {boolean} [on=true]
+ */
+export function associateItems(on = true) { itemsFound = on }
+
+/** What dnd5e finds by a uuid, whatever a harness's `fromUuidSync` answers of its own. */
+function finding(find) {
+  const given = globalThis.fromUuidSync
+  globalThis.fromUuidSync = (uuid, options) => named(uuid) ?? given?.(uuid, options) ?? null
+  try { return find() } finally { globalThis.fromUuidSync = given }
+}
+
+/** dnd5e's own message. */
+class Message extends ChatMessage5e {
+  getAssociatedItem(options) { return itemsFound ? finding(() => super.getAssociatedItem(options)) : undefined }
+  getAssociatedActivity(options) { return finding(() => super.getAssociatedActivity(options)) }
+  getAssociatedActor() { return super.getAssociatedActor() ?? null }
+}
+CONFIG.ChatMessage = { documentClass: Message, dataModels: (await own('data/chat-message/_module.mjs')).config }
+
+/** Each kind of activity's class, as dnd5e's `CONFIG.DND5E.activityTypes` holds them: activity5e.mjs's, once it's loaded. */
+export const activityTypes5e = {}
+/**
+ * What dnd5e's own code reads of `CONFIG.DND5E` beside what a harness sets of it: its activities, which
+ * properties of a weapon its damage has too, and where a tool's name is.
+ */
+const CONFIG5E = {
+  activityTypes: activityTypes5e, itemProperties: Object.fromEntries(['ada', 'mgc', 'sil'].map(key => [key, { isPhysical: true }])),
+  traits: { tool: { configKey: 'tools', labels: { localization: 'DND5E.TRAIT.Tool' } } },
+}
+let config5e = CONFIG.DND5E
+Object.defineProperty(CONFIG, 'DND5E', {
+  configurable: true, enumerable: true, get: () => config5e,
+  set: given => { config5e = given; if (given) for (const [key, value] of Object.entries(CONFIG5E)) given[key] ??= value },
+})
+CONFIG.DND5E = config5e
+
+/**
+ * What dnd5e's own code reads of the global `dnd5e` beside what a harness sets of it: its registry of
+ * messages, which files a roll's under its card's id and its type, its damage roll and its activities.
+ */
+let global5e
+const complete = given => {
+  if (!given) return given
+  given.registry = { ...given.registry, messages: registry.messages }
+  given.dice ??= {}
+  if (!('DamageRoll' in given.dice)) Object.defineProperty(given.dice, 'DamageRoll', { configurable: true, enumerable: true, get: () => CONFIG.Dice.DamageRoll })
+  given.settings ??= {}
+  given.documents = { ...given.documents, activity: { ...activities5e, ...given.documents?.activity } }
+  const models = given.dataModels ??= {}
+  models.chatMessage = { ...models.chatMessage, fields: { TargetsField, ...models.chatMessage?.fields } }
+  return given
+}
+global5e = complete(globalThis.dnd5e ?? {})
+Object.defineProperty(globalThis, 'dnd5e', { configurable: true, enumerable: true, get: () => global5e, set: given => { global5e = complete(given) } })
+globalThis.getDocumentClass = name => (name === 'ChatMessage' ? CONFIG.ChatMessage.documentClass : undefined)

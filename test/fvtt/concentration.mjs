@@ -1,19 +1,18 @@
 // Ending a concentration from the app (module 0.29.0): the sheet's `concentration`, the
-// endConcentration command, its refusals, and the concentration checks dnd5e's cards ask, which
-// close once the character no longer concentrates on what they asked about. The real module,
-// dnd5e 5.3.3's real dice classes, a stand-in Foundry core and dnd5e actor with dnd5e's
-// concentration ported from its actor.mjs and active-effect.mjs (dnd5e-cards.mjs), and a stand-in
-// app. MIDI=1 adds the Midi-QOL stand-ins: its concentration card in "chat" mode, held for the app,
-// which ending a concentration leaves to Midi's own way. Run with --import ./unref-timers.mjs
-// --import ./dnd5e-register.mjs.
+// endConcentration command, its refusals, and the concentration checks dnd5e's cards ask, which close
+// once the character no longer concentrates on what they asked about. The real module, dnd5e's real
+// dice classes, a stand-in Foundry core and dnd5e actor with dnd5e's concentration ported from its
+// actor.mjs and active-effect.mjs (dnd5e-cards.mjs), and a stand-in app. MIDI=1 adds the Midi-QOL
+// stand-ins: its concentration card in "chat" mode, held for the app, which ending a concentration
+// leaves to Midi's own way. Run with --import ./unref-timers.mjs --import ./dnd5e-register.mjs.
 import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
 import { settings, user, users, actors } from './stub.mjs'
 
 const MODULE = process.env.MODULE_DIR
 const MIDI = Boolean(process.env.MIDI)
-import { DND5E5 } from './paths.mjs'
-const DND5E = `${DND5E5}/module/dice`
+import { DND5E } from './paths.mjs'
+const DICE = `${DND5E}/module/dice`
 const ok = message => console.log('ok -', message)
 
 // Foundry's hooks: callAll and call run their handlers at once, as Foundry's do; once removes itself.
@@ -39,11 +38,11 @@ globalThis.document ??= { hidden: false }
 globalThis.DOMParser = new JSDOM('').window.DOMParser
 
 const { messages } = await import('./dice-core.mjs')
-const { default: BasicDie } = await import(`${DND5E}/basic-die.mjs`)
-const { default: BasicRoll } = await import(`${DND5E}/basic-roll.mjs`)
-const { default: D20Die } = await import(`${DND5E}/d20-die.mjs`)
-const { default: D20Roll } = await import(`${DND5E}/d20-roll.mjs`)
-const { default: DamageRoll } = await import(`${DND5E}/damage-roll.mjs`)
+const { default: BasicDie } = await import(`${DICE}/basic-die.mjs`)
+const { default: BasicRoll } = await import(`${DICE}/basic-roll.mjs`)
+const { default: D20Die } = await import(`${DICE}/d20-die.mjs`)
+const { default: D20Roll } = await import(`${DICE}/d20-roll.mjs`)
+const { default: DamageRoll } = await import(`${DICE}/damage-roll.mjs`)
 Object.assign(CONFIG.Dice, { BasicDie, BasicRoll, D20Die, D20Roll, DamageRoll })
 CONFIG.Dice.terms.d = BasicDie
 CONFIG.DND5E = {

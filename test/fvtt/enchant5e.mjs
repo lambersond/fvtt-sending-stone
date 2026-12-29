@@ -37,8 +37,8 @@ export const effectsRefused = []
 export const effectReads = { count: 0 }
 
 /**
- * Which dnd5e an enchantment is made under: 5.3.3's _preCreate asks canEnchant again, refusing it
- * quietly; 6.0.5's no longer does (active-effect.mjs:739-763).
+ * Whether an enchantment's activity is asked again, as it's made, if the item may take it, and refuses it
+ * quietly, as dnd5e asks (6.1.2 data/active-effect/enchantment.mjs, `_preCreate`); off, only the module asks.
  */
 export const createRules = { checkCanEnchant: true }
 
@@ -436,9 +436,9 @@ export class EnchantActivity extends Activity {
     return config
   }
 
-  /** enchant.mjs:84-99 */
-  _finalizeMessageConfig(usageConfig, messageConfig, results) {
-    super._finalizeMessageConfig(usageConfig, messageConfig, results)
+  /** enchant.mjs:85-99, async as dnd5e's: `use` doesn't wait for it, and its card is made after it all the same. */
+  async _finalizeMessageConfig(usageConfig, messageConfig, results) {
+    await super._finalizeMessageConfig(usageConfig, messageConfig, results)
     if (usageConfig.enchantmentProfile) {
       setProperty(messageConfig, 'data.flags.dnd5e.use.enchantmentProfile', usageConfig.enchantmentProfile)
     }

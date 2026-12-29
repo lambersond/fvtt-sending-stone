@@ -1,16 +1,16 @@
-// What the module tells the app of each roll in a chat message, so that the app can show a
-// message's damage as one card (module 0.28.0): whether the roll is damage, the words for its type,
-// its part of Midi-QOL's item card, a bonus's name, and whether it's the attack. The real module,
-// dnd5e 5.3.3's real dice classes (BasicRoll, D20Roll, DamageRoll and their dice), dnd5e's items and
-// activities ported (activity5e.mjs), a stand-in Foundry core and app. MIDI=1 puts the stand-in
-// Midi-QOL workflow in the world (midi-fake.mjs), which tags its rolls and writes every one on its
-// card as Midi does. Run with --import ./unref-timers.mjs --import ./dnd5e-register.mjs.
+// What the module tells the app of each roll in a chat message, so that the app can show a message's
+// damage as one card (module 0.28.0): whether the roll is damage, the words for its type, its part of
+// Midi-QOL's item card, a bonus's name, and whether it's the attack. The real module, dnd5e's real dice
+// classes (BasicRoll, D20Roll, DamageRoll and their dice), dnd5e's items and activities ported
+// (activity5e.mjs), a stand-in Foundry core and app. MIDI=1 puts the stand-in Midi-QOL workflow in the
+// world (midi-fake.mjs), which tags its rolls and writes every one on its card as Midi does. Run with
+// --import ./unref-timers.mjs --import ./dnd5e-register.mjs.
 import assert from 'node:assert/strict'
 import { combat, combatant, settings, user, users, actors } from './stub.mjs'
 
 const MODULE = process.env.MODULE_DIR
-import { DND5E5 } from './paths.mjs'
-const DND5E = `${DND5E5}/module/dice`
+import { DND5E } from './paths.mjs'
+const DICE = `${DND5E}/module/dice`
 const MIDI = !!process.env.MIDI
 const ok = message => console.log('ok -', message)
 
@@ -35,11 +35,11 @@ globalThis.setTimeout = (fn, ms = 0, ...args) => realSetTimeout(fn, ms >= 1000 ?
 globalThis.document = { hidden: false }
 
 const { messages, associateItems } = await import('./dice-core.mjs')
-const { default: BasicDie } = await import(`${DND5E}/basic-die.mjs`)
-const { default: BasicRoll } = await import(`${DND5E}/basic-roll.mjs`)
-const { default: D20Die } = await import(`${DND5E}/d20-die.mjs`)
-const { default: D20Roll } = await import(`${DND5E}/d20-roll.mjs`)
-const { default: DamageRoll } = await import(`${DND5E}/damage-roll.mjs`)
+const { default: BasicDie } = await import(`${DICE}/basic-die.mjs`)
+const { default: BasicRoll } = await import(`${DICE}/basic-roll.mjs`)
+const { default: D20Die } = await import(`${DICE}/d20-die.mjs`)
+const { default: D20Roll } = await import(`${DICE}/d20-roll.mjs`)
+const { default: DamageRoll } = await import(`${DICE}/damage-roll.mjs`)
 Object.assign(CONFIG.Dice, { BasicDie, BasicRoll, D20Die, D20Roll, DamageRoll })
 CONFIG.Dice.terms.d = BasicDie
 
@@ -85,15 +85,7 @@ const { midi, placeables, installMidi } = await import('./midi-fake.mjs')
 globalThis.dnd5e = {
   settings: { rulesVersion: 'modern' },
   documents: { activity: { AttackActivity, SaveActivity, DamageActivity, HealActivity } },
-  registry: {
-    messages: {
-      get(id, type) {
-        return [...messages.values()].filter(m => (m.flags?.dnd5e?.originatingMessage === id) && (m.flags?.dnd5e?.roll?.type === type))
-      },
-    },
-  },
 }
-globalThis.Item = { implementation: class { constructor(data) { Object.assign(this, data); this.system ??= {} } } }
 
 // ---- The world ----
 users.activeGM = user('gm', 'Gamemaster', true)

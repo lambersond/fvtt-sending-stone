@@ -1,26 +1,24 @@
-// An item removed from a character from the app (module 0.33.0, its contract §2-§3, §3.10):
-// the hello's `features.removals`, with no switch, and the fetching it needs with the campaign's
-// rolls and moves off; the `remove` command's checks; who may remove what; how many the app's sheet
-// showed (`held`) and `changed`; part of a stack lowered, all of it deleted, a container with
-// everything in it in one call; the Removes line, its speaker, author, marks and escaping, never a
-// hidden or unidentified name; what a refused write leaves, a container kept or its contents; the
-// sheet ahead of the result; `off` where the system has changed or the campaign is gone by the time
-// it's made; and removals waiting for rolls and moves, by the queues and, past the 60 s watchdog, by
-// the moves' chain alone. On transfers.mjs's stand-ins, as sends.mjs copies them: the real module
-// and its language file, dnd5e 5.3.3's real dice classes for its self-test, a stand-in Foundry core
-// and app; the actors' items as Foundry's embedded documents, firing its hooks, with dnd5e's own
-// createWithContents read from its source, 5.3.3's or with DND5E6=1 6.0.5's. Timers of a second or
-// more run a hundred times faster, so the 60 s watchdog fires in 600 ms. Run with SLIM_CHECK=1 and
-// --import ./unref-timers.mjs --import ./dnd5e-register.mjs.
+// An item removed from a character from the app (module 0.33.0, its contract §2-§3, §3.10): the hello's
+// `features.removals`, with no switch, and the fetching it needs with the campaign's rolls and moves
+// off; the `remove` command's checks; who may remove what; how many the app's sheet showed (`held`) and
+// `changed`; part of a stack lowered, all of it deleted, a container with everything in it in one call;
+// the Removes line, its speaker, author, marks and escaping, never a hidden or unidentified name; what
+// a refused write leaves, a container kept or its contents; the sheet ahead of the result; `off` where
+// the system has changed or the campaign is gone by the time it's made; and removals waiting for rolls
+// and moves, by the queues and, past the 60 s watchdog, by the moves' chain alone. On transfers.mjs's
+// stand-ins, as sends.mjs copies them: the real module and its language file, dnd5e's real dice classes
+// for its self-test, a stand-in Foundry core and app; the actors' items as Foundry's embedded
+// documents, firing its hooks, with dnd5e's own createWithContents read from its source. Timers of a
+// second or more run a hundred times faster, so the 60 s watchdog fires in 600 ms. Run with
+// SLIM_CHECK=1 and --import ./unref-timers.mjs --import ./dnd5e-register.mjs.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { settings, user, users, actors } from './stub.mjs'
 
 const MODULE = process.env.MODULE_DIR
-const DND5E6 = Boolean(process.env.DND5E6)
-import { DND5E5, DND5E6 as DND5E6_ROOT } from './paths.mjs'
-const D = DND5E6 ? `${DND5E6_ROOT}/module` : `${DND5E5}/module`
-const DICE = `${DND5E5}/module/dice`
+import { itemWithContents } from './dnd5e-source.mjs'
+import { DND5E } from './paths.mjs'
+const DICE = `${DND5E}/module/dice`
 const ok = message => console.log('ok -', message)
 let oks = 0
 const okay = message => { oks++; ok(message) }
@@ -46,7 +44,6 @@ const wait = ms => new Promise(resolve => realSetTimeout(resolve, ms))
 globalThis.document ??= { hidden: false }
 CONST.DOCUMENT_OWNERSHIP_LEVELS = { INHERIT: -1, NONE: 0, LIMITED: 1, OBSERVER: 2, OWNER: 3 }
 game.documentTypes = { Actor: ['character', 'npc', 'vehicle', 'group', 'encounter'], Item: ['weapon', 'equipment', 'consumable', 'tool', 'loot', 'container', 'feat'] }
-if (DND5E6) game.system.version = '6.0.5'
 
 const { messages } = await import('./dice-core.mjs')
 const { default: BasicDie } = await import(`${DICE}/basic-die.mjs`)
@@ -194,12 +191,7 @@ class HarnessItem {
 globalThis.Item = HarnessItem
 
 /** dnd5e's Item5e, as far as moving uses it: its own createWithContents, read from its source. */
-const PhysicalItemTemplate = { MAX_DEPTH: 5 }
-const itemSource = readFileSync(`${D}/documents/item.mjs`, 'utf8').split('\n')
-const [first, last] = DND5E6 ? [1303, 1335] : [1278, 1310]
-const method = itemSource.slice(first - 1, last).join('\n')
-assert.match(method, /^\s*static async createWithContents\(items, \{ container, keepId=false, transformAll, transformFirst \}=\{\}\) \{/)
-const Item5e = new Function('Item', 'PhysicalItemTemplate', `return class Item5e extends Item {\n${method}\n}`)(HarnessItem, PhysicalItemTemplate)
+const Item5e = itemWithContents(HarnessItem)
 CONFIG.Item = { documentClass: Item5e }
 const copiedBy = []
 const createWithContents = Item5e.createWithContents
@@ -232,7 +224,7 @@ function embed(actor, items = []) {
   delete actor.coins
   actor.prepareCurrency = function () {
     // dnd5e 6 rounds a coin down for the sheet, its source keeping the fraction (D6 data/shared/currency.mjs:43-47).
-    this.system.currency = Object.fromEntries(Object.entries(this._source.system.currency).map(([key, value]) => [key, DND5E6 ? Math.floor(value) : value]))
+    this.system.currency = Object.fromEntries(Object.entries(this._source.system.currency).map(([key, value]) => [key, Math.floor(value)]))
   }
   actor.prepareCurrency()
   actor.update = async function (changes) {
@@ -968,5 +960,5 @@ await settle()
 okay("past the watchdog, the moves' chain alone keeps a removal and a move of the same Potions apart: a removal fetched while a give hangs is made only after the give's late `done`, `gone`, the Potions on Vex alone; a give fetched while a removal's delete hangs, only after its late `done`, `gone`, the Potions removed and never given")
 
 // ---- END ----
-console.log(`removals${DND5E6 ? ' (dnd5e 6)' : ''}: done, ${oks} ok`)
+console.log(`removals (dnd5e 6): done, ${oks} ok`)
 process.exit(0)

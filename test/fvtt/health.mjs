@@ -1,30 +1,27 @@
 // Other creatures' health in the app (module 0.50.0, the app's ROADMAP item 58): the hello's
 // `features.health` by the campaign's two switches; how hurt a creature is, run beside dnd5e's own
-// `updateBloodied`, read from 5.3.3's or with DND5E6=1 6.0.5's actor.mjs by its lines; who is shown
-// it, and who never is, under dnd5e only; its hit points with the second switch; the watch that
-// sends a combatant again 250 ms after its hit points, health or defeat change between combat
-// events, the party's too, by every hook that can change them (an actor, its delta, its token's
-// delta, disposition, hiding, link and actor, an effect made, changed or deleted), once for a burst
-// however long, as it settles, and each fight waiting on its own; a combat sent afresh on an app's
-// first answer that reads it, and described anew by the hello as the switches are saved mid-fight;
-// two campaigns; where the watch sends nothing (combat events off, a client that isn't the bridge,
-// a fight its campaign isn't told of or no longer in, a combatant hidden mid-fight); the campaign's
-// settings rows; and an older app sent exactly what it was before, as an answer saying health in
-// any other form than a format number is. The real module on stub.mjs's Foundry, with a stand-in
-// app that answers each post with the features it reads, and plain tokens as scenario.mjs makes
-// them. Run with --import ./unref-timers.mjs --import ./dnd5e-register.mjs.
+// `updateBloodied`, read from its actor.mjs by name; who is shown it, and who never is, under dnd5e
+// only; its hit points with the second switch; the watch that sends a combatant again 250 ms after its
+// hit points, health or defeat change between combat events, the party's too, by every hook that can
+// change them (an actor, its delta, its token's delta, disposition, hiding, link and actor, an effect
+// made, changed or deleted), once for a burst however long, as it settles, and each fight waiting on
+// its own; a combat sent afresh on an app's first answer that reads it, and described anew by the hello
+// as the switches are saved mid-fight; two campaigns; where the watch sends nothing (combat events off,
+// a client that isn't the bridge, a fight its campaign isn't told of or no longer in, a combatant
+// hidden mid-fight); the campaign's settings rows; and an older app sent exactly what it was before, as
+// an answer saying health in any other form than a format number is. The real module on stub.mjs's
+// Foundry, with a stand-in app that answers each post with the features it reads, and plain tokens as
+// scenario.mjs makes them. Run with --import ./unref-timers.mjs --import ./dnd5e-register.mjs.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { actor, combat, combatant, combats, settings, user, users } from './stub.mjs'
-import { DND5E5, DND5E6 as DND5E6_ROOT } from './paths.mjs'
+import { methodOf } from './dnd5e-source.mjs'
 
 const MODULE = process.env.MODULE_DIR
-const DND5E6 = Boolean(process.env.DND5E6)
 let oks = 0
 const ok = message => { oks++; console.log('ok -', message) }
-if (DND5E6) game.system.version = '6.0.5'
-// dnd5e's Bloodied threshold, as each release's configuration has it: a fraction in 5, a percent in 6.
-CONFIG.DND5E = { bloodied: { threshold: DND5E6 ? 50 : 0.5 } }
+// dnd5e's Bloodied threshold, a percent.
+CONFIG.DND5E = { bloodied: { threshold: 50 } }
 
 // The module's own words, as Foundry's i18n gives them.
 const flat = (object, prefix = '') => Object.entries(object).flatMap(([key, value]) => (typeof value === 'object')
@@ -59,7 +56,7 @@ const byId = list => Object.fromEntries(list.map(each => [each.id, each]))
 users.activeGM = user('gm', 'Gamemaster', true)
 user('alice', 'Alice'); user('bob', 'Bob'); user('carol', 'Carol')
 /** A creature's hit points as dnd5e prepares them, with dnd5e 6's own Bloodied percent. */
-const hpOf = (max, more = {}) => ({ value: max, max, effectiveMax: max, temp: 0, ...(DND5E6 && { bloodied: 50 }), ...more })
+const hpOf = (max, more = {}) => ({ value: max, max, effectiveMax: max, temp: 0, bloodied: 50, ...more })
 const creature = (id, name, max, owners = []) => {
   const made = actor(id, name, owners, 'npc', hpOf(max))
   made.documentName = 'Actor'
@@ -163,12 +160,8 @@ async function hitPointsTo(who, value, hook = 'updateActor', subject = who) {
 
 // ---- H3: the bands, beside dnd5e's own updateBloodied ----
 {
-  const D = DND5E6 ? DND5E6_ROOT : DND5E5
-  const [first, last] = DND5E6 ? [3624, 3640] : [3535, 3552]
-  const lines = readFileSync(`${D}/module/documents/actor/actor.mjs`, 'utf8').split('\n').slice(first - 1, last)
-  assert.match(lines[0], /^\s*updateBloodied\(options\) \{/, `dnd5e's updateBloodied at ${first}`)
   const made = []
-  const Bloodied = new Function('ActiveEffect5e', 'ActiveEffect', 'CONFIG', 'game', 'dnd5e', '_loc', 'CONST', `return class { ${lines.join('\n')} }`)(
+  const Bloodied = new Function('ActiveEffect5e', 'ActiveEffect', 'CONFIG', 'game', 'dnd5e', '_loc', 'CONST', `return class {\n${methodOf('documents/actor/actor.mjs', 'updateBloodied(options)')}\n}`)(
     { ID: { BLOODIED: 'bloodied' } }, { implementation: { create: data => { made.push(data); return data } } },
     { DND5E: { bloodied: { threshold: CONFIG.DND5E.bloodied.threshold, name: 'Bloodied', img: '' } } },
     { settings: { get: () => 'player' }, i18n: { localize: key => key } }, { settings: { bloodied: 'player' } }, key => key, { ACTIVE_EFFECT_SHOW_ICON: {} })
@@ -183,16 +176,16 @@ async function hitPointsTo(who, value, hook = 'updateActor', subject = who) {
   let rows = 0
   for (const max of [1, 2, 3, 7, 10, 11, 59, 100]) {
     for (let value = 1; value <= max; value++) {
-      for (const bloodied of DND5E6 ? [25, 50, 75] : [50]) {
-        const hp = { value, max, effectiveMax: max, temp: 0, pct: (value / max) * 100, ...(DND5E6 && { bloodied }) }
+      for (const bloodied of [25, 50, 75]) {
+        const hp = { value, max, effectiveMax: max, temp: 0, pct: (value / max) * 100, bloodied }
         const said = healthOf({ system: { attributes: { hp } } })
-        assert.equal(said === 'bloodied', dnd5eSays(hp), `${value}/${max}${DND5E6 ? ` at ${bloodied}%` : ''}: ${said}`)
+        assert.equal(said === 'bloodied', dnd5eSays(hp), `${value}/${max} at ${bloodied}%: ${said}`)
         assert.equal(said, (value >= max) ? 'unhurt' : (dnd5eSays(hp) ? 'bloodied' : 'hurt'))
         rows++
       }
     }
   }
-  assert.equal(rows, DND5E6 ? 579 : 193)
+  assert.equal(rows, 579)
   const of = hp => healthOf({ system: { attributes: { hp } } })
   assert.equal(of(hpOf(10, { value: 0 })), 'down')
   assert.equal(of(hpOf(10, { value: -3 })), 'down', 'below 0, down')
@@ -203,7 +196,7 @@ async function hitPointsTo(who, value, hook = 'updateActor', subject = who) {
   assert.equal(of(hpOf(10, { temp: 5 })), 'unhurt', 'temporary hit points over the top change nothing')
   assert.equal(of(hpOf(10, { value: 4, temp: 10 })), 'bloodied', 'nor below it')
   assert.equal(of(hpOf(10, { value: 9, effectiveMax: 15 })), 'hurt', 'the maximum with its temporary change')
-  if (DND5E6) {
+  {
     const { bloodied, ...vehicle } = hpOf(10, { value: 1 })
     assert.equal(of(vehicle), 'hurt', 'an actor with no hp.bloodied, as a vehicle, is never bloodied')
   }
@@ -212,7 +205,7 @@ async function hitPointsTo(who, value, hook = 'updateActor', subject = who) {
   assert.equal(of(hpOf(100, { value: 0 })), 'down')
   settings.set('bloodied', 'player')
   assert.equal(of(hpOf(100, { value: 25 })), 'bloodied', 'Only Display for Allies hides nothing here')
-  ok(`H3: the bands agree with dnd5e ${DND5E6 ? '6.0.5' : '5.3.3'}'s own updateBloodied on ${rows} cases; 0 and below down; no maximum null; temporary hit points don't count; ${DND5E6 ? 'no hp.bloodied never bloodied; ' : ''}Never Display never bloodied`)
+  ok(`H3: the bands agree with dnd5e's own updateBloodied on ${rows} cases; 0 and below down; no maximum null; temporary hit points don't count; no hp.bloodied never bloodied; Never Display never bloodied`)
 }
 
 // ---- The fight: Thorin, Vex, and creatures of every side ----

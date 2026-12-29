@@ -1,32 +1,31 @@
 // Hit points and temporary hit points set from the app (module 0.44.0, the v0.44 plan's item 4): the
-// hello's `features.hitPoints`, last, after `wildShape`, by the campaign's own switch, on for a campaign
-// saved without it, under D&D Fifth Edition; the fetching it needs with every other switch off; the
-// `hitPoints` command's checks in their order, each refusal with nothing written; "unknown" for an actor
-// not the campaign's, a group, a companion not `of`'s and an actor with no hit points; "changed" for a
-// field that isn't what the app showed, the sheet sent ahead of it; one plain update of the character
-// or a companion, a world actor's or a token's creature's, hit points within the maximum the sheet
-// shows, temporary ones as given; nothing written for what's already so; a hook that stops the write,
-// and Foundry's throw; the result's `hitPoints`, the sheet ahead of it; one at a time; and what dnd5e
-// does around any change of hit points (hp-core.mjs): a concentration challenged where they go down,
-// asked in the app where its prompts are, its floating numbers, its hooks, death saves reset on the
-// way up from 0, and with DND5E6=1 dnd5e 6's downed conditions; Manage Campaigns and the settings
-// row. With MIDI=1, midi-fake.mjs's Midi-QOL, which runs no workflow for it. A form's, and the end of
-// a Wild Shape at 0, are in wildshape.mjs. The real module and its language file; dnd5e 5.3.3's real
-// dice classes, or 6.0.5's with DND5E6=1; dnd5e's actors ported (actor5e.mjs, dnd5e-cards.mjs'
-// concentration), scenes, tokens and their creatures as v14 has them (token-core.mjs); a stand-in
-// Foundry core and app. Timers of a second or more run a hundred times faster. Run with SLIM_CHECK=1
-// and --import ./unref-timers.mjs --import ./dnd5e-register.mjs.
+// hello's `features.hitPoints`, last, after `wildShape`, by the campaign's own switch, on for a
+// campaign saved without it, under D&D Fifth Edition; the fetching it needs with every other switch
+// off; the `hitPoints` command's checks in their order, each refusal with nothing written; "unknown"
+// for an actor not the campaign's, a group, a companion not `of`'s and an actor with no hit points;
+// "changed" for a field that isn't what the app showed, the sheet sent ahead of it; one plain update of
+// the character or a companion, a world actor's or a token's creature's, hit points within the maximum
+// the sheet shows, temporary ones as given; nothing written for what's already so; a hook that stops
+// the write, and Foundry's throw; the result's `hitPoints`, the sheet ahead of it; one at a time; and
+// what dnd5e does around any change of hit points (hp-core.mjs): a concentration challenged where they
+// go down, asked in the app where its prompts are, its floating numbers, its hooks, death saves reset
+// on the way up from 0, and dnd5e's downed conditions; Manage Campaigns and the settings row. With
+// MIDI=1, midi-fake.mjs's Midi-QOL, which runs no workflow for it. A form's, and the end of a Wild
+// Shape at 0, are in wildshape.mjs. The real module and its language file; dnd5e's real dice classes;
+// dnd5e's actors ported (actor5e.mjs, dnd5e-cards.mjs' concentration), scenes, tokens and their
+// creatures as v14 has them (token-core.mjs); a stand-in Foundry core and app. Timers of a second or
+// more run a hundred times faster. Run with SLIM_CHECK=1 and --import ./unref-timers.mjs --import
+// ./dnd5e-register.mjs.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { JSDOM } from 'jsdom'
 import { settings, user, users, actors } from './stub.mjs'
 import { find, openSettings, save, settingRow, tick, view, warningsOf } from './settings-app.mjs'
-import { DND5E5, DND5E6 as DND5E6_ROOT } from './paths.mjs'
+import { DND5E } from './paths.mjs'
 
 const MODULE = process.env.MODULE_DIR
-const DND5E6 = Boolean(process.env.DND5E6)
 const MIDI = Boolean(process.env.MIDI)
-const DND5E = DND5E6 ? `${DND5E6_ROOT}/module/dice` : `${DND5E5}/module/dice`
+const DICE = `${DND5E}/module/dice`
 let oks = 0
 const ok = message => { oks++; console.log('ok -', message) }
 
@@ -56,14 +55,13 @@ foundry.utils.debounce = (fn, ms) => {
 const { window } = new JSDOM('', { pretendToBeVisual: true })
 Object.assign(globalThis, { document: window.document, HTMLElement: window.HTMLElement })
 globalThis.DOMParser = window.DOMParser
-if (DND5E6) game.system.version = '6.0.5'
 
 const { messages } = await import('./dice-core.mjs')
-const { default: BasicDie } = await import(`${DND5E}/basic-die.mjs`)
-const { default: BasicRoll } = await import(`${DND5E}/basic-roll.mjs`)
-const { default: D20Die } = await import(`${DND5E}/d20-die.mjs`)
-const { default: D20Roll } = await import(`${DND5E}/d20-roll.mjs`)
-const { default: DamageRoll } = await import(`${DND5E}/damage-roll.mjs`)
+const { default: BasicDie } = await import(`${DICE}/basic-die.mjs`)
+const { default: BasicRoll } = await import(`${DICE}/basic-roll.mjs`)
+const { default: D20Die } = await import(`${DICE}/d20-die.mjs`)
+const { default: D20Roll } = await import(`${DICE}/d20-roll.mjs`)
+const { default: DamageRoll } = await import(`${DICE}/damage-roll.mjs`)
 Object.assign(CONFIG.Dice, { BasicDie, BasicRoll, D20Die, D20Roll, DamageRoll })
 CONFIG.Dice.terms.d = BasicDie
 CONFIG.DND5E = {
@@ -82,10 +80,8 @@ CONFIG.specialStatusEffects = { CONCENTRATING: 'concentrating' }
 globalThis.dnd5e = { settings: { rulesVersion: 'modern', autoApplyDowned: 'none' } }
 settings.set('messageMode', 'public')
 settings.set('challengeVisibility', 'player')
-globalThis._loc ??= (key, data) => (data ? game.i18n.format(key, data) : game.i18n.localize(key))
 foundry.utils.escapeHTML ??= value => String(value).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#x27;' })[ch])
 foundry.applications.ux.TextEditor = { implementation: { async enrichHTML(html) { return html } } }
-globalThis.Item = { implementation: class { constructor(data) { Object.assign(this, data); this.system ??= {} } } }
 
 // The module's own words, from its language file, as Foundry's i18n gives them.
 const flat = (object, prefix = '') => Object.entries(object).flatMap(([key, value]) => (typeof value === 'object')
@@ -102,7 +98,6 @@ await import('./activity5e.mjs')
 const { Character } = await import('./dnd5e-cards.mjs')
 const { companionActor, placeToken, scene } = await import('./token-core.mjs')
 const { hpLog, withHitPoints } = await import('./hp-core.mjs')
-const generation = DND5E6 ? 6 : 5
 
 // ---- The world: the Gamemaster, the bridge, and two players ----
 users.activeGM = user('gm', 'Gamemaster', true)
@@ -117,9 +112,9 @@ if (MIDI) {
 }
 const add = actor => { actors.set(actor.id, actor); return actor }
 // Thorin, Alice's, 22 of 30 hit points and 3 temporary; Vex, Bob's; Shade, whose hit points are none.
-const thorin = withHitPoints(add(new Character({ id: 'thorin', name: 'Thorin', owners: ['alice'], mods: { con: 2 }, hp: { value: 22, max: 30, temp: 3 } })), { generation })
+const thorin = withHitPoints(add(new Character({ id: 'thorin', name: 'Thorin', owners: ['alice'], mods: { con: 2 }, hp: { value: 22, max: 30, temp: 3 } })))
 alice.character = thorin
-const vex = withHitPoints(add(new Character({ id: 'vex', name: 'Vex', owners: ['bob'], hp: { value: 18, max: 18, temp: 0 } })), { generation })
+const vex = withHitPoints(add(new Character({ id: 'vex', name: 'Vex', owners: ['bob'], hp: { value: 18, max: 18, temp: 0 } })))
 bob.character = vex
 const shade = add(new Character({ id: 'shade', name: 'Shade', owners: ['bob'], hp: { value: null, max: 10, temp: 0 } }))
 for (const each of [thorin, vex, shade]) each.type = 'character'
@@ -137,10 +132,10 @@ const party = add({
 const arena = scene('arena', { active: true })
 const brakka = withHitPoints(companionActor('brakka', 'Brakka', {
   owners: ['alice'], linked: true, spec: { mods: { str: 3 }, hp: { value: 30, max: 30, temp: 0 } }, system: { traits: { important: true } },
-}), { generation })
+}))
 const wolfBase = companionActor('wolf', 'Wolf', { owners: ['alice'], linked: false, spec: { mods: { dex: 2 }, hp: { value: 11, max: 11, temp: 0 } } })
 const wolf1 = placeToken(arena, wolfBase, { id: 'wolf1', name: 'Wolf' })
-const wolf = withHitPoints(wolf1.actor, { generation, coreHooks: false })
+const wolf = withHitPoints(wolf1.actor, { coreHooks: false })
 
 // ---- The app: commands, hit points and companions, unless told to say otherwise ----
 const app = { events: [], polls: [], waiting: new Map(), wake: null, features: new Map() }
@@ -277,7 +272,7 @@ assert.deepEqual(helloOf().features.hitPoints, ON)
 await campaignAs({ rolls: true, attacks: true })
 assert.ok(!helloOf().features.rolls.kinds.includes('hitPoints') && !helloOf().features.companions.kinds.includes('hitPoints'), "never among the rolls' kinds, nor a companion's")
 await campaignAs({ rolls: false, attacks: false })
-ok(`the hello's features.hitPoints, after wildShape: on for a campaign saved without the switch, whatever its rolls; off with it off, "off" before "system"; "system" with it on under another system; on under dnd5e ${DND5E6 ? '6.0.5' : '5.3.3'}; never among the rolls' or a companion's kinds`)
+ok(`the hello's features.hitPoints, after wildShape: on for a campaign saved without the switch, whatever its rolls; off with it off, "off" before "system"; "system" with it on under another system; on under dnd5e; never among the rolls' or a companion's kinds`)
 
 /* -------------------------------------------- */
 /*  2. Fetching                                 */
@@ -417,7 +412,7 @@ ok('"changed": hit points, temporary ones, or either of both, not what the app s
   assert.deepEqual([sheets.at(-1)?.data.character.sheet.hp.value, sheets.at(-1)?.data.character.sheet.hp.temp], [21, 0], 'the sheet ahead of the result')
   assert.deepEqual(hpLog.shown.slice(shown).map(each => [each.actor, each.changes]), [['thorin', { hp: -1, temp: -3, total: -4 }]], "dnd5e's floating numbers")
   assert.deepEqual(hpLog.challenged.slice(challenged).map(each => [each.actor, each.dc]), [['thorin', 10]], 'concentration challenged, DC 10')
-  assert.ok([...messages.values()].slice(cards).some(m => m.content.includes('data-type="concentration"')), "dnd5e's concentration card posted")
+  assert.ok([...messages.values()].slice(cards).some(m => (m.type === 'prompt') && (m.system.buttons[0]?.type === 'concentration')), "dnd5e's concentration card posted")
   assert.equal(it.result.messageId, null, 'no line in chat of its own')
   assert.deepEqual(damaged.at(-1), ['damage', 'thorin', -4], 'dnd5e.damageActor')
   if (MIDI) assert.equal(midiQol.Workflow.workflows.size, 0, "no Midi-QOL workflow: a plain update, not dnd5e's damage")
@@ -450,7 +445,7 @@ ok('set: hit points and temporary ones at once by one plain update marked "hitPo
 
 {
   // Down to 0, and back up: dnd5e resets the death saves.
-  thorin.system.attributes.death = { success: 1, failure: 2, roll: { mode: 0 }, bonuses: { save: '' } }
+  thorin.system.attributes.death = { success: 1, failure: 2, roll: { mode: 0, bonus: '' } }
   let it = await made(setting({ value: 0, temp: 0 }, { value: 30, temp: 8 }))
   assert.deepEqual([it.result.status, it.result.hitPoints], ['done', { value: 0, max: 30, temp: 0 }], '0 is allowed')
   assert.deepEqual([thorin.system.attributes.death.success, thorin.system.attributes.death.failure], [1, 2], 'no death save added, none reset')
@@ -550,7 +545,7 @@ ok("where the campaign asks its players for their saves in the app, the concentr
 /*  7. dnd5e 6's downed conditions              */
 /* -------------------------------------------- */
 
-if (DND5E6) {
+{
   dnd5e.settings.autoApplyDowned = 'npcs'
   for (const each of [wolf, brakka]) Object.defineProperty(each, 'inCombat', { configurable: true, value: true })
   let it = await made(setting({ value: 0, temp: 0 }, { value: 4, temp: 2 }, { actorId: 'arena-wolf1', of: 'thorin' }))
@@ -620,5 +615,5 @@ if (DND5E6) {
 }
 ok("Manage Campaigns: the hit points switch, the user's words, with its hint, ticked and saved either way, each save a hello; HitPointsApp with an app that has commands but no hitPoints; Not available under another system; the settings row after Wild Shape's, On or Off, with its note under another system")
 
-assert.equal(oks, DND5E6 ? 13 : 12)
+assert.equal(oks, 13)
 process.exit(0)

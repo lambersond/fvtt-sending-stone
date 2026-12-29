@@ -1,30 +1,27 @@
 // A character's spells prepared and unprepared from the app (module 0.42.1, round 0.42.1 §P.2-§P.3,
 // §P.6.1, with its amendment): `"prepare"` among the hello's `features.rolls.kinds`, right after the
-// charge kinds wherever the Gamemaster lets players attack and cast, never a companion's; the
-// `prepare` command's checks, in their order; dnd5e's `system.prepared` set to the state wanted,
-// never toggled, on a spell whose casting prepares, as the sheet sends it (`preparedOf`), never a
-// cantrip's, an always prepared one's, one whose method doesn't prepare or one an item casts; what's
-// already so done with nothing written; a write that throws or that a hook stops; the sheet ahead of
-// every `done`; nothing posted in chat; `off` where the campaign is gone by the time it's made. And
-// each spellcasting class's count of prepared spells, `spellcasting.classes[].prepared`, as dnd5e's
-// sheet shows "Prepared 5 / 6": a cleric's, past its limit too, a multiclass caster's each its own,
-// none for a 2014 sorcerer's, moved by a Prepare from the app or from Foundry. On favoriting.mjs's
-// stand-ins, as it copies removals.mjs's: the real module and its language file, dnd5e 5.3.3's real
-// dice classes for its self-test, a stand-in Foundry core and app; the actors' items as Foundry's
-// embedded documents, here with dnd5e's spell data prepared as plain data, `canPrepare` among it as
-// dnd5e's getter gives it, and a linked activity found as dnd5e finds it; each checked against
-// dnd5e's own source, 5.3.3's or with DND5E6=1 6.0.5's. Timers of a second or more run a hundred
-// times faster. Run with SLIM_CHECK=1 and --import ./unref-timers.mjs --import ./dnd5e-register.mjs.
+// charge kinds wherever the Gamemaster lets players attack and cast, never a companion's; the `prepare`
+// command's checks, in their order; dnd5e's `system.prepared` set to the state wanted, never toggled,
+// on a spell whose casting prepares, as the sheet sends it (`preparedOf`), never a cantrip's, an always
+// prepared one's, one whose method doesn't prepare or one an item casts; what's already so done with
+// nothing written; a write that throws or that a hook stops; the sheet ahead of every `done`; nothing
+// posted in chat; `off` where the campaign is gone by the time it's made. And each spellcasting class's
+// count of prepared spells, `spellcasting.classes[].prepared`, as dnd5e's sheet shows "Prepared 5 / 6":
+// a cleric's, past its limit too, a multiclass caster's each its own, none for a 2014 sorcerer's, moved
+// by a Prepare from the app or from Foundry. On favoriting.mjs's stand-ins, as it copies
+// removals.mjs's: the real module and its language file, dnd5e's real dice classes for its self-test, a
+// stand-in Foundry core and app; the actors' items as Foundry's embedded documents, here with dnd5e's
+// spell data prepared as plain data, `canPrepare` among it as dnd5e's getter gives it, and a linked
+// activity found as dnd5e finds it; each checked against dnd5e's own source. Timers of a second or more
+// run a hundred times faster. Run with SLIM_CHECK=1 and --import ./unref-timers.mjs --import
+// ./dnd5e-register.mjs.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { settings, user, users, actors } from './stub.mjs'
 
 const MODULE = process.env.MODULE_DIR
-const DND5E6 = Boolean(process.env.DND5E6)
-import { DND5E5, DND5E6 as DND5E6_ROOT } from './paths.mjs'
-const ROOT = DND5E6 ? DND5E6_ROOT : DND5E5
-const D = `${ROOT}/module`
-const DICE = `${DND5E5}/module/dice`
+import { DND5E } from './paths.mjs'
+const DICE = `${DND5E}/module/dice`
 const ok = message => console.log('ok -', message)
 let oks = 0
 const okay = message => { oks++; ok(message) }
@@ -51,7 +48,6 @@ globalThis.document ??= { hidden: false }
 CONST.DOCUMENT_OWNERSHIP_LEVELS = { INHERIT: -1, NONE: 0, LIMITED: 1, OBSERVER: 2, OWNER: 3 }
 CONST.SORT_INTEGER_DENSITY = 100000
 game.documentTypes = { Actor: ['character', 'npc', 'vehicle', 'group', 'encounter'], Item: ['weapon', 'equipment', 'consumable', 'tool', 'loot', 'container', 'feat', 'spell', 'class'] }
-if (DND5E6) game.system.version = '6.0.5'
 
 const { messages } = await import('./dice-core.mjs')
 const { default: BasicDie } = await import(`${DICE}/basic-die.mjs`)
@@ -95,13 +91,13 @@ game.i18n.format = (key, data = {}) => (words[key] ?? key).replace(/\{(\w+)\}/g,
 foundry.utils.escapeHTML = value => String(value).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#x27;' })[ch])
 foundry.applications.ux.TextEditor = { implementation: { async enrichHTML(html) { return html } } }
 
-// What this harness stands in for, as dnd5e has it, 5.3.3's or 6.0.5's: a spell's `canPrepare` and
+// What this harness stands in for, as dnd5e has it: a spell's `canPrepare` and
 // `countsPrepared`, its linked activity, its count toward its class's and its subclass's preparations;
 // a class's and a subclass's count reset, its maximum from its formula, and the spellcasting a class
 // gives, its subclass's where that has a progression; an actor's spellcasting classes, those whose
 // spellcasting has one; its sheet's Prepare and Unprepare, a toggle; and its sheet's "Prepared x / y",
 // shown where either is above 0.
-const source = path => readFileSync(`${ROOT}/${path}`, 'utf8')
+const source = path => readFileSync(`${DND5E}/${path}`, 'utf8')
 for (const [path, lines] of [
   ['module/data/item/spell.mjs', [
     'get canPrepare() {\n    return !!CONFIG.DND5E.spellcasting[this.method]?.prepares;',
@@ -125,7 +121,7 @@ for (const [path, lines] of [
   const text = source(path)
   for (const line of lines) assert.ok(text.includes(line), `dnd5e's ${path} has: ${line}`)
 }
-okay(`dnd5e ${DND5E6 ? '6.0.5' : '5.3.3'}'s canPrepare, countsPrepared, linked activity, class and subclass preparations, item spellcasting, spellcasting classes, Prepare toggle and "Prepared x / y" are as this harness stands in for them`)
+okay(`dnd5e's canPrepare, countsPrepared, linked activity, class and subclass preparations, item spellcasting, spellcasting classes, Prepare toggle and "Prepared x / y" are as this harness stands in for them`)
 
 /* -------------------------------------------- */
 /*  Embedded items, as Foundry's documents      */
@@ -163,7 +159,7 @@ const updates = []
 /** An activity, as dnd5e's sheet reads one: a utility, shown, by dnd5e 6's `isHidden` or 5's `canUse`. */
 const activity = (id, name) => ({
   id, type: 'utility', name, img: 'icons/activity.webp', activation: { type: 'action' }, labels: { activation: 'Action' },
-  ...(DND5E6 ? { isHidden: false } : { canUse: true }),
+  isHidden: false,
 })
 
 /**
@@ -837,5 +833,5 @@ for (const [op, value] of [['prepare', 4], ['unprepare', 3]]) {
 okay(`each spellcasting class's count, as dnd5e's sheet shows "Prepared x / y": Mira's cleric 5 / 6 and wizard 1 / 4, each counting only its own spells, never an always prepared one or a cantrip; from the app ${counts.join(', ')}, a seventh past her limit never refused nor capped, her sheet ahead of each result; a Prepare in Foundry moves it with the next sheet; Sable's 2014 sorcerer, whose formula is empty, sends no prepared key, and with one of its spells prepared 1 of 0; Kael's Fighter, an Eldritch Knight, its subclass's 3 / 4 though its own is 3 of 0, 4 / 4 with one more prepared from the app and back; a slim sheet keeps it; Thorin, of no class, none; a class's preparation without numbers none, a fraction rounded down, below 0 taken as 0`)
 
 // ---- END ----
-console.log(`preparing${DND5E6 ? ' (dnd5e 6)' : ''}: done, ${oks} ok`)
+console.log(`preparing (dnd5e 6): done, ${oks} ok`)
 process.exit(0)

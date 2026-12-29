@@ -1,18 +1,18 @@
-// Saving throws the game asks players for, and their answers from the app: the real module, dnd5e
-// 5.3.3's real dice classes, a stand-in Foundry core and dnd5e actor with dnd5e's concentration
-// (challengeConcentration, rollConcentration, endConcentration, ported from its actor.mjs), the
-// chat cards dnd5e posts for a save's activity and for a Gamemaster's request (as its templates
-// render them), jsdom's HTML parser, and a stand-in app. MIDI=1 adds Midi-QOL: its settings, its
-// concentration card and its concentration hook (ported from its Hooks.ts and patching.ts).
-// Run with --import ./unref-timers.mjs --import ./dnd5e-register.mjs.
+// Saving throws the game asks players for, and their answers from the app: the real module, dnd5e's
+// real dice classes, a stand-in Foundry core and dnd5e actor with dnd5e's concentration
+// (challengeConcentration, rollConcentration, endConcentration, ported from its actor.mjs), the chat
+// cards dnd5e posts for a save's activity and for a Gamemaster's request (as its templates render
+// them), jsdom's HTML parser, and a stand-in app. MIDI=1 adds Midi-QOL: its settings, its concentration
+// card and its concentration hook (ported from its Hooks.ts and patching.ts). Run with --import
+// ./unref-timers.mjs --import ./dnd5e-register.mjs.
 import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
 import { settings, user, users, actors } from './stub.mjs'
 
 const MODULE = process.env.MODULE_DIR
 const MIDI = Boolean(process.env.MIDI)
-import { DND5E5 } from './paths.mjs'
-const DND5E = `${DND5E5}/module/dice`
+import { DND5E } from './paths.mjs'
+const DICE = `${DND5E}/module/dice`
 const ok = message => console.log('ok -', message)
 
 // Foundry's hooks: callAll and call run their handlers at once, as Foundry's do.
@@ -36,10 +36,10 @@ globalThis.setTimeout = (fn, ms = 0, ...args) => realSetTimeout(fn, ms >= 1000 ?
 globalThis.DOMParser = new JSDOM('').window.DOMParser
 
 const { messages } = await import('./dice-core.mjs')
-const { default: BasicDie } = await import(`${DND5E}/basic-die.mjs`)
-const { default: BasicRoll } = await import(`${DND5E}/basic-roll.mjs`)
-const { default: D20Die } = await import(`${DND5E}/d20-die.mjs`)
-const { default: D20Roll } = await import(`${DND5E}/d20-roll.mjs`)
+const { default: BasicDie } = await import(`${DICE}/basic-die.mjs`)
+const { default: BasicRoll } = await import(`${DICE}/basic-roll.mjs`)
+const { default: D20Die } = await import(`${DICE}/d20-die.mjs`)
+const { default: D20Roll } = await import(`${DICE}/d20-roll.mjs`)
 Object.assign(CONFIG.Dice, { BasicDie, BasicRoll, D20Die, D20Roll })
 CONFIG.Dice.terms.d = BasicDie
 CONFIG.DND5E = {
@@ -203,8 +203,8 @@ assert.equal(made.result.status, 'done')
 assert.equal(made.roll.total, 7)
 assert.deepEqual(made.roll.dice[0].results.map(r => r.result), [4])
 assert.equal(made.roll.options.target, 12)
-assert.equal(made.message.flags.dnd5e.originatingMessage, card.id)
-assert.equal(made.message.flags.dnd5e.roll.type, 'save')
+assert.equal(made.message.system?.origin?.id, card.id)
+assert.equal(made.message.type, 'save')
 assert.deepEqual(made.message.flags['sending-stone'], { request: made.asked.id })
 assert.equal(made.message.author.id, 'alice')
 assert.equal(made.result.outcome, null)
@@ -256,7 +256,7 @@ made = await save({ key: 'dex', prompt: `${card.id}-vex` })
 assert.deepEqual([made.result.status, made.result.reason, made.result.error], ['failed', 'prompt', 'character'])
 made = await save({ key: 'dex', prompt: `${card.id}-thorin`, dice: [{ faces: 20, results: [10] }] })
 assert.deepEqual([made.result.status, made.roll.total, made.roll.options.target, made.result.outcome], ['done', 11, 13, null])
-assert.equal(made.message.flags.dnd5e.originatingMessage, card.id)
+assert.equal(made.message.system?.origin?.id, card.id)
 assert.deepEqual(closed().at(-1), { id: `${card.id}-thorin`, reason: 'answered' })
 ok("refuses an ability the card doesn't offer and another character's prompt; makes the save on the card")
 
@@ -279,7 +279,7 @@ await settle()
 made = await save({ key: 'dex', prompt: `${card.id}-thorin`, dice: [{ faces: 20, results: [10] }], by: 'gm' })
 assert.deepEqual([made.result.status, made.roll.total, made.message.author.id], ['done', 11, 'alice'])
 assert.deepEqual(made.message.flags['sending-stone'], { request: made.asked.id, by: 'gm' })
-assert.equal(made.message.flags.dnd5e.originatingMessage, card.id)
+assert.equal(made.message.system?.origin?.id, card.id)
 assert.deepEqual(closed().at(-1), { id: `${card.id}-thorin`, reason: 'answered' })
 made = await save({ key: 'dex', prompt: `${card.id}-thorin`, dice: [{ faces: 20, results: [10] }] })
 assert.deepEqual([made.result.status, made.result.reason, made.result.error], ['failed', 'prompt', 'answered'])
@@ -369,7 +369,7 @@ ok("prompts no one for a Gamemaster's request for a check")
 settings.set('challengeVisibility', 'all')
 const hiddenRequest = await requestCard({ abilities: ['dex'], dc: 16, hideDC: true })
 await settle()
-assert.deepEqual(opened().slice(-3).map(p => [p.actorId, p.dc]), [['thorin', null], ['vex', null], ['pip', null]])
+assert.deepEqual(opened().slice(-3).map(p => [p.actorId, p.dc]), [['thorin', 16], ['vex', 16], ['pip', 16]])
 made = await save({ actorId: 'vex', key: 'dex', prompt: `${hiddenRequest.id}-vex`, dice: [{ faces: 20, results: [14] }] })
 assert.deepEqual([made.result.status, made.roll.total, made.roll.options.target, made.result.outcome], ['done', 17, 16, 'success'])
 const shownRequest = await requestCard({ abilities: ['dex'], dc: 16 })

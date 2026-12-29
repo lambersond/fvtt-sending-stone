@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import { actor, actors, settings, user, users } from './stub.mjs'
 import { click, find, openSettings, save, settingRow, tick, type, view, warningsOf } from './settings-app.mjs'
+import { DND5E_VERSION } from './paths.mjs'
 const MODULE = process.env.MODULE_DIR
 user('gm', 'Gamemaster', true); user('alice', 'Alice'); user('bob', 'Bob')
 actor('thorin', 'Thorin', ['alice']); actor('vex', 'Vex', ['bob'])
@@ -931,7 +932,7 @@ console.log("ok - 0.36.0: Companions' initiative is on the Player actions tab, a
 {
   const { menus } = await import('./stub.mjs')
   const ISSUES = 'https://github.com/lambersond/fvtt-sending-stone/issues/new'
-  const BUG = `${ISSUES}?template=bug_report.yml&module-version=0.2.0&foundry-version=14.365&system-version=D%26D+5e+5.3.0`
+  const BUG = `${ISSUES}?template=bug_report.yml&module-version=0.2.0&foundry-version=14.365&system-version=D%26D+5e+${DND5E_VERSION}`
   const FEATURE = `${ISSUES}?template=feature_request.yml`
   win = await openSettings()
   const nav = find(win, 'nav.sending-stone-nav')

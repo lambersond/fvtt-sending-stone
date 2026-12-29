@@ -596,7 +596,7 @@ const saves = {
     if (!this.saveRequests) return true
     const requestId = message?.speaker?.token
     if (!requestId) return true
-    if (!this.saveRequests[requestId] || (message.flags?.dnd5e?.messageType !== 'roll')) return true
+    if (!this.saveRequests[requestId] || ((message.flags?.dnd5e?.messageType !== 'roll') && !['save', 'check'].includes(message.type))) return true
     clearTimeout(this.saveTimeouts[requestId])
     const handler = this.saveRequests[requestId]
     delete this.saveRequests[requestId]
@@ -649,7 +649,7 @@ function doRollAbility(rollType) {
       }
       const workflow = options.workflowId ? MidiQOL.Workflow.getWorkflow(options.workflowId) : null
       const card = workflow?.chatCard?.id
-      if (card) foundry.utils.setProperty(message, 'data.flags.dnd5e.originatingMessage', card)
+      if (card) foundry.utils.setProperty(message, 'data.system.origin', card)
       foundry.utils.setProperty(message, 'data.flags.midi-qol.rollMidiOptions', true)
     }
     message.data ??= {}

@@ -1,10 +1,10 @@
-// Midi-QOL's own saves asked in the app (module 0.27.0): the real module, dnd5e 5.3.3's real dice
-// classes, dnd5e's actors and concentration (actor5e.mjs, dnd5e-cards.mjs), dnd5e's activities
-// (activity5e.mjs), midi-fake.mjs's workflow with midi-saves.mjs's saves on it (Midi's checkSaves,
-// its branches, concentration and OverTime, modelled on its source), and a stand-in app that says
-// which characters are open. MIDI=1 is the run that matters; with LIBWRAPPER=1 too, the module
-// wraps through libWrapper. OLD_MIDI=1: a Midi without what the module needs. Without MIDI: no Midi
-// at all. Run with --import ./unref-timers.mjs --import ./dnd5e-register.mjs.
+// Midi-QOL's own saves asked in the app (module 0.27.0): the real module, dnd5e's real dice classes,
+// dnd5e's actors and concentration (actor5e.mjs, dnd5e-cards.mjs), dnd5e's activities (activity5e.mjs),
+// midi-fake.mjs's workflow with midi-saves.mjs's saves on it (Midi's checkSaves, its branches,
+// concentration and OverTime, modelled on its source), and a stand-in app that says which characters
+// are open. MIDI=1 is the run that matters; with LIBWRAPPER=1 too, the module wraps through libWrapper.
+// OLD_MIDI=1: a Midi without what the module needs. Without MIDI: no Midi at all. Run with --import
+// ./unref-timers.mjs --import ./dnd5e-register.mjs.
 import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
 import { settings, user, users, actors, combat, combatant } from './stub.mjs'
@@ -13,8 +13,8 @@ import { find, openSettings, view } from './settings-app.mjs'
 const MODULE = process.env.MODULE_DIR
 const MIDI = Boolean(process.env.MIDI)
 const OLD = Boolean(process.env.OLD_MIDI)
-import { DND5E5 } from './paths.mjs'
-const DND5E = `${DND5E5}/module/dice`
+import { DND5E } from './paths.mjs'
+const DICE = `${DND5E}/module/dice`
 const ok = message => console.log('ok -', message)
 
 // Foundry's hooks: callAll and call run their handlers at once, as Foundry's do; once removes itself.
@@ -48,11 +48,11 @@ console.warn = (...args) => { warnings.push(args.map(String).join(' ')) }
 
 globalThis.DOMParser = new JSDOM('').window.DOMParser
 const { messages } = await import('./dice-core.mjs')
-const { default: BasicDie } = await import(`${DND5E}/basic-die.mjs`)
-const { default: BasicRoll } = await import(`${DND5E}/basic-roll.mjs`)
-const { default: D20Die } = await import(`${DND5E}/d20-die.mjs`)
-const { default: D20Roll } = await import(`${DND5E}/d20-roll.mjs`)
-const { default: DamageRoll } = await import(`${DND5E}/damage-roll.mjs`)
+const { default: BasicDie } = await import(`${DICE}/basic-die.mjs`)
+const { default: BasicRoll } = await import(`${DICE}/basic-roll.mjs`)
+const { default: D20Die } = await import(`${DICE}/d20-die.mjs`)
+const { default: D20Roll } = await import(`${DICE}/d20-roll.mjs`)
+const { default: DamageRoll } = await import(`${DICE}/damage-roll.mjs`)
 Object.assign(CONFIG.Dice, { BasicDie, BasicRoll, D20Die, D20Roll, DamageRoll })
 CONFIG.Dice.terms.d = BasicDie
 CONFIG.DND5E = {
@@ -78,15 +78,7 @@ const { AttackActivity, SaveActivity, DamageActivity, HealActivity, equip } = aw
 globalThis.dnd5e = {
   settings: { rulesVersion: 'modern' },
   documents: { activity: { AttackActivity, SaveActivity, DamageActivity, HealActivity } },
-  registry: {
-    messages: {
-      get(id, type) {
-        return [...messages.values()].filter(m => (m.flags?.dnd5e?.originatingMessage === id) && (m.flags?.dnd5e?.roll?.type === type))
-      },
-    },
-  },
 }
-globalThis.Item = { implementation: class { constructor(data) { Object.assign(this, data); this.system ??= {} } } }
 
 // Documents by uuid, as far as these name them.
 globalThis.fromUuidSync = uuid => {
@@ -511,11 +503,11 @@ await running
 let message = messages.get(made.result.messageId)
 assert.ok(message, 'a roll message')
 assert.deepEqual([message.flags['sending-stone'], message.speaker.token, message.author.id], [{ request: made.command.id, typed: true }, 'tok-thorin', 'alice'])
-assert.equal(message.flags.dnd5e.originatingMessage, workflow.chatCard.id)
+assert.equal(message.system?.origin?.id, workflow.chatCard.id)
 assert.deepEqual(message.rolls[0].dice[0].results.map(r => r.result), [15], 'its die used as any')
 // Module 0.42.0 (its contract §8.2): Bless's d4 on Thorin's saves, typed in with the d20, taken by
 // the save Midi asked for, as dnd5e adds it.
-thorin.system.bonuses.abilities.save = '1d4'
+thorin.system.rolls.ability.save.bonus = '1d4'
 count = opened().length
 workflow = await spell()
 running = runSaves(workflow)
@@ -528,7 +520,7 @@ for (let seed = 1; ; seed++) {
 }
 made = await answer(prompt, { d20s: [12], command: { typed: true, effectDice: [{ faces: 4, sign: 1, results: [3] }] } })
 await running
-thorin.system.bonuses.abilities.save = ''
+thorin.system.rolls.ability.save.bonus = ''
 message = messages.get(made.result.messageId)
 assert.deepEqual(message.rolls[0].dice.map(die => [die.faces, die.results.map(r => r.result)]), [[20, [12]], [4, [3]]], "Bless's d4 the player's 3")
 midi.settings.autoCheckSaves = 'all'
@@ -706,7 +698,7 @@ await running
 assert.equal(midiSaves.processed.find(p => p.workflow === workflow).results[0][0], foundry[0])
 assert.equal(workflow.saveTimeouts['tok-thorin'], undefined)
 await settle(300)
-assert.equal([...messages.values()].filter(m => !beforeFoundry.has(m.id) && (m.flags?.dnd5e?.roll?.type === 'save')).length, 1, 'no roll once the wait would have been up')
+assert.equal([...messages.values()].filter(m => !beforeFoundry.has(m.id) && (m.type === 'save')).length, 1, 'no roll once the wait would have been up')
 ok("an answer that fails gives Midi's chat request its resolver back, and its wait, closed as expired; Foundry's roll is then the save")
 
 // The answer fails, and no one rolls in Foundry: Midi's own wait rolls it once its time is up, as
@@ -763,7 +755,7 @@ assert.deepEqual([dialog.dialog.closed, globalThis.foundry.applications.instance
   'the dialog closed, unrolled: Midi has no roll from it')
 await settle(400)
 assert.deepEqual(midiSaves.dialogTimeouts.filter(call => call === dialog), [], "Midi's wait on the player's client never rolls")
-const saved = [...messages.values()].filter(m => !dialogFrom.has(m.id) && (m.flags?.dnd5e?.roll?.type === 'save'))
+const saved = [...messages.values()].filter(m => !dialogFrom.has(m.id) && (m.type === 'save'))
 assert.deepEqual(saved.map(m => m.id), [made.result.messageId], 'no second save is posted')
 await dialog.answer()
 processed = midiSaves.processed.find(p => p.workflow === workflow)
@@ -1134,7 +1126,7 @@ for (const [active, via] of [[true, 'socket'], [false, 'gm']]) {
   if (via === 'socket') {
     assert.deepEqual(midiSaves.sockets.slice(socketsBefore).map(s => [s.handler, s.userId, s.data.target, s.data.rollMode]), [['rollConcentration', 'alice', 11, 'gm']])
   } else {
-    const rolled = [...messages.values()].slice(messagesBefore).filter(m => m.flags?.dnd5e?.roll?.type === 'save')
+    const rolled = [...messages.values()].slice(messagesBefore).filter(m => m.type === 'save')
     assert.deepEqual(rolled.map(m => [m.speaker.actor, m.rolls[0].options.target, m.whisper]), [['thorin', 11, ['gm']]])
   }
 }
@@ -1167,7 +1159,7 @@ let messagesBefore = messages.size
 checkBridge()
 await settle(60)
 assert.equal(conc.flags['sending-stone'].midiDone, true)
-const reloaded = [...messages.values()].slice(messagesBefore).filter(m => m.flags?.dnd5e?.roll?.type === 'save')
+const reloaded = [...messages.values()].slice(messagesBefore).filter(m => m.type === 'save')
 assert.deepEqual(reloaded.map(m => [m.speaker.actor, m.rolls[0].options.target]), [['thorin', 13]])
 await setOpen(['thorin'])
 ok('a concentration card held for the app when the Gamemaster reloads is rolled as Midi would once their client is the bridge again')
@@ -1205,7 +1197,7 @@ midi.settings.doConcentrationCheck = 'chat'
 ok("in Midi's item mode, the concentration check is a workflow's save, asked as a concentration check, and rolled as one, with the disadvantage Midi's flags give concentration checks")
 
 // Module 0.42.0 (its contract §2.1, as amended in its review fixes): a die only concentration
-// checks take, on `attributes.concentration.bonuses.save`, typed in with the d20, is taken by the
+// checks take, on `attributes.concentration.roll.bonus`, typed in with the d20, is taken by the
 // checks Midi asks as by dnd5e's card, both of Midi's being dnd5e's rollConcentration: its card's,
 // answered here with it, and its item mode's workflow save, which Midi's wrapper makes one. Foundry's
 // own d4 would show a 1, as seeded, and a plain save takes no such die (the save prompt above).
@@ -1217,7 +1209,7 @@ const foundryD4Shows1 = () => {
 }
 const concentrationDie = { typed: true, effectDice: [{ faces: 4, sign: 1, results: [3] }] }
 const diceOf = roll => roll.dice.map(die => [die.faces, die.results.map(r => r.result)])
-thorin.system.attributes.concentration.bonuses.save = '1d4'
+thorin.system.attributes.concentration.roll.bonus = '1d4'
 thorin.effects = []
 thorin.concentrateOn('Bless')
 count = opened().length
@@ -1243,7 +1235,7 @@ const typedCheck = midiSaves.processed.find(p => p.workflow === workflow).result
 assert.deepEqual([made.result.status, typedCheck.options.sendingStone], ['done', made.command.id])
 assert.deepEqual(diceOf(typedCheck), [[20, [12]], [4, [3]]], "Midi's item mode: the concentration d4 the player's 3")
 midi.settings.doConcentrationCheck = 'chat'
-thorin.system.attributes.concentration.bonuses.save = ''
+thorin.system.attributes.concentration.roll.bonus = ''
 ok("since 0.42.0 a die only concentration checks take, typed in with the d20, is the player's on the checks Midi asks: its concentration card's and its item mode's workflow save, as on dnd5e's card")
 
 // ---- OverTime turn saves ----

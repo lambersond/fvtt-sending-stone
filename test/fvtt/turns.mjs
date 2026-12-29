@@ -2,27 +2,25 @@
 // `endTurn`, the character's command, naming the turn it was shown by its combat, round and current
 // combatant, made by core's own `nextTurn` on the bridge where that turn is still the current one and
 // it's the character's or one of its companions' now; refused `not-started`, `moved` or `not-turn`
-// where not, and nothing more moves. And `undoEndTurn` (its contract §2.8 v6, §6.11 v6, §6.14):
-// the turn an End Turn just ended, taken back for the character whose command ended it, from the
-// module's memory of it, while the combat stands where it left it, by one update of the turn back to
-// the combatant whose turn it ended, found by its id, with Foundry's turn events off; refused
-// `not-undoable`, `moved` or `not-turn` where not, and nothing written. The real module; dnd5e
-// 5.3.3's real dice classes, or 6.0.5's with DND5E6=1; dnd5e's actors, items and activities ported
-// (actor5e.mjs, activity5e.mjs); scenes, tokens and a combat whose turns move as Next Turn moves
-// them, and are written as core's update writes them (token-core.mjs); with MIDI=1,
-// midi-fake.mjs's workflow, its Gamemaster's confirmation of damage and its release of their targets
-// when the turn changes; a stand-in Foundry core and app. The module's long waits are a hundredfold
-// shorter, as companions.mjs has them, but the Midi wait's 10 seconds take 1 s and a command's
-// watchdog 3 s, and its clock moves on where a case says. Run with --import ./unref-timers.mjs
-// --import ./dnd5e-register.mjs.
+// where not, and nothing more moves. And `undoEndTurn` (its contract §2.8 v6, §6.11 v6, §6.14): the
+// turn an End Turn just ended, taken back for the character whose command ended it, from the module's
+// memory of it, while the combat stands where it left it, by one update of the turn back to the
+// combatant whose turn it ended, found by its id, with Foundry's turn events off; refused
+// `not-undoable`, `moved` or `not-turn` where not, and nothing written. The real module; dnd5e's real
+// dice classes; dnd5e's actors, items and activities ported (actor5e.mjs, activity5e.mjs); scenes,
+// tokens and a combat whose turns move as Next Turn moves them, and are written as core's update writes
+// them (token-core.mjs); with MIDI=1, midi-fake.mjs's workflow, its Gamemaster's confirmation of damage
+// and its release of their targets when the turn changes; a stand-in Foundry core and app. The module's
+// long waits are a hundredfold shorter, as companions.mjs has them, but the Midi wait's 10 seconds take
+// 1 s and a command's watchdog 3 s, and its clock moves on where a case says. Run with --import
+// ./unref-timers.mjs --import ./dnd5e-register.mjs.
 import assert from 'node:assert/strict'
 import { settings, user, users, actors } from './stub.mjs'
-import { DND5E5, DND5E6 as DND5E6_ROOT } from './paths.mjs'
+import { DND5E } from './paths.mjs'
 
 const MODULE = process.env.MODULE_DIR
 const MIDI = Boolean(process.env.MIDI)
-const DND5E6 = Boolean(process.env.DND5E6)
-const DND5E = DND5E6 ? `${DND5E6_ROOT}/module/dice` : `${DND5E5}/module/dice`
+const DICE = `${DND5E}/module/dice`
 let oks = 0
 const ok = message => { oks++; console.log('ok -', message) }
 
@@ -57,15 +55,14 @@ const realNow = Date.now
 Date.now = () => realNow() + clock
 
 // ---- dnd5e ----
-const { messages } = await import('./dice-core.mjs')
-const { default: BasicDie } = await import(`${DND5E}/basic-die.mjs`)
-const { default: BasicRoll } = await import(`${DND5E}/basic-roll.mjs`)
-const { default: D20Die } = await import(`${DND5E}/d20-die.mjs`)
-const { default: D20Roll } = await import(`${DND5E}/d20-roll.mjs`)
-const { default: DamageRoll } = await import(`${DND5E}/damage-roll.mjs`)
+await import('./dice-core.mjs')
+const { default: BasicDie } = await import(`${DICE}/basic-die.mjs`)
+const { default: BasicRoll } = await import(`${DICE}/basic-roll.mjs`)
+const { default: D20Die } = await import(`${DICE}/d20-die.mjs`)
+const { default: D20Roll } = await import(`${DICE}/d20-roll.mjs`)
+const { default: DamageRoll } = await import(`${DICE}/damage-roll.mjs`)
 Object.assign(CONFIG.Dice, { BasicDie, BasicRoll, D20Die, D20Roll, DamageRoll })
 CONFIG.Dice.terms.d = BasicDie
-if (DND5E6) game.system.version = '6.0.5'
 const TYPES = ['slashing', 'piercing', 'fire']
 CONFIG.DND5E = {
   skills: { prc: { label: 'Perception', ability: 'wis' } },
@@ -84,27 +81,17 @@ settings.set('criticalDamageModifiers', false)
 settings.set('criticalDamageMaxDice', false)
 settings.set('attackRollVisibility', 'hideAC')
 settings.set('initiativeDexTiebreaker', true)
-globalThis._loc ??= (key, data) => (data ? game.i18n.format(key, data) : game.i18n.localize(key))
 
 const { Actor5e } = await import('./actor5e.mjs')
-const { AttackActivity, SaveActivity, DamageActivity, HealActivity, equip, port } = await import('./activity5e.mjs')
+const { AttackActivity, SaveActivity, DamageActivity, HealActivity, equip } = await import('./activity5e.mjs')
 const { midi, placeables, installMidi } = await import('./midi-fake.mjs')
 globalThis.dnd5e = {
   settings: { rulesVersion: 'modern' },
   dice: { DamageRoll },
   documents: { activity: { AttackActivity, SaveActivity, DamageActivity, HealActivity } },
-  registry: {
-    messages: {
-      get(id, type) {
-        return [...messages.values()].filter(m => (m.flags?.dnd5e?.originatingMessage === id) && (m.flags?.dnd5e?.roll?.type === type))
-      },
-    },
-  },
 }
-globalThis.Item = { implementation: class { constructor(data) { Object.assign(this, data); this.system ??= {} } } }
 foundry.utils.escapeHTML ??= value => String(value).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#x27;' })[ch])
 foundry.applications.ux.TextEditor = { implementation: { async enrichHTML(html) { return String(html ?? '') } } }
-port.targets = true
 
 const { changeActor, changeDelta, combatOf, companionActor, faults, placeToken, scene } = await import('./token-core.mjs')
 
@@ -1095,5 +1082,5 @@ if (MIDI) {
   midi.autoRemoveTargets = 'dead'
 }
 
-console.log(`turns${MIDI ? ' (Midi)' : ''}${DND5E6 ? ' (dnd5e 6)' : ''}: done, ${oks} ok`)
+console.log(`turns${MIDI ? ' (Midi)' : ''} (dnd5e 6): done, ${oks} ok`)
 process.exit(0)

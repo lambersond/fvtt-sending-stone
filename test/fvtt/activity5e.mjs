@@ -1,36 +1,21 @@
-// dnd5e's items and activities, as far as players' attacks, spells and features from the app use
-// them: ported from dnd5e 5.3.3's module/documents/activity/mixin.mjs (use, consume,
-// _prepareUsageConfig, _prepareUsageUpdates, _prepareUsageScaling, _createUsageMessage,
-// rollDamage), attack.mjs (rollAttack, _buildAttackConfig), save.mjs, damage.mjs, heal.mjs and
-// utility.mjs (rollDamage, rollFormula), module/data/activity/base-activity.mjs, attack-data.mjs,
-// save-data.mjs, damage-data.mjs and heal-data.mjs (getDamageConfig, _processDamagePart),
-// attack-data.mjs's base damage, action type and extra critical dice (prepareFinalData,
-// actionType, getActionType), module/data/shared/target-field.mjs (the number of targets, a formula
-// of the scaling) and module/data/item/weapon.mjs (attackModes, ammunitionOptions), cast.mjs
-// (cachedSpell) and the linked activities of mixin.mjs (getLinkedActivity, a cast spell's cause),
-// with what the app's uses don't touch left out: templates, summons, enchantments and the usage
-// dialog; and check.mjs and check-data.mjs (a check activity's checks, DC and card buttons),
-// forward.mjs and forward-data.mjs (a forward, used through the activity it names), with mixin.mjs's
-// cause on the card and the slot each method of spellcasting casts with by default; and
-// activities-field.mjs's order, by sort, and base-activity.mjs's duration, a spell's concentration
-// in it unless the activity overrides it; and an activity's own uses, spent as
-// consumption-targets-field.mjs's consumeActivityUses spends them. Line references are to 5.3.3. The rolls are dnd5e's own
-// D20Roll and DamageRoll, loaded for real. Since module 0.36.0 also uses-field.mjs's rollRecharge
-// (5.3.3 and 6.0.5's message), an activation's own consumption, as a legendary action spends its
-// pool (mixin.mjs:426-437, 539-563, where the world's config says so), an attribute's consumption
-// (consumption-targets-field.mjs:152-179), and, where a harness asks (`port.targets`), a card's
-// targets as the Gamemaster's, as mixin.mjs:136-142 has them. Since module 0.55.0, base-activity.mjs's
-// naming of an activity with no name of its own by its kind's title (:559), and cast-data.mjs's of a
-// Cast by its spell (:51); an item's source data (`system._source`), and an activity's kind and
-// number of targets taken from its item's unless it overrides them (base-activity.mjs:829-839), with
-// Midi-QOL's "-self" in `special`; and under DND5E6=1 a use's card naming the Gamemaster's targets in
-// `system.targets`, as 6.0.5's mixin.mjs:239-243 has them, by dnd5e 6's TargetsField
-// (targets-field.mjs:32-48), set up where dnd5e keeps it (`targetsField`). Since module 0.61.0, under
-// DND5E6=1, an attack's roll and a damage roll naming them too, as 6.0.5's attack.mjs:84, :163 and
-// mixin.mjs:884 have them, unless the message names its own. Since module 0.64.0 the scaling in an
-// item's roll data is scaling.mjs's Scaling, as in both releases.
+// dnd5e's items and activities, as far as players' attacks, spells and features from the app use them.
+// Since module 0.65.0 what an activity does as it's used is dnd5e's own: using it, what it spends and
+// gives back, its card and the card's buttons, its attack and damage rolls and their configuration are
+// methods of dnd5e's own activity classes, lent to the classes here (activity-own.mjs), and each message
+// they make goes through dnd5e's own model of its type (dice-core.mjs). What's here is what dnd5e prepares
+// from an item's data, which the harnesses' items, made by hand, don't have: an activity's fields and
+// their defaults, its name by its kind, its number of targets (a formula of the scaling) and its
+// duration, its item's unless it overrides them, its uses and what it consumes, a weapon's base damage,
+// modes and ammunition, a check's checks and DC, a Cast's copy of its spell and the activities linked to
+// it, a forward and the activity it names, and what a card says of an item that is source data. Written
+// from dnd5e's source; a line named here with no release is 5.3.3's.
 
-const { mergeObject, deepClone, getProperty, setProperty, isEmpty } = foundry.utils
+import { activityTypes5e } from './dice-core.mjs'
+import { ConsumptionError, UsesField, cardDataOf, lendCost, lendOwnSteps, ownSteps, usageOf } from './activity-own.mjs'
+import { drawCard } from './usage-card.mjs'
+import { performBulkUpdate } from './dnd5e-cards.mjs'
+
+const { mergeObject, deepClone, getProperty, setProperty } = foundry.utils
 
 export class Collection extends Map {
   /** As Foundry's: its values, not its entries. */
@@ -59,120 +44,11 @@ export const screen = {
 }
 
 /**
- * A button's dataset as dnd5e's `dnd5e-dataset` helper writes it: `data-` and each key in kebab case.
- * @param {object} [data]
- * @returns {string}
+ * What a harness turns on of core that the port leaves out by default: since module 0.53.0,
+ * `storedActorId`, an actor's `inCombat` by the actor id its combatant stored when it was made, core's
+ * other reading, as transform5e.mjs's `port.faults.storedActorId` [core, unverified].
  */
-const datasetOf = (data = {}) => Object.entries(data)
-  .map(([key, value]) => `data-${key.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`)}="${value}"`).join(' ')
-
-/** Is dnd5e 6 the system, as a harness's `DND5E6=1` makes it? */
-const sixth = () => String(game.system?.version ?? '').startsWith('6')
-
-/**
- * Since module 0.55.0, dnd5e 6's TargetsField (targets-field.mjs:32-48), as far as its descriptors of
- * tokens go: each by its token, with its actor, armor class, image and name.
- */
-export class TargetsField {
-  /**
-   * @param {Iterable<object>} [tokens]   The Gamemaster's targets, unless given.
-   * @returns {{actor: string, ac: number|null, img: string|undefined, name: string, token: string}[]}
-   */
-  static getDescriptors(tokens = game.user?.targets ?? []) {
-    const targets = new Map()
-    for (const target of tokens) {
-      const token = target.document ?? target
-      const { statuses, system, uuid: actor } = token.actor ?? {}
-      if (!actor) continue
-      const ac = statuses?.has?.('coverTotal') ? null : system?.attributes?.ac?.value
-      targets.set(token.uuid, { actor, ac: ac ?? null, img: token.texture?.src, name: token.name, token: token.uuid })
-    }
-    return [...targets.values()]
-  }
-}
-
-/**
- * Since module 0.55.0: dnd5e 6's TargetsField where dnd5e keeps it,
- * `dnd5e.dataModels.chatMessage.fields.TargetsField`, the stand-in's set up there where none is.
- * @returns {typeof TargetsField}
- */
-export function targetsField() {
-  const fields = (((globalThis.dnd5e ??= {}).dataModels ??= {}).chatMessage ??= {}).fields ??= {}
-  return (fields.TargetsField ??= TargetsField)
-}
-
-/**
- * What a harness turns on of dnd5e that the port leaves out by default, so that every other
- * harness's cards stay as they were (module 0.36.0): `targets`, a use's and a roll's card naming the
- * Gamemaster's targets, as mixin.mjs:136-142's getTargetDescriptors does. And of core, since module
- * 0.53.0, `storedActorId`: an actor's `inCombat` by the actor id its combatant stored when it was
- * made, core's other reading, as transform5e.mjs's `port.faults.storedActorId` [core, unverified].
- * And since module 0.61.0, `placeTemplate`: dnd5e's Place Template on the card of an activity with a
- * template type (`_usageChatButtons`), which area-check.mjs's harness turns on.
- */
-export const port = { targets: false, storedActorId: false, placeTemplate: false }
-
-/**
- * mixin.mjs (getTargetDescriptors): the Gamemaster's targets, as a card names them.
- * @returns {object[]}
- */
-function targetDescriptors() {
-  return [...(game.user?.targets ?? [])].map(target => {
-    const token = target.document ?? target
-    const actor = token.actor
-    return { name: token.name ?? actor?.name, img: actor?.img, uuid: actor?.uuid, ac: actor?.system?.attributes?.ac?.value ?? null }
-  }).filter(target => target.uuid)
-}
-
-/**
- * uses-field.mjs:206-277 (5.3.3), and 6.0.5's (:269-347), whose message is typed `recharge` and names
- * its item or activity: a spent recharge rolled, with dnd5e's own BasicRoll process, its d6 against
- * the recovery's formula, and the uses recharged on a success, unless dnd5e's hooks say not.
- * @this {Item5e|Activity}
- */
-async function rollRecharge(config = {}, dialog = {}, message = {}) {
-  const isItem = this instanceof Item5e
-  const uses = isItem ? this.system.uses : this.uses
-  const recharge = Array.from(uses?.recovery ?? []).find(({ period }) => period === 'recharge')
-  if (!recharge || !uses?.spent) return
-  const sixth = String(game.system.version).startsWith('6')
-  const rollConfig = mergeObject({
-    rolls: [{
-      parts: ['1d6'],
-      data: this.getRollData(),
-      options: {
-        delta: isItem ? { item: this.id, keyPath: 'system.uses.spent' } : { item: this.item.id, keyPath: `system.activities.${this.id}.uses.spent` },
-        target: parseInt(recharge.formula ?? '6'),
-      },
-    }],
-  }, config)
-  rollConfig.hookNames = [...(config.hookNames ?? []), 'recharge']
-  rollConfig.subject = this
-  const dialogConfig = mergeObject({ configure: false }, dialog)
-  const sources = isItem
-    ? { item: { id: this.id, img: this.img, name: this.name, type: this.type, uuid: this.uuid } }
-    : { activity: { id: this.id, name: this.name, type: this.type, uuid: this.uuid }, item: { id: this.item.id, name: this.item.name, type: this.item.type, uuid: this.item.uuid } }
-  const messageConfig = mergeObject({
-    create: true,
-    data: { speaker: ChatMessage.getSpeaker({ actor: this.actor, token: this.actor.token }), ...(sixth && { system: sources, type: 'recharge' }) },
-    rollMode: CONFIG.Dice.BasicRoll.getMessageMode(),
-  }, message)
-  const rolls = await CONFIG.Dice.BasicRoll.buildConfigure(rollConfig, dialogConfig, messageConfig)
-  await CONFIG.Dice.BasicRoll.buildEvaluate(rolls, rollConfig, messageConfig)
-  if (!rolls.length) return
-  messageConfig.data.flavor = `${this.name} recharge check - ${rolls[0].isSuccess ? 'Success' : 'Failure'}`
-  await CONFIG.Dice.BasicRoll.buildPost(rolls, rollConfig, messageConfig)
-  const updates = {}
-  if (rolls[0].isSuccess) {
-    if (isItem) updates['system.uses.spent'] = 0
-    else updates['uses.spent'] = 0
-  }
-  if (Hooks.call('dnd5e.rollRecharge', rolls, { subject: this, updates }) === false) return rolls
-  if (Hooks.call('dnd5e.rollRechargeV2', rolls, { subject: this, updates }) === false) return rolls
-  if ((rollConfig.apply !== false) && !isEmpty(updates)) await this.update(updates)
-  Hooks.callAll('dnd5e.postRollRecharge', rolls, { subject: this })
-  return { rolls, updates }
-}
+export const port = { storedActorId: false }
 
 /**
  * uses-field.mjs:44-69: `rollRecharge` on uses that recharge, bound to what has them, as dnd5e
@@ -182,7 +58,7 @@ async function rollRecharge(config = {}, dialog = {}, message = {}) {
  */
 function prepareRecharge(uses, subject) {
   if (!uses || !Array.from(uses.recovery ?? []).some(recovery => recovery?.period === 'recharge')) return
-  Object.defineProperty(uses, 'rollRecharge', { value: rollRecharge.bind(subject), configurable: true, enumerable: false })
+  Object.defineProperty(uses, 'rollRecharge', { value: (...args) => UsesField.rollRecharge.call(subject, ...args), configurable: true, enumerable: false })
 }
 
 /** The activity class each use makes, by type, as dnd5e's CONFIG.DND5E.activityTypes has it. Midi swaps them. */
@@ -280,21 +156,6 @@ function countOf(formula, rollData) {
   return terms.every(Number.isFinite) ? terms.reduce((sum, n) => sum + n, 0) : null
 }
 
-/**
- * An object's values by their paths, as Foundry's flattenObject gives them.
- * @param {object} object
- * @param {string} [prefix]
- * @returns {object}
- */
-function flatten(object, prefix = '') {
-  return Object.entries(object ?? {}).reduce((flat, [key, value]) => {
-    const path = prefix ? `${prefix}.${key}` : key
-    if (value && (typeof value === 'object') && !Array.isArray(value)) Object.assign(flat, flatten(value, path))
-    else flat[path] = value
-    return flat
-  }, {})
-}
-
 /* -------------------------------------------- */
 /*  Items                                       */
 /* -------------------------------------------- */
@@ -307,6 +168,8 @@ export class Item5e {
   constructor(actor, data) {
     this.actor = actor
     this.parent = actor
+    /** The rules effects give it (documents/applied-rules.mjs), which dnd5e's rolls ask for: none, unless a case gives some. */
+    this.appliedRules = new Map()
     this._source = deepClone(data)
     this.#prepare()
   }
@@ -348,6 +211,9 @@ export class Item5e {
           .sort((a, b) => a.label.localeCompare(b.label))
       },
     }
+    // Every consumable has uses, none of them where none are given, which dnd5e reads of the ammunition an attack spends.
+    if (data.type === 'consumable') this.system.uses ??= { spent: 0, max: null, recovery: [], autoDestroy: false }
+    Object.defineProperty(this.system, 'getCardData', { value: ({ activity }) => cardDataOf(item, activity), configurable: true, enumerable: false })
     // Since module 0.58.0: its uses' maximum, stored as a formula, worked out as uses-field.mjs:43
     // (5.3.3 and 6.0.5 alike) works it out, by prepareFormulaValue: here one that is a number,
     // such as "1", made that number; any other kept as it's stored. What's left isn't kept, but
@@ -357,7 +223,7 @@ export class Item5e {
     }
     // Since module 0.55.0: the item's data as stored, as a DataModel keeps it, not listed among its own.
     Object.defineProperty(this.system, '_source', { value: deepClone(system), configurable: true, enumerable: false })
-    if (system.damage?.base) this.system.damage = { ...system.damage, base: new DamageData(system.damage.base) }
+    if (system.damage?.base || (data.type === 'consumable')) this.system.damage = { ...system.damage, base: new DamageData(system.damage?.base ?? { number: null, denomination: null, types: [] }) }
     /** spell.mjs:251-260: the Cast activity a spell dnd5e keeps for an item is cast by. */
     if (data.type === 'spell') {
       Object.defineProperty(this.system, 'linkedActivity', {
@@ -398,11 +264,15 @@ export class Item5e {
   /** item.mjs:405-407: a spell's own increase, from its Cast activity's level, before the flag. */
   get scalingIncrease() { return this.system?.scalingIncrease ?? this.flags.dnd5e?.scaling ?? 0 }
   getFlag(scope, key) { return getProperty(this.flags?.[scope] ?? {}, key) }
+  /** What's kept of a copy a use works with is kept of the item itself, as Foundry writes a document by its id. */
+  get #kept() { return [...new Set([this, this.actor?.items?.get(this.id) ?? this])] }
   async setFlag(scope, key, value) {
-    this._source.flags ??= {}
-    this._source.flags[scope] ??= {}
-    setProperty(this._source.flags[scope], key, value)
-    this.#prepare()
+    for (const item of this.#kept) {
+      item._source.flags ??= {}
+      item._source.flags[scope] ??= {}
+      setProperty(item._source.flags[scope], key, value)
+      item.#prepare()
+    }
     return this
   }
   /** As Foundry's: a copy, with changes, given as dotted keys or nested objects, merged in. */
@@ -425,7 +295,7 @@ export class Item5e {
     mergeObject(this._source, expanded)
     this.#prepare()
   }
-  async update(changes = {}) { this.updateSource(changes) }
+  async update(changes = {}) { for (const item of this.#kept) item.updateSource(changes) }
   /** item.mjs:942-946: an activity's changes, as an update of the item, as dnd5e's sheet makes them. */
   async updateActivity(id, updates) {
     if (!this.system.activities.has(id)) throw new Error(`Activity of ID ${id} could not be found to update`)
@@ -486,13 +356,8 @@ export function equip(actor, { items = [], spells = {}, ac = 15, concentrationLi
   actor.system.attributes.concentration = { limit: concentrationLimit }
   // Since module 0.42.0 each attack kind's bonus to hit too, which a case sets after this, as this
   // replaces each kind's bonuses.
-  actor.system.bonuses.mwak = { attack: '', damage: '' }
-  actor.system.bonuses.rwak = { attack: '', damage: '' }
-  actor.system.bonuses.msak = { attack: '', damage: '' }
-  actor.system.bonuses.rsak = { attack: '', damage: '' }
-  actor.system.bonuses.save = { damage: '' }
-  actor.system.bonuses.heal = { damage: '' }
-  actor.system.bonuses.other = { damage: '' }
+  const none = () => Object.fromEntries(['mwak', 'rwak', 'msak', 'rsak', 'save', 'heal', 'other'].map(kind => [kind, { bonus: '' }]))
+  actor.system.rolls = { ...actor.system.rolls, attack: none(), damage: none() }
   actor.statuses ??= new Set()
   // As dnd5e-cards.mjs's Character has it since module 0.29.0: each effect with the Concentrating
   // status, the item it's on, the time it was made and its actor; the items, those on the actor.
@@ -535,6 +400,8 @@ export function equip(actor, { items = [], spells = {}, ac = 15, concentrationLi
   }
   actor.deleteEmbeddedDocuments = async (type, ids) => { for (const id of ids) actor.items.delete(id) }
   actor.createEmbeddedDocuments = async () => {}
+  actor.appliedRules ??= new Map()
+  actor.performBulkUpdate ??= performBulkUpdate
   if (!Object.getOwnPropertyDescriptor(actor, 'inCombat')) {
     Object.defineProperty(actor, 'inCombat', {
       configurable: true,
@@ -585,6 +452,8 @@ export class Activity {
    * the stub gives as it is: each kind's class has its own.
    */
   static title = 'Use'
+  /** What dnd5e says of the kind beside, none of it here: `like`, the kind it's dealt with as. */
+  static metadata = {}
 
   constructor(item, data) {
     this.item = item
@@ -650,7 +519,13 @@ export class Activity {
       this.uses = { ...deepClone(data.uses), max, spent, value: max ? Math.min(Math.max(max - spent, 0), max) : 0 }
       prepareRecharge(this.uses, this)
     }
-    this.metadata = { title, usage: { dialog: null, chatCard: 'activity-card.hbs', actions: {} } }
+    this.img = data.img ?? null
+    this.metadata = { title, usage: usageOf(this.constructor.type, screen) }
+    // What dnd5e's own spending asks of its settings, where a world has none of it.
+    CONFIG.DND5E.activityActivationTypes ??= {}
+    const methods = (CONFIG.DND5E.spellcasting ??= {})
+    for (const [key, { getSpellSlotKey }] of Object.entries(SPELLCASTING)) if (methods[key]) methods[key].getSpellSlotKey ??= getSpellSlotKey
+    ownSteps(this)
   }
 
   get actor() { return this.item.actor }
@@ -671,16 +546,12 @@ export class Activity {
   get requiresSpellSlot() { return this.isSpell && this.canScale }
   /** base-activity.mjs:221-223 */
   get requiresConcentration() { return this.duration.concentration }
-  get applicableEffects() { return this._data.effects ?? [] }
-  get ability() { return this._data.ability ?? 'str' }
-  /** mixin.mjs:136-142 */
-  get messageFlags() {
-    return {
-      activity: { type: this.type, id: this.id, uuid: this.uuid },
-      item: { type: this.item.type, id: this.item.id, uuid: this.item.uuid },
-      targets: port.targets ? targetDescriptors() : [],
-    }
+  /** Each with its relative UUID, as AppliedEffectField gives it. */
+  get applicableEffects() {
+    return (this._data.effects ?? []).map(effect => (typeof effect === 'string' ? { _id: effect } : effect))
+      .map(effect => (effect.relativeUUID ? effect : { ...effect, relativeUUID: `.ActiveEffect.${effect._id ?? effect.id}` }))
   }
+  get ability() { return this._data.ability ?? 'str' }
   /** base-activity.mjs: an activity's changes, through its item's (item.mjs:942-946). */
   async update(changes = {}) { return this.item.updateActivity(this.id, changes) }
   /** mixin.mjs:1174-1178 */
@@ -697,374 +568,12 @@ export class Activity {
   /*  Use                                         */
   /* -------------------------------------------- */
 
-  /** mixin.mjs:177-283 */
-  async use(usage = {}, dialog = {}, message = {}) {
-    if (!this.item.isEmbedded || this.item.pack) return
-    if (!this.canUse) {
-      screen.notifications.push('DND5E.ACTIVITY.Warning.UsageNotAllowed')
-      return
-    }
-    const item = this.item.clone({}, { keepId: true })
-    let activity = item.system.activities.get(this.id)
-    const usageConfig = activity._prepareUsageConfig(usage)
-    const dialogConfig = mergeObject({ configure: true, applicationClass: this.metadata.usage.dialog }, dialog)
-    const messageConfig = mergeObject({
-      create: true,
-      // Since module 0.55.0, under DND5E6=1, 6.0.5's mixin.mjs:239-243: the Gamemaster's targets.
-      data: {
-        flags: { dnd5e: this.messageFlags },
-        system: { effects: this.applicableEffects, ...(sixth() && { targets: targetsField().getDescriptors() }) },
-      },
-      hasConsumption: usageConfig.hasConsumption,
-    }, message)
-
-    if (Hooks.call('dnd5e.preUseActivity', activity, usageConfig, dialogConfig, messageConfig) === false) return
-    if (dialogConfig.configure) {
-      screen.notifications.push('usage dialog')
-      return
-    }
-
-    await activity._prepareUsageScaling(usageConfig, messageConfig, item)
-    activity = item.system.activities.get(this.id)
-
-    const updates = await activity.consume(usageConfig, messageConfig)
-    if (updates === false) return
-    const results = { effects: [], templates: [], updates }
-
-    // mixin.mjs:239-250
-    if (usageConfig.concentration?.begin) {
-      const effect = await item.actor.beginConcentrating(activity, { 'flags.dnd5e.scaling': usageConfig.scaling })
-      if (effect) {
-        results.effects.push(effect)
-        setProperty(messageConfig.data, 'system.concentration', effect.id)
-      }
-      if (usageConfig.concentration?.end) {
-        const deleted = await item.actor.endConcentration(usageConfig.concentration.end)
-        results.effects.push(...deleted)
-      }
-    }
-
-    // mixin.mjs:257
-    activity._finalizeMessageConfig(usageConfig, messageConfig, results)
-    results.message = await activity._createUsageMessage(messageConfig)
-    await activity._finalizeUsage(usageConfig, results)
-
-    if (Hooks.call('dnd5e.postUseActivity', activity, usageConfig, results) === false) return results
-    if (usageConfig.subsequentActions !== false) activity._triggerSubsequentActions(usageConfig, results)
-    return results
-  }
-
-  /** mixin.mjs:293-342 */
-  async consume(usageConfig, messageConfig) {
-    if (Hooks.call('dnd5e.preActivityConsumption', this, usageConfig, messageConfig) === false) return false
-    const updates = await this._prepareUsageUpdates(usageConfig)
-    if (!updates) return false
-    if (Hooks.call('dnd5e.activityConsumption', this, usageConfig, messageConfig, updates) === false) return false
-    const consumed = await this.#applyUsageUpdates(updates)
-    if (!isEmpty(consumed)) setProperty(messageConfig, 'data.system.deltas', consumed)
-    // mixin.mjs:325-327: the card names what it was used for, such as a forward.
-    if (usageConfig.cause?.activity) setProperty(messageConfig, 'data.system.cause', usageConfig.cause.activity)
-    if (Hooks.call('dnd5e.postActivityConsumption', this, usageConfig, messageConfig, updates) === false) return false
-    return updates
-  }
-
-  /** mixin.mjs:386-405, with deltas as a plain record of what changed. */
-  async #applyUsageUpdates(updates) {
-    this._mergeActivityUpdates(updates)
-    const deltas = { actor: [], item: {} }
-    // Foundry's mergeObject expanded the actor's changes; they're applied by path.
-    updates.actor = flatten(updates.actor)
-    for (const [path, value] of Object.entries(updates.actor)) {
-      deltas.actor.push({ keyPath: path, delta: value - getProperty(this.actor, path) })
-    }
-    // deltas-field.mjs:91-106: an activity's, such as its uses spent, from the activity itself.
-    for (const { _id, ...changes } of updates.item) {
-      const item = this.actor.items.get(_id)
-      deltas.item[_id] = Object.entries(flatten(changes)).map(([keyPath, value]) => {
-        const [, id, path] = /^system\.activities\.([^.]+)\.(.+)$/.exec(keyPath) ?? []
-        const current = id ? getProperty(item.system.activities.get(id) ?? {}, path) : getProperty(item._source, keyPath)
-        return { keyPath, delta: value - current }
-      })
-    }
-    if (!isEmpty(updates.actor)) await this.actor.update(updates.actor)
-    // :392, 400: those used up and destroyed, that are still there.
-    updates.delete = (updates.delete ?? []).filter(id => this.actor.items.has(id))
-    if (updates.delete.length) await this.actor.deleteEmbeddedDocuments('Item', updates.delete)
-    if (updates.item.length) await this.actor.updateEmbeddedDocuments('Item', updates.item)
-    return (deltas.actor.length || !isEmpty(deltas.item)) ? deltas : {}
-  }
-
-  /** mixin.mjs:415-488; since module 0.41.0 a scroll's fixed level and a target spent only in a fight too. */
-  _prepareUsageConfig(config) {
-    config = deepClone(config)
-    const linked = this.getLinkedActivity(config.cause?.activity)
-    if (config.create !== false) {
-      config.create ??= {}
-      config.create.measuredTemplate ??= !!this.target.template.type && this.target.prompt
-    }
-    const ignoreLinkedConsumption = this.isSpell && !this.consumption.spellSlot
-    if (config.consume !== false) {
-      const hasResourceConsumption = this.consumption.targets.length > 0
-      const hasLinkedConsumption = (linked?.consumption.targets.length > 0) && !ignoreLinkedConsumption
-      const hasSpellSlotConsumption = this.requiresSpellSlot && this.consumption.spellSlot
-      config.consume ??= {}
-      // mixin.mjs:426-437: an activation that spends a pool of the creature's, as a legendary action.
-      const activationConfig = CONFIG.DND5E.activityActivationTypes?.[this.activation.type] ?? {}
-      config.consume.action ??= !!activationConfig.consume && (activationConfig.consume.canConsume?.(this) !== false)
-      // mixin.mjs:435-437: a target spent only in a fight left out of one (module 0.41.0).
-      config.consume.resources ??= Array.from(this.consumption.targets.entries())
-        .filter(([, target]) => !target.combatOnly || this.actor.inCombat)
-        .map(([index]) => index)
-      config.consume.spellSlot ??= !linked && hasSpellSlotConsumption
-      config.hasConsumption = hasResourceConsumption || hasLinkedConsumption || (!linked && hasSpellSlotConsumption)
-    }
-    // mixin.mjs:443-448: a scroll's spell at the level it's written at, fixed (module 0.41.0).
-    const levelingFlag = this.item.getFlag('dnd5e', 'spellLevel')
-    if (levelingFlag) {
-      config.scaling = false
-      config.spell ??= {}
-      config.spell.slot = levelingFlag.value
-    } else {
-      const canScale = linked ? linked.consumption.scaling.allowed : this.canScale
-      const linkedDelta = (linked?.spell?.level ?? Infinity) - this.item.system.level
-      if (!canScale) config.scaling = false
-      else if (Number.isFinite(linkedDelta)) config.scaling ??= linkedDelta
-      if (this.requiresSpellSlot) {
-        const { level, method } = this.item.system
-        config.spell ??= {}
-        config.spell.slot ??= linked?.spell?.level ? `spell${linked.spell.level}`
-          : (SPELLCASTING[method]?.getSpellSlotKey(level) ?? `spell${level}`)
-        const scaling = (this.actor.system.spells?.[config.spell.slot]?.level ?? 0) - this.item.system.level
-        if (scaling > 0) config.scaling ??= scaling
-      }
-      config.scaling ??= 0
-    }
-    // mixin.mjs:470-479
-    if (this.requiresConcentration && !game.settings.get('dnd5e', 'disableConcentration')) {
-      config.concentration ??= {}
-      config.concentration.begin ??= true
-      const { effects } = this.actor.concentration
-      const limit = this.actor.system.attributes?.concentration?.limit ?? 0
-      if (limit && (limit <= effects.size)) {
-        config.concentration.end ??= effects.find(e => e.flags.dnd5e?.item?.data === this.id)?.id ?? effects.first()?.id ?? null
-      }
-    }
-    // mixin.mjs:481-485
-    if (linked) {
-      config.cause ??= {}
-      config.cause.activity ??= linked.relativeUUID
-      config.cause.resources ??= (linked.consumption.targets.length > 0) && !ignoreLinkedConsumption
-    }
-    return config
-  }
-
-  /** mixin.mjs:533-649, without action consumption. */
-  async _prepareUsageUpdates(config, { returnErrors = false } = {}) {
-    const updates = { activity: {}, actor: {}, create: [], delete: [], item: [], rolls: [] }
-    if (config.consume === false) return updates
-    const errors = []
-    // mixin.mjs:539-563
-    const activationConfig = CONFIG.DND5E.activityActivationTypes?.[this.activation.type]
-    if (((config.consume === true) || config.consume.action) && activationConfig?.consume) {
-      const { property } = activationConfig.consume
-      const containsConsumption = this.consumption.targets.find(t => (t.type === 'attribute') && (t.target === `${property}.value`))
-      const count = this.activation.value ?? 1
-      const current = getProperty(this.actor.system, property)
-      if (current && !containsConsumption) {
-        if (current.value < 1) errors.push(new ConsumptionError('DND5E.ACTIVATION.Warning.NoActions'))
-        else if (count > current.value) errors.push(new ConsumptionError('DND5E.ACTIVATION.Warning.NotEnoughActions'))
-        else updates.actor[`system.${property}.spent`] = current.spent + count
-      }
-    }
-    if ((config.consume === true) || config.consume.resources) {
-      const indexes = (config.consume === true) || (config.consume.resources === true)
-        ? this.consumption.targets.keys() : config.consume.resources
-      for (const index of indexes) {
-        try {
-          await this.consumption.targets[index].consume(config, updates)
-        } catch (err) {
-          if (err instanceof ConsumptionError) errors.push(err)
-          else throw err
-        }
-      }
-    }
-    // mixin.mjs:579-606: a spell cast from an item spends what its Cast activity spends.
-    if (config.cause) {
-      const linked = this.getLinkedActivity(config.cause.activity)
-      if (linked) {
-        const resources = (config.consume === true) || (config.cause?.resources === true)
-          ? [...linked.consumption.targets.keys()] : (config.cause?.resources || [])
-        const results = await linked._prepareUsageUpdates({ ...config, consume: { resources, spellSlot: false }, cause: false }, { returnErrors: true })
-        if (Array.isArray(results)) errors.push(...results)
-        else if (results) {
-          linked._mergeActivityUpdates(results)
-          mergeObject(updates.actor, results.actor)
-          updates.item.push(...results.item)
-        }
-      }
-    } else if (((config.consume === true) || config.consume.spellSlot) && this.requiresSpellSlot && this.consumption.spellSlot) {
-      // mixin.mjs:611-613
-      const slot = config.spell?.slot
-        ?? SPELLCASTING[this.item.system.method]?.getSpellSlotKey(this.item.system.level + (config.scaling ?? 0))
-        ?? this.item.system.method
-      const slotData = this.actor.system.spells?.[slot]
-      if (slotData) {
-        if (slotData.value) {
-          mergeObject(updates.actor, { [`system.spells.${slot}.value`]: Math.max(slotData.value - 1, 0) })
-        } else {
-          errors.push(new ConsumptionError(`DND5E.SpellCastNoSlots ${this.item.name} ${slotData.label}`))
-        }
-      }
-    }
-    // mixin.mjs:627-641
-    if (config.concentration?.begin) {
-      const { effects } = this.actor.concentration
-      if (config.concentration.end) {
-        if (!effects.find(e => e.id === config.concentration.end)) errors.push(new ConsumptionError('DND5E.ConcentratingMissingItem'))
-      } else if (effects.size >= this.actor.system.attributes?.concentration?.limit) {
-        errors.push(new ConsumptionError('DND5E.ConcentratingLimited'))
-      }
-    }
-    if (!returnErrors) errors.forEach(err => screen.notifications.push(err.message))
-    return errors.length ? (returnErrors ? errors : false) : updates
-  }
-
-  /** mixin.mjs:1213-1220: what's spent of the activity's own, as its item's update. */
-  _mergeActivityUpdates(updates) {
-    if (isEmpty(updates.activity ?? {})) return
-    const index = updates.item.findIndex(update => update._id === this.item.id)
-    const keyPath = `system.activities.${this.id}`
-    const activityUpdates = foundry.utils.expandObject(updates.activity)
-    if (index === -1) updates.item.push({ _id: this.item.id, [keyPath]: activityUpdates })
-    else updates.item[index][keyPath] = activityUpdates
-  }
-
-  /** mixin.mjs:499-520 */
-  async _prepareUsageScaling(usageConfig, messageConfig, item) {
-    // A scroll's spell, written at a level above its own.
-    const levelingFlag = this.item.getFlag('dnd5e', 'spellLevel')
-    if (levelingFlag) {
-      usageConfig.scaling = Math.max(0, levelingFlag.value - levelingFlag.base)
-    } else if (this.isSpell) {
-      const level = this.actor.system.spells?.[usageConfig.spell?.slot]?.level
-      if (level) {
-        usageConfig.scaling = level - item.system.level
-        setProperty(messageConfig, 'data.system.spellLevel', level)
-      }
-    }
-    if (usageConfig.scaling) {
-      setProperty(messageConfig, 'data.system.scaling', usageConfig.scaling)
-      if (usageConfig.scaling !== item.flags.dnd5e?.scaling) {
-        item.updateSource({ 'flags.dnd5e.scaling': usageConfig.scaling })
-      }
-    }
-  }
-
-  /** mixin.mjs:718-722: the rolls consumption made and the effects are on the card already. */
-  _finalizeMessageConfig(usageConfig, messageConfig, results) {}
-
-  /**
-   * mixin.mjs:732-758 [6.0.5 722-745], without the buttons to spend what wasn't spent; and the one to
-   * place a template only where a harness turns on `port.placeTemplate` (since module 0.61.0), for an
-   * activity with a template type, in the release's shape (5.3.3 :734-740; 6.0.5 :725-729).
-   */
-  _usageChatButtons(message) {
-    if (!port.placeTemplate || !this.target?.template?.type) return []
-    return [sixth()
-      ? { action: 'placeTemplate', icon: 'fa-solid fa-bullseye', label: { value: 'DND5E.TARGET.Action.PlaceTemplate' } }
-      : { label: game.i18n.localize('DND5E.TARGET.Action.PlaceTemplate'), icon: '<i class="fas fa-bullseye" inert></i>', dataset: { action: 'placeTemplate' } }]
-  }
-
-  /**
-   * mixin.mjs:767-777 [6.0.5 752-757]: a button dnd5e hides from this client, by its `dataset.action`
-   * (5.3.3, a drawn button) or its `action` (6.0.5, a descriptor). Place Template where the user may
-   * not make a template (a Region under v14) or views no scene; the buttons to spend what wasn't
-   * spent aren't drawn here.
-   * @param {object} button
-   * @param {ChatMessage} message
-   * @returns {boolean}
-   */
-  shouldHideChatButton(button, message) {
-    const action = sixth() ? button.action : button.dataset?.action
-    if (action !== 'placeTemplate') return false
-    const right = (sixth() || (game.release.generation >= 14)) ? 'REGION_CREATE' : 'TEMPLATE_CREATE'
-    return !game.user.can(right) || !game.canvas?.scene
-  }
-
-  /**
-   * activity-card.hbs:18-25: the card's buttons, as the port has drawn every card. Since module
-   * 0.54.0 a method of its own, so that the summon activity's card can be drawn as its own is.
-   * @param {object[]} buttons
-   * @returns {string}
-   */
-  _usageCardContent(buttons) {
-    return buttons.length
-      ? `<div class="activity-card"><div class="card-buttons">${buttons.map(button =>
-        `<button type="button" ${datasetOf(button.dataset)}>${button.icon}<span>${button.label}</span></button>`).join('')}</div></div>`
-      : '<div class="activity-card"></div>'
-  }
-
-  /** mixin.mjs:787-824, the card's buttons rendered as activity-card.hbs:18-25 renders them. */
-  async _createUsageMessage(message) {
-    // Since module 0.61.0, under dnd5e 6, Place Template listed in `system.buttons`, as 6.0.5 lists
-    // every button (mixin.mjs:779-781), not drawn in the content; any other drawn as before.
-    const drawn = this._usageChatButtons(message)
-    const listed = sixth() ? drawn.filter(button => button.action === 'placeTemplate') : []
-    const buttons = drawn.filter(button => !listed.includes(button))
-    const messageConfig = mergeObject({
-      data: {
-        content: this._usageCardContent(buttons),
-        flags: { core: { canPopout: true } },
-        speaker: ChatMessage.getSpeaker({ actor: this.item.actor }),
-        title: `${this.item.name} - ${this.name}`,
-        type: 'usage',
-      },
-      rollMode: CONFIG.Dice.BasicRoll.getMessageMode(),
-    }, message)
-    if (listed.length) setProperty(messageConfig, 'data.system.buttons', [...(messageConfig.data.system?.buttons ?? []), ...listed])
-    Hooks.callAll('dnd5e.preCreateUsageMessage', this, messageConfig)
-    ChatMessage.applyRollMode(messageConfig.data, messageConfig.rollMode)
-    const card = messageConfig.create === false ? messageConfig.data : await ChatMessage.create(messageConfig.data)
-    Hooks.callAll('dnd5e.postCreateUsageMessage', this, card)
-    return card
-  }
-
-  /** mixin.mjs:845-848: templates are placed on the Gamemaster's canvas, which waits for them. */
-  async _finalizeUsage(config, results) {
-    if (config.create?.measuredTemplate) {
-      screen.templates++
-      results.templates = ['template']
-    }
-  }
-
   /** mixin.mjs:842: nothing follows a use but for the kinds that roll at once. */
   _triggerSubsequentActions(config, results) {}
-
-  /**
-   * mixin.mjs:1138-1150 [6.0.5 1180-1192]: dnd5e returns a flag only for hit dice spent, which no
-   * summon spends; so a card's button runs on a clone only where it was cast above its own level
-   * (`onChatAction` below), as dnd5e's does for every summon.
-   */
-  createConsumedFlag(actor, deltas) {
-    if (!actor || !deltas) return
-    return undefined
-  }
 
   /* -------------------------------------------- */
   /*  Damage                                      */
   /* -------------------------------------------- */
-
-  /** base-activity.mjs:744-755 */
-  getDamageConfig(config = {}) {
-    if (!this.damage?.parts) return mergeObject({ rolls: [] }, config)
-    const rollConfig = deepClone(config)
-    const rollData = this.getRollData()
-    rollConfig.rolls = this.damage.parts
-      .map((d, index) => this._processDamagePart(d, rollConfig, rollData, index))
-      .filter(d => d.parts.length)
-      .concat(config.rolls ?? [])
-    return rollConfig
-  }
 
   /** base-activity.mjs:768-791 */
   _processDamagePart(damage, rollConfig, rollData, index = 0) {
@@ -1072,7 +581,7 @@ export class Activity {
     const parts = scaledFormula ? [scaledFormula] : []
     const data = { ...rollData, mod: this.actor.system.abilities[this.ability].mod }
     if (index === 0) {
-      const bonus = getProperty(this.actor ?? {}, `system.bonuses.${this.getActionType(rollConfig.attackMode)}.damage`)
+      const bonus = getProperty(this.actor ?? {}, `system.rolls.damage.${this.getActionType(rollConfig.attackMode)}.bonus`)
       if (bonus && !/^0+$/.test(bonus)) parts.push(bonus)
     }
     const lastType = this.item.getFlag('dnd5e', `last.${this.id}.damageType.${index}`)
@@ -1086,34 +595,6 @@ export class Activity {
     }
   }
 
-  /** mixin.mjs:869-929 */
-  async rollDamage(config = {}, dialog = {}, message = {}) {
-    const rollConfig = this.getDamageConfig(config)
-    rollConfig.hookNames = [...(config.hookNames ?? []), 'damage']
-    rollConfig.subject = this
-    const dialogConfig = mergeObject({ options: {} }, dialog)
-    const messageConfig = mergeObject({
-      create: true,
-      data: {
-        flavor: `${this.item.name} - ${this.damageFlavor}`,
-        flags: { dnd5e: { ...this.messageFlags, messageType: 'roll', roll: { type: 'damage' } } },
-        speaker: ChatMessage.getSpeaker({ actor: this.actor }),
-        // 6.0.5's mixin.mjs:884, since module 0.61.0: the Gamemaster's targets, unless the message names its own.
-        ...(sixth() && { system: { targets: targetsField().getDescriptors() } }),
-      },
-    }, message)
-    const rolls = await CONFIG.Dice.DamageRoll.build(rollConfig, dialogConfig, messageConfig)
-    if (!rolls?.length) return
-    const lastDamageTypes = rolls.reduce((obj, roll, index) => {
-      if (roll.options.type) obj[index] = roll.options.type
-      return obj
-    }, {})
-    if (!isEmpty(lastDamageTypes) && this.actor?.items.has(this.item.id)) {
-      await this.actor.items.get(this.item.id).setFlag('dnd5e', `last.${this.id}.damageType`, lastDamageTypes)
-    }
-    Hooks.callAll('dnd5e.rollDamage', rolls, { subject: this })
-    return rolls
-  }
 }
 
 /* -------------------------------------------- */
@@ -1135,7 +616,7 @@ export class AttackActivity extends Activity {
   get criticalThreshold() { return this._data.criticalThreshold ?? 20 }
 
   /** attack-data.mjs's `attack`, as far as its ability: where it's given, as module 0.32.0's harness gives it. */
-  get attack() { return { ability: this._data.attack?.ability ?? '' } }
+  get attack() { return { ability: this._data.attack?.ability ?? '', abilities: new Set([this.ability].filter(Boolean)) } }
 
   /**
    * attack-data.mjs:51-63, where its attack names an ability: none; its spellcasting ability; that
@@ -1175,18 +656,18 @@ export class AttackActivity extends Activity {
 
   /**
    * attack-data.mjs:259-279, simplified: the ability modifier and proficiency, and a magic bonus; and
-   * since module 0.42.0 the actor's own bonus to its kind of attack, `actorBonus` (:271), where it has
-   * one, as an effect such as Bless adds it, for the attack mode's kind (base-activity.mjs:729-733).
+   * since module 0.42.0 the actor's own bonus to its kind of attack, `ruleBonus`, where it has
+   * one, as an effect such as Bless adds it, for the attack mode's kind (`rolls.attack.<kind>.bonus`).
    */
   getAttackData({ attackMode } = {}) {
     const rollData = this.getRollData()
     const parts = ['@mod', '@prof']
     if (this._data.magic) parts.push(String(this._data.magic))
     const data = { ...rollData, mod: this.actor.system.abilities[this.ability].mod }
-    const actorBonus = this.actor?.system.bonuses?.[this.getActionType(attackMode)]?.attack
-    if (actorBonus) {
-      parts.push('@actorBonus')
-      data.actorBonus = actorBonus
+    const ruleBonus = this.actor?.system.rolls?.attack?.[this.getActionType(attackMode)]?.bonus
+    if (ruleBonus) {
+      parts.push('@ruleBonus')
+      data.ruleBonus = ruleBonus
     }
     return { parts, data }
   }
@@ -1194,137 +675,6 @@ export class AttackActivity extends Activity {
   /** attack.mjs:70-72: opens the attack dialog on the Gamemaster's screen. */
   _triggerSubsequentActions(config, results) {
     screen.subsequent.push(results.message?.id ?? null)
-  }
-
-  /** attack.mjs:85-235 */
-  async rollAttack(config = {}, dialog = {}, message = {}) {
-    // The Gamemaster's own targets, which a use from the app mustn't take.
-    const targets = [...(game.user.targets ?? [])].map(t => ({ name: t.name, uuid: t.actor.uuid, ac: t.actor.system.attributes.ac.value }))
-    if ((this.item.type === 'weapon') && (this.item.system.quantity === 0)) {
-      screen.notifications.push('DND5E.ATTACK.Warning.NoQuantity')
-    }
-    const buildConfig = this._buildAttackConfig.bind(this)
-    const rollConfig = mergeObject({
-      ammunition: this.item.getFlag('dnd5e', `last.${this.id}.ammunition`),
-      attackMode: this.item.getFlag('dnd5e', `last.${this.id}.attackMode`),
-      // attack.mjs:97-98, as dnd5e decides it, from the actor's flag and the attack's ability.
-      elvenAccuracy: Boolean(this.actor?.getFlag('dnd5e', 'elvenAccuracy'))
-        && (CONFIG.DND5E.characterFlags?.elvenAccuracy?.abilities ?? []).includes(this.ability),
-      halflingLucky: this.actor?.getFlag('dnd5e', 'halflingLucky'),
-      mastery: this.item.getFlag('dnd5e', `last.${this.id}.mastery`),
-      target: targets.length === 1 ? targets[0].ac : undefined,
-    }, config)
-
-    const ammunitionOptions = this.item.system.ammunitionOptions ?? []
-    if (ammunitionOptions.length) ammunitionOptions.unshift({ value: '', label: '' })
-    if (rollConfig.ammunition === undefined) rollConfig.ammunition = ammunitionOptions?.[1]?.value
-    else if (!ammunitionOptions?.find(m => m.value === rollConfig.ammunition)) {
-      rollConfig.ammunition = ammunitionOptions?.[0]?.value
-    }
-    const attackModeOptions = this.item.system.attackModes
-    if (!attackModeOptions?.find(m => m.value === rollConfig.attackMode)) {
-      rollConfig.attackMode = attackModeOptions?.[0]?.value
-    }
-
-    rollConfig.hookNames = [...(config.hookNames ?? []), 'attack', 'd20Test']
-    rollConfig.rolls = [CONFIG.Dice.D20Roll.mergeConfigs({
-      options: {
-        ammunition: rollConfig.ammunition,
-        attackMode: rollConfig.attackMode,
-        criticalSuccess: this.criticalThreshold,
-        mastery: rollConfig.mastery,
-        // dnd5e 6 puts it on the roll's own options (attack.mjs:263-265); 5.3.3 takes it from the process.
-        ...(rollConfig.elvenAccuracy && { elvenAccuracy: true }),
-      },
-    }, config.rolls?.shift())].concat(config.rolls ?? [])
-    rollConfig.subject = this
-
-    const dialogConfig = mergeObject({
-      options: {
-        ammunitionOptions: rollConfig.ammunition !== false ? ammunitionOptions : [],
-        attackModeOptions,
-        buildConfig,
-      },
-    }, dialog)
-    const messageConfig = mergeObject({
-      create: true,
-      data: {
-        flavor: `${this.item.name} - Attack Roll`,
-        flags: { dnd5e: { ...this.messageFlags, messageType: 'roll', roll: { type: 'attack' } } },
-        speaker: ChatMessage.getSpeaker({ actor: this.actor }),
-        // 6.0.5's attack.mjs:84, :163, since module 0.61.0: the Gamemaster's targets, unless the message names its own.
-        ...(sixth() && { system: { targets: targetsField().getDescriptors() } }),
-      },
-    }, message)
-
-    const rolls = await CONFIG.Dice.D20Roll.buildConfigure(rollConfig, dialogConfig, messageConfig)
-    await CONFIG.Dice.D20Roll.buildEvaluate(rolls, rollConfig, messageConfig)
-    if (!rolls.length) return null
-    for (const key of ['ammunition', 'attackMode', 'mastery']) {
-      if (!rolls[0].options[key]) continue
-      setProperty(messageConfig.data, `flags.dnd5e.roll.${key}`, rolls[0].options[key])
-    }
-    await CONFIG.Dice.D20Roll.buildPost(rolls, rollConfig, messageConfig)
-
-    const flags = {}
-    let ammoUpdate = null
-    if (rolls[0].options.ammunition) {
-      const ammo = this.actor?.items.get(rolls[0].options.ammunition)
-      if (ammo) {
-        if (!ammo.system.properties?.has('ret')) {
-          ammoUpdate = { id: ammo.id, quantity: Math.max(0, ammo.system.quantity - 1) }
-          ammoUpdate.destroy = ammo.system.uses?.autoDestroy && (ammoUpdate.quantity === 0)
-        }
-        flags.ammunition = rolls[0].options.ammunition
-      }
-    } else if (rolls[0].options.attackMode?.startsWith('thrown') && !this.item.system.properties?.has('ret')) {
-      ammoUpdate = { id: this.item.id, quantity: Math.max(0, this.item.system.quantity - 1) }
-    }
-    if (rolls[0].options.attackMode) flags.attackMode = rolls[0].options.attackMode
-    else if (rollConfig.attackMode) rolls[0].options.attackMode = rollConfig.attackMode
-    if (!isEmpty(flags) && this.actor?.items.has(this.item.id)) {
-      await this.actor.items.get(this.item.id).setFlag('dnd5e', `last.${this.id}`, flags)
-    }
-    Hooks.callAll('dnd5e.rollAttack', rolls, { subject: this, ammoUpdate })
-    if (ammoUpdate?.destroy) {
-      const data = this.actor.items.get(ammoUpdate.id).toObject()
-      const messageId = messageConfig.data?.flags?.dnd5e?.originatingMessage
-      const attackMessage = dnd5e.registry.messages.get(messageId, 'attack')?.pop()
-      await attackMessage?.setFlag('dnd5e', 'roll.ammunitionData', data)
-      await this.actor.deleteEmbeddedDocuments('Item', [ammoUpdate.id])
-    } else if (ammoUpdate) {
-      await this.actor.updateEmbeddedDocuments('Item', [{ _id: ammoUpdate.id, 'system.quantity': ammoUpdate.quantity }])
-    }
-    Hooks.callAll('dnd5e.postRollAttack', rolls, { subject: this })
-    return rolls
-  }
-
-  /** attack.mjs:247-261 */
-  _buildAttackConfig(process, config, formData, index) {
-    const { ammunition, attackMode, mastery } = process
-    const { parts, data } = this.getAttackData({ ammunition, attackMode })
-    const options = config.options ?? {}
-    if (ammunition !== undefined) options.ammunition = ammunition
-    if (attackMode !== undefined) options.attackMode = attackMode
-    if (mastery !== undefined) options.mastery = mastery
-    config.parts = [...(config.parts ?? []), ...parts]
-    config.data = { ...data, ...(config.data ?? {}) }
-    config.options = options
-  }
-
-  /** base-activity.mjs:744-755, then attack-data.mjs:288-330 */
-  getDamageConfig(config = {}) {
-    const rollConfig = super.getDamageConfig(config)
-    const ammo = config.ammunition?.system
-    if (ammo?.damage?.base?.formula) {
-      const basePartIndex = rollConfig.rolls.findIndex(i => i.base)
-      const damage = ammo.damage.base.clone()
-      rollConfig.rolls.splice(basePartIndex + 1, 0, this._processDamagePart(damage, rollConfig, this.getRollData(), basePartIndex + 1))
-    }
-    if (this.damage.critical.bonus && rollConfig.rolls[0] && !rollConfig.rolls[0].options?.critical?.bonusDamage) {
-      setProperty(rollConfig.rolls[0], 'options.critical.bonusDamage', this.damage.critical.bonus)
-    }
-    return rollConfig
   }
 
   /**
@@ -1363,39 +713,18 @@ export class SaveActivity extends Activity {
 
   constructor(item, data) {
     super(item, data)
-    this.save = { ability: new Set(data.save ?? ['dex']), dc: { value: data.dc ?? 13 } }
+    // save-data.mjs:38: "Visible to All" is on until someone turns it off, and then its button is for everyone.
+    this.save = { ability: new Set(data.save ?? ['dex']), dc: { value: data.dc ?? 13 }, visible: data.saveVisible ?? true }
   }
 
   getActionType() { return this._data.actionType ?? 'save' }
 
-  /** save-data.mjs:137-144 */
-  getDamageConfig(config = {}) {
-    const rollConfig = super.getDamageConfig(config)
-    rollConfig.critical ??= {}
-    rollConfig.critical.allow ??= false
-    return rollConfig
-  }
-
-  /** save.mjs:79-86 */
-  async rollDamage(config = {}, dialog = {}, message = {}) {
-    message = mergeObject({ 'data.flags.dnd5e.roll': { damageOnSave: this.damage.onSave } }, message)
-    return super.rollDamage(config, dialog, message)
-  }
 }
 
 /** damage.mjs and damage-data.mjs */
 export class DamageActivity extends Activity {
   static type = 'damage'
   static title = 'Damage'
-
-  /** damage-data.mjs:66-74 */
-  getDamageConfig(config = {}) {
-    const rollConfig = super.getDamageConfig(config)
-    rollConfig.critical ??= {}
-    rollConfig.critical.allow ??= this.damage.critical.allow
-    rollConfig.critical.bonusDamage ??= this.damage.critical.bonus
-    return rollConfig
-  }
 
   /** damage.mjs:52-54: rolls the damage at once, opening its dialog on the Gamemaster's screen. */
   _triggerSubsequentActions(config, results) {
@@ -1421,24 +750,11 @@ export class HealActivity extends Activity {
   get damageFlavor() { return 'Healing Roll' }
   getActionType() { return this._data.actionType ?? 'heal' }
 
-  /** heal-data.mjs:49-58 */
-  getDamageConfig(config = {}) {
-    if (!this.healing.formula) return mergeObject({ rolls: [] }, config)
-    const rollConfig = mergeObject({ critical: { allow: false } }, config)
-    rollConfig.rolls = [this._processDamagePart(this.healing, rollConfig, this.getRollData())].concat(config.rolls ?? [])
-    return rollConfig
-  }
-
   /** heal.mjs:56-58 */
   _triggerSubsequentActions(config, results) {
     screen.subsequent.push(results.message?.id ?? null)
   }
 
-  /** heal.mjs:67-72 */
-  async rollDamage(config = {}, dialog = {}, message = {}) {
-    const messageConfig = mergeObject({ 'data.flags.dnd5e.roll.type': 'healing' }, message)
-    return super.rollDamage(config, dialog, messageConfig)
-  }
 }
 
 /** utility.mjs and utility-data.mjs */
@@ -1451,26 +767,6 @@ export class UtilityActivity extends Activity {
     this.roll = { formula: data.formula ?? '', prompt: data.prompt === true, name: data.rollName ?? '', visible: data.rollVisible === true }
   }
 
-  /** utility.mjs:66-118 */
-  async rollFormula(config = {}, dialog = {}, message = {}) {
-    if (!this.roll.formula) return
-    const rollConfig = deepClone(config)
-    rollConfig.hookNames = [...(config.hookNames ?? []), 'formula']
-    rollConfig.rolls = [{ parts: [this.roll.formula], data: this.getRollData() }].concat(config.rolls ?? [])
-    rollConfig.subject = this
-    const dialogConfig = mergeObject({ configure: this.roll.prompt }, dialog)
-    // mixin.mjs:136-142: messageFlags names the Gamemaster's own targets, as getTargetDescriptors finds them.
-    const targets = [...(game.user.targets ?? [])].map(t => ({ name: t.name, uuid: t.actor.uuid, ac: t.actor.system.attributes.ac.value }))
-    const messageConfig = mergeObject({
-      create: true,
-      data: { flavor: `${this.item.name} - Other Formula`, flags: { dnd5e: { ...this.messageFlags, targets, messageType: 'roll', roll: { type: 'generic' } } } },
-    }, message)
-    const rolls = await CONFIG.Dice.BasicRoll.build(rollConfig, dialogConfig, messageConfig)
-    if (!rolls.length) return
-    Hooks.callAll('dnd5e.rollFormula', rolls, { subject: this })
-    Hooks.callAll('dnd5e.rollFormulaV2', rolls, { subject: this })
-    return rolls
-  }
 }
 
 /* -------------------------------------------- */
@@ -1522,16 +818,15 @@ async function drawingDocument() {
  * what a feature offers (`visibility.identifier`, or a fixture's `classIdentifier`); and
  * `availableProfiles` (86-89) by `relevantLevel` (base-activity.mjs:209-213). Its use: `canSummon`
  * (53-55, by core's User#can), `_prepareUsageConfig` (62-74, the scene `globalThis.canvas?.scene`),
- * `_finalizeMessageConfig` (79-82), `_usageChatButtons` (87-96; under dnd5e 6, 6.0.5's 80-87 shape),
- * `shouldHideChatButton` (101-104) and `_finalizeUsage` (109-119), which counts `screen.summons`; and
+ * `_usageChatButtons` (6.0.5's 80-87), `shouldHideChatButton` (101-104) and `_finalizeUsage`
+ * (109-119), which counts `screen.summons`; and
  * `placeSummons` (130-147) to `dnd5e.preSummon`, where what it would place is kept in `screen.placed`
  * with the item's scaling; since module 0.58.0 on to the creature fetched (150 [6.0.5 141]): for a
  * summoning by Challenge Rating the one `queryActor` (236-249 [229-242]) answers, else the profile's,
  * kept in `screen.fetched` with as many as `getPlacement` (495-509 [491-503]) would place, and
- * nothing further: nothing is placed or put on a canvas. Its card is drawn as 5.3.3's
- * activity-card.hbs draws it, or under dnd5e 6 as 6.0.5's card-face.hbs and card-buttons.hbs do,
- * for the Gamemaster (`summonCardHtml` draws it for another viewer); the card's Summon button's
- * action is 563-600's, with `SummonUsageDialog` below. Line references are to 5.3.3.
+ * nothing further: nothing is placed or put on a canvas. `summonCardHtml` draws its card for a
+ * viewer; the card's Summon button's action is 563-600's, with `SummonUsageDialog` below. Line
+ * references with no release are to 5.3.3.
  */
 export class SummonActivity extends Activity {
   static type = 'summon'
@@ -1551,7 +846,7 @@ export class SummonActivity extends Activity {
     // summon.mjs:29-43, its title kept.
     this.metadata = {
       title: this.metadata.title,
-      usage: { dialog: SummonUsageDialog, chatCard: 'activity-card.hbs', actions: { placeSummons: SummonActivity.#placeSummons } },
+      usage: { ...this.metadata.usage, dialog: SummonUsageDialog, actions: { placeSummons: SummonActivity.#placeSummons } },
     }
   }
 
@@ -1588,42 +883,16 @@ export class SummonActivity extends Activity {
     return config
   }
 
-  /** summon.mjs:79-82, gone under dnd5e 6 */
-  _finalizeMessageConfig(usageConfig, messageConfig, results) {
-    super._finalizeMessageConfig(usageConfig, messageConfig, results)
-    if (!sixth()) delete messageConfig.data.system?.effects
-  }
-
   /** summon.mjs:87-96 [6.0.5 80-87] */
   _usageChatButtons(message) {
     if (!this.availableProfiles.length) return super._usageChatButtons(message)
-    const button = sixth()
-      ? { action: 'placeSummons', icon: 'fa-solid fa-spaghetti-monster-flying', label: { value: 'DND5E.SUMMON.Action.Summon' } }
-      : { label: game.i18n.localize('DND5E.SUMMON.Action.Summon'), icon: '<i class="fa-solid fa-spaghetti-monster-flying" inert></i>', dataset: { action: 'placeSummons' } }
+    const button = { action: 'placeSummons', icon: 'fa-solid fa-spaghetti-monster-flying', label: { value: 'DND5E.SUMMON.Action.Summon' } }
     return [button].concat(super._usageChatButtons(message))
   }
 
   /** summon.mjs:101-104 [92-95]: since module 0.61.0 any other button as the activity's. */
   shouldHideChatButton(button, message) {
     return ((button.action ?? button.dataset?.action) === 'placeSummons') ? !this.canSummon : super.shouldHideChatButton(button, message)
-  }
-
-  /**
-   * The card as 5.3.3's activity-card.hbs draws it, `.chat-card.activation-card` with its
-   * `.card-buttons`; or under dnd5e 6 as 6.0.5's card-face.hbs, its buttons as card-buttons.hbs
-   * draws them, `section.icon-row > ul.unlist > li > button[data-action][data-index]`. Every button
-   * is drawn: `summonCardHtml` draws the card for a viewer who may not see one.
-   */
-  _usageCardContent(buttons) {
-    const title = `<span class="title">${this.item.name}</span>`
-    if (sixth()) {
-      const row = buttons.length ? `<section class="icon-row"><i class="fa-solid fa-fw fa-circle-play"></i><ul class="unlist">${buttons.map((button, index) =>
-        `<li><button type="button" class="icon" aria-label="${game.i18n.localize(button.label.value)}" data-action="${button.action}" data-index="${index}"><i class="${button.icon}"></i></button></li>`).join('')}</ul></section>` : ''
-      return `<div class="chat-card"><section class="card-header"><div class="name-stacked">${title}</div></section>${row}</div>`
-    }
-    const row = buttons.length ? `<div class="card-buttons">${buttons.map(button =>
-      `<button type="button" ${datasetOf(button.dataset)}>${button.icon} <span>${button.label}</span></button>`).join('')}</div>` : ''
-    return `<div class="chat-card activation-card"><section class="card-header description"><header class="summary"><div class="name-stacked">${title}</div></header></section>${row}</div>`
   }
 
   /** summon.mjs:109-119 */
@@ -1881,38 +1150,12 @@ export class SummonUsageDialog {
   }
 }
 
-/**
- * Since module 0.54.0, dnd5e's handling of a click on a card's button (5.3.3 mixin.mjs:1009-1031;
- * 6.0.5 1012-1033): the item cloned at the level the card was cast at (`message.system.scaling`,
- * `keepId`), the action's handler called on that clone's activity, the button disabled while it runs.
- * @param {Activity} activity
- * @param {Event|null} event
- * @param {{dataset: object, disabled?: boolean}} target
- * @param {object} message
- * @returns {Promise<void>}
- */
-async function onChatAction(activity, event, target, message) {
-  const scaling = message.system?.scaling ?? 0
-  const item = scaling ? activity.item.clone({ 'flags.dnd5e': { scaling } }, { keepId: true }) : activity.item
-  const scaled = item.system.activities.get(activity.id)
-  const handler = activity.metadata.usage?.actions?.[target.dataset.action]
-  target.disabled = true
-  try {
-    if (handler) await handler.call(scaled, event, target, message)
-  } catch (err) {
-    screen.notifications.push(`Activity#onChatAction ${err.message}`)
-  } finally {
-    target.disabled = false
-  }
-}
-
 /** The cards' elements dnd5e listens to already, and what each click last started. */
 const listened = new WeakMap()
 
 /**
  * Since module 0.54.0, the Gamemaster clicks a card's Summon button, drawn in `html`: dnd5e's
- * listener, a bubbling one on the message's element (5.3.3 mixin.mjs:940-945, attached as the card
- * is drawn, before `dnd5e.renderChatMessage`; under dnd5e 6 chat-message-data-model.mjs:87, 162-179
+ * listener, a bubbling one on the message's element (6.0.5 chat-message-data-model.mjs:87, 162-179
  * and usage-message-data.mjs:318-321, the left button only), attached once, then the button clicked,
  * so that a listener on the button itself runs first. Resolves once dnd5e's action has run, its
  * dialog used or closed. Since module 0.58.0 a Shift-click where asked: the click's `shiftKey`, which
@@ -1944,10 +1187,10 @@ export function clickCardButton(message, html, action, { shiftKey = false } = {}
     const state = { running: null }
     listened.set(html, state)
     html.addEventListener('click', event => {
-      if (sixth() && (event.button !== 0)) return
+      if (event.button !== 0) return
       const target = event.target.closest('[data-action]')
       const activity = message.getAssociatedActivity?.()
-      if (target && activity) state.running = onChatAction(activity, event, target, message)
+      if (target && activity) state.running = activity.onChatAction(event, target, message)
     })
   }
   const button = html.querySelector(`[data-action="${action}"]`)
@@ -1966,14 +1209,13 @@ export function clickCardButton(message, html, action, { shiftKey = false } = {}
  * @returns {Promise<void>}
  */
 export function summonFromCard(message) {
-  return onChatAction(message.getAssociatedActivity(), null, { dataset: { action: 'placeSummons' } }, message)
+  return message.getAssociatedActivity().onChatAction(null, { dataset: { action: 'placeSummons' } }, message)
 }
 
 /**
  * Since module 0.54.0, a summon activity's card as a viewer's client draws it: as the Gamemaster's,
- * or a player's, who may not see the Summon button without `canSummon`. Under 5.3.3 the button is
- * kept, `hidden` (usage-message-data.mjs:109-118); under dnd5e 6 it's left out, and the button row
- * with it where none is left (usage-message-data.mjs:255-298, card-buttons.hbs).
+ * or a player's, who may not see the Summon button without `canSummon`: it's left out, and the button
+ * row with it where none is left (6.0.5 usage-message-data.mjs:255-298, card-buttons.hbs).
  * @param {object} card
  * @param {object} [options]
  * @param {boolean} [options.asGm]
@@ -1982,7 +1224,7 @@ export function summonFromCard(message) {
 export async function summonCardHtml(card, { asGm = true } = {}) {
   const doc = await drawingDocument()
   const holder = doc.createElement('div')
-  holder.innerHTML = card.content ?? ''
+  holder.innerHTML = card.content || drawCard(card)
   const activity = card.getAssociatedActivity?.()
   const viewer = game.users.find(user => user.isGM === asGm)
   const was = Object.getOwnPropertyDescriptor(game, 'user')
@@ -1990,10 +1232,6 @@ export async function summonCardHtml(card, { asGm = true } = {}) {
   try {
     for (const button of holder.querySelectorAll('[data-action="placeSummons"]')) {
       if (!activity?.shouldHideChatButton({ action: 'placeSummons' })) continue
-      if (!sixth()) {
-        button.hidden = true
-        continue
-      }
       const row = button.closest('section.icon-row')
       button.closest('li')?.remove()
       if (row && !row.querySelector('li')) row.remove()
@@ -2063,6 +1301,7 @@ export class CheckActivity extends Activity {
       ability: data.check?.ability ?? '',
       associated: new Set((typeof associated === 'string') ? [associated] : associated),
       dc: { calculation: data.check?.dc?.calculation ?? '', formula: String(data.check?.dc?.formula ?? '') },
+      visible: data.check?.visible ?? true, // check-data.mjs:29
     }
     this.prepareFinalData()
   }
@@ -2098,37 +1337,6 @@ export class CheckActivity extends Activity {
       return CONFIG.DND5E.tools[associated]?.ability ?? null
     }
     return null
-  }
-
-  /** check.mjs:41-81, labelled in English. */
-  _usageChatButtons(message) {
-    const buttons = []
-    const dc = this.check.dc.value
-    const wrap = check => `${check} check`
-    const createButton = (abilityKey, associated) => {
-      const ability = CONFIG.DND5E.abilities[abilityKey]?.label
-      const checkType = (associated in CONFIG.DND5E.skills) ? 'skill'
-        : (associated in (CONFIG.DND5E.tools ?? {})) ? 'tool' : 'ability'
-      const dataset = { ability: abilityKey, action: 'rollCheck', visibility: 'all' }
-      if (dc) dataset.dc = dc
-      if (checkType !== 'ability') dataset[checkType] = associated
-      const type = (checkType === 'skill') ? CONFIG.DND5E.skills[associated]?.label
-        : (checkType === 'tool') ? (CONFIG.DND5E.tools[associated]?.label ?? associated) : null
-      const label = type ? `${ability} (${type})` : ability
-      buttons.push({
-        label: dc ? `<span class="visible-dc">DC ${dc} ${wrap(label)}</span><span class="hidden-dc">${wrap(label)}</span>` : wrap(label),
-        icon: (checkType === 'tool') ? '<i class="fa-solid fa-hammer" inert></i>' : '<i class="dnd5e-icon" inert></i>',
-        dataset,
-      })
-    }
-    const associated = Array.from(this.check.associated)
-    if (!associated.length && (this.item.type === 'tool')) associated.push(this.item.system.type?.baseItem)
-    if (associated.length) associated.forEach(a => {
-      const ability = this.getAbility(a)
-      if (ability) createButton(ability, a)
-    })
-    else if (this.check.ability) createButton(this.check.ability)
-    return buttons.concat(super._usageChatButtons(message))
   }
 
   /**
@@ -2198,12 +1406,13 @@ export const ACTIVITIES = {
   attack: AttackActivity, save: SaveActivity, damage: DamageActivity, heal: HealActivity, utility: UtilityActivity,
   summon: SummonActivity, cast: CastActivity, check: CheckActivity, forward: ForwardActivity,
 }
+for (const [type, documentClass] of Object.entries(ACTIVITIES)) activityTypes5e[type] = { documentClass }
 
 /* -------------------------------------------- */
 /*  Consumption                                 */
 /* -------------------------------------------- */
 
-export class ConsumptionError extends Error {}
+export { ConsumptionError }
 
 /**
  * An activity's consumption target, as dnd5e's ConsumptionTargetData, for item uses and the
@@ -2219,49 +1428,6 @@ export class ConsumptionTarget {
     // consumption-targets-field.mjs: `combatOnly`, spent only in a fight (module 0.41.0).
     Object.assign(this, { activity, type, target, value, combatOnly: combatOnly === true })
     this.scaling = { mode: scaling.mode ?? '', formula: scaling.formula ?? '' }
-  }
-
-  /** consumption-targets-field.mjs:709-711 */
-  resolveCost({ config = {}, ...options } = {}) {
-    return this._resolveScaledRoll(this.value, (this.scaling.mode === 'amount') ? (config.scaling ?? 0) : 0, options)
-  }
-
-  /**
-   * consumption-targets-field.mjs:743-773: its formula's dice and numbers grown by the scaling, or
-   * the scaling formula, multiplied by it, added; since module 0.44.0 a BasicRoll, where dnd5e's
-   * is loaded, carrying what it spends from in its options, `delta`, as dnd5e's does; evaluated,
-   * a Promise of it, unless `evaluate` is false, and kept among the use's `rolls` where it throws dice.
-   */
-  _resolveScaledRoll(formula, scaling, { delta, evaluate = true, rolls } = {}) {
-    const { DiceTerm, NumericTerm, OperatorTerm } = foundry.dice.terms
-    const rollData = this.activity.getRollData()
-    const roll = new (CONFIG.Dice?.BasicRoll ?? Roll)(formula ? `0 + ${formula}` : '0', rollData, { delta })
-    if (scaling) {
-      if (this.scaling.formula) {
-        const scalingRoll = new Roll(this.scaling.formula, rollData)
-        // Roll#alter(scaling, undefined, { multiplyNumeric: true })
-        for (const term of scalingRoll.terms) {
-          if (term instanceof DiceTerm) term.alter(scaling)
-          else if (term instanceof NumericTerm) term.number *= scaling
-        }
-        roll.terms.push(new OperatorTerm({ operator: '+' }), ...scalingRoll.terms)
-      } else {
-        roll.terms = roll.terms.map(term => {
-          if (term instanceof DiceTerm) return term.alter(undefined, scaling)
-          if (term instanceof NumericTerm) term.number += (term.number > 0) ? scaling : (term.number < 0) ? -scaling : 0
-          return term
-        })
-      }
-      roll.resetFormula()
-    }
-    if (evaluate) {
-      return roll.evaluate().then(evaluated => {
-        if (rolls && !evaluated.isDeterministic) rolls.push(evaluated)
-        return evaluated
-      })
-    }
-    if (rolls && !roll.isDeterministic) rolls.push(roll)
-    return roll
   }
 
   /**
@@ -2350,16 +1516,6 @@ export class ConsumptionTarget {
     if (warning) throw new ConsumptionError(`${warning} ${SPELL_LEVELS[levelNumber]} ${cost}/${levelData?.value ?? 0}`)
     updates.actor[keyPath] = Math.max(0, newValue)
   }
-
-  /**
-   * Since module 0.58.0, consumption-targets-field.mjs:722-728 (6.0.5's :734-740): the spell level
-   * a slot is spent at, its target's formula, raised by the scaling where it scales by level.
-   */
-  resolveLevel({ config = {}, ...options } = {}) {
-    const roll = this._resolveScaledRoll(this.target, (this.scaling.mode === 'level') ? (config.scaling ?? 0) : 0, { ...options, evaluate: false })
-    roll.evaluateSync()
-    return roll.total
-  }
 }
 
 /** config.mjs's spellLevels (DND5E.spellLevels), as consumeSpellSlots keeps a level within them. */
@@ -2376,3 +1532,6 @@ function linkedActivity(actor, uuid) {
   const [, item, activity] = /^\.Item\.([^.]+)\.Activity\.([^.]+)$/.exec(uuid ?? '') ?? []
   return (item && actor?.items?.get(item)?.system.activities.get(activity)) || null
 }
+
+lendOwnSteps({ Activity, AttackActivity, SaveActivity, DamageActivity, HealActivity, UtilityActivity, CheckActivity }, screen)
+lendCost(ConsumptionTarget)

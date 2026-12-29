@@ -1,17 +1,16 @@
-// Hits, misses and saves in chat messages (module 0.29.0), and their cards' content as the app is
-// told it: dnd5e's attacks, judged against each target's armor class; Midi-QOL's card, as its flags
-// record its hits and saves once it has checked them; and a save rolled from dnd5e's card, whose it
-// is and whether it succeeded. Each only where Foundry shows players it, under dnd5e's Attack Roll
-// and Challenge Visibility and Midi's Auto Check Hits and Saves, unless Gamemaster-only information
-// is on. The real module, dnd5e 5.3.3's real dice classes, a stand-in Foundry core and chat log,
-// jsdom's HTML parser. Midi's cards are made as its Workflow.ts writes their flags, from flags alone,
-// as after a reload: MIDI=1 puts Midi-QOL's settings in the world; without it, a Midi card tells
-// nothing of what it decided. Run with --import ./unref-timers.mjs --import ./dnd5e-register.mjs.
-//
-// Module 0.30.0 (its contract §3.7, §3.9): each gate made to match what Foundry draws for players, as
-// dnd5e 5.3.3 and 6.0.5 and Midi-QOL v14 do (§1a); the checks of 0.29.0's gates that §3.7 changes
-// are flipped, each with a comment naming its F item; and one case per row of the audit (A1-A7,
-// S1-S13, M1-M18, P1-P2), with §1a's verdict where it differs, then §1a's own cases and the new ones.
+// Hits, misses and saves in chat messages (module 0.29.0), and their cards' content as the app is told
+// it: dnd5e's attacks, judged against each target's armor class; Midi-QOL's card, as its flags record
+// its hits and saves once it has checked them; and a save rolled from dnd5e's card, whose it is and
+// whether it succeeded. Each only where Foundry shows players it, under dnd5e's Attack Roll and
+// Challenge Visibility and Midi's Auto Check Hits and Saves, unless Gamemaster-only information is on.
+// The real module, dnd5e's real dice classes, a stand-in Foundry core and chat log, jsdom's HTML
+// parser. Midi's cards are made as its Workflow.ts writes their flags, from flags alone, as after a
+// reload: MIDI=1 puts Midi-QOL's settings in the world; without it, a Midi card tells nothing of what
+// it decided. Run with --import ./unref-timers.mjs --import ./dnd5e-register.mjs. Module 0.30.0 (its
+// contract §3.7, §3.9): each gate made to match what Foundry draws for players, as dnd5e 5.3.3 and
+// 6.0.5 and Midi-QOL v14 do (§1a); the checks of 0.29.0's gates that §3.7 changes are flipped, each
+// with a comment naming its F item; and one case per row of the audit (A1-A7, S1-S13, M1-M18, P1-P2),
+// with §1a's verdict where it differs, then §1a's own cases and the new ones.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { JSDOM } from 'jsdom'
@@ -21,17 +20,17 @@ CONST.DOCUMENT_OWNERSHIP_LEVELS = { INHERIT: -1, NONE: 0, LIMITED: 1, OBSERVER: 
 const MODULE = process.env.MODULE_DIR
 const MIDI = Boolean(process.env.MIDI)
 // Module 0.30.0, as tagged, read only: what GM-only details told before 0.31.0.
-import { DND5E5, oldModule } from './paths.mjs'
+import { DND5E, oldModule } from './paths.mjs'
 const OLD = oldModule('0.30.0')
-const DND5E = `${DND5E5}/module/dice`
+const DICE = `${DND5E}/module/dice`
 const ok = message => console.log('ok -', message)
 
 globalThis.DOMParser = new JSDOM('').window.DOMParser
 const { messages } = await import('./dice-core.mjs')
-const { default: BasicDie } = await import(`${DND5E}/basic-die.mjs`)
-const { default: BasicRoll } = await import(`${DND5E}/basic-roll.mjs`)
-const { default: D20Die } = await import(`${DND5E}/d20-die.mjs`)
-const { default: D20Roll } = await import(`${DND5E}/d20-roll.mjs`)
+const { default: BasicDie } = await import(`${DICE}/basic-die.mjs`)
+const { default: BasicRoll } = await import(`${DICE}/basic-roll.mjs`)
+const { default: D20Die } = await import(`${DICE}/d20-die.mjs`)
+const { default: D20Roll } = await import(`${DICE}/d20-roll.mjs`)
 Object.assign(CONFIG.Dice, { BasicDie, BasicRoll, D20Die, D20Roll })
 CONFIG.Dice.terms.d = BasicDie
 CONFIG.DND5E = { abilities: Object.fromEntries(['str', 'dex', 'con', 'int', 'wis', 'cha'].map(key => [key, { label: key.toUpperCase() }])) }
@@ -288,7 +287,7 @@ ok('with Gamemaster-only information on, every decided save is told, to everyone
 // ---- Out of the box ----
 // dnd5e's defaults, as its settings.mjs registers them (:538-577): no hit or miss for players, but a
 // save against a player's card told to everyone; and README.md must say so, not that nothing shows.
-const dnd5eSettings = readFileSync(`${DND5E5}/module/settings.mjs`, 'utf8')
+const dnd5eSettings = readFileSync(`${DND5E}/module/settings.mjs`, 'utf8')
 const defaultOf = key => dnd5eSettings.match(new RegExp(`register\\("dnd5e", "${key}", \\{[^}]*?default: "(\\w+)"`))?.[1]
 const defaults = { attackRollVisibility: defaultOf('attackRollVisibility'), challengeVisibility: defaultOf('challengeVisibility') }
 assert.deepEqual(defaults, { attackRollVisibility: 'none', challengeVisibility: 'player' })
@@ -364,11 +363,8 @@ const requestBy = (author, type = 'save') => ChatMessage.create({
 })
 /** dnd5e 6's typed message, as its data models keep it: `system` with `toObject`, and its getters. */
 const typed = (type, system, fields = {}) => {
-  const data = structuredClone(Object.fromEntries(Object.entries(system).filter(([key]) => key !== 'origin')))
-  const model = { ...system, forceSuccess: system.resisted === true, toObject: () => ({ ...structuredClone(data), origin: system.origin?.id ?? null }) }
-  return ChatMessage.create({ type, system: model, flags: {}, ...fields })
+  return ChatMessage.create({ type, system: { ...system, ...(system.origin && { origin: system.origin.id }) }, ...fields })
 }
-const asSix = async fn => { const version = game.system.version; game.system.version = '6.0.5'; try { return await fn() } finally { game.system.version = version } }
 
 if (!MIDI) {
   await withSettings({ attackRollVisibility: 'none' }, async () => {
@@ -402,16 +398,16 @@ if (!MIDI) {
   })
   row('A4', "dnd5e 5's attack at a target under total cover is told as its card draws it: a hit unless a fumble, or a total below 0 (F5)")
 
-  await withSettings({ attackRollVisibility: 'hideAC' }, () => asSix(async () => {
+  await withSettings({ attackRollVisibility: 'hideAC' }, async () => {
     const roll = await d20(15, { attack: true })
     const message = await typed('attack', { targets: [{ name: 'Goblin', actor: 'Actor.goblin', ac: 12, token: 'Scene.s.Token.tgob' }, { name: 'Ogre', actor: 'Actor.ogre', ac: null, token: null }] }, { author: 'alice', speaker: speakerOf(thorin), rolls: [roll] })
     assert.deepEqual(results(message), [['Goblin', 'hit', null], ['Ogre', 'miss', null]], "dnd5e 6: total cover a miss")
     assert.equal(told(message).dnd5e.roll.type, 'attack')
     await withSettings({ attackRollVisibility: 'none' }, () => assert.deepEqual(results(message), [['Goblin', null, null], ['Ogre', null, null]]))
-  }))
+  })
   row('A5', "dnd5e 6's typed attack message is told from its system data: each target hit or missed under Show only results, total cover a miss as dnd5e 6 draws it (F4, F5); nothing under Hide all")
 
-  await asSix(async () => {
+  {
     const message = await typed('attack', { targets: [{ name: 'Goblin', actor: 'Actor.goblin', ac: 12, token: null }] }, { rolls: [await d20(15, { attack: true })] })
     for (const visibility of ['none', 'hideAC', 'all']) {
       await withSettings({ attackRollVisibility: visibility }, () => {
@@ -419,7 +415,7 @@ if (!MIDI) {
       })
     }
     assert.equal((await gm(true, told)(message)).system.targets[0].ac, 12, 'with Gamemaster-only information on, as it is')
-  })
+  }
   row('A6', "dnd5e 6's raw system data goes without each target's armor class, under every setting, unless Gamemaster-only information is on (F4)")
 }
 
@@ -493,7 +489,7 @@ await withSettings({ challengeVisibility: 'all' }, async () => {
 })
 row('S11', 'a death save is no `save` (out of scope: the app shows its own), nor is initiative')
 
-await withSettings({ challengeVisibility: 'player' }, () => asSix(async () => {
+await withSettings({ challengeVisibility: 'player' }, async () => {
   const save = await typed('save', { type: 'ability', ability: 'dex', origin: gmCard, targets: [] }, { author: 'alice', speaker: speakerOf(thorin), rolls: [await d20(15, { target: 13 })] })
   assert.deepEqual(saveOf(save), thorinOnly, "by its origin, the Gamemaster's card")
   assert.equal(told(save).dnd5e.originatingMessage, gmCard.id)
@@ -502,22 +498,22 @@ await withSettings({ challengeVisibility: 'player' }, () => asSix(async () => {
   assert.deepEqual(told(check).dnd5e.roll, { type: 'skill', ability: 'wis', skillId: 'prc' })
   const resisted = await typed('save', { type: 'ability', ability: 'dex', origin: aliceSaveCard, resisted: true, targets: [] }, { speaker: speakerOf(thorin), rolls: [await d20(2, { target: 13 })] })
   assert.deepEqual(saveOf(resisted), thorinTold, 'a legendary resistance')
-}))
+})
 row('S12', "dnd5e 6's saves and checks, of any origin, as S1-S9: by `system.origin`, `system.skill`, and `resisted` a success (F4)")
 
-await asSix(async () => {
-  const buttons = [{ action: 'rollSave', dataset: { dc: 15, ability: 'dex' }, label: { hidden: 'DEX Saving Throw', value: 'DC 15 DEX' } }]
+{
+  const buttons = [{ action: 'rollSave', dataset: { dc: 15, ability: 'dex' }, label: { hidden: 'DEX Saving Throw', value: 'DC 15 DEX' }, canGroup: false, visibility: 'creator' }]
   const gmUsage = await typed('usage', { buttons: structuredClone(buttons), targets: [] }, { author: 'gm' })
   const aliceUsage = await typed('usage', { buttons: structuredClone(buttons), targets: [] }, { author: 'alice' })
   await withSettings({ challengeVisibility: 'player' }, async () => {
-    assert.deepEqual(told(gmUsage).system.buttons[0], { action: 'rollSave', dataset: { ability: 'dex' }, label: { hidden: 'DEX Saving Throw', value: 'DEX Saving Throw' } })
+    assert.deepEqual(told(gmUsage).system.buttons[0], { ...buttons[0], dataset: { ability: 'dex' }, label: { hidden: 'DEX Saving Throw', value: 'DEX Saving Throw' } })
     assert.deepEqual(told(aliceUsage).system.buttons[0].label.value, 'DC 15 DEX', "a player's card, whose DC players see")
     assert.ok(!('dc' in told(aliceUsage).system.buttons[0].dataset))
     assert.deepEqual((await gm(true, told)(gmUsage)).system.buttons[0], buttons[0], 'Gamemaster-only information on: as it is')
   })
   const request = await typed('request', { handler: 'skill', data: { skill: 'prc', dc: 14, target: 14 }, targets: [] }, { author: 'gm' })
   assert.deepEqual(told(request).system.data, { skill: 'prc' }, "a request's DC and target")
-})
+}
 row('S13', "dnd5e 6's usage card's buttons go without their DC, and labelled without it where players don't see it; a request's DC and target go too (F4)")
 
 await withSettings({ challengeVisibility: 'all' }, async () => {

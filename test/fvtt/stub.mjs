@@ -1,6 +1,7 @@
 // A small stand-in for the parts of Foundry VTT the module touches, so its real scripts can run in
 // Node and every post they make can be inspected.
 import { JSDOM } from 'jsdom'
+import { DND5E_VERSION } from './paths.mjs'
 
 class Collection extends Map {
   filter(fn) { return [...this.values()].filter(fn) }
@@ -34,6 +35,12 @@ globalThis.foundry = {
     randomID: () => `id${String(++ids).padStart(14, '0')}`,
     debounce: fn => (...args) => fn(...args),
     deepClone: v => structuredClone(v),
+    /** Is the first version later than the second, number by number? Never where they're the same. */
+    isNewerVersion(v1, v0) {
+      const [a, b] = [v1, v0].map(version => String(version).split('.').map(Number))
+      const at = a.findIndex((part, i) => part !== (b[i] ?? 0))
+      return (at >= 0) && (a[at] > (b[at] ?? 0))
+    },
     expandObject(flat) {
       const out = {}
       for (const [key, value] of Object.entries(flat)) {
@@ -52,6 +59,8 @@ globalThis.foundry = {
     ux: { FormDataExtended: class {} },
   },
 }
+/** Foundry v14's: a key's words, with what's put in them. */
+globalThis._loc = (key, data) => (data ? game.i18n.format(key, data) : game.i18n.localize(key))
 globalThis.CONST = {
   CHAT_MESSAGE_STYLES: { OTHER: 0, OOC: 1, IC: 2, EMOTE: 3 }, BASE_DOCUMENT_TYPE: 'base',
   // Foundry's token dispositions (common/constants.mjs).
@@ -90,6 +99,7 @@ Object.defineProperty(combats, 'combats', {
 const i18n = { lang: 'en', translations: {} }
 for (const [name, method] of Object.entries({
   localize(k) { return this.translations[k] ?? k },
+  has(k) { return k in this.translations },
   format(k, d) { return `${this.localize(k)} ${JSON.stringify(d)}` },
 })) {
   const asCore = given => function (...args) {
@@ -105,7 +115,7 @@ globalThis.game = {
   version: '14.365',
   release: { generation: 14 },
   world: { id: 'erebor', title: 'Return to Erebor' },
-  system: { id: 'dnd5e', title: 'D&D 5e', version: '5.3.0' },
+  system: { id: 'dnd5e', title: 'D&D 5e', version: DND5E_VERSION },
   modules: new Map([['sending-stone', { version: '0.2.0' }]]),
   documentTypes: { Actor: ['character', 'npc'] },
   i18n,
@@ -128,7 +138,7 @@ globalThis.game = {
 // have it set; else the roles the world's `core.permissions` gives it (module 0.32.0).
 export const user = (id, name, isGM = false, role = isGM ? 4 : 1) => {
   const u = {
-    id, name, isGM, isActiveGM: isGM, isSelf: isGM, role, character: null, permissions: {},
+    id, name, isGM, isActiveGM: isGM, isSelf: isGM, role, character: null, permissions: {}, targets: new Set(),
     hasPermission(p) {
       return this.isGM || ((p in this.permissions) ? (this.permissions[p] === true) : (game.permissions?.[p] ?? []).includes(this.role))
     },

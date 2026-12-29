@@ -1,31 +1,29 @@
 // A world for module 0.30.0's runs of what players see (its contract §3.6-§3.7, §3.9): verdict,
-// gmrolls, chat6 and foundry-settings. The real module, dnd5e 5.3.3's real dice classes (its 6.0.5
-// typed messages modelled under DND5E6=1), a stand-in Foundry core and chat log, and the game's
-// language in English: the module's own words, dnd5e's for its settings, from its lang file, and
-// Midi-QOL's for its options as the 0.30.0 contract §3.6 has them, Midi's own files never being run or
-// loaded. MIDI=1 puts Midi-QOL's settings in the world, at its defaults, with a switch that makes
-// them unreadable, and dnd5e's aggregateDamageRolls as dnd5e has it for whole rolls, by type.
-// Import first; then `await start()`.
+// gmrolls, chat6 and foundry-settings. The real module, dnd5e's real dice classes and its own models of
+// its typed messages, a stand-in Foundry core and chat log, and the game's language in English: the
+// module's own words, dnd5e's for its settings, from its lang file, and Midi-QOL's for its options as
+// the 0.30.0 contract §3.6 has them, Midi's own files never being run or loaded. MIDI=1 puts Midi-QOL's
+// settings in the world, at its defaults, with a switch that makes them unreadable, and dnd5e's
+// aggregateDamageRolls as dnd5e has it for whole rolls, by type. Import first; then `await start()`.
 import { readFileSync } from 'node:fs'
 import { JSDOM } from 'jsdom'
 import { actor, settings, user, users } from './stub.mjs'
 
 export const MODULE = process.env.MODULE_DIR
 export const MIDI = Boolean(process.env.MIDI)
-export const DND5E6 = Boolean(process.env.DND5E6)
-import { DND5E5, DND5E6 as DND5E6_ROOT } from './paths.mjs'
-const DND5E = `${DND5E5}/module/dice`
+import { DND5E } from './paths.mjs'
+const DICE = `${DND5E}/module/dice`
 export const ok = message => console.log('ok -', message)
 export { settings, users }
 
 globalThis.DOMParser = new JSDOM('').window.DOMParser
 CONST.DOCUMENT_OWNERSHIP_LEVELS = { INHERIT: -1, NONE: 0, LIMITED: 1, OBSERVER: 2, OWNER: 3 }
 export const { messages } = await import('./dice-core.mjs')
-const { default: BasicDie } = await import(`${DND5E}/basic-die.mjs`)
-const { default: BasicRoll } = await import(`${DND5E}/basic-roll.mjs`)
-const { default: D20Die } = await import(`${DND5E}/d20-die.mjs`)
-const { default: D20Roll } = await import(`${DND5E}/d20-roll.mjs`)
-const { default: DamageRoll } = await import(`${DND5E}/damage-roll.mjs`)
+const { default: BasicDie } = await import(`${DICE}/basic-die.mjs`)
+const { default: BasicRoll } = await import(`${DICE}/basic-roll.mjs`)
+const { default: D20Die } = await import(`${DICE}/d20-die.mjs`)
+const { default: D20Roll } = await import(`${DICE}/d20-roll.mjs`)
+const { default: DamageRoll } = await import(`${DICE}/damage-roll.mjs`)
 Object.assign(CONFIG.Dice, { BasicDie, BasicRoll, D20Die, D20Roll, DamageRoll })
 CONFIG.Dice.terms.d = BasicDie
 CONFIG.DND5E = {
@@ -49,9 +47,6 @@ globalThis.dnd5e = {
     },
   },
 }
-if (DND5E6) {
-  game.system.version = '6.0.5'
-}
 
 // ---- The game's language ----
 const flatten = (object, prefix = '', out = {}) => {
@@ -62,7 +57,7 @@ const flatten = (object, prefix = '', out = {}) => {
   }
   return out
 }
-const dnd5eLang = flatten(JSON.parse(readFileSync(`${DND5E6 ? DND5E6_ROOT : DND5E5}/lang/en.json`, 'utf8')))
+const dnd5eLang = flatten(JSON.parse(readFileSync(`${DND5E}/lang/en.json`, 'utf8')))
 export const words = {
   ...flatten(JSON.parse(readFileSync(`${MODULE}/lang/en.json`, 'utf8'))),
   ...Object.fromEntries(Object.entries(dnd5eLang).filter(([key]) => /^SETTINGS\.DND5E\.(VISIBILITY|SUMMARIZECHAT)\./.test(key))),
@@ -102,7 +97,7 @@ game.settings.settings = new Map([
     name: 'SETTINGS.DND5E.VISIBILITY.Challenge.Name', scope: 'world', default: 'player',
     choices: { all: 'SETTINGS.DND5E.VISIBILITY.Challenge.All', player: 'SETTINGS.DND5E.VISIBILITY.Challenge.Player', none: 'SETTINGS.DND5E.VISIBILITY.Challenge.None' },
   }],
-  ...(DND5E6 ? [['dnd5e.chatCardSummary', { name: 'SETTINGS.DND5E.SUMMARIZECHAT.Name', scope: 'client', default: true, type: Boolean }]] : []),
+  ['dnd5e.chatCardSummary', { name: 'SETTINGS.DND5E.SUMMARIZECHAT.Name', scope: 'client', default: true, type: Boolean }],
 ])
 
 // ---- Midi-QOL ----

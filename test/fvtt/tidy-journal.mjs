@@ -1,20 +1,19 @@
-// Tidy 5e Sheets' journal (module 0.44.0; PROTOCOL.md's `journal.tidy` and "Tidy 5e Sheets'
-// journal", the owner's T1 A, T3 B, T4 B, T5 A, T6 A): the hello's `features.notes.tidy`; nothing
-// sent to an app answering `notes` below 3, and each character's entries once it answers 3, after a
-// hello's books and in a heartbeat's answer; Tidy's order, ties in the flag's order, then the Classic
-// sheet's boxes, the empty ones left out; what isn't of Tidy's shape skipped, a stray `-=<key>` among
-// it; cuts; secrets kept with a player owner and left out with none, again on a change of ownership;
-// Tidy's own writes heard, Tidy 13's and 14's deletes alike, a burst sent once 500 ms after its last;
-// a token's actor, a Wild Shape form, a group and an actor of no campaign left be; the told map
-// cleared by a hello, a change of what the app takes and a rise to 3; `tooLarge`, warned once, the
-// character's own journal untouched; Tidy turned off and uninstalled; older apps and another system;
-// one lost to a failure that might not last; and Tidy 5e Sheets in both module lists: the settings
-// window's "Works with" and the hello's `settings.modules`. On tidy-core.mjs's stand-in for Tidy and
-// Foundry 14's actor update, journal-core.mjs's journals, settings-app.mjs's window, stub.mjs's core
-// and a stand-in app; the real module and its language file. Under DND5E6=1 the system says dnd5e
-// 6.0.5 and Tidy 14.4.1, the Tidy for it, else Tidy 13.10.5: they're Tidy's flags, read alike under
-// both. Timers of a second or more run a hundred times faster. Run with --import
-// ./unref-timers.mjs --import ./dnd5e-register.mjs.
+// Tidy 5e Sheets' journal (module 0.44.0; PROTOCOL.md's `journal.tidy` and "Tidy 5e Sheets' journal",
+// the owner's T1 A, T3 B, T4 B, T5 A, T6 A): the hello's `features.notes.tidy`; nothing sent to an app
+// answering `notes` below 3, and each character's entries once it answers 3, after a hello's books and
+// in a heartbeat's answer; Tidy's order, ties in the flag's order, then the Classic sheet's boxes, the
+// empty ones left out; what isn't of Tidy's shape skipped, a stray `-=<key>` among it; cuts; secrets
+// kept with a player owner and left out with none, again on a change of ownership; Tidy's own writes
+// heard, Tidy 13's and 14's deletes alike, a burst sent once 500 ms after its last; a token's actor, a
+// Wild Shape form, a group and an actor of no campaign left be; the told map cleared by a hello, a
+// change of what the app takes and a rise to 3; `tooLarge`, warned once, the character's own journal
+// untouched; Tidy turned off and uninstalled; older apps and another system; one lost to a failure that
+// might not last; and Tidy 5e Sheets in both module lists: the settings window's "Works with" and the
+// hello's `settings.modules`. On tidy-core.mjs's stand-in for Tidy and Foundry 14's actor update,
+// journal-core.mjs's journals, settings-app.mjs's window, stub.mjs's core and a stand-in app; the real
+// module and its language file. The system is dnd5e 6, and Tidy 14.4.1 the Tidy for it. Timers of a
+// second or more run a hundred times faster. Run with --import ./unref-timers.mjs --import
+// ./dnd5e-register.mjs.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { find, openSettings, view } from './settings-app.mjs'
@@ -22,8 +21,7 @@ import { settings, user, users, actors } from './stub.mjs'
 import { TidyActor, TIDY, JOURNAL, entry, foundry as V14, tidy } from './tidy-core.mjs'
 
 const MODULE = process.env.MODULE_DIR
-const DND5E6 = Boolean(process.env.DND5E6)
-const TIDY_VERSION = DND5E6 ? '14.4.1' : '13.10.5'
+const TIDY_VERSION = '14.4.1'
 let oks = 0
 const ok = message => { oks++; console.log('ok -', message) }
 
@@ -38,7 +36,6 @@ ui.notifications.warn = message => warnings.push(message)
 
 // ---- Foundry and the system ----
 game.documentTypes = { Actor: ['character', 'npc', 'vehicle', 'group', 'encounter'] }
-if (DND5E6) game.system.version = '6.0.5'
 CONFIG.DND5E = {
   abilities: Object.fromEntries(['str', 'dex', 'con', 'int', 'wis', 'cha'].map(a => [a, { label: a.toUpperCase(), abbreviation: a }])),
   currencies: Object.fromEntries(['pp', 'gp', 'ep', 'sp', 'cp'].map(id => [id, { label: `DND5E.Currency${id.toUpperCase()}`, abbreviation: id }])),
@@ -637,5 +634,5 @@ assert.ok(posted.every(e => Number.isInteger(e.sequence)), 'part of the event st
 assert.deepEqual(logged.filter(line => /tidy/i.test(line) && !/Could not deliver journal\.tidy .*HTTP 503/.test(line)), [], 'nothing of Tidy logged but the failures made on purpose')
 ok(`every journal.tidy posted (${posted.length}) is one the app takes, part of the event stream, for the campaigns' characters alone`)
 
-console.log(`tidy-journal${DND5E6 ? ' (dnd5e 6)' : ''}: ${oks} done`)
+console.log(`tidy-journal (dnd5e 6): ${oks} done`)
 process.exit(0)

@@ -78,7 +78,7 @@ assert.deepEqual(rowsOf(sent, 'campaign'), ['rolls', 'attacks', 'prompts', 'manu
 assert.deepEqual(sent.sections[0].rows.find(row => row.id === 'dishes'), { id: 'dishes', label: 'Dishes from the Magical Recipe Book', value: false, text: 'Off' })
 assert.deepEqual(sent.sections[0].rows.find(row => row.id === 'effects'), { id: 'effects', label: 'Allow Players to disable & remove their own active effects', value: false, text: 'Off' })
 assert.deepEqual(rowsOf(sent, 'sending-stone'), ['chatEvents', 'chatScope', 'chatResults', 'combatEvents', 'gmContent', ...(MIDI ? ['midiIntegration', 'offCanvasTargets'] : [])])
-assert.deepEqual(rowsOf(sent, 'dnd5e'), ['attackRollVisibility', 'challengeVisibility'])
+assert.deepEqual(rowsOf(sent, 'dnd5e'), ['attackRollVisibility', 'challengeVisibility', 'chatCardSummary'])
 assert.equal(sent.sections[0].title, 'This campaign')
 assert.equal(sent.sections[1].title, 'Sending Stone, for every campaign')
 assert.equal(sent.sections[2].title, game.system.title)
@@ -88,14 +88,11 @@ assert.deepEqual(sectionsOf(other), ['campaign', 'sending-stone', ...(MIDI ? ['m
 assert.deepEqual(other.results.map(line => line.id), ['system'])
 game.system.id = 'dnd5e'
 // dnd5e 6's summary cards, read in this browser.
-const version = game.system.version
-game.system.version = '6.0.5'
 game.settings.settings.set('dnd5e.chatCardSummary', { name: 'SETTINGS.DND5E.SUMMARIZECHAT.Name', scope: 'client', default: true })
 words['SETTINGS.DND5E.SUMMARIZECHAT.Name'] = 'Summary Chat Cards'
 settings.set('chatCardSummary', true)
 const six = foundrySettings(campaign())
 assert.deepEqual(six.sections.find(section => section.id === 'dnd5e').rows[2], { id: 'chatCardSummary', label: 'Summary Chat Cards (this browser)', value: true, text: 'On' })
-game.system.version = version
 game.settings.settings.delete('dnd5e.chatCardSummary')
 // Since module 0.60.0 (item 158) the summary row reads the generation from dnd5eGeneration, as every
 // script does, three of them where no system may be set yet: with none, it's NaN, and never throws.
@@ -107,7 +104,7 @@ try {
 } finally {
   game.system = system
 }
-assert.equal(dnd5eGeneration(), 5, 'the stand-in dnd5e: 5')
+assert.equal(dnd5eGeneration(), 6, "the stand-ins' dnd5e: 6")
 ok(`each section where it belongs: this campaign's, every campaign's, dnd5e's under it alone, with its summary cards as this browser has them under dnd5e 6${MIDI ? ', and Midi-QOL\'s' : ''}; dnd5e's generation, with no system at all, none, NaN`)
 
 // ---- In their own words ----

@@ -1,29 +1,27 @@
 // Transformations with a choice from the app (module 0.59.0, item 132): to an app that reads them
 // (`transforms`), a transformation by Challenge Rating, such as Polymorph, or into one of several set
 // creatures, such as Shapes of the Pack, and under Midi-QOL its own, cast from the app; the profiles
-// its sheet offers at each level, labelled as dnd5e's window labels them, and its player choosing
-// the creature of one by Challenge Rating on their own sheet alone; the creatures it may become,
-// listed from the campaign's compendiums as dnd5e's browser filters them; the use, its profile and
-// creature checked again as it's cast, its card flagged with them as dnd5e flags the browser's pick,
-// no browser opened as it's cast, its line, and nothing transformed under dnd5e; the card's
-// Transform, plain and Shift-clicked; what's refused; and under Midi-QOL the targets transformed as
-// it's cast. The real module; dnd5e 5.3.3's real dice classes, or 6.0.5's with DND5E6=1; dnd5e's
-// actors, items and activities ported (actor5e.mjs, activity5e.mjs; the Transform activity, its
-// card's action and Midi's own from transform5e.mjs); scenes and tokens as v14 has them
-// (token-core.mjs); with MIDI=1, midi-fake.mjs's workflow and Midi's own Transform activity, and at
-// the end dnd5e's own beside it, as with Midi's Replace dnd5e activities off; a stand-in Foundry core
-// and app. Run with --import ./unref-timers.mjs --import ./dnd5e-register.mjs, and SLIM_CHECK=1
-// (every full sheet posted slims and expands back).
+// its sheet offers at each level, labelled as dnd5e's window labels them, and its player choosing the
+// creature of one by Challenge Rating on their own sheet alone; the creatures it may become, listed
+// from the campaign's compendiums as dnd5e's browser filters them; the use, its profile and creature
+// checked again as it's cast, its card flagged with them as dnd5e flags the browser's pick, no browser
+// opened as it's cast, its line, and nothing transformed under dnd5e; the card's Transform, plain and
+// Shift-clicked; what's refused; and under Midi-QOL the targets transformed as it's cast. The real
+// module; dnd5e's real dice classes; dnd5e's actors, items and activities ported (actor5e.mjs,
+// activity5e.mjs; the Transform activity, its card's action and Midi's own from transform5e.mjs);
+// scenes and tokens as v14 has them (token-core.mjs); with MIDI=1, midi-fake.mjs's workflow and Midi's
+// own Transform activity, and at the end dnd5e's own beside it, as with Midi's Replace dnd5e activities
+// off; a stand-in Foundry core and app. Run with --import ./unref-timers.mjs --import
+// ./dnd5e-register.mjs, and SLIM_CHECK=1 (every full sheet posted slims and expands back).
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { JSDOM } from 'jsdom'
 import { settings, user, users, actors, combat, combatant } from './stub.mjs'
-import { DND5E5, DND5E6 as DND5E6_ROOT } from './paths.mjs'
+import { DND5E } from './paths.mjs'
 
 const MODULE = process.env.MODULE_DIR
 const MIDI = Boolean(process.env.MIDI)
-const DND5E6 = Boolean(process.env.DND5E6)
-const DND5E = DND5E6 ? `${DND5E6_ROOT}/module/dice` : `${DND5E5}/module/dice`
+const DICE = `${DND5E}/module/dice`
 let oks = 0
 const ok = message => { oks++; console.log('ok -', message) }
 
@@ -53,14 +51,13 @@ Date.now = () => realNow() + clock
 
 // ---- dnd5e ----
 const { messages } = await import('./dice-core.mjs')
-const { default: BasicDie } = await import(`${DND5E}/basic-die.mjs`)
-const { default: BasicRoll } = await import(`${DND5E}/basic-roll.mjs`)
-const { default: D20Die } = await import(`${DND5E}/d20-die.mjs`)
-const { default: D20Roll } = await import(`${DND5E}/d20-roll.mjs`)
-const { default: DamageRoll } = await import(`${DND5E}/damage-roll.mjs`)
+const { default: BasicDie } = await import(`${DICE}/basic-die.mjs`)
+const { default: BasicRoll } = await import(`${DICE}/basic-roll.mjs`)
+const { default: D20Die } = await import(`${DICE}/d20-die.mjs`)
+const { default: D20Roll } = await import(`${DICE}/d20-roll.mjs`)
+const { default: DamageRoll } = await import(`${DICE}/damage-roll.mjs`)
 Object.assign(CONFIG.Dice, { BasicDie, BasicRoll, D20Die, D20Roll, DamageRoll })
 CONFIG.Dice.terms.d = BasicDie
-if (DND5E6) game.system.version = '6.0.5'
 CONFIG.DND5E = {
   skills: { prc: { label: 'Perception', ability: 'wis' } },
   tools: {},
@@ -95,7 +92,6 @@ Object.assign(game.i18n.translations, {
 game.i18n.format = function (key, data = {}) {
   return this.localize(key).replace(/\{(\w+)\}/g, (match, name) => ((name in data) ? String(data[name]) : match))
 }
-globalThis._loc ??= (key, data) => (data ? game.i18n.format(key, data) : game.i18n.localize(key))
 
 const { Actor5e } = await import('./actor5e.mjs')
 const {
@@ -114,21 +110,14 @@ globalThis.dnd5e = {
     simplifyBonus, getSceneTargets,
   },
   documents: { activity: { AttackActivity, SaveActivity, DamageActivity, HealActivity } },
-  registry: {
-    messages: {
-      get(id, type) {
-        return [...messages.values()].filter(m => (m.flags?.dnd5e?.originatingMessage === id) && (m.flags?.dnd5e?.roll?.type === type))
-      },
-    },
-  },
 }
-globalThis.Item = { implementation: class { constructor(data) { Object.assign(this, data); this.system ??= {} } } }
 foundry.utils.escapeHTML ??= value => String(value).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#x27;' })[ch])
 foundry.applications.ux.TextEditor = { implementation: { async enrichHTML(html) { return String(html ?? '') } } }
 game.packs = packs
 
 const { companionActor, placeToken, scene } = await import('./token-core.mjs')
 const { renderCard } = await import('./dish-core.mjs')
+const { drawCard } = await import('./usage-card.mjs')
 
 // ---- The users ----
 users.activeGM = user('gm', 'Gamemaster', true)
@@ -149,7 +138,7 @@ const poolCreature = (_id, name, cr, type, size, { speeds = { walk: '30' }, fold
   _id, name, type: kind, img: `icons/${_id}.webp`, folder,
   system: {
     abilities: { dex: { value: 12 } },
-    attributes: { ac: { calc: 'natural', flat: 12 }, movement: DND5E6 ? { speeds, units: null, hover: false } : { ...speeds, units: null, hover: false } },
+    attributes: { ac: { calc: 'natural', flat: 12 }, movement: { speeds, units: null, hover: false } },
     details: { cr, type: { value: type } }, traits: { size },
   },
 })
@@ -514,7 +503,7 @@ const LABEL = level => `Challenge Rating of ${level} or lower`
   made = await at('polySized000000', 4)
   assert.deepEqual(named(made), ['Panther', 'Wolf'], 'Medium alone')
   made = await at('polyGrounded000', 4)
-  assert.deepEqual(named(made), ['Wolf', 'Owl'], `none that climbs, by ${DND5E6 ? 'movement.speeds' : 'movement'}`)
+  assert.deepEqual(named(made), ['Wolf', 'Owl'], 'none that climbs, by movement.speeds')
   made = await at('polyAnyCr000000', 4)
   assert.deepEqual([named(made), made.summonCreatures.cr], [['Giant Ape', 'Brown Bear', 'Panther', 'Wolf', 'Owl'], null], 'no limit: every Beast, cr null')
   made = await at('polyNonsense000', 4)
@@ -539,7 +528,7 @@ const LABEL = level => `Challenge Rating of ${level} or lower`
       summonCreatures: { item: 'brakkaPoly00000', activity: POLY.activity, profile: POLY.profile, level: 4 }, ...fields })
     assert.deepEqual(refusalOf(companion), ['failed', 'invalid', 'of'], `a companion's refused${fields.by ? ', the Gamemaster\'s too' : ''}`)
   }
-  ok(`T3: Polymorph's creatures listed from Pool Beasts as dnd5e's browser filters them: Beasts of the Challenge Rating at the level cast at, strongest first, its sizes, none moving as it leaves out (${DND5E6 ? "dnd5e 6's speeds" : 'movement'}), no summon's spirit or character; no limit every one, cr null; a formula that can't be worked out 0; refused below its level, for a profile it hasn't, a forward, a transformation into set creatures, an older app's; the Gamemaster's answered as the player's, no messages; a companion's refused, the Gamemaster's too`)
+  ok(`T3: Polymorph's creatures listed from Pool Beasts as dnd5e's browser filters them: Beasts of the Challenge Rating at the level cast at, strongest first, its sizes, none moving as it leaves out, no summon's spirit or character; no limit every one, cr null; a formula that can't be worked out 0; refused below its level, for a profile it hasn't, a forward, a transformation into set creatures, an older app's; the Gamemaster's answered as the player's, no messages; a companion's refused, the Gamemaster's too`)
 }
 
 /* -------------------------------------------- */
@@ -560,7 +549,7 @@ if (!MIDI) {
   assert.deepEqual(card.flags['sending-stone'].transform, { ...POLY, label: LABEL(4), creature: { uuid: POOL_UUID('Wolf'), name: 'Wolf' } }, "the module's")
   assert.deepEqual([port.browsers.length, slots(thorin).spell4, messages.size, transformed.length, made.use?.type],
     [browsed, before.spell4 - 1, cards + 1, 0, 'transform'], 'no browser, a slot, one card, nothing transformed')
-  assert.deepEqual(card.flags.dnd5e.targets?.map(target => target.name), ['Gorrak'], 'Gorrak its target')
+  assert.deepEqual(card.system.targets?.map(target => target.name), ['Gorrak'], 'Gorrak its target')
   const drawn = await renderCard(card)
   assert.deepEqual(linesOf(drawn), [[`Chosen on Sending Stone: Wolf for ${LABEL(4)}`, 'Shift-click Transform to pick another.']], "the Gamemaster's line")
   const row = drawn.querySelector('.sending-stone-transform-choice')?.nextElementSibling
@@ -571,7 +560,7 @@ if (!MIDI) {
   // The same card drawn with no buttons' row, which no dnd5e release leaves out: the line at the end
   // of the card.
   const holder = document.createElement('div')
-  holder.innerHTML = card.content
+  holder.innerHTML = drawCard(card)
   for (const each of holder.querySelectorAll('.card-buttons, .icon-row')) each.remove()
   const buttonless = await renderCard(Object.create(card, { content: { value: holder.innerHTML } }))
   const ending = [...buttonless.querySelectorAll('.sending-stone-transform-choice')]
@@ -713,9 +702,8 @@ if (!MIDI) {
 /* -------------------------------------------- */
 
 if (MIDI) {
-  // T7: Polymorph cast with the Wolf at Gorrak: Midi transforms him as it's cast, no browser opened,
-  // though under dnd5e 5 Midi asks for the creature again; cast again with the Panther, he's
-  // reverted first. Shape of the Wolf, Midi's own, at him too.
+  // T7: Polymorph cast with the Wolf at Gorrak: Midi transforms him as it's cast, no browser opened;
+  // cast again with the Panther, he's reverted first. Shape of the Wolf, Midi's own, at him too.
   const browsed = port.browsers.length
   const before = slots(thorin)
   let made = await polymorph({ targets: AT_GORRAK, transform: { profile: POLY.profile, creature: POOL_UUID('Wolf') } })
@@ -842,5 +830,5 @@ if (MIDI) {
   ok(`T10 (module 0.61.0): Polymorph cast by the Gamemaster with the Wolf at Gorrak, made as the player's: its card flagged with the profile and the Wolf, among the result's messages, a slot spent, no browser; ${MIDI ? "Gorrak transformed as it's cast" : 'nothing transformed as it\'s cast'}`)
 }
 
-console.log(`transforms${MIDI ? ' (Midi)' : ''}${DND5E6 ? ' (dnd5e 6)' : ''}: done, ${oks} ok`)
+console.log(`transforms${MIDI ? ' (Midi)' : ''} (dnd5e 6): done, ${oks} ok`)
 process.exit(0)

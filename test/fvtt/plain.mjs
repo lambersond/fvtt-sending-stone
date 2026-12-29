@@ -1,27 +1,25 @@
 // A plain roll of dice from the app's dice tray (module 0.44.0, the v0.44 plan's item 7): the hello's
-// `"plainRoll"` among `features.rolls.kinds`, right after `"formula"`, wherever players' rolls are made,
-// never among a companion's; the command's checks in their order, each refusal with nothing posted; the
-// roll made by dnd5e's own BasicRoll.build with the player's dice, d100s and a number added or taken
-// away among them, as the character's player, spoken by the character or, while she's shaped and the
-// app takes Wild Shape, by her form, flavored "Dice roll"; its card as dnd5e 5 flags a generic roll, or
-// with DND5E6=1 as dnd5e 6's own generic message; typed dice marked typed, the Gamemaster's marked GM;
-// a hook that puts the player's dice out of reach refused "dice", one that calls it off "cancelled";
-// "off" where the campaign's rolls are; and a command handed over twice made once. The real module and
-// its language file; dnd5e 5.3.3's real dice classes, or 6.0.5's with DND5E6=1; dnd5e's actors ported
-// (actor5e.mjs); with MIDI=1, midi-fake.mjs's Midi-QOL, which leaves a plain roll alone; with
-// LIBWRAPPER=1, the dice wrapped through a stand-in libWrapper; a stand-in Foundry core and app.
-// Timers of a second or more run a hundred times faster. Run with --import ./unref-timers.mjs
-// --import ./dnd5e-register.mjs.
+// `"plainRoll"` among `features.rolls.kinds`, right after `"formula"`, wherever players' rolls are
+// made, never among a companion's; the command's checks in their order, each refusal with nothing
+// posted; the roll made by dnd5e's own BasicRoll.build with the player's dice, d100s and a number added
+// or taken away among them, as the character's player, spoken by the character or, while she's shaped
+// and the app takes Wild Shape, by her form, flavored "Dice roll"; its card dnd5e's own generic
+// message; typed dice marked typed, the Gamemaster's marked GM; a hook that puts the player's dice out
+// of reach refused "dice", one that calls it off "cancelled"; "off" where the campaign's rolls are; and
+// a command handed over twice made once. The real module and its language file; dnd5e's real dice
+// classes; dnd5e's actors ported (actor5e.mjs); with MIDI=1, midi-fake.mjs's Midi-QOL, which leaves a
+// plain roll alone; with LIBWRAPPER=1, the dice wrapped through a stand-in libWrapper; a stand-in
+// Foundry core and app. Timers of a second or more run a hundred times faster. Run with --import
+// ./unref-timers.mjs --import ./dnd5e-register.mjs.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { JSDOM } from 'jsdom'
 import { settings, user, users, actors } from './stub.mjs'
-import { DND5E5, DND5E6 as DND5E6_ROOT } from './paths.mjs'
+import { DND5E } from './paths.mjs'
 
 const MODULE = process.env.MODULE_DIR
-const DND5E6 = Boolean(process.env.DND5E6)
 const MIDI = Boolean(process.env.MIDI)
-const DND5E = DND5E6 ? `${DND5E6_ROOT}/module/dice` : `${DND5E5}/module/dice`
+const DICE = `${DND5E}/module/dice`
 let oks = 0
 const ok = message => { oks++; console.log('ok -', message) }
 
@@ -44,13 +42,12 @@ const realSetTimeout = globalThis.setTimeout
 globalThis.setTimeout = (fn, ms = 0, ...args) => realSetTimeout(fn, ms >= 1000 ? ms / 100 : ms, ...args)
 const { window } = new JSDOM('', { pretendToBeVisual: true })
 Object.assign(globalThis, { document: window.document, HTMLElement: window.HTMLElement })
-if (DND5E6) game.system.version = '6.0.5'
 
 const { messages } = await import('./dice-core.mjs')
-const { default: BasicDie } = await import(`${DND5E}/basic-die.mjs`)
-const { default: BasicRoll } = await import(`${DND5E}/basic-roll.mjs`)
-const { default: D20Die } = await import(`${DND5E}/d20-die.mjs`)
-const { default: D20Roll } = await import(`${DND5E}/d20-roll.mjs`)
+const { default: BasicDie } = await import(`${DICE}/basic-die.mjs`)
+const { default: BasicRoll } = await import(`${DICE}/basic-roll.mjs`)
+const { default: D20Die } = await import(`${DICE}/d20-die.mjs`)
+const { default: D20Roll } = await import(`${DICE}/d20-roll.mjs`)
 Object.assign(CONFIG.Dice, { BasicDie, BasicRoll, D20Die, D20Roll })
 CONFIG.Dice.terms.d = BasicDie
 CONFIG.DND5E = {
@@ -191,7 +188,7 @@ if (process.env.LIBWRAPPER) assert.ok(wrapped.some(each => each.target === 'foun
   const mirkwood = sent('bridge.hello', 'camp-b').at(-1).data.features.rolls
   assert.deepEqual([mirkwood.enabled, mirkwood.kinds, mirkwood.reason], [false, [], 'off'], 'none where rolls are off')
 }
-ok(`the hello: "plainRoll" among features.rolls.kinds right after "formula" wherever players' rolls are made, under dnd5e ${DND5E6 ? '6.0.5' : '5.3.3'}${MIDI ? ', Midi-QOL active' : ''}; never among features.companions.kinds; none where rolls are off`)
+ok(`the hello: "plainRoll" among features.rolls.kinds right after "formula" wherever players' rolls are made${MIDI ? ', Midi-QOL active' : ''}; never among features.companions.kinds; none where rolls are off`)
 
 /* -------------------------------------------- */
 /*  2. 2d6 + 1d8                                */
@@ -210,20 +207,15 @@ ok(`the hello: "plainRoll" among features.rolls.kinds right after "formula" wher
     "the player's, spoken by the character, flavored Dice roll")
   assert.deepEqual([message.whisper, message.blind], [[], false], 'for everyone to see, whatever the Gamemaster rolls')
   assert.deepEqual(message.flags['sending-stone'], { request: result.id })
-  if (DND5E6) {
-    assert.deepEqual([message.type, message.system], ['generic', { targets: [] }], "dnd5e 6's own generic message, naming no target")
-    assert.equal(message.flags.dnd5e, undefined, "and none of dnd5e 5's roll flags, which dnd5e 6 migrates away")
-  } else {
-    assert.equal(message.type, 'base')
-    assert.deepEqual(message.flags.dnd5e, { messageType: 'roll', roll: { type: 'generic' }, targets: [] }, "dnd5e 5's flags of a generic roll")
-  }
+  assert.deepEqual([message.type, message.system.targets], ['generic', []], "dnd5e 6's own generic message, naming no target")
+  assert.equal(message.flags.dnd5e, undefined, "and none of dnd5e 5's roll flags, which dnd5e 6 migrates away")
   const chat = app.events.slice(mark).find(e => (e.type === 'chat.message.created') && (e.data.message.id === message.id))
   assert.ok(chat, 'its card in chat')
-  assert.deepEqual([chat.data.message.character, chat.data.message.dnd5e?.messageType], ['thorin', DND5E6 ? 'generic' : 'roll'],
+  assert.deepEqual([chat.data.message.character, chat.data.message.dnd5e?.messageType], ['thorin', 'generic'],
     "the campaign's character's, read as dnd5e's generic roll")
   assert.ok(app.events.indexOf(chat) < app.events.findIndex(e => (e.type === 'command.result') && (e.data.id === result.id)), 'ahead of the result')
 }
-ok(`2d6 + 1d8 thrown 3, 5 and 7: Foundry's 2d6 + 1d8 of 15 with the player's dice, as Alice, spoken by Thorin, flavored "Dice roll", public, flagged request; ${DND5E6 ? "dnd5e 6's generic message, type \"generic\" with no targets and no dnd5e 5 roll flags" : "dnd5e 5's generic roll flags, no targets"}; in chat as Thorin's, ahead of the result, done and visible with its roll`)
+ok(`2d6 + 1d8 thrown 3, 5 and 7: Foundry's 2d6 + 1d8 of 15 with the player's dice, as Alice, spoken by Thorin, flavored "Dice roll", public, flagged request; dnd5e 6's generic message, type "generic" with no targets and no dnd5e 5 roll flags; in chat as Thorin's, ahead of the result, done and visible with its roll`)
 
 /* -------------------------------------------- */
 /*  3. A number added, a d100, every size       */

@@ -1,57 +1,54 @@
-// A stand-in for Midi-QOL 14's workflow, as far as players' attacks, spells and features from the
-// app meet it, modelled on Midi-QOL's v14 source: its activities' use and
-// setupTargets (MidiActivityMixin.ts:697-910, 1538-1600), preChatChecks' target rules (1795-1860),
-// its attack activity's rollAttack with a workflow (AttackActivity.ts:358-600), its rollDamage and
-// getDamageConfig (MidiActivityMixin.ts:979-1110, 1255-1295), and the workflow's states from Start
-// to Completed (Workflow.ts:1990-2420). It reproduces what the module must cope with: use()
-// resolving before the attack is rolled, the Gamemaster's targets rewritten and read again (for an
-// area once its damage is rolled, and when its saving throws are, unless told not to), a workflow
-// waiting for a template, an abort with no change of state, the card deleted on abort, the card's
-// rolls written late, getDamageConfig's side effects, the damage dialog forced for a choice of
-// types, deferred concentration and placeable hit targets. Its rolls are tagged as Midi tags them
+// A stand-in for Midi-QOL 14's workflow, as far as players' attacks, spells and features from the app
+// meet it, modelled on Midi-QOL's v14 source: its activities' use and setupTargets
+// (MidiActivityMixin.ts:697-910, 1538-1600), preChatChecks' target rules (1795-1860), its attack
+// activity's rollAttack with a workflow (AttackActivity.ts:358-600), its rollDamage and getDamageConfig
+// (MidiActivityMixin.ts:979-1110, 1255-1295), and the workflow's states from Start to Completed
+// (Workflow.ts:1990-2420). It reproduces what the module must cope with: use() resolving before the
+// attack is rolled, the Gamemaster's targets rewritten and read again (for an area once its damage is
+// rolled, and when its saving throws are, unless told not to), a workflow waiting for a template, an
+// abort with no change of state, the card deleted on abort, the card's rolls written late,
+// getDamageConfig's side effects, the damage dialog forced for a choice of types, deferred
+// concentration and placeable hit targets. Its rolls are tagged as Midi tags them
 // (Workflow.ts:7590-7760) and written on its card as displayDamageRolls writes them, every roll in
 // chatRolls' order, through an update of the card (module 0.28.0). Since module 0.44.0, modelled on
 // Midi's v14 source (GitLab 2ac2f66) for the module's later dice: an attack activity paired with its
 // item's one other activity (MidiActivityMixin.ts:2264-2294), whose damage is rolled with the item's
-// through dnd5e's rollDamage with a copy of the damage call's settings, its workflow and tag among
-// them (1084-1090, 1146-1236), or, where that activity spends something and hits are checked,
-// deferred until the saves are (1119-1137), when its cost is checked and thrown away, then spent
+// through dnd5e's rollDamage with a copy of the damage call's settings, its workflow and tag among them
+// (1084-1090, 1146-1236), or, where that activity spends something and hits are checked, deferred until
+// the saves are (1119-1137), when its cost is checked and thrown away, then spent
 // (Workflow.ts:2494-2575, 2592-2610); and a bonus damage macro's formulas rolled by rollBonusDamage
 // after its callMacros has returned (4078-4105, 4110-4125); and a use's check of what it would spend,
 // thrown away before dnd5e's use spends it (MidiActivityMixin.ts:776-779, 949-966). Since module
 // 0.49.0, its look for reactions as an attack's targets are attacked, then hit or missed
 // (utils.ts:5925-6105, Workflow.ts:7299-7301, 7337, 7371), and its Cast activity's activation
 // (CastActivity.ts:44-61). Since module 0.54.0 its summon activity inherits activity5e.mjs's port of
-// dnd5e's, card, Summon button and dialog alike, as Midi keeps dnd5e's (SummonActivity.ts:35-56).
-// Since module 0.55.0, its activities' titles, "Midi Attack" and the like while its Activity Prefix
-// is on, and dnd5e's beside them (`midiTitled`); and Midi's area around its user, placed or ranged:
-// targeted as Midi targets it as the card is made and after; no wait for a template Midi places; and
-// its state hooks. Modelled on the pinned source (GitLab 2ac2f66): the workflow filed under the
-// activity dnd5e's preUseActivity is given, and under DND5E6=1, as midi-dnd6 does, the scaled one
-// its consumption gives too (MidiActivityMixin.ts:797, midi-dnd6 :805-807); a Self `radius` or
-// `squareRadius` placed and targeted as `_placeEmanationTemplate` does (:1943-2007), through Midi's
-// own Auto Target where the workflow isn't found or the activity's own setting isn't "none"
-// (`selectTargetsFromTemplates`' defaults, activityHelpers.ts:529-560), and an emanation without a
-// template targeted by `setRangedTargets` (utils.ts:9937-9985), both as the card is made
-// (`_usageChatContext`, :2157-2176); the after-card `selectAllTemplateTargets` (Workflow.ts:1787-1806);
-// the templates a workflow expects (:1543-1547, 1231-1233); and the `midi-qol.pre<State>` hook
-// before each state, a false stopping it (:1938-1945; the suffixed and premades hooks and on-use
-// macros aren't modelled). Under DND5E6=1, AoETargetConfirmation copies the Gamemaster's targets as
-// the 5 build's `postTemplateConfirmTargets` does (activityHelpers.ts:333-354): midi-dnd6's helpers
-// aren't on disk to read; `midi.keepsTargets` stands for a build that keeps the targets the workflow
-// holds there, a supposed build, not one read. Midi's refreshMeasuredTemplate hook (Hooks.ts:88-117)
-// isn't modelled as it fires; `midi.retargetsTemplate` stands for its retargeting, or a TemplatePlaced
-// macro's, between Start and the targets' confirmation, a supposed path. It can't stand for Midi
-// itself.
-// Since module 0.57.0, under `midi.placeTemplateButton`, dnd5e's save and Place Template buttons on
-// the card of an area Midi neither places nor targets as it's used, in each release's shape, and the
-// Gamemaster's press of Place Template (`pressPlaceTemplate`, `processPlacedTemplates`,
-// Workflow.ts:1747-1785, MidiActivityMixin.ts:613-641).
-// Install it before the module is imported.
+// dnd5e's, card, Summon button and dialog alike, as Midi keeps dnd5e's (SummonActivity.ts:35-56). Since
+// module 0.55.0, its activities' titles, "Midi Attack" and the like while its Activity Prefix is on,
+// and dnd5e's beside them (`midiTitled`); and Midi's area around its user, placed or ranged: targeted
+// as Midi targets it as the card is made and after; no wait for a template Midi places; and its state
+// hooks. Modelled on the pinned source (GitLab 2ac2f66): the workflow filed under the activity dnd5e's
+// preUseActivity is given, and, as midi-dnd6 does, the scaled one its consumption gives too
+// (MidiActivityMixin.ts:797, midi-dnd6 :805-807); a Self `radius` or `squareRadius` placed and targeted
+// as `_placeEmanationTemplate` does (:1943-2007), through Midi's own Auto Target where the workflow
+// isn't found or the activity's own setting isn't "none" (`selectTargetsFromTemplates`' defaults,
+// activityHelpers.ts:529-560), and an emanation without a template targeted by `setRangedTargets`
+// (utils.ts:9937-9985), both as the card is made (`_usageChatContext`, :2157-2176); the after-card
+// `selectAllTemplateTargets` (Workflow.ts:1787-1806); the templates a workflow expects (:1543-1547,
+// 1231-1233); and the `midi-qol.pre<State>` hook before each state, a false stopping it (:1938-1945;
+// the suffixed and premades hooks and on-use macros aren't modelled). AoETargetConfirmation copies the
+// Gamemaster's targets as the 5 build's `postTemplateConfirmTargets` does (activityHelpers.ts:333-354):
+// midi-dnd6's helpers aren't on disk to read; `midi.keepsTargets` stands for a build that keeps the
+// targets the workflow holds there, a supposed build, not one read. Midi's refreshMeasuredTemplate hook
+// (Hooks.ts:88-117) isn't modelled as it fires; `midi.retargetsTemplate` stands for its retargeting, or
+// a TemplatePlaced macro's, between Start and the targets' confirmation, a supposed path. It can't
+// stand for Midi itself. Since module 0.57.0, under `midi.placeTemplateButton`, dnd5e's Place Template
+// on the card of an area Midi neither places nor targets as it's used, and the Gamemaster's press of
+// it (`pressPlaceTemplate`, `processPlacedTemplates`, Workflow.ts:1747-1785,
+// MidiActivityMixin.ts:613-641). Install it before the module is imported.
 
 import {
   AttackActivity, CastActivity, CheckActivity, DamageActivity, ForwardActivity, HealActivity, SaveActivity, SummonActivity,
-  UtilityActivity, activityTypes, screen, targetsField,
+  UtilityActivity, activityTypes, screen,
 } from './activity5e.mjs'
 
 export const midi = {
@@ -230,9 +227,8 @@ export const midi = {
    */
   beforeSaves: null,
   /**
-   * Since module 0.57.0: dnd5e's buttons on the card of an area Midi neither places nor targets as
-   * it's used, its save's and Place Template (`areaCardButtons`). Off unless a harness turns it on,
-   * so that other harnesses' and the e2e's cards are as they were.
+   * Since module 0.57.0: dnd5e's Place Template on a use's card, as Midi leaves it on the card of an
+   * area it neither places nor targets itself. Off unless a harness turns it on.
    */
   placeTemplateButton: false,
 }
@@ -301,9 +297,6 @@ function setTargets(ids) {
 /** utils.ts:9543-9545 */
 const hasArea = activity => !!activity.target?.template?.type
 
-/** Is dnd5e 6 the system, as a harness's `DND5E6=1` makes it, midi-dnd6's build? */
-const sixth = () => String(game.system?.version ?? '').startsWith('6')
-
 /**
  * Since module 0.55.0, utils.ts:9240-9246 (getActivityAutoTargetAction): the activity's own Auto
  * Target, unless unset or "default", else Midi's.
@@ -321,47 +314,6 @@ const autoPlaced = activity => ['self', undefined].includes(activity?.range?.uni
 
 /** Since module 0.55.0, utils.ts:9272-9274: Midi's emanation without a template. */
 const rangedArea = activity => activity?.target?.template?.type === 'emanationNoTemplate'
-
-/**
- * Since module 0.57.0, where a harness turns on `midi.placeTemplateButton`: dnd5e's buttons on the
- * card of an area Midi neither places itself nor targets by its user's surroundings, whose Place
- * Template Midi leaves on the card (MidiActivityMixin.ts:1854-1860, midi-dnd6 :1876-1884), in dnd5e's
- * order and the release's shape: a save button for each of its abilities, then Place Template. Under
- * dnd5e 5, 5.3.3's (save.mjs:45-60, mixin.mjs:735-741), each label's two spans on one line where
- * dnd5e writes them over several, so that a card drawn on one line is the hard case for an
- * expression that takes one button; under DND5E6=1, 6.0.5's (save.mjs:55-70, mixin.mjs:724-728).
- * Its Damage button, which Midi's card leaves out (MidiActivityMixin.ts:2240), and the buttons to
- * spend or refund what it used aren't drawn. None for any other activity, or with the switch off.
- * @param {Activity} activity
- * @returns {object[]}
- */
-function areaCardButtons(activity) {
-  if (!midi.placeTemplateButton || !hasArea(activity) || autoPlaced(activity) || rangedArea(activity)) return []
-  const dc = activity.save?.dc?.value
-  const abilities = activity.save ? [...activity.save.ability] : []
-  const named = ability => CONFIG.DND5E?.abilities?.[ability]?.label ?? ''
-  if (sixth()) {
-    return [
-      ...abilities.map(ability => {
-        const prompt = game.i18n.format('DND5E.SavePromptTitle', { ability: named(ability) })
-        return {
-          action: 'rollSave', canGroup: true, dataset: { dc, ability }, icon: 'fa-solid fa-shield-heart',
-          label: { hidden: prompt, value: dc ? game.i18n.format('DND5E.SavingThrowDC', { ability: named(ability), dc }) : prompt },
-        }
-      }),
-      { action: 'placeTemplate', icon: 'fa-solid fa-bullseye', label: { value: 'DND5E.TARGET.Action.PlaceTemplate' } },
-    ]
-  }
-  return [
-    ...abilities.map(ability => ({
-      label: `<span class="visible-dc">${game.i18n.format('DND5E.SavingThrowDC', { dc, ability: named(ability) })}</span> `
-        + `<span class="hidden-dc">${game.i18n.format('DND5E.SavePromptTitle', { ability: named(ability) })}</span>`,
-      icon: '<i class="fa-solid fa-shield-heart" inert></i>',
-      dataset: { dc, ability, action: 'rollSave', visibility: 'all' },
-    })),
-    { label: game.i18n.localize('DND5E.TARGET.Action.PlaceTemplate'), icon: '<i class="fas fa-bullseye" inert></i>', dataset: { action: 'placeTemplate' } },
-  ]
-}
 
 /** Since module 0.55.0: the token on the canvas of an activity's user, as Midi's getToken finds it. */
 const userToken = activity => [...placeables.values()].find(token => token.actor?.id === activity?.actor?.id) ?? null
@@ -825,12 +777,12 @@ class Workflow {
   }
 
   /**
-   * Workflow.ts:2060-2077 and activityHelpers.ts:314-354: an area's targets are the Gamemaster's,
-   * under DND5E6=1 too, as midi-dnd6's unread helpers are taken to have them; since module 0.55.0
-   * kept as the workflow holds them where `midi.keepsTargets` stands for a build that doesn't copy them.
-   * Since module 0.56.0, 2070-2077 (midi-dnd6 2480-2488): more targets than its count are refused
-   * here only where the count is a formula as Midi reads one (`scaledCount`), whatever Requires
-   * Targets says; a plain count is held, where it is, by the use's checks.
+   * Workflow.ts:2060-2077 and activityHelpers.ts:314-354: an area's targets are the Gamemaster's, as
+   * midi-dnd6's unread helpers are taken to have them; since module 0.55.0 kept as the workflow holds
+   * them where `midi.keepsTargets` stands for a build that doesn't copy them. Since module 0.56.0,
+   * 2070-2077 (midi-dnd6 2480-2488): more targets than its count are refused here only where the count
+   * is a formula as Midi reads one (`scaledCount`), whatever Requires Targets says; a plain count is
+   * held, where it is, by the use's checks.
    */
   WorkflowState_AoETargetConfirmation() {
     if (hasArea(this.activity) && !midi.keepsTargets) this.setTargets(new Set(game.user.targets))
@@ -852,7 +804,7 @@ class Workflow {
       this.deferredConcentration = null
       const effect = await this.actor.beginConcentrating(this.activity)
       if (effect) {
-        if (this.chatCard) this.chatCard.system = { ...this.chatCard.system, concentration: effect.id }
+        this.chatCard?.updateSource({ system: { concentration: effect.id } })
         if (deferred.end) await this.actor.endConcentration(deferred.end)
       }
     }
@@ -1047,7 +999,7 @@ class Workflow {
   /** Effects go on those who failed their saving throws, or every target with none to make. */
   WorkflowState_ApplyDynamicEffects() {
     for (const effect of this.activity.applicableEffects ?? []) {
-      for (const token of this.failedSaves) midi.effects.push({ target: token.id, effect })
+      for (const token of this.failedSaves) midi.effects.push({ target: token.id, effect: effect._id })
     }
     return this.WorkflowState_RollFinished
   }
@@ -1278,7 +1230,7 @@ export const MidiActivity = Base => class extends Base {
       workflow.activity = activity
       usageConfig.workflow = workflow
       // Since module 0.55.0, midi-dnd6 :805-807: the scaled copy filed too.
-      if (sixth()) filed.set(activity, workflow)
+      filed.set(activity, workflow)
     }
     Hooks.on('dnd5e.preUseActivity', preUse)
     Hooks.on('dnd5e.activityConsumption', consumption)
@@ -1313,14 +1265,15 @@ export const MidiActivity = Base => class extends Base {
   }
 
   /**
-   * Since module 0.57.0, mixin.mjs:732-758 as dnd5e 5 draws them into the card: where a harness turns
-   * on `midi.placeTemplateButton`, an area's save and Place Template buttons (`areaCardButtons`).
-   * Under DND5E6=1 they're listed in `system.buttons` instead (`_createUsageMessage`).
+   * dnd5e's own buttons on a use's card, but Damage, which Midi's card leaves out
+   * (MidiActivityMixin.ts:2240), and Place Template unless a harness turns on
+   * `midi.placeTemplateButton`: the module has to do with a card that keeps it and one that doesn't.
    * @param {object} message
    * @returns {object[]}
    */
   _usageChatButtons(message) {
-    return sixth() ? super._usageChatButtons(message) : [...super._usageChatButtons(message), ...areaCardButtons(this)]
+    return super._usageChatButtons(message)
+      .filter(({ action }) => (action !== 'rollDamage') && (midi.placeTemplateButton || (action !== 'placeTemplate')))
   }
 
   /**
@@ -1332,11 +1285,6 @@ export const MidiActivity = Base => class extends Base {
    * @param {object} message
    */
   async _createUsageMessage(message) {
-    // Since module 0.57.0, under DND5E6=1, where a harness turns them on, an area's save and Place
-    // Template buttons listed in `system.buttons`, as 6.0.5 lists them at the hook (mixin.mjs:779-781);
-    // its card's content holds none, as 6.0.5's doesn't once it isn't a legacy card.
-    const listed = sixth() ? areaCardButtons(this) : []
-    if (listed.length) foundry.utils.setProperty(message, 'data.system.buttons', [...(message.data?.system?.buttons ?? []), ...listed])
     const workflow = filed.get(this)
     const token = userToken(this)
     if (token && autoPlaced(this)) {
@@ -1349,8 +1297,7 @@ export const MidiActivity = Base => class extends Base {
     if (token && rangedArea(this)) {
       rangedTargets(token, this)
       workflow?.setTargets(new Set(game.user.targets))
-      if (sixth()) foundry.utils.setProperty(message, 'data.system.targets', targetsField().getDescriptors())
-      else foundry.utils.setProperty(message, 'data.flags.dnd5e.targets', descriptors(game.user.targets))
+      foundry.utils.setProperty(message, 'data.system.targets', dnd5e.dataModels.chatMessage.fields.TargetsField.getDescriptors())
     }
     return super._createUsageMessage(message)
   }
@@ -1551,8 +1498,7 @@ export class MidiForwardActivity extends ForwardActivity {
 /**
  * Since module 0.57.0, MidiActivityMixin.ts:613-641 (#placeTemplate; midi-dnd6 :607-627): the
  * Gamemaster's press of Place Template on a card, on the client that runs its workflow, the bridge's.
- * Where the card shows none, in its content (dnd5e 5) or among `system.buttons` by `action`, else
- * `dataset.action` (dnd5e 6), there's nothing to press: false. Else a template is placed
+ * Where the card shows none, there's nothing to press: false. Else a template is placed
  * (`midi.templates`), its preview and a cancel not modelled, and handed to the card's workflow, found
  * by the card's uuid (midi-dnd6's `findWorkflow` taken to find the same), with the workflow's
  * activity where Midi hands the activity the button is on; with none found, as on a player's client,
@@ -1561,10 +1507,7 @@ export class MidiForwardActivity extends ForwardActivity {
  * @returns {Promise<boolean>}   Whether there was a Place Template to press.
  */
 export async function pressPlaceTemplate(card) {
-  const action = button => button?.action ?? button?.dataset?.action
-  const buttons = Array.isArray(card?.system?.buttons) ? card.system.buttons : []
-  const shown = String(card?.content ?? '').includes('data-action="placeTemplate"') || buttons.some(button => action(button) === 'placeTemplate')
-  if (!shown) return false
+  if (!(card?.system?.buttons ?? []).some(button => button.action === 'placeTemplate')) return false
   const uuid = `Scene.scene.Region.midi-template-${++templatesPlaced}`
   const workflow = Workflow.getWorkflow(card.uuid)
   midi.templates.push({ uuid, activity: card.flags?.dnd5e?.activity?.id ?? workflow?.activity?.id ?? null })

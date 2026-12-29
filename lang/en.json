@@ -311,6 +311,7 @@
     },
     "Notify": {
       "Problem": "Sending Stone: {problem} {fix}",
+      "OldDnd5e": "Sending Stone needs D&D Fifth Edition 6.1 or later. This world has {version}, so nothing is sent to the app. Update the game system; or to stay on {version}, install Sending Stone 0.64.0, the last version that works with it.",
       "Reconnected": "Sending Stone reaches the app again.",
       "CampaignRecovered": "Sending Stone delivers {campaign}'s events to the app again.",
       "RollsStopped": "Sending Stone has stopped fetching {campaign}'s players' rolls: {problem} {fix} Saving Sending Stone's settings tries again.",

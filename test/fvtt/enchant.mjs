@@ -1,19 +1,19 @@
-// Players' enchant activities from the app (module 0.21.0): Magic Weapon (2014 and 2024, and a
-// scroll of it), Shillelagh, True Strike, Sacred Weapon, Pact of the Blade, a Flame Tongue's Engulf
-// in Flames, a Dagger of Venom's Coat Blade, an Oil of Sharpness, Flame Blade, Darkness and
-// Sequester; what the sheet says of them and of the enchantments items carry, items not identified
-// yet included; using them, through dnd5e or Midi-QOL, and ending what they applied, anyone's. The real
-// module, dnd5e 5.3.3's real dice classes, its items and activities ported (activity5e.mjs) and its
-// enchantments (enchant5e.mjs), a stand-in Foundry core and app. MIDI=1 puts a stand-in Midi-QOL
-// workflow in the world (midi-fake.mjs). Run with --import ./unref-timers.mjs --import
-// ./dnd5e-register.mjs. Since module 0.61.0 too, a held spell's enchantment, Spirit Edge's: used at
-// the level it was cast at, spending no slot and beginning no concentration, Midi-QOL's own refused.
+// Players' enchant activities from the app (module 0.21.0): Magic Weapon (2014 and 2024, and a scroll
+// of it), Shillelagh, True Strike, Sacred Weapon, Pact of the Blade, a Flame Tongue's Engulf in Flames,
+// a Dagger of Venom's Coat Blade, an Oil of Sharpness, Flame Blade, Darkness and Sequester; what the
+// sheet says of them and of the enchantments items carry, items not identified yet included; using
+// them, through dnd5e or Midi-QOL, and ending what they applied, anyone's. The real module, dnd5e's
+// real dice classes, its items and activities ported (activity5e.mjs) and its enchantments
+// (enchant5e.mjs), a stand-in Foundry core and app. MIDI=1 puts a stand-in Midi-QOL workflow in the
+// world (midi-fake.mjs). Run with --import ./unref-timers.mjs --import ./dnd5e-register.mjs. Since
+// module 0.61.0 too, a held spell's enchantment, Spirit Edge's: used at the level it was cast at,
+// spending no slot and beginning no concentration, Midi-QOL's own refused.
 import assert from 'node:assert/strict'
 import { combat, combatant, settings, user, actors } from './stub.mjs'
 
 const MODULE = process.env.MODULE_DIR
-import { DND5E5 } from './paths.mjs'
-const DND5E = `${DND5E5}/module/dice`
+import { DND5E } from './paths.mjs'
+const DICE = `${DND5E}/module/dice`
 const MIDI = !!process.env.MIDI
 const ok = message => console.log('ok -', message)
 
@@ -38,11 +38,11 @@ globalThis.setTimeout = (fn, ms = 0, ...args) => realSetTimeout(fn, ms >= 1000 ?
 globalThis.document = { hidden: false }
 
 const { core, messages, prompts } = await import('./dice-core.mjs')
-const { default: BasicDie } = await import(`${DND5E}/basic-die.mjs`)
-const { default: BasicRoll } = await import(`${DND5E}/basic-roll.mjs`)
-const { default: D20Die } = await import(`${DND5E}/d20-die.mjs`)
-const { default: D20Roll } = await import(`${DND5E}/d20-roll.mjs`)
-const { default: DamageRoll } = await import(`${DND5E}/damage-roll.mjs`)
+const { default: BasicDie } = await import(`${DICE}/basic-die.mjs`)
+const { default: BasicRoll } = await import(`${DICE}/basic-roll.mjs`)
+const { default: D20Die } = await import(`${DICE}/d20-die.mjs`)
+const { default: D20Roll } = await import(`${DICE}/d20-roll.mjs`)
+const { default: DamageRoll } = await import(`${DICE}/damage-roll.mjs`)
 Object.assign(CONFIG.Dice, { BasicDie, BasicRoll, D20Die, D20Roll, DamageRoll })
 CONFIG.Dice.terms.d = BasicDie
 const TYPES = ['slashing', 'piercing', 'bludgeoning', 'radiant', 'acid', 'cold', 'fire', 'lightning', 'poison', 'thunder', 'force', 'psychic', 'necrotic']
@@ -87,12 +87,11 @@ globalThis.dnd5e = {
     enchantments,
     messages: {
       get(id, type) {
-        return [...messages.values()].filter(m => (m.flags?.dnd5e?.originatingMessage === id) && (m.flags?.dnd5e?.roll?.type === type))
+        return [...messages.values()].filter(m => (m.system?.origin?.id === id) && (m.type === type))
       },
     },
   },
 }
-globalThis.Item = { implementation: class { constructor(data) { Object.assign(this, data); this.system ??= {} } } }
 
 // ---- The world ----
 const users = game.users
@@ -619,7 +618,7 @@ if (!MIDI) {
   assert.equal(card.system.concentration, focus.id)
   assert.equal(effectsMade.find(made => made.data._id === applied.id).options.chatMessageOrigin, card.id)
   assert.equal(card.getFlag('dnd5e', 'use.enchantmentProfile'), P.mw1)
-  assert.deepEqual(card.flags.dnd5e.targets, [])
+  assert.deepEqual(card.system.targets, [])
   assert.equal(slots().spell2, 11)
   assert.equal(item('longsword').name, 'Longsword, +1')
   sheet = sheetOf()
@@ -710,7 +709,7 @@ if (!MIDI) {
   Hooks.off('dnd5e.preBeginConcentrating', refuse)
   assert.equal(unfocused.status, 'done', JSON.stringify(unfocused))
   assert.equal(enchantmentsOn('longsword', ORIGIN.mw)[0].getFlag('dnd5e', 'dependentOn'), undefined)
-  assert.equal(useCard(unfocused.id).system?.concentration, undefined)
+  assert.equal(useCard(unfocused.id).system.concentration, null)
   Hooks.once('dnd5e.postUseActivity', (activity, config, used) => { ari.effects.get(used.message?.system?.concentration)?.delete() })
   const spent = slots().spell2
   const broken = await use('mweapon', 'mw', { slot: 'spell2', enchant: { profile: P.mw1, item: 'quarterstaff' } })
@@ -847,7 +846,7 @@ if (!MIDI) {
   Hooks.off('dnd5e.canEnchant', fail)
   assert.deepEqual([late.status, late.reason], ['failed', 'enchant'], JSON.stringify(late))
   assert.equal(late.messageId, useCard(late.id).id)
-  // Under dnd5e 6, whose effects aren't asked again as they're made, the module's own asking stops it.
+  // Were dnd5e not to ask again as it's made, the module's own asking stops it.
   createRules.checkCanEnchant = false
   failing = false
   Hooks.on('dnd5e.canEnchant', fail)
@@ -867,7 +866,7 @@ if (!MIDI) {
   assert.deepEqual([stopped.status, stopped.reason], ['failed', 'enchant'], JSON.stringify(stopped))
   assert.equal(stopped.messageId, useCard(stopped.id).id)
   assert.equal(enchantmentsOn('club', 'Actor.ari.Item.shillelagh.Activity.imbue').length, 0)
-  ok('an item dnd5e no longer lets take it once the card is posted, under dnd5e 5 or 6, a card for another profile, or a module stopping it, leaves it on the card')
+  ok('an item dnd5e no longer lets take it once the card is posted, dnd5e asking again or the module alone, a card for another profile, or a module stopping it, leaves it on the card')
 
   const club = await use('shillelagh', 'imbue', { enchant: { profile: P.sh2, item: 'club' } })
   assert.equal(club.status, 'done', JSON.stringify(club))
@@ -878,7 +877,7 @@ if (!MIDI) {
   item('club').updateSource({})
   listedStick = find(find(inventory(sheetOf()), 'club').enchantments, stick.id)
   assert.equal(listedStick.expired, true)
-  ok('Shillelagh on the club lasts a minute; one whose time is up, which dnd5e 5 leaves, says so')
+  ok('Shillelagh on the club lasts a minute; one whose time is up says so')
 
   const again6 = await use('shillelagh', 'imbue', { enchant: { profile: P.sh2, item: 'venom' } })
   assert.equal(again6.status, 'done', JSON.stringify(again6))
