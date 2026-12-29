@@ -356,10 +356,6 @@ export function companionFeatures(campaign) {
  */
 export function registerCommandHooks() {
   Hooks.on("createChatMessage", (message, _options, userId) => noteMessageMade(message, userId));
-  // dnd5e 5.3's message of a death save's outcome is marked as the Gamemaster's once made.
-  Hooks.on("updateChatMessage", (message, changed, _options, userId) => {
-    if ( changed?.flags?.[MODULE_ID] ) noteMessageMade(message, userId);
-  });
 }
 
 /**
@@ -1017,13 +1013,12 @@ function withMessages(command, result, campaignId) {
 
 /**
  * Note a chat message as made by the Gamemaster's roll it's flagged for, while that roll is being
- * made: only one this client created or marked, as the module does, never one a player's browser
- * did, as their own message with a roll's flags copied onto it. A module that creates messages on
- * this client for players, as Midi-QOL's createChatMessage socket does, could have such a copy
- * listed while the roll is made. Its speaker can't narrow it: dnd5e posts a utility's formula with
- * none.
+ * made: only one this client created, as the module does, never one a player's browser did, as their
+ * own message with a roll's flags copied onto it. A module that creates messages on this client for
+ * players, as Midi-QOL's createChatMessage socket does, could have such a copy listed while the roll
+ * is made. Its speaker can't narrow it: dnd5e posts a utility's formula with none.
  * @param {ChatMessage} message
- * @param {string} userId   Who created or changed it.
+ * @param {string} userId   Who created it.
  * @returns {void}
  */
 function noteMessageMade(message, userId) {

@@ -7,10 +7,10 @@
 // parser. Midi's cards are made as its Workflow.ts writes their flags, from flags alone, as after a
 // reload: MIDI=1 puts Midi-QOL's settings in the world; without it, a Midi card tells nothing of what
 // it decided. Run with --import ./unref-timers.mjs --import ./dnd5e-register.mjs. Module 0.30.0 (its
-// contract §3.7, §3.9): each gate made to match what Foundry draws for players, as dnd5e 5.3.3 and
-// 6.0.5 and Midi-QOL v14 do (§1a); the checks of 0.29.0's gates that §3.7 changes are flipped, each
-// with a comment naming its F item; and one case per row of the audit (A1-A7, S1-S13, M1-M18, P1-P2),
-// with §1a's verdict where it differs, then §1a's own cases and the new ones.
+// contract §3.7, §3.9): each gate made to match what Foundry draws for players, as dnd5e and Midi-QOL
+// v14 do (§1a); the checks of 0.29.0's gates that §3.7 changes are flipped, each with a comment naming
+// its F item; and one case per row of the audit (A1-A7, S1-S12, M1-M18, P1-P2), with §1a's verdict
+// where it differs, then §1a's own cases and the new ones.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { JSDOM } from 'jsdom'
@@ -165,25 +165,20 @@ settings.delete('attackRollVisibility')
 assert.deepEqual(results(message), [['Goblin', null, null], ['Orc', null, null], ['Ogre', null, null]], 'unreadable, as hidden')
 for (const visibility of ['hideAC', 'all']) {
   settings.set('attackRollVisibility', visibility)
-  // §3.7 F5 (flipped from 0.29.0's "total cover a miss"): under dnd5e 5 the Ogre, under total cover,
-  // is told as dnd5e's card draws it, hit. §3.7 F7: with Midi-QOL active, which draws no tray, an
-  // attack at three targets tells nothing.
+  // The Ogre, under total cover, is told as dnd5e's card draws it, missed. §3.7 F7: with Midi-QOL
+  // active, which draws no tray, an attack at three targets tells nothing.
   const expected = MIDI ? [['Goblin', null, null], ['Orc', null, null], ['Ogre', null, null]]
-    : [['Goblin', 'miss', null], ['Orc', 'hit', null], ['Ogre', 'hit', null]]
+    : [['Goblin', 'miss', null], ['Orc', 'hit', null], ['Ogre', 'miss', null]]
   assert.deepEqual(results(message), expected, visibility)
   assert.ok(targetsOf(message).every(target => !('ac' in target)), 'no armor class')
 }
-// dnd5e's own card's test (chat-message.mjs:463) compares the total with null, as with 0, and so
-// draws the Ogre as hit, of armor class ∞, as the module now tells it; PROTOCOL.md must say so.
-const cardMisses = (roll, ac) => !roll.isCritical && ((roll.total < ac) || roll.isFumble)
-assert.deepEqual(three.map(({ ac }) => cardMisses(message.rolls[0], ac)), [true, false, false], "dnd5e's card: the Ogre hit")
-const outcomeRow = readFileSync(`${MODULE}/PROTOCOL.md`, 'utf8').split('\n').find(line => line.startsWith('| `targets[].outcome` |'))
-assert.match(outcomeRow, /a target under total cover \(`ac` `null`\) is drawn as dnd5e's version draws it: a hit under dnd5e 5 unless the attack is a fumble, a miss under dnd5e 6/)
-assert.doesNotMatch(outcomeRow, /one under total cover \(`ac` `null`\) misses\. dnd5e's card differs/)
+// dnd5e's own card's test (D6 data/chat-message/attack-message-data.mjs:95).
+const cardMisses = (roll, ac) => (ac === null) || (!roll.isCritical && ((roll.total < ac) || roll.isFumble))
+assert.deepEqual(three.map(({ ac }) => cardMisses(message.rolls[0], ac)), [true, false, true], "dnd5e's card: the Ogre missed")
 message = await attackMessage(15, [descriptor(goblin, 20)])
 assert.deepEqual(results(message), [['Goblin', 'hit', null]])
 ok(MIDI ? "with Midi-QOL active, dnd5e's attack at several targets tells nothing, Midi drawing no tray (F7); at one, whether it hit; never the armor class"
-  : "dnd5e's attack says whether it hit each target, one or several, total cover a hit as dnd5e 5's card draws it (F5, as PROTOCOL.md says), where its Attack Result Visibility shows players, Show only results or Show results & target ACs; nothing under Hide all, or where it can't be read; never the armor class")
+  : "dnd5e's attack says whether it hit each target, one or several, total cover a miss as dnd5e's card draws it, where its Attack Result Visibility shows players, Show only results or Show results & target ACs; nothing under Hide all, or where it can't be read; never the armor class")
 
 message = await attackMessage(20, [descriptor(goblin, 15)], { bonus: -10 })
 assert.deepEqual(results(message), [['Goblin', 'hit', null]], 'a critical hit, under the armor class')
@@ -203,10 +198,9 @@ ok('a critical hit hits, a fumble misses; nothing for a target of no armor class
 settings.set('attackRollVisibility', 'none')
 message = await attackMessage(9, three)
 const allSent = await gm(true, targetsOf)(message)
-// §3.7 F5 (flipped): with Gamemaster-only information on, total cover as dnd5e 5 draws it, hit.
-assert.deepEqual(allSent.map(({ name, ac, outcome }) => [name, ac, outcome]), [['Goblin', 15, 'miss'], ['Orc', 12, 'hit'], ['Ogre', null, 'hit']])
+assert.deepEqual(allSent.map(({ name, ac, outcome }) => [name, ac, outcome]), [['Goblin', 15, 'miss'], ['Orc', 12, 'hit'], ['Ogre', null, 'miss']])
 message = await attackMessage(9, three, { flags: { 'midi-qol': { obscureRoll: true } } })
-assert.deepEqual((await gm(true, targetsOf)(message)).map(t => t.outcome), ['miss', 'hit', 'hit'])
+assert.deepEqual((await gm(true, targetsOf)(message)).map(t => t.outcome), ['miss', 'hit', 'miss'])
 settings.set('attackRollVisibility', 'hideAC')
 ok('with Gamemaster-only information on, every outcome is sent, as armor class is, whatever Foundry shows players')
 
@@ -391,12 +385,11 @@ if (!MIDI) {
 
   await withSettings({ attackRollVisibility: 'hideAC' }, async () => {
     const cover = [descriptor(goblin, 12), descriptor(ogre, null)]
-    assert.deepEqual(results(await attackMessage(10, cover)), [['Goblin', 'hit', null], ['Ogre', 'hit', null]], 'total cover: hit')
+    assert.deepEqual(results(await attackMessage(10, cover)), [['Goblin', 'hit', null], ['Ogre', 'miss', null]], 'total cover: a miss')
     assert.deepEqual(results(await attackMessage(1, cover, { bonus: 20 })), [['Goblin', 'miss', null], ['Ogre', 'miss', null]], 'a fumble misses')
-    assert.deepEqual(results(await attackMessage(2, cover, { bonus: -5 })), [['Goblin', 'miss', null], ['Ogre', 'miss', null]], 'a total below 0 misses, as dnd5e compares it with null')
-    assert.deepEqual(results(await attackMessage(20, cover, { bonus: -30 })), [['Goblin', 'hit', null], ['Ogre', 'hit', null]], 'a critical hits')
+    assert.deepEqual(results(await attackMessage(20, cover, { bonus: -30 })), [['Goblin', 'hit', null], ['Ogre', 'miss', null]], 'a critical misses it too')
   })
-  row('A4', "dnd5e 5's attack at a target under total cover is told as its card draws it: a hit unless a fumble, or a total below 0 (F5)")
+  row('A4', "an attack at a target under total cover is told as dnd5e's card draws it: a miss, a critical's too (F5)")
 
   await withSettings({ attackRollVisibility: 'hideAC' }, async () => {
     const roll = await d20(15, { attack: true })
@@ -411,12 +404,12 @@ if (!MIDI) {
     const message = await typed('attack', { targets: [{ name: 'Goblin', actor: 'Actor.goblin', ac: 12, token: null }] }, { rolls: [await d20(15, { attack: true })] })
     for (const visibility of ['none', 'hideAC', 'all']) {
       await withSettings({ attackRollVisibility: visibility }, () => {
-        assert.ok(!('ac' in told(message).system.targets[0]), visibility)
+        assert.equal(told(message).system, null, visibility)
       })
     }
     assert.equal((await gm(true, told)(message)).system.targets[0].ac, 12, 'with Gamemaster-only information on, as it is')
   }
-  row('A6', "dnd5e 6's raw system data goes without each target's armor class, under every setting, unless Gamemaster-only information is on (F4)")
+  row('A6', "dnd5e's raw system data is sent only with Gamemaster-only information on (F4)")
 }
 
 // Saves and checks of dnd5e's, by the card they were rolled from: under Midi-QOL too, whose
@@ -501,21 +494,6 @@ await withSettings({ challengeVisibility: 'player' }, async () => {
 })
 row('S12', "dnd5e 6's saves and checks, of any origin, as S1-S9: by `system.origin`, `system.skill`, and `resisted` a success (F4)")
 
-{
-  const buttons = [{ action: 'rollSave', dataset: { dc: 15, ability: 'dex' }, label: { hidden: 'DEX Saving Throw', value: 'DC 15 DEX' }, canGroup: false, visibility: 'creator' }]
-  const gmUsage = await typed('usage', { buttons: structuredClone(buttons), targets: [] }, { author: 'gm' })
-  const aliceUsage = await typed('usage', { buttons: structuredClone(buttons), targets: [] }, { author: 'alice' })
-  await withSettings({ challengeVisibility: 'player' }, async () => {
-    assert.deepEqual(told(gmUsage).system.buttons[0], { ...buttons[0], dataset: { ability: 'dex' }, label: { hidden: 'DEX Saving Throw', value: 'DEX Saving Throw' } })
-    assert.deepEqual(told(aliceUsage).system.buttons[0].label.value, 'DC 15 DEX', "a player's card, whose DC players see")
-    assert.ok(!('dc' in told(aliceUsage).system.buttons[0].dataset))
-    assert.deepEqual((await gm(true, told)(gmUsage)).system.buttons[0], buttons[0], 'Gamemaster-only information on: as it is')
-  })
-  const request = await typed('request', { handler: 'skill', data: { skill: 'prc', dc: 14, target: 14 }, targets: [] }, { author: 'gm' })
-  assert.deepEqual(told(request).system.data, { skill: 'prc' }, "a request's DC and target")
-}
-row('S13', "dnd5e 6's usage card's buttons go without their DC, and labelled without it where players don't see it; a request's DC and target go too (F4)")
-
 await withSettings({ challengeVisibility: 'all' }, async () => {
   const gmPrivate = await rollOf({ author: 'gm', whisper: ['gm'] })
   assert.equal(isAudienceShared(chatAudience(gmPrivate, campaign)), false, "the Gamemaster's private roll")
@@ -547,7 +525,7 @@ async function alwaysCases() {
   settings.set('challengeVisibility', 'none')
   const atThree = await attackMessage(9, three)
   assert.deepEqual(results(atThree), [['Goblin', null, null], ['Orc', null, null], ['Ogre', null, null]], 'Follow, Hide all: nothing')
-  assert.deepEqual(await always(true, results)(atThree), [['Goblin', 'miss', null], ['Orc', 'hit', null], ['Ogre', 'hit', null]],
+  assert.deepEqual(await always(true, results)(atThree), [['Goblin', 'miss', null], ['Orc', 'hit', null], ['Ogre', 'miss', null]],
     MIDI ? "dnd5e's own attack in a Midi world, at three targets" : 'every target')
   assert.ok((await always(true, targetsOf)(atThree)).every(target => !('ac' in target)), 'no armor class')
   const saveOfAlways = always(true, message => told(message).dnd5e.save)

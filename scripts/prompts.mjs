@@ -2,7 +2,7 @@ import { EVENTS, MODULE_ID, PROMPT_LIFETIME } from "./constants.mjs";
 import { canSend } from "./bridge-role.mjs";
 import { getCampaigns, prompting } from "./campaigns.mjs";
 import { campaignCharacterId, endedForms, originalOf } from "./characters.mjs";
-import { askedSave, chatAudience } from "./chat-data.mjs";
+import { askedSave, cardSource, chatAudience, savedFrom } from "./chat-data.mjs";
 import { resultsAlways } from "./config.mjs";
 import { companionOfActor, companionPart, creatureKey } from "./creatures.mjs";
 import { companionPromptReader, onCompanionPromptReader, onCompanionsLeft, toldList } from "./creature-sync.mjs";
@@ -41,10 +41,7 @@ import { send } from "./transport.mjs";
  * @property {string[]} abilities              The abilities it may be rolled with, one for
  *                                             concentration.
  * @property {number|null} dc
- * @property {boolean} hideDC                  Does its card keep its DC from everyone, as dnd5e's
- *                                             request for a link whose author hid it does?
- * @property {boolean} showsDc                 May its player see the DC, unless the card hides it,
- *                                             and whether they saved?
+ * @property {boolean} showsDc                 May its player see the DC, and whether they saved?
  * @property {string|null} label               What asks, such as the spell, or what the character
  *                                             is concentrating on.
  * @property {number} openedAt                 When its card was posted, in milliseconds.
@@ -122,14 +119,14 @@ function overTimeAction(message) {
 
 /**
  * Whom a card asks a save of: the campaign's characters, of those whose players can read it: the one
- * concentrating, for dnd5e's concentration card, while they still concentrate on what it asked
- * about, as `concentratesSince` has it; the targets of a save's card; and, for a request a
- * Gamemaster posts in chat, every one. Since 0.41.0, where the campaign asks companions' saves, the
- * companions it was last told of too, each matched by its live actor: the one concentrating, whoever
- * its card is whispered to, as a concentration check gives nothing away; and a save card's targets,
- * where every character it's a companion of has a player who can read the card; never by a request.
- * Each once, with the actor its save is described by, the id part its prompt names, and the id it's
- * filed under, its key for a companion.
+ * who speaks it, for a card that asks no one else, and for dnd5e's concentration check while they
+ * still concentrate on what it asked about, as `concentratesSince` has it; the targets of a save's
+ * card; and, for a request a Gamemaster posts in chat, every one. Since 0.41.0, where the campaign
+ * asks companions' saves, the companions it was last told of too, each matched by its live actor: the
+ * one who speaks it, whoever the card is whispered to, as a concentration check gives nothing away;
+ * and a save card's targets, where every character it's a companion of has a player who can read the
+ * card; never by a request. Each once, with the actor its save is described by, the id part its prompt
+ * names, and the id it's filed under, its key for a companion.
  * @param {ChatMessage} message
  * @param {AskedSave} save
  * @param {Campaign} campaign
@@ -150,14 +147,14 @@ function askedOf(message, save, campaign) {
   };
   switch ( save.source ) {
     case "concentration":
-      if ( concentratesSince(message.speakerActor, message) ) {
+      if ( (save.type !== "concentration") || concentratesSince(message.speakerActor, message) ) {
         character(campaignCharacterId(message.speakerActor, campaign));
         companion(message.speakerActor, () => true);
       }
       break;
     case "save":
-      for ( const target of message.flags?.dnd5e?.targets ?? [] ) {
-        const actor = actorOf(target?.uuid);
+      for ( const uuid of cardSource(message).targets ) {
+        const actor = actorOf(uuid);
         character(campaignCharacterId(actor, campaign));
         companion(actor, entry => entry.of.every(id => readers.has(id)));
       }
@@ -242,7 +239,6 @@ function describePrompt(message, save, { actor, part, actorId }) {
     type: save.type,
     abilities,
     dc: save.dc,
-    hideDC: save.hideDC === true,
     showsDc: showsChallenge(message, actor),
     label: labelOf(message, save, actor),
     openedAt,
@@ -251,8 +247,8 @@ function describePrompt(message, save, { actor, part, actorId }) {
 }
 
 /**
- * What asks a character for a save: the spell or feature whose card it is, or what they're
- * concentrating on.
+ * What asks a character for a save: the spell or feature whose card it is, by the name its card keeps
+ * where it was used up in the casting, or what they're concentrating on.
  * @param {ChatMessage} message
  * @param {AskedSave} save
  * @param {Actor} actor
@@ -260,11 +256,11 @@ function describePrompt(message, save, { actor, part, actorId }) {
  */
 function labelOf(message, save, actor) {
   if ( save.source === "save" ) {
-    const uuid = message.flags?.dnd5e?.item?.uuid;
+    const { uuid, name } = cardSource(message).item ?? {};
     try {
-      return (uuid && fromUuidSync(uuid)?.name) || null;
+      return (uuid && fromUuidSync(uuid)?.name) || name || null;
     } catch {
-      return null;
+      return name || null;
     }
   }
   return (save.type === "concentration") ? concentratingOn(actor) : null;
@@ -317,13 +313,11 @@ function partsOf(message) {
  * @returns {boolean}
  */
 function answered(messageId, part) {
-  return game.messages.contents.some(message => (message.flags?.dnd5e?.originatingMessage === messageId)
-    && (message.flags?.dnd5e?.roll?.type === "save") && partsOf(message).has(part));
+  return game.messages.contents.some(message => (savedFrom(message) === messageId) && partsOf(message).has(part));
 }
 
 /**
- * A prompt as a campaign is told of it: its DC only where its player may see it, and never where its
- * card keeps it from everyone.
+ * A prompt as a campaign is told of it: its DC only where its player may see it.
  * @param {RollPrompt} prompt
  * @returns {object}
  */
@@ -334,7 +328,7 @@ function summarizePrompt(prompt) {
     messageId: prompt.messageId,
     type: prompt.type,
     abilities: prompt.abilities,
-    dc: (prompt.showsDc && !prompt.hideDC) ? prompt.dc : null,
+    dc: prompt.showsDc ? prompt.dc : null,
     label: prompt.label,
     openedAt: new Date(prompt.openedAt).toISOString(),
     expiresAt: new Date(prompt.expiresAt).toISOString()
@@ -415,8 +409,8 @@ function onCreateMessage(message) {
  * @param {ChatMessage} message
  */
 function closeAnswered(message) {
-  const origin = message.flags?.dnd5e?.originatingMessage;
-  if ( !origin || (message.flags?.dnd5e?.roll?.type !== "save") ) return;
+  const origin = savedFrom(message);
+  if ( !origin ) return;
   const reason = message.flags?.[MODULE_ID]?.request ? "answered" : "rolled";
   for ( const part of partsOf(message) ) closePrompt(promptId(origin, part), reason);
 }

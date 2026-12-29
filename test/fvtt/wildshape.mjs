@@ -4587,10 +4587,18 @@ ok("queue: a transform waits behind the same character's held roll, by its actor
     const heldCard = await wolf.challengeConcentration({ dc: 10 })
     await until(() => opened().length > asked, 'the prompt of the held concentration card')
     const heldPrompt = opened().at(-1)
-    assert.equal(heldPrompt.id, `${heldCard.id}-elowen`)
+    // Her own spell's name, as the form keeps the concentration and not the spell.
+    assert.deepEqual([heldPrompt.id, heldPrompt.label], [`${heldCard.id}-elowen`, 'Moonbeam'])
     await elowen.effects.get(HELD).delete()
     await settle(60)
     assert.equal(closed(heldPrompt.id), undefined, 'her own copy ended, the form still concentrating: still open')
+    // Since 0.65.0 a spell begun in the form, which holds it as a Moon druid's does, is named too.
+    wolf.items.set('elowenMoonbeam00', elowen.items.get('elowenMoonbeam00'))
+    asked = opened().length
+    await wolf.challengeConcentration({ dc: 10 })
+    await until(() => opened().length > asked, 'the prompt of the concentration the form alone holds')
+    assert.equal(opened().at(-1).label, 'Moonbeam')
+    wolf.items.delete('elowenMoonbeam00')
     await wolf.effects.get(HELD).delete()
     await until(() => closed(heldPrompt.id), "the prompt closed as the form's concentration ends")
     assert.deepEqual(closed(heldPrompt.id), { id: heldPrompt.id, reason: 'gone' }, "the form's concentration ended in Foundry: gone")

@@ -895,7 +895,6 @@ ok("a character's roll after hit dice spent at once waits for all of them")
 
 // ---- The Gamemaster's rolls as a character (module 0.23.0) ----
 {
-  const { findMessage } = await import(`${MODULE}/scripts/command-rolls.mjs`)
   const flagsOf = message => message?.flags['sending-stone']
   const chatOf = (type, id) => app.events.filter(e => e.type === type && e.campaign.id === 'camp-a' && e.data.message?.id === id).map(e => e.data.message)
   const bare = ({ id, messageId, messages, ...rest }) => rest
@@ -967,32 +966,22 @@ ok("a character's roll after hit dice spent at once waits for all of them")
   rested()
   ok("flags the Gamemaster's save, tool and ability checks, initiative, hit die and every card of hit dice spent at once by them, and none of the player's")
 
-  // Death saves: dnd5e tells what came of one on the roll's own card.
+  // Death saves: dnd5e writes what came of one on the roll's own card (D6 documents/actor/actor.mjs:1804),
+  // so the Gamemaster's is one message, theirs, and since module 0.65.0 the app is told how it ended them.
   const dying = (failure = 0) => Object.assign(thorin.system.attributes, { hp: { ...thorin.system.attributes.hp, value: 0 }, death: { ...thorin.system.attributes.death, success: 0, failure } })
-  dying()
-  made = await roll({ kind: 'death', key: undefined, dice: [{ faces: 20, results: [20] }], by: 'gm' })
-  assert.deepEqual([made.result.status, thorin.system.attributes.hp.value, made.message.system.outcome], ['done', 1, 'revive'])
-  assert.deepEqual(flagsOf(made.message), { request: made.asked.id, by: 'gm' })
-  assert.equal(findMessage(made.asked.id), made.message)
-  assert.equal(made.result.messageId, made.message.id)
-  dying(2)
-  made = await roll({ kind: 'death', key: undefined, dice: [{ faces: 20, results: [4] }], by: 'gm' })
-  assert.deepEqual([made.result.status, thorin.system.attributes.death.failure, made.message.system.outcome], ['done', 3, 'death'])
-  assert.deepEqual([flagsOf(made.message), findMessage(made.asked.id)], [{ request: made.asked.id, by: 'gm' }, made.message])
-  dying()
-  const quiet = messages.size
-  made = await roll({ kind: 'death', key: undefined, dice: [{ faces: 20, results: [12] }], by: 'gm' })
-  assert.deepEqual([made.result.status, thorin.system.attributes.death.success, made.message.system.outcome, messages.size, flagsOf(made.message)], ['done', 1, null, quiet + 1, { request: made.asked.id, by: 'gm' }])
-  // The player's: their roll flagged as ever.
-  dying()
-  made = await roll({ kind: 'death', key: undefined, dice: [{ faces: 20, results: [20] }] })
-  assert.deepEqual([flagsOf(made.message), made.message.system.outcome, findMessage(made.asked.id)], [{ request: made.asked.id }, 'revive', made.message])
-  assert.equal(registry.get('dnd5e.postRollDeathSave')?.length ?? 0, 0)
-  ok("the Gamemaster's death save is marked theirs, what came of it on its own card, and is the command's message; the player's as they made it")
+  for (const [natural, failure, outcome] of [[20, 0, 'revive'], [4, 2, 'death'], [12, 0, undefined]]) {
+    dying(failure)
+    const quiet = messages.size
+    made = await roll({ kind: 'death', key: undefined, dice: [{ faces: 20, results: [natural] }], by: 'gm' })
+    assert.deepEqual([made.result.status, messages.size, flagsOf(made.message)], ['done', quiet + 1, { request: made.asked.id, by: 'gm' }])
+    const told = chatOf('chat.message.updated', made.message.id).at(-1)
+    assert.deepEqual([told.dnd5e.roll, told.gmRoll], [{ type: 'death', ...(outcome && { outcome }) }, made.asked.id])
+  }
+  ok("a death save is one message, the Gamemaster's marked theirs, and since module 0.65.0 the app is told how it ended them")
 
   // ---- The messages a Gamemaster's roll made, listed in its result (module 0.25.0) ----
   // Every message it made, in the order made, as each is sent with gmRoll: its roll, each card of
-  // hit dice, a death save's outcome, and on a late result those made by then. Never a player's own
+  // hit dice, and on a late result those made by then. Never a player's own
   // message with the roll's flags copied, posted or marked from their browser as each is made, nor
   // another roll's; none at all on a player's roll's result.
   const forged = []
@@ -1028,10 +1017,7 @@ ok("a character's roll after hit dice spent at once waits for all of them")
     const player = await roll({ ...fields, dice: [{ faces: 20, results: [12] }] })
     assert.equal('messages' in player.result, false, JSON.stringify(fields))
   }
-  // A death save that ends nothing, and one that revives.
-  dying()
-  made = await byGm({ kind: 'death', key: undefined, dice: [{ faces: 20, results: [12] }] })
-  assert.deepEqual(made.result.messages, [made.message.id])
+  // A death save, its outcome on its own card.
   dying()
   made = await byGm({ kind: 'death', key: undefined, dice: [{ faces: 20, results: [20] }] })
   assert.deepEqual(made.result.messages, [made.message.id])
@@ -1093,14 +1079,14 @@ ok("a character's roll after hit dice spent at once waits for all of them")
   Hooks.off('createChatMessage', forge)
   assert.ok((forged.length >= 16) && forged.some(id => id.startsWith('marked')))
   assert.ok(gmResults.every(result => result.messages.every(id => !forged.includes(id) && messages.get(id) && flagsOf(messages.get(id)).by === 'gm')))
-  ok("a Gamemaster's roll's result lists every message it made, in order, at most 20: its roll, a death save's outcome, each card of hit dice, those made by its late result, none when refused; never a player's copy posted as it's made, nor another roll's made at once; a player's has none")
+  ok("a Gamemaster's roll's result lists every message it made, in order, at most 20: its roll, each card of hit dice, those made by its late result, none when refused; never a player's copy posted as it's made, nor another roll's made at once; a player's has none")
 
-  // serializeMessage: gmRoll is the request, use or outcome a message flagged the Gamemaster's names.
+  // serializeMessage: gmRoll is the request or use a message flagged the Gamemaster's names.
   const { serializeMessage } = await import(`${MODULE}/scripts/chat-data.mjs`)
   const { getCampaigns: campaignsNow } = await import(`${MODULE}/scripts/campaigns.mjs`)
   const ashlands = campaignsNow().find(campaign => campaign.id === 'camp-a')
   for (const [flags, gmRoll] of [
-    [{ request: 'r-1', by: 'gm' }, 'r-1'], [{ use: 'u-1', by: 'gm' }, 'u-1'], [{ outcome: 'o-1', by: 'gm' }, 'o-1'],
+    [{ request: 'r-1', by: 'gm' }, 'r-1'], [{ use: 'u-1', by: 'gm' }, 'u-1'],
     [{ request: 'r-2', ask: { actorId: 'thorin', text: 'abc', link: 0 }, by: 'gm' }, 'r-2'],
     [{ request: 'r-3' }, undefined], [{ use: 'u-3' }, undefined], [{ by: 'gm' }, undefined], [{ request: 'r-4', by: 'player' }, undefined],
     [{ request: 7, by: 'gm' }, undefined], [null, undefined],
@@ -1108,7 +1094,7 @@ ok("a character's roll after hit dice spent at once waits for all of them")
     const serialized = serializeMessage(fakeMessage('m-gm', { flags: flags ? { 'sending-stone': flags } : {} }), ashlands)
     assert.deepEqual(['gmRoll' in serialized, serialized.gmRoll], [gmRoll !== undefined, gmRoll], JSON.stringify(flags))
   }
-  ok("a message flagged the Gamemaster's is serialized with gmRoll, the roll, use or outcome it names; a player's or a plain one has none")
+  ok("a message flagged the Gamemaster's is serialized with gmRoll, the roll or use it names; a player's or a plain one has none")
 
   // The badge on the card: "GM" for the Gamemaster's, set as text; the player's as ever; none on another.
   const { window } = new JSDOM('')

@@ -355,7 +355,7 @@ let card = await saveAt([wolf1.actor, wolf2.actor])
   assert.equal(message.speakerActor, wolf1.actor, "Wolf 1's synthetic actor")
   assert.deepEqual([message.speaker.token, message.author.id, message.rolls[0].total, message.rolls[0].options.target], ['wolf1', 'alice', 16, 13])
   assert.deepEqual(message.flags['sending-stone'], { request: made.id, companion: WOLF1 })
-  assert.equal(message.system?.origin?.id, card.id)
+  assert.equal(message.system.origin, card)
   await settle()
   assert.deepEqual(closeOf(`${card.id}-wolf1`), { id: `${card.id}-wolf1`, reason: 'answered' })
   assert.equal(closeOf(`${card.id}-wolf2`), undefined, "Wolf 2's open")
@@ -375,7 +375,7 @@ let card = await saveAt([wolf1.actor, wolf2.actor])
 {
   // 4. Wolf 2's clicked on the card in Foundry, by the Gamemaster with Wolf 2's token selected.
   await wolf2.actor.rollSavingThrow({ ability: 'dex', target: 13 }, { configure: false }, {
-    data: { flags: { dnd5e: { originatingMessage: card.id } }, speaker: ChatMessage.getSpeaker({ actor: wolf2.actor, token: wolf2 }) },
+    data: { system: { origin: card.id }, speaker: ChatMessage.getSpeaker({ actor: wolf2.actor, token: wolf2 }) },
   })
   await settle()
   assert.deepEqual(closeOf(`${card.id}-wolf2`), { id: `${card.id}-wolf2`, reason: 'rolled' })

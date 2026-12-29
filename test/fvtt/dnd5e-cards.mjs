@@ -275,12 +275,8 @@ export async function saveCard({ by, item, dc, abilities = ['dex'], targets = []
   })
 }
 
-/**
- * A request the Gamemaster posts from an enricher, as dnd5e's handlePostRequest makes it; a link whose
- * author hid its DC (`hideDC`) keeps it on its buttons, and dnd5e 6.1 has nowhere to mark it hidden.
- */
-export async function requestCard({ type = 'save', abilities = [], dc, hideDC = false, whisper = [], author = 'gm' }) {
-  // enrichers.mjs:1778-1814 of 6.1.2; the author's hideDC isn't kept.
+/** A request the Gamemaster posts from an enricher, as dnd5e's handlePostRequest makes it (enrichers.mjs:1778-1814). */
+export async function requestCard({ type = 'save', abilities = [], dc, whisper = [], author = 'gm' }) {
   return ChatMessage.create({
     author, type: 'prompt', flavor: 'Roll Request', speaker: { actor: null, alias: game.users.get(author).name }, whisper,
     system: {

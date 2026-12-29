@@ -486,7 +486,7 @@ assert.deepEqual(cardsOf(made.id).map(flagsOf), [typedFlags(made.id), typedFlags
 Object.assign(thorin.system.attributes, { hp: { ...thorin.system.attributes.hp, value: 0 }, death: { ...thorin.system.attributes.death, success: 0, failure: 0 } })
 let before = messages.size
 made = await roll({ kind: 'death', key: undefined, dice: [{ faces: 20, results: [20] }], typed: true })
-assert.deepEqual([made.status, flagsOf(messageOf(made.id)), messageOf(made.id).system.outcome, messages.size - before], ['done', typedFlags(made.id), 'revive', 1])
+assert.deepEqual([made.status, flagsOf(messageOf(made.id)), messages.size], ['done', typedFlags(made.id), before + 1])
 // An attack and its damage: every message the typed attack makes marked, its card too, which under
 // Midi-QOL holds the attack's roll; and the damage's.
 made = await attack({ typed: true })
@@ -499,9 +499,9 @@ assert.equal(dealt.status, 'done', JSON.stringify(dealt))
 if (!MIDI) assert.deepEqual(flagsOf(messageOf(dealt.id)), typedFlags(dealt.id), 'its damage')
 made = await attack()
 assert.deepEqual(markOf(flagsOf(useCard(made.id))), { use: made.id }, 'an attack not typed: its card unmarked')
-ok(`a typed command's messages are marked \`typed\`: a check's, an attack's card${MIDI ? ', its roll on it' : ", its roll's and its damage's"}, each card of hit dice, dnd5e 5.3's death-save outcome; its dice used as any; \`typed\` "yes", false or 1 marks nothing and is never refused; the Gamemaster's is theirs alone`)
+ok(`a typed command's messages are marked \`typed\`: a check's, an attack's card${MIDI ? ', its roll on it' : ", its roll's and its damage's"}, each card of hit dice, a death save's; its dice used as any; \`typed\` "yes", false or 1 marks nothing and is never refused; the Gamemaster's is theirs alone`)
 
-// The badge: the keyboard, "Entered by hand on Sending Stone"; the Gamemaster's as ever; none on an outcome.
+// The badge: the keyboard, "Entered by hand on Sending Stone"; the Gamemaster's as ever.
 {
   const { window } = new JSDOM('')
   const kept = globalThis.document
@@ -518,13 +518,12 @@ ok(`a typed command's messages are marked \`typed\`: a check's, an attack's card
     assert.deepEqual(badgeOf({ request: 'r', typed: true }), ['sending-stone-badge sending-stone-typed', 'SENDINGSTONE.Roll.BadgeTyped', 'SENDINGSTONE.Roll.BadgeTyped', 'fa-solid fa-keyboard', true])
     assert.deepEqual(badgeOf({ request: 'r' }), ['sending-stone-badge', 'SENDINGSTONE.Roll.Badge', 'SENDINGSTONE.Roll.Badge', 'fa-solid fa-mobile-screen-button', true])
     assert.equal(badgeOf({ request: 'r', by: 'gm', typed: true })[0], 'sending-stone-badge sending-stone-gm', "the Gamemaster's wins")
-    assert.equal(badgeOf({ outcome: 'o', typed: true }), null, 'no badge on an outcome')
   } finally {
     delete globalThis.HTMLElement
     globalThis.document = kept
   }
 }
-ok("a typed roll's card has the keyboard badge, \"Entered by hand on Sending Stone\", as its tooltip and name; the phone as ever on another; the Gamemaster's badge wins; a death save's outcome has none")
+ok("a typed roll's card has the keyboard badge, \"Entered by hand on Sending Stone\", as its tooltip and name; the phone as ever on another; the Gamemaster's badge wins")
 
 /* -------------------------------------------- */
 /*  Elven Accuracy: the sheet                   */
