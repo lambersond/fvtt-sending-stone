@@ -27,7 +27,8 @@
 // `system.targets`, as 6.0.5's mixin.mjs:239-243 has them, by dnd5e 6's TargetsField
 // (targets-field.mjs:32-48), set up where dnd5e keeps it (`targetsField`). Since module 0.61.0, under
 // DND5E6=1, an attack's roll and a damage roll naming them too, as 6.0.5's attack.mjs:84, :163 and
-// mixin.mjs:884 have them, unless the message names its own.
+// mixin.mjs:884 have them, unless the message names its own. Since module 0.64.0 the scaling in an
+// item's roll data is scaling.mjs's Scaling, as in both releases.
 
 const { mergeObject, deepClone, getProperty, setProperty, isEmpty } = foundry.utils
 
@@ -204,6 +205,17 @@ const SPELLCASTING = {
   pact: { getSpellSlotKey: level => ((level === 0) ? 'spell0' : 'pact') },
 }
 
+/**
+ * scaling.mjs, alike in 5.3.3 and 6.0.5: how far an item is scaled, as its roll data has it, so
+ * that a formula's `@scaling` is one more than its increase, and `@scaling.increase` the increase
+ * itself. Since module 0.64.0; before, the roll data had the bare increase.
+ */
+class Scaling {
+  constructor(increase) { this.increase = increase }
+  get value() { return this.increase + 1 }
+  toString() { return this.value }
+}
+
 /* -------------------------------------------- */
 /*  Damage parts                                */
 /* -------------------------------------------- */
@@ -227,6 +239,7 @@ class DamageData {
   }
   /** module/data/shared/damage-field.mjs:84-112, for whole scaling: more dice per level. */
   scaledFormula(increase) {
+    if (increase instanceof Scaling) increase = increase.increase
     if (this.custom.enabled || !increase || !this.scalingNumber) return this.formula
     const dice = `${this.number + (this.scalingNumber * increase)}d${this.denomination}`
     return [dice, this.bonus].filter(Boolean).join(' + ')
@@ -253,7 +266,8 @@ function scaledLabel(part, scaling) {
 
 /**
  * A count as dnd5e's prepareFormulaValue works it out: a number, or a sum of numbers, @scaling and
- * @item.level, the spell's level as it's cast (spell.mjs:650-654).
+ * @item.level, the spell's level as it's cast (spell.mjs:650-654). Its @scaling is the increase,
+ * not dnd5e's one more, as the harnesses' counts are written for, such as Bless's `3 + @scaling`.
  * @param {number|string|undefined} formula
  * @param {object} rollData
  * @returns {number|null}
@@ -261,7 +275,7 @@ function scaledLabel(part, scaling) {
 function countOf(formula, rollData) {
   if ((formula === undefined) || (formula === null) || (formula === '')) return null
   if (typeof formula === 'number') return formula
-  const values = { '@scaling': rollData.scaling ?? 0, '@item.level': rollData.item?.level ?? 0 }
+  const values = { '@scaling': rollData.scaling?.increase ?? 0, '@item.level': rollData.item?.level ?? 0 }
   const terms = formula.split('+').map(term => term.trim()).map(term => (term in values) ? values[term] : Number(term))
   return terms.every(Number.isFinite) ? terms.reduce((sum, n) => sum + n, 0) : null
 }
@@ -437,7 +451,7 @@ export class Item5e {
       const spent = Number(uses.spent) || 0
       item.uses = { value: Math.max(max - spent, 0), max, spent }
     }
-    return { ...this.actor.getRollData(), item, scaling: this.scalingIncrease }
+    return { ...this.actor.getRollData(), item, scaling: new Scaling(this.scalingIncrease) }
   }
 }
 

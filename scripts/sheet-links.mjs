@@ -1707,13 +1707,15 @@ export function aloneSubject(activity, scaling=0) {
 
 /**
  * Does an activity's damage or healing read the spell's level as it's cast, in a part's own formula,
- * where it has one, its bonus or its scaling formula: `@item.level` or `@scaling`, which dnd5e takes
- * from the item's roll data? A heal's one part is its `healing`, as it has no `damage`.
+ * where it has one, its bonus or its scaling formula, or since 0.64.0 a utility's own roll in its
+ * formula: `@item.level` or `@scaling`, which dnd5e takes from the item's roll data? A heal's one
+ * part is its `healing`, as it has no `damage`.
  * @param {Activity} activity
  * @returns {boolean}
  */
 export function readsLevel(activity) {
   const level = /@(?:item\.level|scaling)\b/;
+  if ( level.test(activity?.roll?.formula ?? "") ) return true;
   const parts = [...Array.from(activity?.damage?.parts ?? []), ...(activity?.healing ? [activity.healing] : [])];
   return parts.some(part => {
     const custom = part?.custom?.enabled ? String(part.custom.formula ?? "") : "";

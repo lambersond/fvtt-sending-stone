@@ -857,8 +857,9 @@ ok('enriching: effects with their actor\'s roll data, rules pages without links,
   // 0.19.0's, 4, 0.20.0's, 5, 0.21.0's, 6, or 0.22.0's, 7, whose links may have dice with
   // comparisons, such as 2d6r<=2, or in 0.52.0's, 8, whose checks are linked whole or not at all,
   // with the game's abilities and skills, or in 0.53.0's, 9, with the game's tools and kinds of
-  // vehicle too, and its damage and healing types; but in 0.60.0's, 10, with the words plain text is
-  // read by too, hashed: the names of the game's abilities, skills, damage types and conditions.
+  // vehicle too, and its damage and healing types, or in 0.60.0's, 10, with the words plain text is
+  // read by too, hashed: the names of the game's abilities, skills, damage types and conditions;
+  // but in 0.64.0's, 11, whose damage is never a link where its number of dice is itself rolled.
   assert.notEqual(hashOf(stored), textHash(`${wand.uuid}\n\n${stored.html}`))
   assert.notEqual(hashOf(stored), textHash(`format:2\nrules:\nlang:en\n${wand.uuid}\n\n${stored.html}`))
   assert.notEqual(hashOf(stored), textHash(`format:3\nrules:\nlang:en\n${wand.uuid}\n\n${stored.html}`))
@@ -874,7 +875,9 @@ ok('enriching: effects with their actor\'s roll data, rules pages without links,
   const format9 = `format:9\nrules:\nlang:en\nabilities:${keys(CONFIG.DND5E.abilities)}\nskills:${keys(CONFIG.DND5E.skills)}\ntools:${tools}\ndamage:${damage}`
   assert.notEqual(hashOf(stored), textHash(`${format9}\n${wand.uuid}\n\n${stored.html}`))
   const format10 = `${format9.replace('format:9', 'format:10')}\nwords:${textHash(plainTextWords())}`
-  assert.equal(hashOf(stored), textHash(`${format10}\n${wand.uuid}\n\n${stored.html}`))
+  assert.notEqual(hashOf(stored), textHash(`${format10}\n${wand.uuid}\n\n${stored.html}`))
+  const format11 = format10.replace('format:10', 'format:11')
+  assert.equal(hashOf(stored), textHash(`${format11}\n${wand.uuid}\n\n${stored.html}`))
   const changes = (label, change, undo, expected) => {
     change()
     const after = all.map(hashOf)

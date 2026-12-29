@@ -549,9 +549,9 @@ function isPromptId(value) {
  * slot, ammunition and attack mode it's made with, but never its user as a target. A use names the
  * item and activity, the combatants it's used at, whether it's used at its user too, `self`, and
  * the spell slot, if any, and for an enchantment the profile chosen and the item, if any, and has
- * no dice. Damage names the use it follows and has the dice that use's damage throws, if any,
- * which are checked against them when it's made, and the kind of damage chosen for each of its
- * rolls.
+ * no dice. Since 0.64.0 either may say that it counts on its spell being held, `held`. Damage names
+ * the use it follows and has the dice that use's damage throws, if any, which are checked against
+ * them when it's made, and the kind of damage chosen for each of its rolls.
  * @param {object} command
  * @returns {string|null}
  */
@@ -569,6 +569,7 @@ function checkAttackCommand(command) {
   }
   if ( !isId(command.item) || !isId(command.activity) ) return "item";
   if ( !isOptional(command.slot, isKey) ) return "slot";
+  if ( !isOptional(command.held, held => typeof held === "boolean") ) return "held";
   if ( command.kind === "use" ) {
     const { targets } = command;
     if ( !Array.isArray(targets) || (targets.length > 20) || !targets.every(isTarget) ) return "target";
@@ -1401,8 +1402,9 @@ function spentOf(actor, denomination) {
  * identified, and for a spell an item casts, one the item can cast now; or the activity of the
  * spell a Cast activity casts, by the Cast activity's id; or the one a forward is used through, by
  * the forward's id. Since 0.63.0 it's at the level the sheet's formula is, as `atRollLevel` has it:
- * a held spell's later part at the level held, or a forward's at the level it casts at. Its
- * formula's dice must be ones a player can roll, and the ones they rolled.
+ * a held spell's later part at the level held, a forward's at the level it casts at, or since
+ * 0.64.0 any other at the level it was last used at. Its formula's dice must be ones a player can
+ * roll, and the ones they rolled.
  * @param {object} command
  * @param {Actor} actor
  * @returns {{refusal?: string, activity?: Activity}}

@@ -255,20 +255,21 @@ assert.match(await textOf(summary, asCharacter.sources.get(summary)), /class="ss
 // Changed on purpose (module 0.53.0): format 9, with the game's tools and kinds of vehicle in it,
 // and its damage and healing types. Changed on purpose (module 0.60.0): format 10, with the words
 // plain text is read by, hashed: the names of the game's abilities, skills, damage types and
-// conditions.
+// conditions. Changed on purpose (module 0.64.0): format 11, whose damage is never a link where its
+// number of dice is itself rolled.
 const { SheetTexts: OldTexts, textHash: oldHash } = await import(`${oldModule('0.29.0')}/scripts/sheet-texts.mjs`)
 const { plainTextWords } = await import(`${MODULE}/scripts/sheet-links.mjs`)
 for (const [source, why] of [[{ html, relativeTo: party }, 'a description'], [{ html: '<p>Take [[/save dex dc=15]].</p>', relativeTo: thorin }, 'one with a save'], [{ reference: 'Compendium.rules.JournalEntryPage.prone' }, 'a reference']]) {
-  assert.notEqual(new SheetTexts().add(source), new OldTexts().add(source), `${why}: a character's hash new in format 10`)
+  assert.notEqual(new SheetTexts().add(source), new OldTexts().add(source), `${why}: a character's hash new in format 11`)
 }
 const rulesVersion = (() => { try { return game.settings.get('dnd5e', 'rulesVersion') ?? '' } catch { return '' } })()
 const keysOf = list => Object.keys(list ?? {}).sort().join(',')
-const format10 = `format:10\nrules:${rulesVersion}\nlang:${game.i18n?.lang ?? ''}\nabilities:${keysOf(CONFIG.DND5E.abilities)}\nskills:${keysOf(CONFIG.DND5E.skills)}`
+const format11 = `format:11\nrules:${rulesVersion}\nlang:${game.i18n?.lang ?? ''}\nabilities:${keysOf(CONFIG.DND5E.abilities)}\nskills:${keysOf(CONFIG.DND5E.skills)}`
   + `\ntools:${keysOf({ ...CONFIG.DND5E.tools, ...CONFIG.DND5E.vehicleTypes })}\ndamage:${keysOf({ ...CONFIG.DND5E.damageTypes, ...CONFIG.DND5E.healingTypes })}`
   + `\nwords:${oldHash(plainTextWords())}`
-assert.equal(new SheetTexts().add({ reference: 'Compendium.rules.JournalEntryPage.prone' }), oldHash(`${format10}\nref:Compendium.rules.JournalEntryPage.prone`), "a reference: a character's hash, 0.29.0's of format 10 and its source")
+assert.equal(new SheetTexts().add({ reference: 'Compendium.rules.JournalEntryPage.prone' }), oldHash(`${format11}\nref:Compendium.rules.JournalEntryPage.prone`), "a reference: a character's hash, 0.29.0's of format 11 and its source")
 assert.ok(enriched.some(options => options.secrets === false), 'enriched without secrets')
-ok("a group's descriptions and its items' are sent without their secrets, and with no link to act on; the same HTML on a character keeps both, under another hash; and every character's hash is new in format 10, made as 0.29.0 made it of its format and its source alone")
+ok("a group's descriptions and its items' are sent without their secrets, and with no link to act on; the same HTML on a character keeps both, under another hash; and every character's hash is new in format 11, made as 0.29.0 made it of its format and its source alone")
 
 // ---- A private group ----
 const privateOne = updates[1]

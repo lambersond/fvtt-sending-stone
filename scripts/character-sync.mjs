@@ -19,6 +19,7 @@ import { campaignGroups, groupEntry, groupReader, groupsListing } from "./groups
 import { forgetBooks, journalOwnershipChanged, sendBooks } from "./journals.mjs";
 import { groupSheet } from "./sheet-group.mjs";
 import { characterSheet } from "./sheet.mjs";
+import { LAST_DONE } from "./sheet-rolls.mjs";
 import { formBlock, wildShapeBlock } from "./sheet-wild-shape.mjs";
 import { slimSheet } from "./sheet-slim.mjs";
 import { forgetSent, sendTexts, SheetTexts, takeUnsent } from "./sheet-texts.mjs";
@@ -67,7 +68,9 @@ import { recheckCharacter, wildShapeReader } from "./wild-shape.mjs";
  * Wild Shape the module times, in whole minutes, counts as an effect running down.
  *
  * Since 0.63.0 the chat card of a spell being concentrated on counts too, as it comes to name that
- * concentration or is deleted: under Midi-QOL it alone says the level the spell was cast at.
+ * concentration or is deleted: under Midi-QOL it alone says the level the spell was cast at. Since
+ * 0.64.0 any use's or rest's card counts, as it's made or deleted: the newest alone says the level
+ * a utility whose own roll reads one was last used at (sheet-rolls.mjs's `usedLevelOf`).
  */
 
 /**
@@ -335,8 +338,9 @@ export function noteTransformReader(campaignId, features, type) {
 
 /**
  * Listen for changes to actors, and to the items and effects they hold; since 0.32.0, to the
- * world's roles' permissions and to its users, which decide who may type a character's dice; and
- * since 0.63.0, to the chat cards that name a concentration (`castCardChanged`).
+ * world's roles' permissions and to its users, which decide who may type a character's dice; since
+ * 0.63.0, to the chat cards that name a concentration (`castCardChanged`); and since 0.64.0, to the
+ * cards of uses and rests, as they're made and deleted.
  * @returns {void}
  */
 export function registerCharacterHooks() {
@@ -361,6 +365,12 @@ export function registerCharacterHooks() {
     castCardChanged(message, changed?.system?.concentration ?? changed?.["system.concentration"]);
   });
   Hooks.on("deleteChatMessage", message => castCardChanged(message, message.system?.concentration));
+  // A use that spends nothing, a rest that restores nothing or a card deleted changes nothing else.
+  for ( const hook of ["createChatMessage", "deleteChatMessage"] ) {
+    Hooks.on(hook, message => {
+      if ( LAST_DONE.includes(message.type) ) characterChanged(message.speakerActor);
+    });
+  }
   Hooks.on("updateWorldTime", () => effectsRunningDown());
   Hooks.on("updateCombat", (combat, changes) => {
     if ( ("round" in changes) || ("turn" in changes) ) effectsRunningDown();

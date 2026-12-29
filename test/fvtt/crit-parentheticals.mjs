@@ -1,11 +1,12 @@
 // Foundry's parenthetical terms, as far as dnd5e's damage rolls and module 0.33.0 use them, for
-// crit-rules.mjs alone (dice-core.mjs's parser makes none): `(1d6 + 2)` in a formula, not after a
-// letter (a function's), one level deep, with its flavor after it, made a ParentheticalTerm whose
-// `term` is what's inside; deterministic only where what's inside is; copied as dnd5e 6 copies a
-// complex term for a critical hit (RollTerm.fromData of its toJSON); made of terms
-// (`ParentheticalTerm.fromTerms`, as dnd5e 6 wraps a term bound by *, / or %, through
-// `Roll.fromTerms`, which keeps the very terms, as Foundry's does); and evaluated, synchronously
-// at its highest too, as dnd5e 6's Powerful Critical works out the most a term could roll.
+// crit-rules.mjs alone (dice-core.mjs's, made since module 0.64.0, can't be made of terms):
+// `(1d6 + 2)` in a formula, not after a letter (a function's), one level deep, with its flavor
+// after it, made a ParentheticalTerm whose `term` is what's inside; deterministic only where what's
+// inside is; copied as dnd5e 6 copies a complex term for a critical hit (RollTerm.fromData of its
+// toJSON); made of terms (`ParentheticalTerm.fromTerms`, as dnd5e 6 wraps a term bound by *, / or
+// %, through `Roll.fromTerms`, which keeps the very terms, as Foundry's does); and evaluated,
+// synchronously at its highest too, as dnd5e 6's Powerful Critical works out the most a term could
+// roll.
 // Install after dice-core.mjs and before dnd5e's dice, which take the class as they load.
 
 /** Put Foundry's parentheticals in place of dice-core.mjs's. */

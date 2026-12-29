@@ -94,7 +94,11 @@ for v in X=1 "X=1 DND5E6=1"; do run tidy-journal $v; done
 # tab for the characters it's marked for, another player's token its copy last. Since module 0.63.0,
 # its kin's too: the NPC dnd5e's marked copy was made from, and its copy for an item granted again.
 # Since module 0.63.0 too, a held spell's later part's own roll at the level held, as its damage is;
-# and damage or healing that is a number alone made on its own, with no dice.
+# and damage or healing that is a number alone made on its own, with no dice. Since module 0.64.0, a
+# number of dice written as a sum worked out, in a utility's own roll and in damage, on the row and
+# as it's rolled. Since module 0.64.0 too, a utility's own roll at the level it was last used at, by
+# its card, until something else is used; and a use's own damage or healing, refused where it was
+# rolled from the use's card in Foundry first, by dnd5e's cards and Midi-QOL's.
 for v in "X=1 SLIM_CHECK=1" MIDI=1 "X=1 DND5E6=1"; do run companions $v; done
 for v in X=1 MIDI=1 "X=1 DND5E6=1"; do run alone $v; done
 # Module 0.41.0: the saves the game asks of companions, by dnd5e's cards and Midi-QOL's (dnd5e 5.3.3 and 6.0.5).
@@ -133,6 +137,7 @@ for v in X=1 "X=1 DND5E6=1" MIDI=1 LIBWRAPPER=1; do run plain $v; done
 # macros, dice a use spends, a die thrown again), through libWrapper, off under dnd5e 6.0.5, an app
 # before them asked nothing, and a core whose die doesn't await its fulfillment failing the self-test,
 # with dnd5e alone and Midi-QOL's stand-ins, whose own check of a use's cost stays on computer dice.
+# Since module 0.64.0, a utility's number of dice written as a sum, worked out before it's asked.
 for v in X=1 "X=1 DND5E6=1" MIDI=1 "MIDI=1 DND5E6=1" "MIDI=1 LIBWRAPPER=1" OLD_APP=1 BREAK_ASK=1 "MIDI=1 BREAK_ASK=1"; do run later-dice $v; done
 # Module 0.49.0: coins added to a character and taken away, the rule of paying in coins by worked and
 # random cases, fetched with every other switch off (dnd5e 5.3.3 and 6.0.5 stand-ins).
@@ -175,7 +180,9 @@ for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "M
 # 0.63.0, to an app that reads heldAt 2, what's concentrated on says the level it was cast at, where
 # it's known, and which of its later parts spend a slot while it isn't held; one that reads 1, or
 # none, as before. And the sheet sent again as the casting's card comes to name what's concentrated
-# on, or is deleted, where that card alone says the level.
+# on, or is deleted, where that card alone says the level. Since module 0.64.0, from an app that
+# says it counts on the spell being held (held), a later part that would spend a slot refused once
+# its spell has ended, never cast anew.
 for v in "X=1 SLIM_CHECK=1" "MIDI=1 SLIM_CHECK=1" "X=1 DND5E6=1 SLIM_CHECK=1" "MIDI=1 DND5E6=1"; do run in-foundry $v; done
 # Module 0.59.0: the spell slot a feature's activity spends, named to an app that reads it with the
 # levels dnd5e's usage dialog lets it spend, and none to an older app; resent as a heartbeat's answer

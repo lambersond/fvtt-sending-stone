@@ -3,12 +3,13 @@
 // card with no targets, for the Gamemaster to apply from its tray, outside Midi-QOL's workflow; its
 // preview on every damaging row, `tableDamage`; and `recharge`, a spent recharge rolled as dnd5e's
 // own, with the player's d6; and the damage card's mark, `alone`, in its flags and its chat message
-// (§20 item 1). The real module; dnd5e 5.3.3's real dice classes, or 6.0.5's with
-// DND5E6=1, whose damage and recharge cards this ports (mixin.mjs:857-914, uses-field.mjs:269-347);
-// dnd5e's items and activities ported (activity5e.mjs), rollRecharge among them; with MIDI=1,
-// midi-fake.mjs's workflow, its damage roll modifiers and the ammunition it keeps; a companion's
-// token (token-core.mjs); a stand-in Foundry core and app. Run with --import ./unref-timers.mjs
-// --import ./dnd5e-register.mjs.
+// (§20 item 1). Since module 0.64.0 also a use's own damage or healing, refused where it was rolled
+// from the use's card in Foundry first. The real module; dnd5e 5.3.3's real dice classes, or
+// 6.0.5's with DND5E6=1, whose damage and recharge cards this ports (mixin.mjs:857-914,
+// uses-field.mjs:269-347); dnd5e's items and activities ported (activity5e.mjs), rollRecharge among
+// them; with MIDI=1, midi-fake.mjs's workflow, its damage roll modifiers and the ammunition it
+// keeps; a companion's token (token-core.mjs); a stand-in Foundry core and app. Run with --import
+// ./unref-timers.mjs --import ./dnd5e-register.mjs.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { isDeepStrictEqual } from 'node:util'
@@ -42,7 +43,7 @@ const wait = ms => new Promise(resolve => realSetTimeout(resolve, ms))
 globalThis.document = { hidden: false }
 
 // ---- dnd5e ----
-const { messages } = await import('./dice-core.mjs')
+const { core, messages } = await import('./dice-core.mjs')
 const { default: BasicDie } = await import(`${DND5E}/basic-die.mjs`)
 const { default: BasicRoll } = await import(`${DND5E}/basic-roll.mjs`)
 const { default: D20Die } = await import(`${DND5E}/d20-die.mjs`)
@@ -299,7 +300,7 @@ settings.set('campaigns', [
   { id: 'camp-c', title: 'Coldwater', characters: ['thorin'], rolls: false, attacks: true },
 ])
 await Hooks.callAll('ready')
-const { diceStatus } = await import(`${MODULE}/scripts/dice-plan.mjs`)
+const { diceStatus, workOutDice } = await import(`${MODULE}/scripts/dice-plan.mjs`)
 const { rollFeatures } = await import(`${MODULE}/scripts/commands.mjs`)
 const { getCampaigns } = await import(`${MODULE}/scripts/campaigns.mjs`)
 await until(() => app.polls.length > 0, 'the first fetch')
@@ -539,6 +540,75 @@ settings.set('chatEvents', true)
   assert.equal(serializeMessage(messageOf(sword.id), unread).companion, undefined, 'a listener reading no companions')
   assert.equal(serializeMessage(messageOf(sword.id), unread).alone, true, 'is told it too')
   ok(`the card damage on its own makes is flagged alone, a heal's too, and the app is told it in its chat message, as a listener that reads no companions is; ${MIDI ? "Midi's card of an attack and its damage" : "an attack's damage, made on its use,"} and a recharge's card are neither, nor a message flagged "true"`)
+}
+
+/* -------------------------------------------- */
+/*  Rolled from its card first (module 0.64.0)  */
+/* -------------------------------------------- */
+
+// Item 214: the damage or healing a use left for the app to roll, rolled from the use's card in
+// Foundry before the app asks for it. dnd5e's own buildPost finds the card by where the click was.
+{
+  const activity = (item, id) => thorin.items.get(item).system.activities.get(id)
+  const swing = activity('longsword', 'ls-swing')
+  const cardOf = use => [...messages.values()].find(m => m.flags?.['sending-stone']?.use === use.id)
+  /** A click in a card, on one of its buttons or on a link. */
+  const clickIn = card => ({ event: { target: { closest: () => ({ dataset: { messageId: card.id } }) } } })
+  const use = async command => {
+    const made = await send({ id: `use-${++ids}`, actorId: 'thorin', ...command })
+    assert.equal(made.status, 'done', JSON.stringify(made))
+    return made
+  }
+  const hit = () => use({ kind: 'attack', item: 'longsword', activity: 'ls-swing', target: { combatId: 'fight', combatantId: 'cb-gob' }, ...plain, dice: [{ faces: 20, results: [15] }] })
+  /** What comes of a use's damage or healing as the app asks for it: done, or why not. */
+  const asked = async ({ id }) => {
+    const made = await send({ id: `dmg-${++ids}`, actorId: 'thorin', kind: 'damage', use: id, dice: [{ faces: 8, results: [4] }] })
+    return made.reason ?? made.status
+  }
+  const struck = await hit()
+  const card = cardOf(struck)
+  if (MIDI) {
+    // Midi's card rolls it into the workflow that waited for it, which then waits no more.
+    const workflow = MidiQOL.Workflow.getWorkflow(card.uuid)
+    await workflow.activity.rollDamage({ workflow, midiOptions: { fastForwardDamage: true, workflowOptions: workflow.workflowOptions } }, { configure: false }, { create: false })
+    assert.equal(await asked(struck), 'not-waiting')
+    assert.equal(card.rolls.filter(roll => roll instanceof DamageRoll).length, 1, 'rolled once at the table')
+  } else {
+    const rolled = () => [...messages.values()].filter(m => ((m.system?.origin ?? m.flags?.dnd5e?.originatingMessage) === card.id)
+      && m.rolls.some(roll => roll instanceof DamageRoll))
+    // By the Gamemaster, whose rolls here are private: that hit's damage all the same.
+    await swing.rollDamage(clickIn(card), { configure: false })
+    assert.deepEqual(rolled().map(m => m.whisper), [['gm']])
+    assert.equal(await asked(struck), 'not-waiting')
+    assert.equal(rolled().length, 1, 'rolled once at the table')
+    const cured = await use({ kind: 'use', item: 'cure', activity: 'cure-heal', targets: [], slot: null })
+    await activity('cure', 'cure-heal').rollDamage(clickIn(cardOf(cured)), { configure: false })
+    assert.equal(await asked(cured), 'not-waiting', 'a heal')
+    // Deleted from the chat since, it's the app's to roll again.
+    await rolled()[0].delete()
+    assert.equal(await asked(struck), 'done')
+    // Another activity's isn't it, as a link in the card rolls.
+    const linked = await hit()
+    await activity('smite', 'smite-hit').rollDamage(clickIn(cardOf(linked)), { configure: false })
+    assert.equal(await asked(linked), 'done')
+    // Nor is one rolled after another attack from the card, by when each was made, whatever order
+    // the log holds them in. dnd5e 6's attack is typed; the one ported here writes dnd5e 5's flags.
+    const again = await hit()
+    const [ray] = await swing.rollAttack(clickIn(cardOf(again)), { configure: false }, DND5E6 ? { data: { type: 'attack' } } : {})
+    await swing.rollDamage(clickIn(cardOf(again)), { configure: false })
+    ray.parent.timestamp -= 1000
+    messages.delete(ray.parent.id)
+    messages.set(ray.parent.id, ray.parent)
+    assert.equal(await asked(again), 'done')
+    // Rolled before another attack from the card, it's this hit's all the same.
+    const first = await hit()
+    await swing.rollDamage(clickIn(cardOf(first)), { configure: false })
+    await swing.rollAttack(clickIn(cardOf(first)), { configure: false }, DND5E6 ? { data: { type: 'attack' } } : {})
+    assert.equal(await asked(first), 'not-waiting')
+    // dnd5e 6's Damage button finds a card's attack, and so a critical hit's dice, by this alone.
+    if (DND5E6) assert.equal(messageOf(struck.id).system.origin, card.id, "the app's attack names its card")
+  }
+  ok(`a use's damage rolled from its card in Foundry before the app asks for it: refused, not-waiting, rolled once${MIDI ? ", into Midi's workflow" : `, the Gamemaster's private roll too, a heal's, and one with another attack from the card after it; made once that roll is deleted, after another activity's by a link in the card, and after another attack from it and its damage${DND5E6 ? '; an attack names its card in system.origin' : ''}`}`)
 }
 
 /* -------------------------------------------- */
@@ -1717,6 +1787,393 @@ if (MIDI) {
   drake1.actor.items.delete('scales')
   setSlot(thorin, 'spell2', 1)
   ok(`a number alone, its dice []: Heroism's modifier in temporary hit points, dnd5e's healing card and the result that number with no dice, no target, told to the app as made on its own; cast so at the 2nd, its slot spent and concentration begun, and again while held at the 2nd for nothing, none of its slots left; a held later part at the 3rd, 3 + 2; an Unarmed Strike's 1 + 3, a critical hit's too; the drake's, its use spent; ${MIDI ? "no workflow made, Midi's modifiers changing nothing; " : ''}an empty list refused, invalid dice, wherever the plan throws any: a longsword's, its critical hit's, a heal's, with consume, at the level or on the critical hit that throws one; as are a die where it throws none, a die more, and dice left out, nothing posted or spent`)
+}
+
+{
+  // 19. A number of dice that's worked out (module 0.64.0): one written as a sum in brackets, which
+  // Foundry keeps as a roll of its own until the die is thrown. The 2014 Sleep's 5d8 and Color
+  // Spray's 6d10, each with dice for a level above its own that there are none of at its own, and a
+  // homebrew spell's d6 for each of its levels, are on their rows as they come to, and rolled so
+  // from the app; the 2024 Mirror Image throws a d6 for each image left, the highest kept, and has
+  // no roll with none. Of a table of formulas, each is worked out, or stays as it's written and is
+  // refused: a number itself rolled, below 0, not whole, or that can't be worked out at all, a die
+  // within brackets, its size a sum, more dice than a player rolls, and a d3. And damage so
+  // written: on its own at its level and at a slot's, critical, with a die more, of another die and
+  // at its highest; a use's; and an attack's, as under the 2024 True Strike, which dnd5e 5 works
+  // out and dnd5e 6 for a critical hit alone, with critical damage of its own, and with a critical
+  // hit's extra die on a first die there are none of. All of it twice: a sum not worked out yet
+  // says its total is nothing, or 0.
+  const has = data => thorin.items.set(data.id, new Item5e(thorin, data))
+  const spell = (id, name, level, activity) => has({ id, name, type: 'spell', system: { level, method: 'spell', properties: [] }, activities: [activity] })
+  const utility = (id, formula) => ({ id, type: 'utility', duration: { override: false }, formula })
+  const custom = (formula, type) => ({ custom: { enabled: true, formula }, types: [type] })
+  const strikes = level => `(floor((${level} + 1) / 6))d6[radiant]`
+  const images = count => { thorin.flags['dnd-players-handbook'] = count ? { mirrorImages: count } : {} }
+  const formulaOn = id => rowIn(sheetOf(), id).rollFormula?.formula ?? null
+  const formula = (item, activity, dice, fields) => send({ id: `alone-${++ids}`, actorId: 'thorin', kind: 'formula', item, activity, ...plain, dice, ...fields })
+  /** What came of a roll: its status and why, or each roll's formula and total. */
+  const cameTo = made => ((made.status === 'done') ? made.rolls.map(roll => `${roll.formula} = ${roll.total}`) : [made.status, made.reason, made.error])
+  const refusedAs = (reason, error = null) => ['failed', reason, error]
+  /** An attack on the goblin, then its damage with these dice: the plan told, what it came to. */
+  const struck = async (item, activity, d20, dice) => {
+    const hit = await send({ id: `atk-${++ids}`, actorId: 'thorin', kind: 'attack', item, activity, target: { combatId: 'fight', combatantId: 'cb-gob' }, ...plain, dice: [d(20, d20)] })
+    const dealt = await send({ id: `dmg-${++ids}`, actorId: 'thorin', kind: 'damage', use: hit.id, dice })
+    return [hit.damage.plannable, hit.damage.rolls.map(roll => [roll.formula, roll.dice.map(die => `${die.number}d${die.faces}`).join(' ')]), cameTo(dealt)]
+  }
+  const flagsBefore = thorin.flags
+  thorin.flags = { ...flagsBefore }
+
+  for (const zero of [false, true]) {
+    core.zeroTotal = zero
+    const told = what => `${what}, a sum's total ${zero ? 0 : 'nothing'} until it is worked out`
+    const is = (value, expected, what) => assert.deepEqual(value, expected, told(what))
+
+    // Each row's own roll, and rolled from the app.
+    spell('sleep', 'Sleep', 1, utility('sleep-cast', '5d8 + (@scaling.increase * 2)d8'))
+    spell('spray', 'Color Spray', 1, utility('spray-cast', '6d10 + (@scaling.increase * 2)d10'))
+    spell('brew', 'Brew', 2, utility('brew-cast', '(@item.level)d6'))
+    is(['sleep-cast', 'spray-cast', 'brew-cast'].map(formulaOn), ['5d8', '6d10', '2d6'], 'on their rows')
+    is(cameTo(await formula('sleep', 'sleep-cast', [d(8, 1, 2, 3, 4, 5)])), ['5d8 = 15'], 'Sleep, five d8')
+    is(cameTo(await formula('sleep', 'sleep-cast', [d(8, 1, 2, 3, 4, 5), d(8, 6, 7)])), refusedAs('dice'), 'Sleep, seven')
+    is(cameTo(await formula('brew', 'brew-cast', [d(6, 4, 5)])), ['2d6 = 9'], 'a d6 for each of its levels')
+
+    // Mirror Image: none, three, two as one falls after three are thrown, and none.
+    images(0)
+    spell('mirror', 'Mirror Image', 2, utility('mirror-cast', '(@flags.dnd-players-handbook.mirrorImages)d6kh'))
+    is([formulaOn('mirror-cast'), cameTo(await formula('mirror', 'mirror-cast', [d(6, 3)]))], [null, refusedAs('activity')], 'no images yet')
+    images(3)
+    is(formulaOn('mirror-cast'), '3d6kh', 'three images')
+    const typed = await formula('mirror', 'mirror-cast', [d(6, 1, 5, 2)], { typed: true })
+    is([cameTo(typed), doneOf(typed).rolls[0].dice.map(die => die.results.map(({ result, active }) => [result, active]))], [['3d6kh = 5'], [[[1, false], [5, true], [2, false]]]], 'typed, the highest kept')
+    images(2)
+    const posted = messages.size
+    is([cameTo(await formula('mirror', 'mirror-cast', [d(6, 1, 5, 2)])), messages.size], [refusedAs('dice'), posted], 'three thrown, two left: nothing posted')
+    is([formulaOn('mirror-cast'), cameTo(await formula('mirror', 'mirror-cast', [d(6, 1, 2)]))], ['2d6kh', ['2d6kh = 2']], 'two, thrown again')
+    images(0)
+    is([formulaOn('mirror-cast'), cameTo(await formula('mirror', 'mirror-cast', [d(6, 3)]))], [null, refusedAs('activity')], 'none left')
+
+    // Whatever else a formula may hold: [it, its row's, the dice thrown for it, what they come to],
+    // or with no dice, refused.
+    for (const [written, shown, dice, total] of [
+      ['2d6 - (1 + 1)d4', '2d6 - 2d4', [d(6, 4, 5), d(4, 1, 2)], 6],
+      ['(0)d6 + 1d4 + 2', '1d4 + 2', [d(4, 3)], 5],
+      ['1d4 - (0)d6 + 2', '1d4 + 2', [d(4, 3)], 5],
+      ['(0)d6 + (0)d8 + 1d4', '1d4', [d(4, 3)], 3],
+      ['1d4 + (0)d6 + (0)d8', '1d4', [d(4, 3)], 3],
+      ['1d8 + 0d6', '1d8', [d(8, 3)], 3],
+      ['(0)d8 - 1d4', '0d8 - 1d4', [d(4, 3)], -3],
+      ['(2)d20kl + 1', '2d20kl + 1', [d(20, 14, 6)], 7],
+      ['(1 + 2)d6r<=2kh2', '3d6r<=2kh2', [d(6, 3, 4, 5)], 9],
+      ['1d(2 * 3) + 1', '1d6 + 1', [d(6, 4)], 5],
+      ['1d(2 * 3)[fire] + 1', '1d6[fire] + 1', [d(6, 4)], 5],
+      ['(floor(7 / 2))d8', '3d8', [d(8, 1, 2, 3)], 6],
+      ['(max(1, 3))d8[fire]', '3d8[fire]', [d(8, 1, 2, 3)], 6],
+      ['1d8 + (round(5 / 2))', '1d8 + (round(5 / 2))', [d(8, 3)], 6],
+      ['(0)d6', null],
+      ['- (0)d6', null],
+      ['(1d4)d6', '(1d4)d6'],
+      ['(0)d8 + (1d4)d6', '(1d4)d6'],
+      ['(1 + 1)d8 + (1d4)d6', '2d8 + (1d4)d6'],
+      ['1d(1d4 + 4)', '1d(1d4 + 4)'],
+      ['1d6 + (1d(4 + 4))', '1d6 + (1d(4 + 4))'],
+      ['(2 - 3)d10', '(2 - 3)d10'],
+      ['(3 / 2)d10', '(3 / 2)d10'],
+      ['(1 / 0)d10', '(1 / 0)d10'],
+      ['(6 * 7)d6', '42d6'],
+      ['1d(3)', '1d3'],
+    ]) {
+      spell('odd', 'Odd', 1, utility('odd-cast', written))
+      is(formulaOn('odd-cast'), shown, `${written}, on its row`)
+      is(cameTo(await formula('odd', 'odd-cast', dice ?? [d(6, 1)])), dice ? [`${shown} = ${total}`] : refusedAs('activity'), `${written}, rolled`)
+    }
+    // One bound by another operator isn't left out. dice-core.mjs reads none: each is put in here.
+    for (const [written, at, shown] of [['2 + (0)d6 + 1', 1, '2 * 0d6 + 1'], ['1d8 + (0)d6 + 2', 3, '1d8 + 0d6 * 2']]) {
+      const bound = new BasicRoll(written)
+      bound.terms[at].operator = '*'
+      workOutDice(bound, { drop: true })
+      is(bound.formula, shown, shown)
+    }
+    spell('odd', 'Odd', 1, utility('odd-cast', '(1 + 1)d6r<=2'))
+    is(cameTo(await formula('odd', 'odd-cast', [d(6, 1, 5)], { typed: true, rerolls: 'kept' })), ['2d6 = 6'], 'typed, its rerolls made at the table')
+
+    // Damage on its own.
+    const planOf = id => { const { normal, critical } = rowIn(sheetOf(), id).tableDamage; return [normal, critical].map(plan => plan && [plan.plannable, ...plan.rolls.map(roll => [roll.formula, roll.dice])]) }
+    const SIXES = number => [{ faces: 6, number }]
+    spell('pyre', 'Pyre', 1, { id: 'pyre-save', type: 'save', save: ['dex'], dc: 13, damage: [custom('(@item.level)d6', 'fire')] })
+    has(feat('frenzy', 'Frenzy', [{ id: 'frenzy-hit', type: 'damage', criticalAllow: true, damage: [custom('(1 + 1)d(2 * 3) + 2', 'slashing')] }]))
+    is([planOf('pyre-save'), rowIn(sheetOf(), 'pyre-save').tableDamage.choices.map(({ level, normal }) => [level, normal.rolls[0].dice])], [[[true, ['1d6', SIXES(1)]], null], [[2, SIXES(2)]]], "a save's plan, at its level and the 2nd")
+    is(cameTo(await aloneOf({ item: 'pyre', activity: 'pyre-save', slot: 'spell2', dice: [d(6, 4, 3)] })), ['2d6 = 7'], 'at the 2nd')
+    is([planOf('frenzy-hit'), rowIn(sheetOf(), 'frenzy-hit').tableDamage.critical.rolls[0].perDie], [[[true, ['2d6 + 2', SIXES(2)]], [true, ['4d6 + 2', SIXES(4)]]], 2], "a feature's plan, and its critical hit's")
+    const frenzy = fields => aloneOf({ item: 'frenzy', activity: 'frenzy-hit', ...fields })
+    is(cameTo(await frenzy({ dice: [d(6, 1, 2)] })), ['2d6 + 2 = 5'], 'on its own')
+    is(cameTo(await frenzy({ critical: true, dice: [d(6, 1, 2, 3, 4)] })), ['4d6 + 2 = 12'], 'critical')
+    is(cameTo(await frenzy({ modifiers: { extra: 1 }, dice: [d(6, 1, 2, 3)] })), ['3d6 + 2 = 8'], 'a die more')
+    is(cameTo(await frenzy({ critical: true, modifiers: { extra: 1, faces: 8 }, dice: [d(8, 1, 2, 3, 4, 5, 6)] })), ['6d8 + 2 = 23'], 'critical, a die more, d8s')
+    is(cameTo(await frenzy({ modifiers: { maximize: true }, dice: [d(6, 6, 6)] })), ['2d6 + 2 = 14'], 'at its highest')
+
+    // A use's damage at the 2nd, planned, and rolled; under Midi-QOL its workflow rolls it itself.
+    setSlot(thorin, 'spell2', 1)
+    const used = await send({ id: `use-${++ids}`, actorId: 'thorin', kind: 'use', item: 'pyre', activity: 'pyre-save', targets: [], slot: 'spell2' })
+    is([used.status, used.damage?.plannable, used.damage?.rolls.map(roll => [roll.formula, roll.dice])], ['done', true, [['2d6', SIXES(2)]]], "a use's at the 2nd")
+    if (!MIDI) is(cameTo(await send({ id: `dmg-${++ids}`, actorId: 'thorin', kind: 'damage', use: used.id, ...plain, dice: [d(6, 4, 5)] })), ['2d6 = 9'], "the use's, rolled")
+    setSlot(thorin, 'spell2', 1)
+
+    // An attack's: True Strike's radiant dice in a longbow's one part, at the 5th level, and in an
+    // axe's part of its own, at the 5th and the 1st; and an axe's own critical damage.
+    has(weapon('truebow', 'Longbow of True Strike', { id: 'truebow-shot', ability: 'dex', damage: [{ number: 1, denomination: 8, bonus: `@mod + ${strikes(5)}`, types: ['piercing'] }] }))
+    const axe = (level, fields) => has(weapon('trueaxe', 'Axe of True Strike', { id: 'trueaxe-swing', damage: [{ number: 1, denomination: 8, bonus: '@mod', types: ['slashing'] }, custom(strikes(level), 'radiant')], ...fields }))
+    is(await struck('truebow', 'truebow-shot', 15, [d(8, 4), d(6, 5)]), [true, [['1d8 + 2 + 1d6[radiant]', '1d8 1d6']], ['1d8 + 2 + 1d6[radiant] = 11']], "a bow's hit")
+    is(await struck('truebow', 'truebow-shot', 20, [d(8, 4, 3), d(6, 5, 2)]), [true, [['2d8 + 2 + 2d6[radiant]', '2d8 2d6']], ['2d8 + 2 + 2d6[radiant] = 16']], "a bow's critical hit")
+    axe(5)
+    is(await struck('trueaxe', 'trueaxe-swing', 15, [d(8, 4), d(6, 5)]), [true, [['1d8 + 3', '1d8'], ['1d6[radiant]', '1d6']], ['1d8 + 3 = 7', '1d6[radiant] = 5']], "an axe's hit")
+    axe(1)
+    is(await struck('trueaxe', 'trueaxe-swing', 15, [d(8, 4)]), [true, [['1d8 + 3', '1d8'], ['0d6[radiant]', '']], ['1d8 + 3 = 7', '0d6[radiant] = 0']], "an axe's hit at the 1st level, no radiant die")
+    axe(1, { criticalBonus: '(1 + 1)d6' })
+    is(await struck('trueaxe', 'trueaxe-swing', 20, [d(8, 4, 3), d(6, 5, 2)]), [true, [['2d8 + 3 + 2d6', '2d8 2d6'], ['0d6[radiant]', '']], ['2d8 + 3 + 2d6 = 17', '0d6[radiant] = 0']], 'its own critical damage')
+    // Damage keeps a die there are none of: a critical hit's extra die goes to the first die, which
+    // is that one here.
+    thorin.flags.dnd5e = { ...flagsBefore.dnd5e, meleeCriticalDamageDice: 1 }
+    has(weapon('trueaxe', 'Axe of True Strike', { id: 'trueaxe-swing', damage: [custom('(0)d6 + 1d8', 'slashing')] }))
+    is(await struck('trueaxe', 'trueaxe-swing', 20, [d(6, 5), d(8, 4, 3)]), [true, [['1d6 + 2d8', '1d6 2d8']], ['1d6 + 2d8 = 12']], "a critical hit's extra die, on a first there are none of")
+    delete thorin.flags.dnd5e.meleeCriticalDamageDice
+    // One whose number is itself rolled, or isn't whole, is the game's to throw still, and so is
+    // one within brackets, its size a sum.
+    for (const [written, d20] of [['(1d4)d6', 15], ['(1d4)d6', 20], ['(5 / 2)d6', 15], ['(1d(2 * 3))', 15]]) {
+      has(weapon('trueaxe', 'Axe of True Strike', { id: 'trueaxe-swing', damage: [custom(written, 'radiant')] }))
+      const [plannable, , made] = await struck('trueaxe', 'trueaxe-swing', d20, [])
+      is([plannable, made.map(each => / = \d+$/.test(each))], [false, [true]], `${written}, the game's to throw, on a ${d20}: ${made.join(', ')}`)
+    }
+  }
+
+  core.zeroTotal = false
+  thorin.flags = flagsBefore
+  for (const id of ['sleep', 'spray', 'brew', 'mirror', 'odd', 'pyre', 'frenzy', 'truebow', 'trueaxe']) thorin.items.delete(id)
+  ok("a number of dice that's worked out, with a sum's total nothing or 0 until it is: Sleep's 5d8 + (0 * 2)d8 5d8 on its row and rolled from the app, seven refused, Color Spray's 6d10, a homebrew spell's d6 for each of its levels; Mirror Image's 3d6kh with three images, typed, the highest kept, three dice refused as one falls, nothing posted, 2d6kh with two, no roll with none; dice added, taken away and none of, one and two of those, kept high and low, rerolled, a size and a function worked out, a flavor kept; a number itself rolled, below 0, not whole or none at all as written and refused, as is a die within brackets whose size is a sum, but not round()'s d, 42d6 and a d3 refused; damage on its own at its level and the 2nd, critical, a die more, d8s, at its highest; a use's; and an attack's under True Strike, a bow's and an axe's, a hit and a critical hit, no die of it at the 1st level, with critical damage of its own, and with a critical hit's extra die on a first there are none of")
+}
+
+{
+  // 20. The level a utility was last used at (module 0.64.0): a roll of its own that reads its
+  // level, on its row and as it's rolled from the app, as far above its item's own as its newest
+  // use's card says, until its character uses anything else or rests, or the card is deleted; and
+  // the card alone sends the sheet again, as a use that spends nothing changes nothing else. Sleep
+  // cast with a 2nd-level slot throws two d8 more, a group of their own, as on its card in Foundry:
+  // from the app or by hand, Wren's at her pact slot's 3rd, a rod's for a charge more; and so do a
+  // feature's d6 for each charge spent, a companion's, its token's creature's own, and a number
+  // alone. The card of a character's token that isn't linked to them is theirs all the same. A
+  // wand's Sleep is at the level the wand casts it at, used or not, and a held spell's later part
+  // stays at the level held. Damage on its own isn't a use; and only the very part used counts,
+  // never another of its spell's, nor another item's, whose id is the same here: the one dnd5e's
+  // own items give their one part. A card that can't be read leaves the sheet whole, at the spell's
+  // own level; an older one does nothing, unreadable or last in the log.
+  const PART = 'dnd5eactivity000'
+  const has = (actor, data) => actor.items.set(data.id, new Item5e(actor, data))
+  const utility = (formula, fields = {}) => ({ id: PART, type: 'utility', duration: { override: false }, formula, ...fields })
+  const spell = (id, name, activities, fields = {}, flags = {}) => ({ id, name, type: 'spell', flags, system: { level: 1, method: 'spell', properties: [], ...fields }, activities })
+  const sleep = (id = 'sleep', fields = {}, flags = {}) => spell(id, 'Sleep', [utility('5d8 + (@scaling.increase * 2)d8', { rollName: 'Affected Hit Points' })], fields, flags)
+  // Each charge spent scales it by one more.
+  const consumption = [{ type: 'itemUses', value: '1', scaling: { mode: 'amount', formula: '1' } }]
+  const uses = { max: 9, spent: 0, recovery: [] }
+  const charged = (id, name, formula) => feat(id, name, [utility(formula, { scaling: { allowed: true, max: '3' }, consumption })], { uses })
+  /** An item that casts Sleep at a level, and the copy of the spell dnd5e keeps for it. */
+  const casts = (id, name, level, scaling) => {
+    has(thorin, { id, name, type: 'equipment', system: { properties: [], quantity: 1, uses }, activities: [{ id: `${id}-cast`, type: 'cast', spell: { level }, scaling, consumption }] })
+    has(thorin, sleep(`${id}-sleep`, {}, { dnd5e: { cachedFor: `.Item.${id}.Activity.${id}-cast` } }))
+  }
+  const formulaOn = (whole, id) => rowIn(whole, id)?.rollFormula?.formula ?? null
+  const now = (id, actor = thorin) => formulaOn(sheetOf(actor), id)
+  const slotsFull = () => { setSlot(thorin, 'spell1', 2); setSlot(thorin, 'spell2', 1) }
+
+  /** A use made from the app. */
+  const use = async (item, { actorId = 'thorin', activity = PART, ...fields } = {}) => {
+    slotsFull()
+    const made = await send({ id: `use-${++ids}`, actorId, kind: 'use', item, activity, targets: [], ...fields })
+    assert.equal(made.status, 'done', `${item}: ${JSON.stringify(made)}`)
+  }
+  const fresh = () => use('fresh', { activity: 'fresh-use' })
+  /** A use made by hand in Foundry that spends nothing: its card is all it leaves. */
+  const byHand = (actor, item, usage, activity = PART) => actor.items.get(item).system.activities.get(activity).use({ consume: false, ...usage }, { configure: false }, {})
+  const sleepByHand = () => byHand(thorin, 'sleep', { spell: { slot: 'spell2' } })
+  const lastCard = () => [...messages.values()].filter(message => message.type === 'usage').at(-1)
+  /** A card deleted as Foundry deletes one: gone from the log, then the hook. */
+  const cardDeleted = card => {
+    messages.delete(card.id)
+    return Hooks.callAll('deleteChatMessage', card, {}, 'gm')
+  }
+  /** What came of a roll from the app: each roll's formula and total, or its status and why. */
+  const rolled = async (item, dice, { actorId = 'thorin', activity = PART } = {}) => {
+    const made = await send({ id: `alone-${++ids}`, actorId, kind: 'formula', item, activity, ...plain, dice })
+    return (made.status === 'done') ? made.rolls.map(roll => `${roll.formula} = ${roll.total}`) : [made.status, made.reason, made.error]
+  }
+  /** What a change sends Ashlands: how many of Thorin's sheets, and Sleep's roll on the last. */
+  const after = async change => {
+    await settle()
+    const from = app.events.length
+    await change()
+    await settle()
+    const sheets = app.events.slice(from).filter(e => (e.type === 'character.updated') && (e.campaign.id === 'camp-a') && (e.data.character.id === 'thorin'))
+    return [sheets.length, formulaOn(sentSheet(), 'sleep')]
+  }
+  const OWN = '5d8'
+  const SECOND = '5d8 + 2d8'
+  const THIRD = '5d8 + 4d8'
+  const FIVE = [d(8, 1, 2, 3, 4, 5)]
+  const SEVEN = [...FIVE, d(8, 6, 7)]
+  const NINE = [...FIVE, d(8, 1, 1, 1, 1)]
+  const REFUSED = ['failed', 'dice', null]
+
+  // Cast from the app with a 2nd-level slot, and again at its own level.
+  has(thorin, sleep())
+  has(thorin, spell('spray', 'Color Spray', [utility('6d10 + (@scaling.increase * 2)d10')]))
+  assert.deepEqual([now('sleep'), now('spray'), await rolled('sleep', SEVEN)], [OWN, '6d10', REFUSED], 'not cast yet')
+  assert.equal((await after(() => use('sleep', { slot: 'spell2' })))[1], SECOND, 'cast at the 2nd')
+  assert.deepEqual([rowIn(sentSheet(), 'sleep').rollFormula.name, formulaOn(sentSheet(), 'spray')], ['Affected Hit Points', '6d10'], 'its name kept, another spell as it was')
+  assert.deepEqual([await rolled('sleep', SEVEN), await rolled('sleep', FIVE), await rolled('sleep', [...FIVE, d(8, 1, 1, 1)])], [[`${SECOND} = 28`], REFUSED, REFUSED], 'seven d8, not five or eight')
+  assert.deepEqual([now('sleep'), await rolled('sleep', SEVEN)], [SECOND, [`${SECOND} = 28`]], 'still so once rolled')
+  assert.equal((await after(() => use('sleep', { slot: 'spell1' })))[1], OWN, 'cast again at the 1st')
+  assert.deepEqual([await rolled('sleep', SEVEN), await rolled('sleep', FIVE)], [REFUSED, [`${OWN} = 15`]], 'five d8 again')
+
+  // By hand, and all that ends it, or doesn't: each sheet sent for its card alone, none unchanged.
+  assert.deepEqual(await after(sleepByHand), [1, SECOND], 'by hand at the 2nd')
+  assert.deepEqual([await after(fresh), await after(fresh)], [[1, OWN], [0, OWN]], 'something else used, twice')
+  await sleepByHand()
+  const cast = lastCard()
+  assert.equal((await itemDamage()).status, 'done')
+  assert.equal(now('sleep'), SECOND, 'damage on its own')
+  let rest = null
+  const rests = async () => { rest = await ChatMessage.create({ type: 'rest', speaker: ChatMessage.getSpeaker({ actor: thorin }), system: { type: 'long' } }) }
+  assert.deepEqual([await after(rests), await after(() => cardDeleted(rest))], [[1, OWN], [1, SECOND]], "a rest, and its card deleted")
+  assert.deepEqual(await after(() => cardDeleted(cast)), [1, OWN], 'its own card deleted')
+  await sleepByHand()
+  const struck = await send({ id: `atk-${++ids}`, actorId: 'thorin', kind: 'attack', item: 'longsword', activity: 'ls-swing', target: { combatId: 'fight', combatantId: 'cb-gob' }, ...plain, dice: [d(20, 15)] })
+  assert.deepEqual([struck.status, now('sleep')], ['done', OWN], 'an attack')
+  await sleepByHand()
+  await byHand(thorin, 'spray', { spell: { slot: 'spell2' } })
+  assert.deepEqual([now('sleep'), now('spray')], [OWN, '6d10 + 2d10'], 'another spell cast at the 2nd')
+  // Damage, which can be made at any slot's level, keeps its spell's own on its row.
+  const lance = () => rowIn(sheetOf(), 'lance-hit').damage.map(each => each.formula)
+  const own = lance()
+  await byHand(thorin, 'lance', { spell: { slot: 'spell2' } }, 'lance-hit')
+  assert.deepEqual([lastCard().system.scaling, lance()], [1, own], 'a spell of damage cast at the 2nd, its row as it was')
+
+  // Cast at the 2nd with no token on the scene, then at the 1st with one that isn't linked to him:
+  // Foundry names that token on his use's card, which is his all the same.
+  await sleepByHand()
+  assert.deepEqual([now('sleep'), lastCard().getAssociatedActor()], [SECOND, thorin], 'at the 2nd, with no token')
+  thorin.make = () => { const his = new Actor5e({ id: 'thorin', name: 'Thorin' }); equip(his, { items: [sleep()] }); return his }
+  thorin.speakerToken = placeToken(arena, thorin, { id: 'thorin1' })
+  assert.deepEqual(await after(() => byHand(thorin, 'sleep', { spell: { slot: 'spell1' } })), [1, OWN], 'at the 1st, his token not linked to him')
+  assert.equal(lastCard().getAssociatedActor().uuid, 'Scene.arena.Token.thorin1.Actor.thorin')
+  assert.deepEqual([await rolled('sleep', SEVEN), await rolled('sleep', FIVE)], [REFUSED, [`${OWN} = 15`]], 'five d8, his token not linked to him')
+  delete thorin.make
+  arena.tokens.delete('thorin1')
+  // Cast at the 2nd as himself, then in a form, whose token his own becomes: at the 2nd there too.
+  thorin.speakerToken = placeToken(arena, thorin, { id: 'thorin2', actorLink: true })
+  await sleepByHand()
+  const form = add(new Actor5e({ id: 'form', name: 'Wolf' }))
+  equip(form, { items: [sleep()] })
+  thorin.speakerToken.actorId = form.id
+  assert.deepEqual([now('sleep', form), lastCard().speaker.actor], [SECOND, 'thorin'], 'cast as himself, in a form since')
+  delete thorin.speakerToken
+  arena.tokens.delete('thorin2')
+  game.actors.delete('form')
+
+  // Each character's own: Wren's Sleep has the same ids.
+  await sleepByHand()
+  has(wren, sleep('sleep', { method: 'pact' }))
+  setSlot(wren, 'pact', 1)
+  assert.equal(now('sleep', wren), OWN, "Wren's, not cast yet")
+  await use('sleep', { actorId: 'wren', slot: 'pact' })
+  assert.deepEqual([now('sleep', wren), now('sleep')], [THIRD, SECOND], "Wren's cast at the 3rd, Thorin's as it was")
+  assert.deepEqual(await rolled('sleep', NINE, { actorId: 'wren' }), [`${THIRD} = 19`], "Wren's nine d8")
+  wren.items.delete('sleep')
+  setSlot(wren, 'pact', 1)
+
+  // The drake's, on its token's creature: its own pane's sheet sent, and its base's roll as it was.
+  for (const actor of [drake, drake1.actor]) has(actor, charged('sparks', 'Sparks', '(@scaling)d6'))
+  await settle()
+  const from = app.events.length
+  await byHand(drake1.actor, 'sparks', { scaling: 2 })
+  await settle()
+  const panes = app.events.slice(from).filter(e => (e.type === 'companion.updated') && (e.campaign.id === 'camp-a')).map(e => [e.data.companion.key, formulaOn(e.data.sheet, 'sparks')])
+  assert.deepEqual([panes, now('sparks', drake), now('sleep')], [[['arena-drake1', '3d6']], '1d6', SECOND], "the drake's for three charges")
+  for (const actor of [drake, drake1.actor]) actor.items.delete('sparks')
+
+  // Anything else's, each for as long as it's the last used.
+  has(thorin, charged('orb', 'Orb of Sparks', '(@scaling)d6'))
+  has(thorin, charged('stone', 'Ioun Stone', '@scaling'))
+  has(thorin, spell('rays', 'Scorching Ray', [utility('@item.level + 1')]))
+  casts('wand', 'Wand of Sleep', 3)
+  casts('rod', 'Rod of Sleep', 1, { allowed: true })
+  const ROWS = ['orb', 'stone', 'rays', 'wand-cast', 'rod-cast']
+  const OWNS = ['1d6', '1', '1 + 1', THIRD, OWN]
+  const rows = () => ROWS.map(id => now(id))
+  const but = (id, formula) => OWNS.map((own, at) => ((ROWS[at] === id) ? formula : own))
+  assert.deepEqual(rows(), OWNS, 'none of them used yet')
+  await byHand(thorin, 'orb', { scaling: 2 })
+  assert.deepEqual([rows(), await rolled('orb', [d(6, 1, 2, 3)])], [but('orb', '3d6'), ['3d6 = 6']], "a feature's for three charges")
+  await byHand(thorin, 'stone', { scaling: 2 })
+  assert.deepEqual(rows(), but('stone', '3'), 'a number alone, for three charges')
+  await use('rays', { slot: 'spell2' })
+  assert.deepEqual(rows(), but('rays', '2 + 1'), 'a number alone, at the 2nd')
+  await use('wand', { activity: 'wand-cast' })
+  assert.deepEqual([rows(), await rolled('wand', NINE, { activity: 'wand-cast' })], [OWNS, [`${THIRD} = 19`]], "the wand's, at its own 3rd")
+  await use('rod', { activity: 'rod-cast', slot: 'spell2' })
+  assert.deepEqual([rows(), await rolled('rod', SEVEN, { activity: 'rod-cast' })], [but('rod-cast', SECOND), [`${SECOND} = 28`]], "the rod's, for a charge more")
+  for (const id of ['orb', 'stone', 'rays', 'wand', 'wand-sleep', 'rod', 'rod-sleep']) thorin.items.delete(id)
+
+  // A held spell's parts, before and after something else is used, and once it's let go; and those
+  // of a spell that isn't held, whose dice are a part it isn't cast by.
+  const letGo = async () => { for (const id of [...thorin.concentration.effects.keys()]) await thorin.endConcentration(id) }
+  await letGo()
+  has(thorin, spell('dust', 'Dust', [utility('(@item.level)d8'), utility('(@item.level)d8', { id: 'dust-shift' })], { properties: ['concentration'] }))
+  has(thorin, spell('moths', 'Moths', [{ id: 'moths-cast', type: 'utility' }, utility('(@item.level)d8', { id: 'moths-sting' })]))
+  const parts = () => ['dust', 'dust-shift', 'moths-sting'].map(id => now(id))
+  await use('dust', { slot: 'spell2' })
+  assert.deepEqual(parts(), ['2d8', '2d8', '1d8'], 'cast at the 2nd, and held')
+  await use('moths', { activity: 'moths-cast', slot: 'spell2' })
+  assert.deepEqual(parts(), ['1d8', '2d8', '1d8'], 'still held, another cast at the 2nd since')
+  await byHand(thorin, 'dust', { spell: { slot: 'spell1' }, concentration: { begin: false } }, 'dust-shift')
+  assert.deepEqual([lastCard().system.scaling ?? 0, parts()], [0, ['1d8', '2d8', '1d8']], 'still held, its later part used by hand at its own level')
+  assert.deepEqual(await rolled('dust', [d(8, 1, 2)], { activity: 'dust-shift' }), ['2d8 = 3'], 'and rolled at the level held')
+  await letGo()
+  assert.deepEqual(parts(), ['1d8', '1d8', '1d8'], 'let go')
+  for (const id of ['dust', 'moths']) thorin.items.delete(id)
+
+  // Its card unreadable, as one can be whose item its use used up, his hit points changed then.
+  const { hp } = thorin.system.attributes
+  const hurt = by => () => {
+    hp.value -= by
+    return Hooks.callAll('updateActor', thorin, { system: { attributes: { hp: { value: hp.value } } } })
+  }
+  await sleepByHand()
+  const card = lastCard()
+  card.getAssociatedActivity = () => { throw new Error('An item that cannot be made again') }
+  assert.deepEqual([await after(hurt(1)), sentSheet().hp.value, await rolled('sleep', FIVE)], [[1, OWN], hp.value, [`${OWN} = 15`]], 'its card unreadable')
+  delete card.getAssociatedActivity
+  assert.deepEqual(await after(hurt(-1)), [1, SECOND], 'its card read again')
+  // An older card isn't asked whose it is: one whose token can't be made again does nothing.
+  const [oldest] = [...messages.values()].filter(message => message.type === 'usage')
+  oldest.getAssociatedActor = () => { throw new Error('A token that cannot be made again') }
+  assert.deepEqual([now('sleep'), await rolled('sleep', SEVEN)], [SECOND, [`${SECOND} = 28`]], "an older one's token unreadable")
+  delete oldest.getAssociatedActor
+  // Nor does a newer one of another creature's, whose token Foundry would build it from to say so.
+  const stray = await ChatMessage.create({ type: 'rest', speaker: { scene: 'arena', token: 'rat1', actor: 'rat', alias: 'Rat' }, system: { type: 'short' } })
+  const rat = placeToken(arena, { id: 'rat', name: 'Rat' }, { id: 'rat1' })
+  Object.defineProperty(rat, 'actor', { get() { throw new Error('A creature built to say whose a card is') } })
+  assert.deepEqual([now('sleep'), await rolled('sleep', SEVEN)], [SECOND, [`${SECOND} = 28`]], "another creature's, never built")
+  arena.tokens.delete('rat1')
+  messages.delete(stray.id)
+
+  // An older card last in the log, as it might be once the Gamemaster's page is loaded again.
+  await fresh()
+  card.timestamp -= 60_000
+  messages.delete(card.id)
+  messages.set(card.id, card)
+  assert.deepEqual([now('sleep'), await rolled('sleep', FIVE)], [OWN, [`${OWN} = 15`]], 'an older card last in the log')
+
+  for (const id of ['sleep', 'spray']) thorin.items.delete(id)
+  slotsFull()
+  ok("the level last used at: Sleep cast from the app with a 2nd-level slot 5d8 + 2d8 on its row and as rolled, seven d8 taken and five or eight refused, still so once rolled, its name kept and another spell as it was; cast again at the 1st, 5d8; cast by hand in Foundry with nothing spent, its sheet sent for its card alone; 5d8 again once something else is used, an attack and another spell's part of the same id among them, after a rest, and with its card deleted, each sent for the card alone and never one unchanged, not for damage on its own; cast at the 1st with a token not linked to him, whose card it is, 5d8, five d8 taken and seven refused; cast as himself at the 2nd, the same in a form his token becomes; Wren's at her pact slot's 3rd 5d8 + 4d8, Thorin's as it was; the drake's for three charges 3d6, in its own pane alone; so a feature's, a number alone and a rod's for a charge more, and a wand's always at its own 3rd; a held spell's first part at the level just cast, its later part at the level held, and a part its spell isn't cast by at its own; a card that can't be read, the sheet whole, 5d8, as with an older card last in the log, and an older one that can't, nothing, nor another creature's newer one, the creature never built to say whose it is")
 }
 
 console.log(`alone${MIDI ? ' (Midi)' : ''}${DND5E6 ? ' (dnd5e 6)' : ''}: done, ${oks} ok`)

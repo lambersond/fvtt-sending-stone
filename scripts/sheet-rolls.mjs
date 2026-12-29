@@ -6,7 +6,7 @@ import { formulaRoll } from "./dice-plan.mjs";
 import { dnd5eGeneration } from "./dnd5e-generation.mjs";
 import {
   aloneSubject, challenge, checkOptions, criticalAdditions, DND5E_ACTIVITIES, eligibleSlots, ownDamageConfig,
-  previewDamage, slotChoice
+  previewDamage, readsLevel, slotChoice
 } from "./sheet-links.mjs";
 import { isMidiActivity } from "./midi-economy.mjs";
 import { ANY_KIND, TARGET_NEEDED } from "./in-foundry.mjs";
@@ -440,7 +440,8 @@ export function usageOf(item) {
  * no slot either, and names the level it's used at, the spell's as it was cast, for an app that
  * reads it (`heldAt`); and to every app its damage or healing is at that level since 0.62.0, and a
  * utility's own roll since 0.63.0, as `atRollLevel` has it for the command that makes that roll;
- * through a forward, at the level the forward casts it at.
+ * through a forward, at the level the forward casts it at. Since 0.64.0 any other utility's own
+ * roll is at the level it was last used at, as `usedLevelOf` has it.
  * @param {Item} item
  * @param {Activity} [activity]
  * @param {SheetTexts} [texts]    Collects the description of a spell it casts.
@@ -457,9 +458,9 @@ function activityRolls(item, activity, texts, forwardLevel=null) {
   const area = attack ? attackAreaOf(item, activity) : null;
   const check = checkOf(item, activity, { anyAbility: tablingAbilities });
   const held = heldLevelOf(item, activity);
-  // As it is at the level held, or a forward's cast: one copy of its item, for both its damage and
-  // its own roll; itself at the spell's own level, or where the copy can't be had.
-  const atLevel = castAt(activity, forwardLevel ?? held);
+  // As it is at the level held, a forward's cast or a utility's last use: one copy of its item, for
+  // both its damage and its own roll; itself at its own level, or where the copy can't be had.
+  const atLevel = castAt(activity, forwardLevel ?? held ?? usedLevelOf(item, activity));
   const roll = formulaRoll(atLevel);
   return {
     toHit: attack ? toHitOf(activity) : null,
@@ -477,7 +478,8 @@ function activityRolls(item, activity, texts, forwardLevel=null) {
     tableDamage: tableDamageOf(item, activity),
     ...(area && { attackArea: area }),
     // With the character's numbers in it, so the app can roll its dice and have it made here; at
-    // the level held or a forward's cast, for every app, as it's made here (since 0.63.0).
+    // the level held or a forward's cast (since 0.63.0), or the one it was last used at (since
+    // 0.64.0), for every app, as it's made here.
     ...(roll && { rollFormula: { formula: roll.formula, name: activity.roll.name || null } }),
     // The checks it calls for, which the app can have the table asked for, or the player roll.
     ...(check && { check }),
@@ -491,7 +493,8 @@ function activityRolls(item, activity, texts, forwardLevel=null) {
  * An activity at the level its damage and its own roll are at on the sheet, as `activityRolls` has
  * them, since 0.63.0, for the command that makes a utility's own roll: a held spell's later part at
  * the level held, as `heldLevelOf` has it; one used through a forward at the level the forward
- * casts it at, never the level held; and any other, or one whose copy can't be had, as it is.
+ * casts it at, never the level held; since 0.64.0 any other utility at the level it was last used
+ * at, as `usedLevelOf` has it; and one with none of these, or whose copy can't be had, as it is.
  * @param {Activity|null} activity
  * @param {Activity|null} [forward]   The forward it's used through, or null.
  * @returns {Activity|null}
@@ -499,7 +502,50 @@ function activityRolls(item, activity, texts, forwardLevel=null) {
 export function atRollLevel(activity, forward=null) {
   if ( !activity ) return null;
   const { item } = activity;
-  return castAt(activity, forward ? forwardLevelOf(item, forward, activity) : heldLevelOf(item, activity));
+  return castAt(activity, forward ? forwardLevelOf(item, forward, activity)
+    : (heldLevelOf(item, activity) ?? usedLevelOf(item, activity)));
+}
+
+/**
+ * The kinds of chat card that say what a character last did, since 0.64.0, as `usedLevelOf` reads
+ * them: dnd5e's of a use, and of a rest. character-sync.mjs sends their sheet again as one comes or
+ * goes.
+ * @type {string[]}
+ */
+export const LAST_DONE = ["usage", "rest"];
+
+/**
+ * The level a utility was last used at, since 0.64.0, where its own roll reads one, as the 2014
+ * Sleep's does, which throws more dice cast with a higher slot: as far above its item's own as its
+ * use's chat card says, as the button on that card rolls it. Null once its character has used
+ * anything else, or rested, whose card is then the newest, or once the card is deleted: such dice
+ * are rolled once, as part of the use, so a level kept any longer would be wrong the next time. A
+ * Wild Shape made from the app posts neither kind of card, so it doesn't end it.
+ * @param {Item} item
+ * @param {Activity} activity
+ * @returns {number|null}   Null too for a card that can't be read, as one may be whose item its use
+ *                          used up, which dnd5e makes again from what the card stored.
+ */
+function usedLevelOf(item, activity) {
+  if ( (activity.type !== "utility") || !readsLevel(activity) ) return null;
+  try {
+    // A character's token that isn't linked to them is the character too, by their id, as
+    // characters.mjs's `campaignCharacterId` has it; any other's is a creature of its own.
+    const whose = (item.actor.type === "character") ? "id" : "uuid";
+    // The newest by its time, as dnd5e finds one, whatever order the log is in. Each is asked whose
+    // it is from the newest back, and none older than theirs: a log may hold thousands. One whose
+    // token is another actor's isn't asked: Foundry builds an unlinked token's creature to answer.
+    const speakerOf = ({ scene, token, actor }) => game.scenes?.get(scene)?.tokens.get(token)?.actorId ?? actor;
+    const card = game.messages.contents.filter(message => LAST_DONE.includes(message.type))
+      .sort((one, other) => one.timestamp - other.timestamp)
+      .findLast(message => (speakerOf(message.speaker ?? {}) === item.actor.id)
+        && (message.getAssociatedActor()?.[whose] === item.actor[whose]));
+    const used = card?.getAssociatedActivity();
+    if ( (used?.id !== activity.id) || (used.item.id !== item.id) ) return null;
+    return (finite(item.system.level) ?? 0) + (finite(card.system.scaling) ?? 0);
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -1399,7 +1445,7 @@ function spendsNoSlot(item, activity) {
  * @param {Activity} activity
  * @returns {boolean}
  */
-function neverSpendsSlot(item, activity) {
+export function neverSpendsSlot(item, activity) {
   if ( item.type !== "spell" ) return false;
   if ( ["forward", "cast"].includes(activity.type) || freeCheck(item, activity) ) return true;
   if ( activity.consumption?.spellSlot !== false ) return false;

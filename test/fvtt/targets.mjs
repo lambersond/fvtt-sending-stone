@@ -1062,9 +1062,10 @@ const foes = [target('cb-gob'), target('cb-ogre'), target('cb-hob'), target('cb-
 // Changed on purpose (module 0.61.0, item 135): and `gmCreatures` after that, last.
 // Changed on purpose (module 0.61.0, item 174): `asIsTargets` after that, last.
 // Changed on purpose (module 0.61.0, item 175): `areaCheck` after that, last.
+// Changed on purpose (module 0.64.0, item 203): `heldUses` after that, last.
 const rollsSaid = app.events.filter(e => (e.type === 'bridge.hello') && (e.campaign.id === 'camp-a')).at(-1).data.features.rolls
-assert.deepEqual([rollsSaid.moreTargets, Object.keys(rollsSaid).slice(-5)], [true, ['moreTargets', 'transforms', 'gmCreatures', 'asIsTargets', 'areaCheck']],
-  'the hello says moreTargets, then transforms, then gmCreatures, then asIsTargets, then areaCheck last')
+assert.deepEqual([rollsSaid.moreTargets, Object.keys(rollsSaid).slice(-6)], [true, ['moreTargets', 'transforms', 'gmCreatures', 'asIsTargets', 'areaCheck', 'heldUses']],
+  'the hello says moreTargets, then transforms, then gmCreatures, then asIsTargets, then areaCheck, then heldUses last')
 // L7, an older app: an area attack past its count refused.
 if (MIDI) fresh()
 refused(await attack('spray', 'spray-attack', { targets: foes.slice(0, 3), slot: 'spell1' }), 'an area attack at three, its count 2, from an older app')

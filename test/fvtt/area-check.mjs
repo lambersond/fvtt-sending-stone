@@ -548,10 +548,11 @@ await until(() => app.events.some(e => (e.type === 'character.updated') && (e.da
 // ---- A1: the hello ----
 {
   const said = app.events.filter(e => (e.type === 'bridge.hello') && (e.campaign.id === 'camp-a')).at(-1).data.features.rolls
-  assert.deepEqual([said.areaCheck, Object.keys(said).at(-1)], [true, 'areaCheck'], "the hello's rolls say areaCheck, last")
+  // Changed on purpose (module 0.64.0, item 203): `heldUses` after it, last.
+  assert.deepEqual([said.areaCheck, Object.keys(said).slice(-2)], [true, ['areaCheck', 'heldUses']], "the hello's rolls say areaCheck, then heldUses last")
   assert.deepEqual([rollFeatures({ rolls: false }).areaCheck, rollFeatures({ rolls: true, attacks: true }).areaCheck], [true, true], 'rolls off and on')
-  assert.deepEqual(Object.keys(rollFeatures({ rolls: false })).slice(-3), ['asIsTargets', 'areaCheck', 'reason'], 'rolls off: areaCheck after asIsTargets, then the reason')
-  ok('A1: the hello says areaCheck true, last of its rolls, with rolls on and off (off, after asIsTargets and before the reason)')
+  assert.deepEqual(Object.keys(rollFeatures({ rolls: false })).slice(-4), ['asIsTargets', 'areaCheck', 'heldUses', 'reason'], 'rolls off: areaCheck after asIsTargets, then heldUses, then the reason')
+  ok('A1: the hello says areaCheck true, last of its rolls but heldUses, with rolls on and off (off, after asIsTargets, the reason last)')
 }
 
 // ---- A2, A3, A4: Ember's Fireball at the Goblin, the Orc, the Wolf and the Bandit ----

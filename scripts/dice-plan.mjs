@@ -41,6 +41,10 @@ import { COST_BEGUN, COST_CHECK, CRITICAL_AS_DND5E, DAMAGE_FACES, DIE_FACES, MOD
  * activity it pairs with an attack (`isMidiSpendingCheck`): told by dnd5e's consumption targets'
  * `resolveCost`, which is passed the use's configuration, and which tells later-dice.mjs of each dice
  * cost a run spends.
+ *
+ * Since 0.64.0, a number of dice or a size written as a sum in brackets, as a homebrew spell's
+ * `(@item.level)d6`, which Foundry works out only as the die is thrown, is worked out before the
+ * dice are planned or counted (`workOutDice`), so that they can be the player's.
  */
 
 /**
@@ -813,7 +817,9 @@ function tagOf(process, config, index) {
  * rolled for it, as where a module added dice to it afterwards otherwise than planned, or a die more
  * was chosen of a part with none of its own. Since 0.32.0 a d20 roll then takes no more of the
  * player's d20s than it throws first (`fitD20s`). Since 0.44.0 the first step tagged for a plan is
- * its own (`isOwnRoll`): a later one, as Midi-QOL's other damage, is its run's.
+ * its own (`isOwnRoll`): a later one, as Midi-QOL's other damage, is its run's. Since 0.64.0 a
+ * utility's roll and the others that aren't damage have their numbers of dice worked out before
+ * they're counted, as the sheet has them: dnd5e builds one from its formula as it's written.
  * @param {Roll[]} rolls
  * @returns {boolean|void}   False to call the roll off.
  */
@@ -839,7 +845,9 @@ function onRollConfiguration(rolls) {
     const plan = planFor(roll.options?.[ROLL_TAG]);
     if ( DAMAGE_COMMANDS.has(plan?.command.kind) ) continue;
     if ( ["hitDie", "formula", "textRoll", "recharge", "plainRoll"].includes(plan?.command.kind) ) {
-      if ( (index === 0) && !takesPlayersDice(roll, plan.command.dice) ) {
+      if ( index !== 0 ) continue;
+      workOutDice(roll, { drop: true });
+      if ( !takesPlayersDice(roll, plan.command.dice) ) {
         plan.refusal = "dice";
         return false;
       }
@@ -962,8 +970,8 @@ function extrasFormula(extras=[]) {
  * `subtracted`; a die may be both. A die with modifiers, such as `2d6r<=2`, `1d6x` or `4d6kh3`, is
  * planned as its number, the first throw the player rolls; a die its modifiers roll again is
  * Foundry's. A roll can't be planned when one of its dice can't be known beforehand: dice inside
- * parentheses or a function, a number of dice still to be worked out, or a die a player can't
- * roll, such as a d3. Foundry then rolls all of them.
+ * parentheses or a function, a number of dice or a size still to be worked out (`workOutDice`), or
+ * a die a player can't roll, such as a d3. Foundry then rolls all of them.
  * @param {Roll} roll   Built, not yet evaluated.
  * @returns {{plannable: boolean, dice: {faces: number, number: number, added?: true, subtracted?: true}[]}}
  */
@@ -974,16 +982,87 @@ export function plannedDice(roll) {
   for ( const term of roll.terms ) {
     if ( term instanceof DiceTerm ) {
       const { faces, number } = term;
-      if ( !Number.isInteger(number) || (number < 0) || (number > 40) || !DIE_FACES.has(faces) ) {
+      // One still a roll of its own isn't known, whatever Foundry says it totals until it's rolled.
+      const unknown = [term._number, term._faces].some(each => each instanceof foundry.dice.Roll);
+      if ( unknown || !Number.isInteger(number) || (number < 0) || (number > 40) || !DIE_FACES.has(faces) ) {
         return { plannable: false, dice: [] };
       }
       if ( number > 0 ) dice.push({
         faces, number, ...(criticalDamageTerm(term) && { added: true }), ...(taken.has(term) && { subtracted: true })
       });
     }
-    else if ( /d\d/i.test(term.formula ?? term.expression ?? "") ) return { plannable: false, dice: [] };
+    // A die within brackets or a function: a d before a number or a bracket, but not round()'s.
+    else if ( /(?<![a-z])d[\d(]/i.test(term.formula ?? term.expression ?? "") ) return { plannable: false, dice: [] };
   }
   return { plannable: true, dice };
+}
+
+/**
+ * Work out each number of dice, and each size, a roll has written as a sum in brackets, as in
+ * `(@item.level)d6` or `5d8 + (0 * 2)d8`. Foundry keeps one as a roll of its own, on the die's
+ * `_number` or `_faces`, and works it out only as the die is thrown: until then nothing says how
+ * many dice there are. Each is put in its place as the number it comes to, and the roll's formula
+ * written again, `2d6` and `5d8 + 0d8`. A sum that is itself rolled, as in `(1d4)d6`, or comes to
+ * less than none, to part of a die or to no number at all, stays as it's written. Since 0.64.0.
+ * @param {Roll} roll   Built, not yet rolled.
+ * @param {object} [options={}]
+ * @param {boolean} [options.drop=false]   Leave out each die there are none of too, as that `0d8`.
+ */
+export function workOutDice(roll, { drop=false }={}) {
+  const { DiceTerm } = foundry.dice.terms;
+  let changed = false;
+  for ( const term of roll.terms ) {
+    if ( !(term instanceof DiceTerm) ) continue;
+    for ( const name of ["_number", "_faces"] ) {
+      const sum = term[name];
+      const total = totalOf(sum);
+      if ( total === null ) continue;
+      term[name] = total;
+      // Foundry keeps the flavor of `1d(2 * 3)[fire]` with its size: the die's from now on.
+      if ( sum.terms[0]?.flavor ) term.options.flavor ||= sum.terms[0].flavor;
+      changed = true;
+    }
+  }
+  if ( drop && dropNone(roll.terms) ) changed = true;
+  if ( changed ) roll.resetFormula();
+}
+
+/**
+ * How many dice, or what size, a die's own roll of it comes to: a whole number, none or more. Null
+ * for one with dice in it, or that comes to anything else, and for a number that's no roll.
+ * @param {Roll|number} sum   A die's `_number` or `_faces`.
+ * @returns {number|null}
+ */
+function totalOf(sum) {
+  if ( !(sum instanceof foundry.dice.Roll) || !sum.isDeterministic ) return null;
+  try {
+    // A copy is worked out: one left in its place is still Foundry's to work out.
+    const { total } = sum.clone().evaluateSync();
+    return (Number.isInteger(total) && (total >= 0)) ? total : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Leave out each die of a roll's own there are none of, as the `0d8` of `5d8 + 0d8`, which adds
+ * nothing and which the app can't read: with the sign before it, or where it's the first with the +
+ * after it. One bound by another operator, as `*`, stays, and so do the first before a - and one
+ * that is all there is, any sign before it left out: a roll of nothing isn't one Foundry can throw.
+ * @param {RollTerm[]} terms   The roll's, changed in place.
+ * @returns {boolean}          Whether it left any out.
+ */
+function dropNone(terms) {
+  const { DiceTerm, OperatorTerm } = foundry.dice.terms;
+  const free = term => !(term instanceof OperatorTerm) || ["+", "-"].includes(term.operator);
+  const before = terms.length;
+  for ( let at = terms.length - 1; at >= 0; at-- ) {
+    if ( !(terms[at] instanceof DiceTerm) || (terms[at]._number !== 0) ) continue;
+    if ( !free(terms[at - 1]) || !free(terms[at + 1]) ) continue;
+    if ( at > 0 ) terms.splice(at - 1, (terms.length > 2) ? 2 : 1);
+    else if ( terms[1]?.operator === "+" ) terms.splice(0, 2);
+  }
+  return terms.length < before;
 }
 
 /**
@@ -1227,15 +1306,19 @@ export function matchesDice(dice, planned) {
 
 /**
  * A utility activity's own roll, such as a d4 of luck, as dnd5e builds it, built but not rolled:
- * with the character's numbers in its formula, such as `1d4 + 3` for `1d4 + @abilities.wis.mod`.
- * Null for an activity with no roll of its own, or one Foundry can't read.
+ * with the character's numbers in its formula, such as `1d4 + 3` for `1d4 + @abilities.wis.mod`,
+ * and since 0.64.0 its numbers of dice worked out, a die there are none of left out: `3d6kh` for
+ * `(@flags.dnd-players-handbook.mirrorImages)d6kh` with three images. Null for an activity with no
+ * roll of its own, one Foundry can't read, or one with nothing left, as with no images.
  * @param {Activity} [activity]
  * @returns {Roll|null}
  */
 export function formulaRoll(activity) {
   if ( (activity?.type !== "utility") || !activity.roll?.formula ) return null;
   try {
-    return new CONFIG.Dice.BasicRoll(activity.roll.formula, activity.getRollData());
+    const roll = new CONFIG.Dice.BasicRoll(activity.roll.formula, activity.getRollData());
+    workOutDice(roll, { drop: true });
+    return roll.terms.every(term => term._number === 0) ? null : roll;
   } catch {
     return null;
   }
@@ -1535,7 +1618,10 @@ export function damageRollsFor(process) {
  * them, each time it's configured, so that a die more never doubles what was doubled. Since 0.33.0
  * only its dice are doubled: never a number, whatever dnd5e's Critical Damage Modifiers, Midi-QOL
  * or the roll's own options say, nor one in parentheses or a function dnd5e 6 copies
- * (`numbersOnce`). Any other roll is configured as it would be.
+ * (`numbersOnce`). Any other roll is configured as it would be. Since 0.64.0 the numbers of dice in
+ * any of the app's damage, a critical hit's or not, are worked out first, which dnd5e 5 does and
+ * dnd5e 6 does for a critical hit alone; none is left out, as the first die is the one a critical
+ * hit's extra dice go to.
  * @this {DamageRoll}
  * @param {Function} wrapped
  * @param {...any} args
@@ -1545,6 +1631,7 @@ function criticalAsDnd5e(wrapped, ...args) {
   const ours = (this.options?.[CRITICAL_AS_DND5E] === true)
     || DAMAGE_COMMANDS.has(planFor(this.options?.[ROLL_TAG])?.command.kind);
   const allowed = (this.options?.critical?.allow !== false) && (args[0]?.critical?.allow !== false);
+  if ( ours ) workOutDice(this);
   if ( !ours || !DND5E_CONFIGURE || !this.isCritical || !allowed ) return wrapped(...args);
   // libWrapper drops a WRAPPER that doesn't call what it wraps: the rest always configures it.
   this.options.isCritical = false;
@@ -1578,6 +1665,8 @@ function criticalAsDnd5e(wrapped, ...args) {
   // The critical damage after is added as it is, its numbers too.
   const added = count ? this.terms.slice(-count) : [];
   this.terms = [...numbersOnce(this.terms.slice(0, this.terms.length - added.length), own, this.data, rule), ...added];
+  // The critical damage's numbers of dice too, which dnd5e has only now added.
+  workOutDice(this);
   this.resetFormula();
 }
 

@@ -519,9 +519,10 @@ const activityOf = (sheet, id) => rowOf(sheet, id)?.activity ?? null
   // Changed on purpose (module 0.61.0, item 135): and `gmCreatures` after it, last.
   // Changed on purpose (module 0.61.0, item 174): `asIsTargets` after that, last.
   // Changed on purpose (module 0.61.0, item 175): `areaCheck` after that, last.
+  // Changed on purpose (module 0.64.0, item 203): `heldUses` after that, last.
   const hello = app.events.filter(e => (e.type === 'bridge.hello') && (e.campaign.id === 'camp-a')).at(-1)
-  assert.deepEqual(Object.keys(hello.data.features.rolls).slice(-7), ['anyAbility', 'summons', 'moreTargets', 'transforms', 'gmCreatures', 'asIsTargets', 'areaCheck'],
-    'summons, then moreTargets, then transforms, then gmCreatures, then asIsTargets, then areaCheck last')
+  assert.deepEqual(Object.keys(hello.data.features.rolls).slice(-8), ['anyAbility', 'summons', 'moreTargets', 'transforms', 'gmCreatures', 'asIsTargets', 'areaCheck', 'heldUses'],
+    'summons, then moreTargets, then transforms, then gmCreatures, then asIsTargets, then areaCheck, then heldUses last')
   assert.equal(hello.data.features.rolls.summons, true)
   // Rolls off: still summons, true.
   const { rollFeatures } = await import(`${MODULE}/scripts/commands.mjs`)

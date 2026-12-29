@@ -5,7 +5,9 @@ import { summarizeRoll } from "./chat-data.mjs";
 import { isId, namesOtherKinds } from "./command-checks.mjs";
 import { activityNamed, errorText, failedResult } from "./command-rolls.mjs";
 import { commandActor } from "./creatures.mjs";
-import { costTargetClass, isOwnRoll, planAlive, registerLaterDice, withPlan, wrap } from "./dice-plan.mjs";
+import {
+  costTargetClass, isOwnRoll, planAlive, registerLaterDice, withPlan, workOutDice, wrap
+} from "./dice-plan.mjs";
 import { dnd5eGeneration } from "./dnd5e-generation.mjs";
 import { isOpen } from "./midi-prompts.mjs";
 import { activityName } from "./sheet-rolls.mjs";
@@ -658,7 +660,9 @@ export function midiAverages(actor) {
 
 /**
  * Once dnd5e has configured a step of rolls, just before they're thrown: note it as a later step of
- * the run it belongs to, if any, to be asked as its first roll is thrown.
+ * the run it belongs to, if any, to be asked as its first roll is thrown. Since 0.64.0 its numbers
+ * of dice are worked out first, for all of them to be asked; a die there are none of, as `0d8`, is
+ * left out of a utility's, as on its row.
  * @param {Roll[]} rolls
  * @param {object} process
  * @returns {void}
@@ -673,8 +677,10 @@ function onRollConfiguration(rolls, process) {
     return;
   }
   if ( !run ) return;
+  const purpose = purposeOf(rolls, process);
+  for ( const roll of rolls ) workOutDice(roll, { drop: purpose === "formula" });
   const step = new Step(run, rolls, {
-    purpose: purposeOf(rolls, process), label: labelOf(process?.subject, run),
+    purpose, label: labelOf(process?.subject, run),
     critical: (process?.isCritical === true) || (rolls[0]?.isCritical === true)
   });
   for ( const roll of rolls ) steps.set(roll, step);

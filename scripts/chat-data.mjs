@@ -832,6 +832,32 @@ export function cardTargetAcs(message) {
 }
 
 /**
+ * Since 0.64.0: has the damage or healing a use left for the app already been rolled from its card
+ * in Foundry, by whoever pressed it there, in whatever message mode? As each roll's own message
+ * says: dnd5e notes on it the card it was rolled from, and its activity. Another activity's, as by
+ * a link in the card, isn't it; nor is any after another attack from that card, as a spell's next
+ * ray, whose damage dnd5e then rolls. Read from the chat as it is now, so that one rolled while
+ * this client was away counts and one deleted since doesn't, and by when each was made, as the log
+ * may hold them in another order.
+ * @param {ChatMessage} card   The use's card.
+ * @param {string} use         The attack or use the app asked for, whose card it is.
+ * @returns {boolean}
+ */
+export function damageRolledFrom(card, use) {
+  const activity = dnd5eSource(card)?.activity?.uuid ?? null;
+  const rolled = game.messages.contents
+    .map(message => ({ message, source: dnd5eSource(message) }))
+    .filter(({ source }) => source?.originatingMessage === card.id)
+    .sort((a, b) => a.message.timestamp - b.message.timestamp);
+  for ( const { message, source } of rolled ) {
+    const type = source.roll?.type;
+    if ( (type === "attack") && (message.flags?.[MODULE_ID]?.request !== use) ) return false;
+    if ( ["damage", "healing"].includes(type) && (source.activity?.uuid === activity) ) return true;
+  }
+  return false;
+}
+
+/**
  * Is a message one of dnd5e 6's typed ones, with what it is in `system`?
  * @param {ChatMessage} message
  * @returns {boolean}

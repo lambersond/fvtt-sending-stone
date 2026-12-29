@@ -409,9 +409,10 @@ const LABEL = level => `Challenge Rating of ${level} or lower`
   // Changed on purpose (module 0.61.0, item 135): and `gmCreatures` after it, last.
   // Changed on purpose (module 0.61.0, item 174): `asIsTargets` after it, last.
   // Changed on purpose (module 0.61.0, item 175): `areaCheck` after that, last.
+  // Changed on purpose (module 0.64.0, item 203): `heldUses` after that, last.
   const hello = ofType(app.events, 'bridge.hello').at(-1)
-  assert.deepEqual([hello.data.features.rolls.transforms, hello.data.features.rolls.gmCreatures, Object.keys(hello.data.features.rolls).slice(-4)],
-    [true, true, ['transforms', 'gmCreatures', 'asIsTargets', 'areaCheck']], 'the hello says transforms, then gmCreatures, true, then asIsTargets, then areaCheck last')
+  assert.deepEqual([hello.data.features.rolls.transforms, hello.data.features.rolls.gmCreatures, Object.keys(hello.data.features.rolls).slice(-5)],
+    [true, true, ['transforms', 'gmCreatures', 'asIsTargets', 'areaCheck', 'heldUses']], 'the hello says transforms, then gmCreatures, true, then asIsTargets, then areaCheck, then heldUses last')
   const older = sheetOf('thorin', 'camp-b')
   assert.ok(!JSON.stringify(older).includes('"transform":{'), 'no transform block to Mirkwood')
   assert.equal(activityOf(older, POLY.item), null, 'Polymorph Foundry\'s to Mirkwood')
@@ -444,7 +445,7 @@ const LABEL = level => `Challenge Rating of ${level} or lower`
   assert.deepEqual(told(from), [undefined, undefined, undefined], 'at 1 again, neither')
   from = await beat(OLDER, 'stopping them')
   assert.equal(activityOf(sheetOf('thorin', 'camp-b', from), POLY.item), null, 'and without')
-  ok('T1: features.transforms read as a whole number of 1 or more, kept as the number, the format before returned; the hello says transforms, then gmCreatures, true, then asIsTargets, then areaCheck last; Mirkwood, whose app doesn\'t read them, is sent no transform block, Polymorph Foundry\'s' + (MIDI ? '' : ", Shapes of the Pack 0.58.0's use as it is") + "; a heartbeat's answer that starts them sends Thorin's sheet again with them, one from 1 to 2 again with set" + (MIDI ? '' : ' and form') + ", Brakka's too, one from 2 to 1 again without, one that stops them without")
+  ok('T1: features.transforms read as a whole number of 1 or more, kept as the number, the format before returned; the hello says transforms, then gmCreatures, true, then asIsTargets, then areaCheck, then heldUses last; Mirkwood, whose app doesn\'t read them, is sent no transform block, Polymorph Foundry\'s' + (MIDI ? '' : ", Shapes of the Pack 0.58.0's use as it is") + "; a heartbeat's answer that starts them sends Thorin's sheet again with them, one from 1 to 2 again with set" + (MIDI ? '' : ' and form') + ", Brakka's too, one from 2 to 1 again without, one that stops them without")
 }
 
 /* -------------------------------------------- */
