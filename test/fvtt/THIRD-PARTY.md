@@ -44,8 +44,10 @@ midi-fake.mjs, midi-saves.mjs and midi-critical.mjs are stand-ins modelled on Mi
 follow its source: a method's signature and a chat card's markup. Since module 0.44.0 midi-fake.mjs
 models its other activity, the deferral of its damage and Midi's bonus damage macros, and since
 module 0.49.0 its look for reactions (utils.ts's doReactions) and its Cast activity's activation
-(CastActivity.ts), after the v14 branch (GitLab 2ac2f66), read only. No Midi-QOL file is copied,
-shipped in module.zip, or run.
+(CastActivity.ts), after the v14 branch (GitLab 2ac2f66), read only; since module 0.65.0 what 14.7
+keeps on its card and in its workflow, after two papers of its author's in its repository
+(docs/flowchart.md and docs/workflowfields-2026-11-17.md, https://github.com/tposney/midi-qol),
+its code unread. No Midi-QOL file is copied, shipped in module.zip, or run.
 
 ## Foundry VTT
 

@@ -17,11 +17,11 @@ The scripts stand in seven layers, bottom to top:
 
 1. **Ground.** What the rest reads: constants and settings, the campaigns, the dice a roll is given,
    which abilities checks are sent on, which dnd5e runs and whether it's too old for the module, and
-   which other modules (the author's own, Midi-QOL's Bonus Actions and reactions, and how many
-   targets it holds a use to), which apps send a use more targets than its count, which apps read
-   uses finished in Foundry and which read the spell slot a feature spends or gives back and the
-   level a held spell's later parts are used at, which client sends, the issue forms' links, and
-   what the commands' checks ask in common.
+   which other modules (the author's own, and of Midi-QOL its card and its workflow, its Bonus
+   Actions and reactions, and how many targets it holds a use to), which apps send a use more
+   targets than its count, which apps read uses finished in Foundry and which read the spell slot a
+   feature spends or gives back and the level a held spell's later parts are used at, which client
+   sends, the issue forms' links, and what the commands' checks ask in common.
 2. **The post.** The queue that posts events, and what became of each post.
 3. **The game.** Which characters and parties are a campaign's, who may type a character's dice, its
    combats as it is told them and how hurt a creature in them is, the rules of what players are
@@ -100,9 +100,10 @@ those too. No script holds an `import()`: each imports what it needs at its top.
 ## 5. Nothing runs as a script loads, outside `module.mjs`
 
 - **No statement runs as a script loads but `module.mjs`'s own:** its seam registrations, then its
-  two hooks, `init` and `ready`, which do nothing under a dnd5e too old for the module; its
-  `Hooks.on` lines are in `init`. No other script registers a hook as it loads: a function does that
-  `module.mjs` calls from `init` or `ready` (`register…Hooks`, `install…`).
+  two hooks, `init` and `ready`, which under a dnd5e too old for the module register nothing and
+  only tell its Gamemasters so; its `Hooks.on` lines are in `init`. No other script registers a hook
+  as it loads: a function does that `module.mjs` calls from `init` or `ready` (`register…Hooks`,
+  `install…`).
 - **A top-level initialiser reads only a global, its own script, or a constant of a script it
   imports,** which, with no loop, has always loaded first (`sheet-actions.mjs`'s `SECTIONS` reads
   `sheet-rolls.mjs`'s `ACTION_KINDS`). So the order scripts load in decides nothing.
