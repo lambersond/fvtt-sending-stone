@@ -457,19 +457,20 @@ whether an attack hit only where the game shows players.
   creatures fight, is used at the level the spell was cast at instead, whatever the player picks,
   spending no slot and beginning no concentration, under Midi-QOL too; an app that reads it shows
   that level. Since 0.64.0 one that would then cast the spell anew, pressed just as that
-  concentration ends, isn't made, where the app says that it counts on the spell being held. Such
-  an activity's damage on its own is rolled at that level too, for every app, offering no other.
-  Since 0.62.0 the damage its row shows is that level's too, for every app, and since 0.63.0 so is a
-  roll of its own, such as a utility's `1d8 + @item.level`, as shown and as rolled. Since 0.63.0 an
-  app that reads it is also told the level the spell itself is held at, so that it can roll the
-  spell's own damage again at that level. Under Midi-QOL that level is on the casting's chat card
-  alone: the sheet goes again as Midi marks that card and as you delete it, and once it's deleted
-  the spell's later activities are used at its own level, and the app asks the level for its own
-  damage. Since 0.64.0 any other roll of an activity's own that reads its spell's level, such as the
-  2014 Sleep's, is at the level it was last used at, `5d8 + 2d8` with a 2nd-level slot, until the
-  character uses anything else or rests, or the use's chat card is deleted; and a number of dice
-  written as a sum, such as the 2024 Mirror Image's one for each image left, is worked out, so that
-  the app can roll it.
+  concentration ends, isn't made, where the app says that it counts on the spell being held. While
+  it's held, such an activity's damage on its own is rolled at that level too, for every app,
+  offering no other. Since 0.62.0 the damage its row shows is that level's too, for every app, and
+  since 0.63.0 so is a roll of its own, such as a utility's `1d8 + @item.level`, as shown and as
+  rolled. Since 0.63.0 an app that reads it is also told the level the spell itself is held at, so
+  that it can roll the spell's own damage again at that level. Under Midi-QOL that level is on the
+  casting's chat card alone: the sheet goes again as Midi marks that card and as you delete it, and
+  once it's deleted the spell's later activities are used at its own level, and the app asks the
+  level for its own damage. Since 0.64.0 any other roll of an activity's own that reads its spell's
+  level, such as the 2014 Sleep's, is at the level it was last used at, `5d8 + 2d8` with a 2nd-level
+  slot, until the character uses anything else or rests, or the use's chat card is deleted; and a
+  number of dice written as a sum, such as the 2024 Mirror Image's one for each image left, is
+  worked out, so that the app can roll it. Under dnd5e 6 so is such a number in an attack's or a
+  use's damage, as in the 2024 True Strike's, which then takes its player's dice.
 - **Midi-QOL's names, since 0.55.0.** Midi-QOL's own names for an activity's kind, such as
   "Midi Attack", aren't sent where an activity has no name of its own: players see dnd5e's, and a
   free casting that dnd5e named from Midi's word reads as dnd5e names it without Midi, as a
@@ -1160,7 +1161,7 @@ description's damage or roll aren't offered yet.
   check alone. The module has sent saving throws on any ability as links since 0.17.0; the app shows
   those past the six from v0.52.0.
 
-Modules 0.17.0, 0.18.0, 0.19.0, 0.20.0, 0.21.0, 0.22.0, 0.52.0, 0.53.0 and 0.60.0 each send every
+Modules 0.17.0 to 0.22.0, 0.52.0, 0.53.0, 0.60.0 and 0.64.0 each send every
 description again once, in its new form; since 0.52.0 so does a world that turns an ability or skill
 on, such as Honor, since 0.53.0 one that gains or loses a tool, a kind of vehicle, or a damage or
 healing type, and since 0.60.0 one that renames an ability, a skill, a damage type or a condition,

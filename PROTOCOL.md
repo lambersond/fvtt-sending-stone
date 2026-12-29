@@ -593,7 +593,7 @@ that doesn't know them sees nothing new:
 | Field | Meaning |
 | --- | --- |
 | `attackArea` | For an attack made at an area, such as a breath weapon's cone: `{ count, perLevel, affects, capped }`, whom it's made at, as an `activity`'s `targets` say it: `count` the most targets it takes, or `null` for no limit, `perLevel` how many more for each level a spell is cast above its own, or `null`, for a spell cast from an item each level above its `cast`'s `level` (before module 0.20.0, always `null` on a Cast activity, and on its copy where the Cast activity is above the spell's own level), worked out only from a count written as a formula, a count written as a number taking that many at every level, as in Foundry, with `perLevel` `null`, and `affects` dnd5e's kind of target; and since module 0.56.0 `capped`, as an `activity`'s `targets` have it. The app has it [made at the targets the player picks](#attacks) in the area. |
-| `rollFormula` | For a utility activity with a roll of its own, such as a d4 of luck: `{ formula, name }`, its `formula` with the character's numbers in, such as `"1d4 + 3"` for `1d4 + @abilities.wis.mod`, and its `name` as dnd5e's card's button has it, or `null`. Since module 0.63.0 a held spell's later part's `formula` is at the level held, to every listener, as its `damage` is (`heldAt`, above): `"1d8 + 3"` for `1d8 + @item.level` of a 1st-level spell held at the 3rd. Since module 0.64.0 any other but a forward's that reads its spell's level, as the 2014 Sleep's, is at the level it was last used at, `"5d8 + 2d8"` at the 2nd, or, of anything but a spell, as far as it was scaled, until the character uses anything else or rests, or the use's card is deleted; a rest that posts no card, or a Wild Shape [made from the app](#wild-shape), doesn't end it. Since module 0.64.0 too, a number of dice or a size written as a sum is worked out, and a die there are none of left out with its sign: `"3d6kh"` for the 2024 Mirror Image with three images, and no `rollFormula` for a roll of no dice at all, as with none. A die of none stays where it's first before a `-`, or beside `*`, `/` or `%`. A sum with dice in it, as in `(1d4)d6`, or one below 0 or not whole, stays as written. The app rolls its dice and has it [rolled in the game](#hit-dice-and-formulas). |
+| `rollFormula` | For a utility activity with a roll of its own, such as a d4 of luck: `{ formula, name }`, its `formula` with the character's numbers in, such as `"1d4 + 3"` for `1d4 + @abilities.wis.mod`, and its `name` as dnd5e's card's button has it, or `null`. Since module 0.63.0 a held spell's later part's `formula` is at the level held, to every listener, as its `damage` is (`heldAt`, above): `"1d8 + 3"` for `1d8 + @item.level` of a 1st-level spell held at the 3rd. Since module 0.64.0 any other but a forward's that reads its spell's level, as the 2014 Sleep's, is at the level it was last used at, `"5d8 + 2d8"` at the 2nd, or, of anything but a spell, as far as it was scaled, until the character uses anything else or rests, or the use's card is deleted; a rest that posts no card, or a Wild Shape [made from the app](#wild-shape), doesn't end it. Since module 0.64.0 too, a number of dice or a size written as a sum is worked out, and a die there are none of left out with its sign: `"3d6kh"` for the 2024 Mirror Image with three images, and no `rollFormula` where that leaves nothing, as with none. A die of none stays where it's first before a `-`, or beside `*`, `/` or `%`. A sum with dice in it, as in `(1d4)d6`, or one below 0 or not whole, stays as written. The app rolls its dice and has it [rolled in the game](#hit-dice-and-formulas). |
 
 A Cast activity has its spell's first activity's, by its own id, as for its other fields.
 
@@ -3621,8 +3621,8 @@ Shape](#wild-shape)).
   no such item, one not identified yet, or a spell an item casts while the item can't cast it;
   `"activity"` for no such activity, one without a roll of its own, or one whose formula has a die
   no player rolls, such as a d3, dice inside parentheses or a function, or a number of dice that is
-  itself rolled, as in `(1d4)d6`, below 0 or not whole, or that throws no dice at all; and `"dice"`
-  for dice that aren't the ones its formula throws.
+  itself rolled, as in `(1d4)d6`, below 0 or not whole, or nothing but dice there are none of; and
+  `"dice"` for dice that aren't the ones its formula throws.
 
 A module may change any of these rolls before it's made, as dnd5e's hooks allow, each of several
 hit dice too. Where the player's dice can then no longer reach it, as inside a function, the roll
@@ -3781,7 +3781,7 @@ as a target's reaction; an attack made after its `"timeout"` is reported again.
 card; with Midi, into the workflow waiting for it, which then applies it. Its dice must be the
 ones the attack said, its kinds of damage ones its rolls offer (`"type"`), and a use takes one
 damage roll. Damage or healing rolled meanwhile from the use's card in Foundry, by its own activity,
-whoever pressed it, is that one: the app's is refused as `"not-waiting"`, with Midi by any module,
+whoever pressed it, is that one: the app's is refused as `"not-waiting"`, with Midi as ever,
 as its workflow waits for damage no more, and since module 0.64.0 on dnd5e's cards too, unless
 another attack was rolled from the card before it, or it was deleted from the chat since. A listener
 sent the chat can tell beforehand: that roll's message has the card's id as its

@@ -1309,7 +1309,7 @@ export function matchesDice(dice, planned) {
  * with the character's numbers in its formula, such as `1d4 + 3` for `1d4 + @abilities.wis.mod`,
  * and since 0.64.0 its numbers of dice worked out, a die there are none of left out: `3d6kh` for
  * `(@flags.dnd-players-handbook.mirrorImages)d6kh` with three images. Null for an activity with no
- * roll of its own, one Foundry can't read, or one of no dice at all, as with no images.
+ * roll of its own, one Foundry can't read, or one with nothing left, as with no images.
  * @param {Activity} [activity]
  * @returns {Roll|null}
  */
