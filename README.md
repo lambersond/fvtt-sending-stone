@@ -5,10 +5,10 @@ listener that speaks its [protocol](PROTOCOL.md). Chat messages and combat track
 posted as JSON, campaign by campaign, so players can follow their game as it happens.
 
 It is built for D&D Fifth Edition (dnd5e) 6.1 and later: roll messages carry the kind of roll,
-advantage, and the item, activity and targets involved. By Foundry's own pages, it can't be turned on
-in a world with an older dnd5e or another game system; loaded with an older dnd5e all the same, it
-sends nothing, and tells the Gamemaster so. Sending Stone 0.64.0 is the last version for dnd5e 5, and
-for other game systems. See [Installation](#installation) and
+advantage, and the item, activity and targets involved. By Foundry's own pages, it can't be turned
+on in a world with an older dnd5e or another game system; loaded with an older dnd5e all the same,
+it sends nothing, and tells the Gamemaster so. Sending Stone 0.64.0 is the last version for dnd5e 5,
+and for other game systems. See [Installation](#installation) and
 [Moving a world to dnd5e 6](#moving-a-world-to-dnd5e-6).
 
 It also works the other way, for a campaign whose Gamemaster lets it: checks, saving throws,
@@ -859,18 +859,17 @@ Players who cook in the Magical Recipe Book can send the dishes they eat there t
 default. A player makes a link code on their character's page in the app and pastes it into the
 cookbook; each dish they eat there then reaches you as a chat card the campaign's players see too,
 whose buttons only Gamemasters have, whether or not players' rolls are made here, and waits for a
-Gamemaster to be connected. The card says what
-the dish does, who cooked it and through whose link it came. **Apply…** (or **Who ate it…** for a
-standard dish, which has no effect) asks you who ate it, the sender ticked; **Set aside** says nobody
-did. Since 0.46.0 the dialog names beside each character its players: those who own it by name,
-else the player it's assigned to, never every player who reaches it through All Players. Each
-character you tick gets one effect holding what the dish does, for 24 hours of game time: one dish
-at a time, a new dish replacing the last, the same dish never twice. Its dice were rolled
-once, in the cookbook, so everyone who eats it gets the same, and the card says what was rolled.
-What the module can't apply by itself, the card lists, for you to apply by hand. A dish that raises
-maximum hit points heals by as much, and a long rest wakes the character at the raised maximum; a
-dish's exhaustion is added once and stays until rests remove it. The player's page in the app shows
-what became of each dish. Tested with dnd5e 6.1.2.
+Gamemaster to be connected. The card says what the dish does, who cooked it and through whose link
+it came. **Apply…** (or **Who ate it…** for a standard dish, which has no effect) asks you who ate
+it, the sender ticked; **Set aside** says nobody did. Since 0.46.0 the dialog names beside each
+character its players: those who own it by name, else the player it's assigned to, never every
+player who reaches it through All Players. Each character you tick gets one effect holding what the
+dish does, for 24 hours of game time: one dish at a time, a new dish replacing the last, the same
+dish never twice. Its dice were rolled once, in the cookbook, so everyone who eats it gets the same,
+and the card says what was rolled. What the module can't apply by itself, the card lists, for you to
+apply by hand. A dish that raises maximum hit points heals by as much, and a long rest wakes the
+character at the raised maximum; a dish's exhaustion is added once and stays until rests remove it.
+The player's page in the app shows what became of each dish. Tested with dnd5e 6.1.2.
 
 ### Players' own effects
 
@@ -1571,7 +1570,8 @@ dnd5e 5 must not open it again.
    were, and your players have nothing to do.
 
 The same steps for a world on The Forge, each with what to see before the next, are in the app's
-repository: [The move](https://github.com/lambersond/sending-stone-player/blob/main/docs/plans/batch-26/the-move.md).
+repository:
+[The move](https://github.com/lambersond/sending-stone-player/blob/main/docs/plans/batch-26/the-move.md).
 
 A character's numbers may be lower afterwards. On dnd5e 6.1 an effect that one of its item's
 activities applies no longer works by itself: a warlock with Armor of Shadows goes from armor class

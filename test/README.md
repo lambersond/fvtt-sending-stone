@@ -18,12 +18,13 @@ Node 22 (`.nvmrc`), POSIX `sh`, coreutils' `timeout` and git. From the module's 
 `npm ci` installs jsdom, handlebars and showdown, pinned exactly. `npm run test:setup` fetches what the harness
 loads but this repository doesn't hold (`pins.env`):
 
-- **dnd5e 6.1.2** (`dnd5e.sh`): a shallow, sparse clone of https://github.com/foundryvtt/dnd5e at the
-  release's tag, into `.cache/dnd5e/<tag>`, holding only `module/`, `lang/` and `templates/` in dnd5e's
-  own layout. It is refused unless its HEAD is the pinned SHA and its `system.json` names the version. To
-  use a checkout you already have instead, set `DND5E_DIR` to its root (the absolute path of the folder
-  holding `module/`) for `npm run test:setup` and `npm test` alike: `dnd5e.sh` then fetches nothing, and
-  only checks that the checkout's `system.json` names the version (not its SHA), never changing it.
+- **dnd5e 6.1.2** (`dnd5e.sh`): a shallow, sparse clone of https://github.com/foundryvtt/dnd5e at
+  the release's tag, into `.cache/dnd5e/<tag>`, holding only `module/`, `lang/` and `templates/` in
+  dnd5e's own layout. It is refused unless its HEAD is the pinned SHA and its `system.json` names
+  the version. To use a checkout you already have instead, set `DND5E_DIR` to its root (the absolute
+  path of the folder holding `module/`) for `npm run test:setup` and `npm test` alike: `dnd5e.sh`
+  then fetches nothing, and only checks that the checkout's `system.json` names the version (not its
+  SHA), never changing it.
 - **The module's own 0.29.0 and 0.30.0** (`old-module.sh`): extracted from this checkout's history by
   SHA (`git archive`) into `.cache/module-<version>`, for `groups.mjs` (a character's hash, byte for
   byte as 0.29.0 made it) and `outcomes.mjs` (chat data as 0.30.0 sent it). `harness-all.sh` extracts
@@ -34,10 +35,10 @@ loads but this repository doesn't hold (`pins.env`):
     npm test                                    # the guard on imports, then every run: sh test/harness-all.sh
     npm run harness:one -- rolls BREAK_ROLL=1   # one harness, one variant: sh test/run.sh …
 
-Each run prints one line, `name variables oks=N exit=C`: how many `ok` lines it printed, and its exit
-code. A failed run also prints up to 15 of its lines that aren't `ok`, and `npm test` exits 1 when any
-run failed. A full pass takes about 20 minutes, one run after another. Its first line says which
-dnd5e every run is on, by the checkout's own `system.json`, as each `harness:one` says too.
+Each run prints one line, `name variables oks=N exit=C`: how many `ok` lines it printed, and its
+exit code. A failed run also prints up to 15 of its lines that aren't `ok`, and `npm test` exits 1
+when any run failed. A full pass takes about 20 minutes, one run after another. Its first line says
+which dnd5e every run is on, by the checkout's own `system.json`, as each `harness:one` says too.
 
 Before the runs, `npm test` runs `node test/import-layers.mjs`, the guard on the scripts' imports
 (below). It is not one of the runs: where nothing is wrong it prints nothing, and the runs follow;
@@ -112,18 +113,18 @@ from `./paths.mjs`, print one `ok - …` line per check, and exit non-zero on th
 
 ## Moving a pin
 
-Change the tag and SHA together in `pins.env` (from `git ls-remote https://github.com/foundryvtt/dnd5e`)
-and run `npm run test:setup` (with `DND5E_DIR` unset), which fetches the new release and refuses a
-checkout at any other SHA.
-Since module 0.60.0 nothing else is edited: `harness-all.sh`, `fvtt/paths.mjs` and the app's
-`e2e/env.sh` read the tag from it, and `npm test` checks, by `pins-check.sh`, that the first two
-follow a moved tag.
+Change the tag and SHA together in `pins.env` (from
+`git ls-remote https://github.com/foundryvtt/dnd5e`) and run `npm run test:setup` (with `DND5E_DIR`
+unset), which fetches the new release and refuses a checkout at any other SHA. Since module 0.60.0
+nothing else is edited: `harness-all.sh`, `fvtt/paths.mjs` and the app's `e2e/env.sh` read the tag
+from it, and `npm test` checks, by `pins-check.sh`, that the first two follow a moved tag.
 
-To try a release before its pin moves, run `npm test` with `DND5E_DIR` at a checkout of it. Since module
-0.65.0 most of what the harness knows of dnd5e's chat is dnd5e's own code, so a new release shows its own
-changes: a step or a method it has renamed stops a run, naming it, and a field its messages no longer
-keep fails one with `NOT KEPT` and the field's name. What is still ported by hand (`fvtt/THIRD-PARTY.md`)
-shows nothing of the kind: read those of dnd5e's files that changed between the two tags.
+To try a release before its pin moves, run `npm test` with `DND5E_DIR` at a checkout of it. Since
+module 0.65.0 most of what the harness knows of dnd5e's chat is dnd5e's own code, so a new release
+shows its own changes: a step or a method it has renamed stops a run, naming it, and a field its
+messages no longer keep fails one with `NOT KEPT` and the field's name. What is still ported by hand
+(`fvtt/THIRD-PARTY.md`) shows nothing of the kind: read those of dnd5e's files that changed between
+the two tags.
 
 ## The app's e2e uses these stand-ins
 
