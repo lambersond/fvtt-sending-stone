@@ -28,28 +28,27 @@ import { combinedMode, finite, localize, rollMode } from "./sheet-values.mjs";
  */
 
 /**
- * A campaign character's sheet, or null if its system doesn't model one the way dnd5e does.
- * Works with dnd5e 5.x and 6.x, which name some of the derived values differently. What each of
- * its enchant activities may enchant is worked out once, however often the sheet lists it. Since
- * 0.36.0 a companion's too, an NPC's sheet carrying its `creature` block; one none of whose players
- * owns it in Foundry goes without its secrets (`secrets: false`), its biography the public one, its
- * texts collected without them. Since 0.39.0 each effect says what its player may do to it from the
- * app, but on a companion's sheet (`ops: false`), whose effects take no commands. Since 0.41.0, for
- * an app that reads them (`aloneChoices`), each row's damage on its own carries its plans at its
- * other levels, modes and ammunition, and what it would spend. Since 0.52.0, for an app that reads
- * them (`anyAbility`), check activities on any ability the game has. Since 0.54.0, for an app that
- * reads them (`summons`), the summon activities it may cast. Since 0.56.0, for an app that sends
- * more targets than a count (`capped`), each use the game holds to its count says so. Since 0.58.0,
- * for an app that reads them (`inFoundry`), the uses it may use as they are are marked; and since
- * 0.59.0, for an app that reads it (`featureSlots`), the spell slot a feature spends is named, and
- * for an app that reads them (`transforms`), the transformations with a choice it may cast. Since
- * 0.61.0, for an app that reads them (`namedTransforms`), which are into set creatures and the
- * creature of one used as it is; for an app that reads `inFoundry` 2, any spell's activity it
- * doesn't use itself is marked; for an app that reads it (`heldAt`), the level a held spell's
- * later parts are used at named; and for an app that reads `featureSlots` 2, a slot a feature gives
- * back is named too. Since 0.63.0, for an app that reads `heldAt` 2, what the character
- * concentrates on says the level a spell was cast at, where it's known, and which of its later
- * parts spend a slot while it isn't held.
+ * A campaign character's sheet, or null if its system doesn't model one the way dnd5e does. What
+ * each of its enchant activities may enchant is worked out once, however often the sheet lists it.
+ * Since 0.36.0 a companion's too, an NPC's sheet carrying its `creature` block; one none of whose
+ * players owns it in Foundry goes without its secrets (`secrets: false`), its biography the public
+ * one, its texts collected without them. Since 0.39.0 each effect says what its player may do to it
+ * from the app, but on a companion's sheet (`ops: false`), whose effects take no commands. Since
+ * 0.41.0, for an app that reads them (`aloneChoices`), each row's damage on its own carries its
+ * plans at its other levels, modes and ammunition, and what it would spend. Since 0.52.0, for an
+ * app that reads them (`anyAbility`), check activities on any ability the game has. Since 0.54.0,
+ * for an app that reads them (`summons`), the summon activities it may cast. Since 0.56.0, for an
+ * app that sends more targets than a count (`capped`), each use the game holds to its count says
+ * so. Since 0.58.0, for an app that reads them (`inFoundry`), the uses it may use as they are are
+ * marked; and since 0.59.0, for an app that reads it (`featureSlots`), the spell slot a feature
+ * spends is named, and for an app that reads them (`transforms`), the transformations with a choice
+ * it may cast. Since 0.61.0, for an app that reads them (`namedTransforms`), which are into set
+ * creatures and the creature of one used as it is; for an app that reads `inFoundry` 2, any spell's
+ * activity it doesn't use itself is marked; for an app that reads it (`heldAt`), the level a held
+ * spell's later parts are used at named; and for an app that reads `featureSlots` 2, a slot a
+ * feature gives back is named too. Since 0.63.0, for an app that reads `heldAt` 2, what the
+ * character concentrates on says the level a spell was cast at, where it's known, and which of its
+ * later parts spend a slot while it isn't held.
  * @param {Actor} actor
  * @param {SheetTexts} [texts]  Collects the descriptions the sheet refers to.
  * @param {object} [options]

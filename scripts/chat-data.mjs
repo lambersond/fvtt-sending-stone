@@ -1224,13 +1224,12 @@ function checkedHits(found, targets, { critical=false }={}) {
 }
 
 /**
- * Who saved against Midi-QOL's card, as its card records it once it has checked: by the tokens it
- * records as saved, or as failed, each taken for its actor, never by the card's targets' `saved`,
- * which a check made again leaves as it was. Only once Midi has checked saves, by its Auto Check
- * Saves, at all, and shown them, which alone marks a target `saved`: until then, it lists every
- * target as failed. Seen by players for each target as Midi draws it, by the target alone
- * (`midiSaveSeen`): neither the card's speaker, its DC, its whispers nor its activity's own Save
- * Display play any part.
+ * Who saved against Midi-QOL's card, as `midiSavesOn` reads it once Midi has checked: by the tokens
+ * it records as saved, or as failed, each taken for its actor. The card's targets' own `saved`, which
+ * a check made again leaves as it was, counts only where nothing else says. Only once Midi has
+ * checked saves, by its Auto Check Saves, at all, and shown them: until then, it lists every target
+ * as failed. Seen by players for each target as Midi draws it, by the target alone (`midiSaveSeen`):
+ * neither the card's speaker, its DC, its whispers nor its activity's own Save Display play any part.
  * @param {ChatMessage} message
  * @param {object[]} targets
  * @param {ResultRules} rules

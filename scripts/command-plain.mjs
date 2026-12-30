@@ -13,7 +13,7 @@ import { dnd5eGeneration } from "./dnd5e-generation.mjs";
  * Wild Shape, for everyone to see, its flavor "Dice roll". It names no item, no target and no sheet,
  * so a companion never makes one: it's its character's player's.
  *
- * Offered wherever the campaign's players' rolls are made, under dnd5e 5 and 6.
+ * Offered wherever the campaign's players' rolls are made.
  */
 
 /**

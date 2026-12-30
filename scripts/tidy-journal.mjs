@@ -25,8 +25,8 @@ import { buildEnvelope, helloPending, post, termsOf } from "./transport.mjs";
  * They're read straight off the actor's flags, never through `getFlag`, which needs the module's
  * scope active: so Tidy turned off, or uninstalled, still has its entries read, and the hello says
  * which, for the app to say they can't be changed meanwhile. Under D&D Fifth Edition only, Tidy being
- * a sheet of dnd5e's; read the same way under dnd5e 5 and 6. Secrets follow the personal journal's
- * rule: kept from the app where no player owns the character.
+ * a sheet of dnd5e's. Secrets follow the personal journal's rule: kept from the app where no player
+ * owns the character.
  *
  * Sent only to an app that says it reads them, `features.notes` 3 or more; each character's whole,
  * in `journal.tidy`, and never twice the same until the campaign's next hello. Only the bridge sends,
