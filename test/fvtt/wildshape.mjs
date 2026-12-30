@@ -2564,6 +2564,34 @@ function untypedAbilityCase() {
 }
 
 /**
+ * Since 0.65.0, over the live form: a level of exhaustion on the form alone, or on her alone, moves no
+ * mark. dnd5e 6 takes 2 a level off each one's own saves and skills, by its conditionRollReduction, and
+ * leaves no merged skill of a form's below hers (D6 templates/common.mjs:364, creature.mjs:307-316).
+ */
+function exhaustionMarksCase() {
+  const shape = formOf()
+  const less = (of, levels, raised = total => total) => Object.create(of, {
+    conditionRollReduction: { value: -2 * levels },
+    system: { value: { ...of.system,
+      abilities: Object.fromEntries(Object.entries(of.system.abilities).map(([key, ability]) => [key, { ...ability, save: { value: ability.save.value - (2 * levels) } }])),
+      skills: Object.fromEntries(Object.entries(of.system.skills).map(([key, skill]) => [key, { ...skill, total: raised(skill.total - (2 * levels), key) }])),
+    } },
+  })
+  const marks = (form, hers) => {
+    const her = less(elowen, hers)
+    const { saves, skills } = formBlock(less(shape, form, (total, key) => Math.max(total, her.system.skills[key].total)), her, getCampaigns()[0]).beast
+    return { saves, skills }
+  }
+  const rested = marks(0, 0)
+  assert.ok(rested.saves.length && (rested.saves.length < 6) && rested.skills.length && (rested.skills.length < Object.keys(elowen.system.skills).length), 'some the Wolf\'s, some hers')
+  assert.deepEqual(marks(1, 1), rested, 'both a level')
+  assert.deepEqual(marks(0, 1), rested, 'hers alone, as after it\'s cured in form')
+  const above = key => shape.system.skills[key].total - 4 > elowen.system.skills[key].total
+  assert.deepEqual(marks(2, 0), { saves: rested.saves, skills: rested.skills.filter(above) }, 'two on the form alone: a skill dnd5e then raises to hers is hers')
+  ok("since module 0.65.0, exhaustion on the form alone or on her alone marks none of her saves or skills as the creature's, nor the creature's as hers, but a skill dnd5e raises to hers")
+}
+
+/**
  * Module 0.54.0 (item 60), case 15b, after 15: known forms from anywhere, H0 to Hz. Elowen is herself,
  * a Wolf of the 2024 Actors among her known forms; the world is left as it was found.
  * @returns {Promise<void>}
@@ -3332,6 +3360,7 @@ assert.deepEqual(shaped.sheet.form, {
 })
 assert.deepEqual(shaped.sheet.form.beast.abilities, ['str', 'dex', 'con'])
 untypedAbilityCase()
+exhaustionMarksCase()
 assert.ok(shaped.sheet.form.beast.skills.includes('ste'), 'Stealth the Wolf\'s, above hers')
 assert.equal(shaped.sheet.wildShape.uses.value, 1, 'her Wild Shape on the form\'s sheet, one use left')
 const rows = shaped.sheet.effects.flatMap(section => section.effects)
