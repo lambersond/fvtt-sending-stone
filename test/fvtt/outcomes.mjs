@@ -7,11 +7,12 @@
 // them, but where a case says old chat, as dnd5e 5 left it; a stand-in Foundry core and chat log,
 // jsdom's HTML parser. Midi's cards here are old chat's too, made as its Workflow.ts wrote their flags
 // before 14.6.9, from flags alone (midi-cards.mjs and verdict.mjs have those of 14.7): MIDI=1 puts
-// Midi-QOL's settings in the world; without it, a Midi card tells nothing of what it decided. Run with --import ./unref-timers.mjs --import ./dnd5e-register.mjs. Module 0.30.0 (its
-// contract §3.7, §3.9): each gate made to match what Foundry draws for players, as dnd5e and Midi-QOL
-// v14 do (§1a); the checks of 0.29.0's gates that §3.7 changes are flipped, each with a comment naming
-// its F item; and one case per row of the audit (A1-A7, S1-S12, M1-M18, P1-P2), with §1a's verdict
-// where it differs, then §1a's own cases and the new ones.
+// Midi-QOL's settings in the world; without it, a Midi card tells nothing of what it decided. Run with
+// --import ./unref-timers.mjs --import ./dnd5e-register.mjs. Module 0.30.0 (its contract §3.7, §3.9):
+// each gate made to match what Foundry draws for players, as dnd5e and Midi-QOL v14 do (§1a); the
+// checks of 0.29.0's gates that §3.7 changes are flipped, each with a comment naming its F item; and
+// one case per row of the audit (A1-A7, S1-S12, M1-M18, P1-P2), with §1a's verdict where it differs,
+// then §1a's own cases and the new ones.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { JSDOM } from 'jsdom'

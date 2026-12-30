@@ -14,11 +14,11 @@
 // by the spell or item they come from (effects-core.mjs's effects), typed or skipped, by faces and
 // sign; rerolls kept at the table where the roll says so; their self-tests, with dice-core.mjs's
 // staleModifiers, nestNegative and freshTerms; a Midi-QOL save, and Midi's concentration checks,
-// answered with them are in midi-prompts.mjs, and a shaped druid's in wildshape.mjs. And since module 0.42.1 (its contract §7.1): the 2024 Bardic
-// Inspiration another character gave one, offered on its sheet among effectDice, marked offer, the die
-// its bard's scale's, never one dnd5e adds; and that die added to a typed save, attack and death save
-// as one of the roll's extras. Run with SLIM_CHECK=1 and --import ./unref-timers.mjs --import
-// ./dnd5e-register.mjs.
+// answered with them are in midi-prompts.mjs, and a shaped druid's in wildshape.mjs. And since module
+// 0.42.1 (its contract §7.1): the 2024 Bardic Inspiration another character gave one, offered on its
+// sheet among effectDice, marked offer, the die its bard's scale's, never one dnd5e adds; and that die
+// added to a typed save, attack and death save as one of the roll's extras. Run with SLIM_CHECK=1 and
+// --import ./unref-timers.mjs --import ./dnd5e-register.mjs.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { JSDOM } from 'jsdom'
