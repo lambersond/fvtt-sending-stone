@@ -740,6 +740,10 @@ async function gmAttacks() {
   ok(`since module 0.65.0: an attack from the app is made with the ability its damage is, the best, whatever was last chosen on the item in Foundry${MIDI ? ", through Midi-QOL's workflow too, with no ammunition" : ''}`)
 }
 
+// The last Arrow of Fire, with fire damage of its own, as the bow's ammunition: deleted as it's fired where `uses` say so.
+const lastArrow = uses => thorin.items.set('fire', new Item5e(thorin, { id: 'fire', _id: 'fire', name: 'Arrow of Fire', type: 'consumable', activities: [],
+  system: { type: { value: 'ammo' }, quantity: 1, properties: [], uses, damage: { base: { number: 1, denomination: 4, types: ['fire'] } } } }))
+
 if (!MIDI) {
   // ---- dnd5e's path ----
   const hit = await attack()
@@ -844,8 +848,7 @@ if (!MIDI) {
     prepareFinalAttributes() {}
   }
   for (const uses of [{}, { autoDestroy: true }]) {
-    thorin.items.set('fire', new Item5e(thorin, { id: 'fire', _id: 'fire', name: 'Arrow of Fire', type: 'consumable', activities: [],
-      system: { type: { value: 'ammo' }, quantity: 1, properties: [], uses, damage: { base: { number: 1, denomination: 4, types: ['fire'] } } } }))
+    lastArrow(uses)
     const lit = await attack({ item: 'bow', activity: 'bow-shot', ammunition: 'fire' })
     assert.deepEqual(lit.damage?.rolls.map(({ formula }) => formula), ['1d8 + 2', '1d4'], JSON.stringify(lit))
     const burnt = await damage(lit.id, [{ faces: 8, results: [5] }, { faces: 4, results: [3] }])
@@ -1186,9 +1189,29 @@ if (!MIDI) {
   const unwaited = await attack()
   assert.deepEqual([unwaited.status, !!unwaited.damage, workflowOf(unwaited.id).damageRolls], ['done', true, null])
   assert.deepEqual((await damage(unwaited.id, [{ faces: 8, results: [5] }])).rolls.map(roll => roll.total), [8])
+  // Rolled meanwhile in Foundry, into Midi's workflow all the same: not rolled a second time.
+  const elsewhere = await attack()
+  const rolledInto = workflowOf(elsewhere.id)
+  await rolledInto.activity.rollDamage({ workflow: rolledInto, midiOptions: { fastForwardDamage: true } }, { configure: false }, { create: false })
+  const twice = await damage(elsewhere.id, [{ faces: 8, results: [5] }])
+  assert.deepEqual([rolledInto.damageRolls.length, twice.status, twice.reason], [1, 'failed', 'not-waiting'])
   Object.assign(midi, { endsUnrolled: false })
   midi.settings.autoCheckHit = 'all'
-  ok("an attack Midi ends without its damage, hits not checked, still offers it, rolled as dnd5e's own")
+  ok("an attack Midi ends without its damage, hits not checked, still offers it, rolled as dnd5e's own, unless it was rolled meanwhile in Midi's workflow")
+
+  // What the last arrow adds, which Midi's workflow alone keeps, as it's deleted as it's fired and Midi makes no attack message.
+  for (const over of [false, true]) {
+    Object.assign(midi, { endsUnrolled: over })
+    midi.settings.autoCheckHit = over ? 'none' : 'all'
+    lastArrow({ autoDestroy: true })
+    const lit = await attack({ item: 'bow', activity: 'bow-shot', ammunition: 'fire' })
+    assert.deepEqual([thorin.items.has('fire'), lit.damage?.rolls.map(({ formula }) => formula)], [false, ['1d8 + 2', '1d4']], JSON.stringify(lit))
+    const burnt = await damage(lit.id, [{ faces: 8, results: [5] }, { faces: 4, results: [3] }])
+    assert.deepEqual([burnt.status, burnt.rolls?.map(({ total }) => total)], ['done', [7, 3]], `${over ? 'ended' : 'waiting'}: ${JSON.stringify(burnt)}`)
+  }
+  Object.assign(midi, { endsUnrolled: false })
+  midi.settings.autoCheckHit = 'all'
+  ok("since module 0.65.0: the last arrow's own damage is told and rolled, 1d8 + 2 and 1d4, whether Midi waits for the damage or ended the attack without it")
 
   // One Midi refuses, cancels or splits by target, and stops in the state it's in: by how it came out alone.
   const flow = globalThis.MidiQOL.Workflow.prototype

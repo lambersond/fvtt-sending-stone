@@ -1443,10 +1443,13 @@ export class MidiAttackActivity extends MidiActivity(AttackActivity) {
     if (supplied) config.attackMode = supplied
     if (this.item.system.properties.has('thr') && !supplied) dialog.configure = true
     message.create ??= false
+    // Its ammunition as it was before dnd5e spends it, the last of which it may delete (attack.mjs:215-223). Invented: that
+    // Midi's workflow keeps that one too, as the module, which hands it on with the damage, takes it to.
+    const owned = new Map(this.actor.items.entries())
     const rolls = await super.rollAttack(config, dialog, message)
     if (!rolls?.length) return null
     workflow.attackMode = rolls[0].options.attackMode ?? config.attackMode
-    workflow.ammunition = this.actor.items.get(rolls[0].options.ammunition) ?? null
+    workflow.ammunition = owned.get(rolls[0].options.ammunition) ?? null
     if (rolls[0].options.ammunition) midi.ammunition.set(this.uuid, rolls[0].options.ammunition)
     workflow.setAttackRoll(rolls[0])
     workflow.isCritical = rolls[0].isCritical === true

@@ -907,6 +907,27 @@ if (MIDI) {
     assert.equal((await lashed).status, 'done', 'made once the area is placed')
     await until(() => !button.disabled, 'the placing')
     ok('A11: a use from the app sent while an area is placed is made only after')
+
+    // Module 0.65.0: an area attack Midi ends without its damage, as with Auto Check Hits off: Midi's all the same.
+    const hits = midi.settings.autoCheckHit
+    Object.assign(midi, { endsUnrolled: true })
+    midi.settings.autoCheckHit = 'none'
+    try {
+      const unrolled = await attack('spray', 'spray-attack', { targets: PICKS, slot: 'spell1' })
+      assert.equal(unrolled.status, 'done', JSON.stringify(unrolled))
+      const itsCard = useCard(unrolled.id)
+      assert.equal(placesOf(await render(itsCard)).length, 0, 'none before its damage')
+      assert.equal((await damage(unrolled.id, diceFor(unrolled.damage, 6))).status, 'done', 'its damage')
+      canvas.tokens.setTargets(['tok-wolf'])
+      midi.retargetsArea = true
+      await placeOn(itsCard, { x: 1100, y: 1100 })
+      const { activity, item } = placement.given.at(-1).flags.dnd5e
+      assert.deepEqual([activity, item, idsOf(game.user.targets)], [undefined, undefined, ['tok-wolf']], "tied to no workflow, the Gamemaster's targets put back")
+    } finally {
+      Object.assign(midi, { endsUnrolled: false, retargetsArea: false })
+      midi.settings.autoCheckHit = hits
+    }
+    ok("A11: an area attack Midi ends without its damage, hits not checked, has Place area once its damage is in too, placed with no link, the Gamemaster's targets put back")
   } finally {
     midi.settings.autoTarget = 'none'
   }

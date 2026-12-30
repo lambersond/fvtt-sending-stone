@@ -1041,7 +1041,11 @@ export function storedUseOf(card) {
  * its damage is its own, whatever the card's speaker names: two tokens of one actor share its id.
  * @param {ChatMessage} card
  * @param {object} use   How it was made: `{path, type, attackMode, ammunition, critical, targets,
- *                       preview, actor}`, and on Midi-QOL's, the targets' `tokenIds`, since 0.57.0
+ *                       preview, actor}`, `path` being how its damage is rolled: `"midi"`, into the
+ *                       Midi-QOL workflow waiting for it, or `"dnd5e"`, as a roll of its own, since
+ *                       0.65.0 on Midi's card too where Midi ended the attack without it, so that
+ *                       whether a card is Midi's is `midiCard`'s to say, never this. On Midi-QOL's,
+ *                       the targets' `tokenIds`, since 0.57.0
  *                       the `sceneId` they're on, and whether it's an `area`'s; since 0.61.0 `asIs`
  *                       on one used as it is, its card finished in Foundry, and on no other; and
  *                       `pickTokens`, each pick's token uuid or null, in the order of `targets`
@@ -1843,7 +1847,9 @@ export function offersTypes(types, preview) {
  * Since 0.61.0 at the targets its card names, which the module wrote there, rather than the
  * Gamemaster's of the moment. Since 0.64.0 `"not-waiting"` where it was rolled from that card in
  * Foundry meanwhile, as `midiDamage` has it once Midi's workflow waits no more. Since 0.65.0 it names
- * its card, by which dnd5e's tray gives a target that saved half of it or none.
+ * its card, by which dnd5e's tray gives a target that saved half of it or none; and that of an attack
+ * Midi ended without it is `"not-waiting"` too once Midi's workflow has it, and takes from there the
+ * last of its ammunition, deleted as it was fired, which no attack message of Midi's keeps.
  * @param {object} command
  * @param {ChatMessage} card
  * @param {object} stored   What the use kept on the card.
@@ -1855,9 +1861,10 @@ export function offersTypes(types, preview) {
 async function dnd5eDamage(command, card, stored, actor, made, character=actor) {
   const activity = cardActivity(card);
   if ( !activity ) return "gone";
-  if ( damageRolledFrom(card, command.use) ) return "not-waiting";
+  const workflow = midiWorkflow(card);
+  if ( workflow?.damageRolls?.length || damageRolledFrom(card, command.use) ) return "not-waiting";
   const ammunition = findMessage(command.use)?.system?.ammunitionItem
-    ?? (stored.ammunition ? actor.items.get(stored.ammunition) : null);
+    ?? (stored.ammunition ? (actor.items.get(stored.ammunition) ?? workflow?.ammunition) : null);
   const author = authorFor(actor, character);
   return withPlan(command, plan => {
     made.plan = plan;
