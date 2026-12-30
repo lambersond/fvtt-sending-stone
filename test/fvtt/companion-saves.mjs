@@ -162,8 +162,8 @@ withConcentration(companionActor('mule', 'Mule', { owners: ['alice', 'bea'], lin
 const mule = actors.get('mule')
 // A wolf, Alice's, unlinked, two of its tokens on the arena.
 const wolf = withConcentration(companionActor('wolf', 'Wolf', { owners: ['alice'], linked: false, spec: creature({ str: 2, dex: 2 }) }))
-const wolf1 = placeToken(arena, wolf, { id: 'wolf1', name: 'Wolf' })
-const wolf2 = placeToken(arena, wolf, { id: 'wolf2', name: 'Wolf' })
+const wolf1 = placeToken(arena, wolf, { id: 'wolf1', name: 'Wolf (1)' })
+const wolf2 = placeToken(arena, wolf, { id: 'wolf2', name: 'Wolf (2)' })
 // The Bat, Find Familiar's template, summoned onto the arena by Thorin.
 const summoned = (item, activity) => ({ dnd5e: { summon: { origin: `Actor.thorin.Item.${item}`, activity } } })
 const bat = withConcentration(companionActor('bat', 'Bat', {
@@ -354,14 +354,16 @@ let card = await saveAt([wolf1.actor, wolf2.actor])
   const message = messages.get(made.messageId)
   assert.equal(message.speakerActor, wolf1.actor, "Wolf 1's synthetic actor")
   assert.deepEqual([message.speaker.token, message.author.id, message.rolls[0].total, message.rolls[0].options.target], ['wolf1', 'alice', 16, 13])
+  // Its token's name, as a click on the card has it, by which the table tells the two apart.
+  assert.equal(message.speaker.alias, 'Wolf (1)')
   assert.deepEqual(message.flags['sending-stone'], { request: made.id, companion: WOLF1 })
   assert.equal(message.system.origin, card)
   await settle()
   assert.deepEqual(closeOf(`${card.id}-wolf1`), { id: `${card.id}-wolf1`, reason: 'answered' })
   assert.equal(closeOf(`${card.id}-wolf2`), undefined, "Wolf 2's open")
   assert.deepEqual(refusal(await answer({ actorId: WOLF1, of: 'thorin', prompt: `${card.id}-wolf1` })), ['failed', 'prompt', 'answered'])
-  // A core that gives a token's creature's speaker without its token: closed by the app's own mark.
-  const again = await saveAt([wolf1.actor, wolf2.actor])
+  // A core that gives a token's creature's speaker without its token, its card naming none either: closed by the app's own mark.
+  const again = await saveAt([wolf1, wolf2].map(({ actor: { name, img, uuid } }) => ({ name, img, uuid })))
   faults.speakerNoToken = true
   const blind = await answer({ actorId: WOLF1, of: 'thorin', prompt: `${again.id}-wolf1` })
   faults.speakerNoToken = false

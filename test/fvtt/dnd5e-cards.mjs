@@ -265,7 +265,8 @@ export async function saveCard({ by, item, dc, abilities = ['dex'], targets = []
     system: {
       activity: { type: 'save', id: 'save', name: 'Save', img: null, uuid: `${item.uuid}.Activity.save` },
       item: { type: 'spell', id: item.id, name: item.name, img: item.img, uuid: item.uuid },
-      targets: targets.map(target => ({ name: target.name, img: target.img, actor: target.uuid, ac: 15, token: target.tokenUuid ?? null })),
+      // Each target as TargetsField.getDescriptors has it, a token's own creature with its token.
+      targets: targets.map(target => ({ name: target.token?.name ?? target.name, img: target.img, actor: target.uuid, ac: 15, token: target.token?.uuid ?? null })),
       buttons: abilities.map(ability => ({
         action: 'rollSave', canGroup: true, dataset: { dc, ability }, icon: 'fa-solid fa-shield-heart', visibility: 'all',
         label: { hidden: `${ability.toUpperCase()} Saving Throw`, value: `DC ${dc} ${ability.toUpperCase()}` },

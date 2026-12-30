@@ -949,14 +949,19 @@ class ChatMessage {
    * (`speakerToken`); none, as before, for an actor with none of them. A token on a scene
    * (token-core.mjs's) names its scene too, as Foundry's speaker does. A synthetic actor whose
    * `speakerNoToken` is set (token-core.mjs's fault) is spoken for by its actor alone, as a core that
-   * didn't map it to its token would [core, unverified].
+   * didn't map it to its token would [core, unverified]. Since module 0.65.0, by the name given, or
+   * else by the token's own, of a token given or a synthetic actor's, as two of one creature are told
+   * apart by, or the actor's where neither is [core, unverified].
    */
-  static getSpeaker({ actor, token } = {}) {
+  static getSpeaker({ actor, token, alias } = {}) {
     const own = actor?.speakerNoToken ? null : actor?.token
     const placed = token ?? own ?? actor?.speakerToken
     const tokenId = placed?.id
     const sceneId = placed?.parent?.id
-    return { actor: actor?.id ?? null, ...(tokenId && { token: tokenId }), ...(sceneId && { scene: sceneId }), alias: actor?.name ?? null }
+    return {
+      actor: actor?.id ?? null, ...(tokenId && { token: tokenId }), ...(sceneId && { scene: sceneId }),
+      alias: alias ?? (token ?? own)?.name ?? actor?.name ?? null
+    }
   }
   static applyRollMode(data, mode) { applyMode(data, mode) }
   static applyMode(data, mode) { applyMode(data, mode) }

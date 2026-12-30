@@ -1722,7 +1722,8 @@ async function rollFormula(command, actor, message) {
  * 120-137): the card in the save's own data, by which alone dnd5e counts who saved, for half damage,
  * and shows the save on the card, with the card's item and activity; the activity's Save Bonus, with
  * the numbers of whoever's it is; and as its speaker the token the card names, by which dnd5e counts
- * it, whichever scene the Gamemaster has in view. Of a prompt, the card alone.
+ * it, whichever scene the Gamemaster has in view: by the token's own name where the creature is the
+ * token's, one of two wolves told from the other, else by the actor's. Of a prompt, the card alone.
  * @param {string} messageId
  * @param {Actor} actor
  * @returns {{roll: {parts?: string[], data?: object}, data: {system: object, speaker?: object}}}
@@ -1744,7 +1745,7 @@ function onCard(messageId, actor) {
       activityBonus: BasicRoll.replaceFormulaData(bonus, activity.getRollData(), { missing: 0 })
     }) : {},
     data: {
-      ...(token && { speaker: ChatMessage.getSpeaker({ actor, token, alias: actor.name }) }),
+      ...(token && { speaker: ChatMessage.getSpeaker({ actor, token, alias: (actor.isToken ? token : actor).name }) }),
       system: { ...activity?.messageSources, origin: messageId }
     }
   };
