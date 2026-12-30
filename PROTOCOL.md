@@ -3336,9 +3336,11 @@ An ask:
   [`bridge.settings`](#bridgesettings) leaves out a setting this Midi-QOL doesn't have. A listener
   needs no change.
 - Module 0.65.0 leaves out of a [character sheet](#character-sheet) what dnd5e 6 hides from the
-  character's own: items, features, spells, and a speed, its Jump. It knows a druid of the Circle of the
-  Moon by dnd5e 6.1's identifier, `circle-moon` ([Wild Shape](#wild-shape)), where a module before
-  it gives them, under dnd5e 6.1, other druids' limits. Only values change.
+  character's own: items, features, spells, and a speed, its Jump. It knows a druid of the Circle of
+  the Moon by dnd5e 6.1's identifier, `circle-moon` ([Wild Shape](#wild-shape)), where a module
+  before it gives them, under dnd5e 6.1, other druids' limits; and it compares a form's saves and
+  skills with the character's own, for `form`'s `beast`, without what a condition such as exhaustion
+  takes off either's. Only values change.
 - Module 0.65.0 reads the armor class of a creature it lists, for [Wild Shape](#wild-shape), a
   summoning or a transformation ([Choosing the creature](#choosing-the-creature)), as dnd5e 6.1
   saves it in a compendium too, where a module before it has 10 and its Dexterity modifier for any
