@@ -5,9 +5,11 @@ listener that speaks its [protocol](PROTOCOL.md). Chat messages and combat track
 posted as JSON, campaign by campaign, so players can follow their game as it happens.
 
 It is built for D&D Fifth Edition (dnd5e) 6.1 and later: roll messages carry the kind of roll,
-advantage, and the item, activity and targets involved. Under an older dnd5e it sends nothing, and
-tells the Gamemaster so: Sending Stone 0.64.0 is the last version for dnd5e 5. See
-[Installation](#installation) and [Moving a world to dnd5e 6](#moving-a-world-to-dnd5e-6).
+advantage, and the item, activity and targets involved. By Foundry's own pages, it can't be turned on
+in a world with an older dnd5e or another game system; loaded with an older dnd5e all the same, it
+sends nothing, and tells the Gamemaster so. Sending Stone 0.64.0 is the last version for dnd5e 5, and
+for other game systems. See [Installation](#installation) and
+[Moving a world to dnd5e 6](#moving-a-world-to-dnd5e-6).
 
 It also works the other way, for a campaign whose Gamemaster lets it: checks, saving throws,
 initiative, death saving throws, hit dice, features' own dice, such as a d4 of luck, and any dice
@@ -1539,15 +1541,16 @@ https://github.com/lambersond/fvtt-sending-stone/releases/latest/download/module
 It needs Foundry VTT 14 and dnd5e 6.1 or later. Foundry lists it as **illagria/sending-stone**, from
 0.37.0. Its id, and the folder name below, is still `sending-stone`.
 
-For a world that stays on dnd5e 5, install 0.64.0, the last version that works with it, by a
-manifest URL of its own:
+For a world that stays on dnd5e 5, or one of another game system, whose chat and combat events it
+sent, install 0.64.0, the last version that works with either, by a manifest URL of its own:
 
 ```
 https://github.com/lambersond/fvtt-sending-stone/releases/download/v0.64.0/module.json
 ```
 
 Then lock it to that version, where your host lets you, or leave its **Update** alone: every version
-looks for updates where the latest is, and from 0.65.0 on that one sends nothing under dnd5e 5.
+looks for updates where the latest is, and from 0.65.0 on that one sends nothing under dnd5e 5, and
+nothing under another game system, where Foundry no longer turns it on and the module can't say why.
 
 ### Moving a world to dnd5e 6
 
