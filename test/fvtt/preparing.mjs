@@ -608,10 +608,12 @@ okay('refuses `prepare`, nothing written, posted or sent: the domain spell alway
 /*  6. Refused: gone                            */
 /* -------------------------------------------- */
 
+thorin.hiddenItems = new Set(['witch'])
 for (const [command, why] of [
   [prepare('nope'), 'a spell he lacks'],
   [prepare('sword'), 'the Longsword, no spell'],
   [prepare('orphan'), "Light's copy, its item gone, which the sheet leaves out"],
+  [prepare('witch'), 'Witch Bolt, which an effect hides'],
   [prepare('sbless'), "the Stranger's Bless"],
   [prepare('pbless'), "the Company's Bless"],
 ]) {
@@ -620,7 +622,8 @@ for (const [command, why] of [
   assert.deepEqual(sheetsIn(it), [], `${why}: no sheet`)
 }
 assert.deepEqual([updates.length, messages.size, stored()], [count, lines, before], 'nothing written or posted')
-okay("refuses `gone`, nothing written: a spell Thorin lacks, his Longsword, Light's copy whose item is gone (as the sheet hides it), and the Stranger's and the Company's spells")
+delete thorin.hiddenItems
+okay("refuses `gone`, nothing written: a spell Thorin lacks, his Longsword, Light's copy whose item is gone and Witch Bolt while an effect hides it (as the sheet leaves both out), and the Stranger's and the Company's spells")
 
 /* -------------------------------------------- */
 /*  7. Refused: invalid                         */

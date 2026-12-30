@@ -5,7 +5,7 @@ import { checkCommand, errorText, failedResult } from "./command-rolls.mjs";
 import { diceStatus } from "./dice-plan.mjs";
 import { campaignGroups } from "./groups.mjs";
 import { hiddenCopy, preparedOf } from "./sheet-spells.mjs";
-import { castCopy } from "./sheet-values.mjs";
+import { castCopy, isShown } from "./sheet-values.mjs";
 
 /**
  * Preparing and unpreparing a character's spells from the Sending Stone app, since module 0.42.1, as
@@ -44,7 +44,7 @@ export async function runPrepareCommand(command, passed) {
 
   const { op, id } = command.prepare;
   const spell = actor.items?.get?.(id) ?? null;
-  if ( (spell?.type !== "spell") || hiddenCopy(spell) ) return failed("gone");
+  if ( (spell?.type !== "spell") || !isShown(actor, spell) || hiddenCopy(spell) ) return failed("gone");
   const now = preparedOf(spell);
   if ( castCopy(spell) || ![0, 1].includes(now) ) return failed("prepare");
   const wanted = (op === "prepare") ? 1 : 0;

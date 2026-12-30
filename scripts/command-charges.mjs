@@ -5,7 +5,7 @@ import { appFlags, authorFor, checkCommand, failedResult, visibleTo } from "./co
 import { diceStatus } from "./dice-plan.mjs";
 import { activityName, shownActivity } from "./sheet-rolls.mjs";
 import { slotPoolOf } from "./sheet-spells.mjs";
-import { finite, limitedUses, RESOURCES, spendsDirectly } from "./sheet-values.mjs";
+import { finite, isShown, limitedUses, RESOURCES, spendsDirectly } from "./sheet-values.mjs";
 import { wildShapeReader } from "./wild-shape.mjs";
 
 /**
@@ -94,9 +94,9 @@ export async function runRestoreCommand(command, campaign) {
  * them, the name the line says it by and how to leave so many of them: an item's own uses, by its
  * id; one of its activities' own, by both ids, of one its player can see; or an old-style
  * resource's, by its key. Or why not:
- * the item or activity isn't the character's (`item`); or it's not one to spend directly, as
- * `spendsDirectly` has it, or has no limited uses, or the resource has no name or maximum, as the
- * sheet leaves out (`uses`).
+ * the item or activity isn't the character's, or isn't shown (`item`); or it's not one to spend
+ * directly, as `spendsDirectly` has it, or has no limited uses, or the resource has no name or
+ * maximum, as the sheet leaves out (`uses`).
  * @param {Actor} actor
  * @param {{item?: string, activity?: string, resource?: string}} counter
  * @returns {{refusal: string}|{uses: {value: number, max: number}, name: string,
@@ -115,7 +115,7 @@ function counterOf(actor, counter) {
     };
   }
   const item = actor.items?.get(counter.item);
-  if ( !item ) return { refusal: "item" };
+  if ( !item || !isShown(actor, item) ) return { refusal: "item" };
   if ( counter.activity !== undefined ) {
     const activity = item.system?.activities?.get?.(counter.activity);
     if ( !activity || !shownActivity(activity) ) return { refusal: "item" };

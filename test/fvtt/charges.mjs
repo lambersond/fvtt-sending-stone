@@ -345,10 +345,12 @@ for (const [counter, why] of [
   [{ item: 'potion', activity: 'quaff' }, 'an activity of one used up as it runs out'],
   [{ item: 'hellish', activity: 'rebuke-cast' }, "a spell's activity"],
 ]) assert.deepEqual(refusal(await spend(counter, 1)), ['failed', 'uses', null], why)
+thorin.hiddenItems = new Set(['beads'])
 for (const [counter, why] of [
   [{ item: 'gone' }, 'an item not the character\'s'], [{ item: 'legacy', activity: 'gone' }, 'an activity not the item\'s'],
-  [{ item: 'legacy', activity: 'veiled' }, 'an activity its player can\'t see'],
+  [{ item: 'legacy', activity: 'veiled' }, 'an activity its player can\'t see'], [{ item: 'beads' }, 'an item an effect hides'],
 ]) assert.deepEqual(refusal(await spend(counter, 1)), ['failed', 'item', null], why)
+delete thorin.hiddenItems
 assert.equal(writes.length, unchanged)
 ok("refuses what may not be spent so: an unidentified item's, a potion's, a spell's, their activities' own, one without uses, an unnamed or empty resource; and what isn't the character's to see")
 

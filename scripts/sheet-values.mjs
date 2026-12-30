@@ -13,18 +13,26 @@ export function finite(value) {
 }
 
 /**
- * Those of an actor's items that dnd5e's own sheet lists (D6
- * applications/actor/api/base-actor-sheet.mjs:833-838): since module 0.65.0 none an effect hides
+ * Does dnd5e's own sheet list one of an actor's items, and so the app's (D6
+ * applications/actor/api/base-actor-sheet.mjs:833-838)? Since module 0.65.0 not one an effect hides
  * (`hiddenItems`), nor one another item's enchantment brought, while that's off.
+ * @param {Actor} actor
+ * @param {Item} item
+ * @returns {boolean}
+ */
+export function isShown(actor, item) {
+  const origin = item.dependentOrigin;
+  return !actor.hiddenItems?.has(item.id) && ((origin?.active !== false) || (origin.parent === item));
+}
+
+/**
+ * Those of an actor's items that its sheet lists, as `isShown` has it.
  * @param {Actor} actor
  * @param {Iterable<Item>|null|undefined} items
  * @returns {Item[]}
  */
 export function shownItems(actor, items) {
-  return Array.from(items ?? []).filter(item => {
-    const origin = item.dependentOrigin;
-    return !actor.hiddenItems?.has(item.id) && ((origin?.active !== false) || (origin.parent === item));
-  });
+  return Array.from(items ?? []).filter(item => isShown(actor, item));
 }
 
 /**

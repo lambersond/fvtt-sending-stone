@@ -818,7 +818,13 @@ stock(party, [
   itemData('Deep Gem', 'loot', { container: 'box0000000000006' }, { id: 'dgem000000000001' }),
   itemData('Shallow Gem', 'loot', { container: 'box0000000000005' }, { id: 'sgem000000000001' }),
 ], { gp: 120 })
-stock(thorin, [itemData('Second Wind', 'feat', {}, { id: 'feat000000000001' })])
+stock(thorin, [
+  itemData('Second Wind', 'feat', {}, { id: 'feat000000000001' }),
+  itemData('Veiled Gem', 'loot', {}, { id: 'vgem000000000001' }),
+  itemData('Veiled Bag', 'container', {}, { id: 'vbag000000000001' }),
+  itemData('Bagged Gem', 'loot', { container: 'vbag000000000001' }, { id: 'vgem000000000002' }),
+])
+thorin.hiddenItems = new Set(['vgem000000000001', 'vbag000000000001'])
 unchanged = writes.length
 for (const [actorId, transfer, fields, why] of [
   ['thorin', T('party', 'thorin', { items: [{ id: 'none000000000001', quantity: 1 }] }), {}, 'an item not there'],
@@ -829,11 +835,14 @@ for (const [actorId, transfer, fields, why] of [
   ['thorin', T('party', 'thorin', { items: [{ id: 'hgem000000000002', quantity: 1 }] }), { by: 'gm' }, 'in a pouch in a container that hides its contents, the Gamemaster'],
   ['thorin', T('party', 'thorin', { items: [{ id: 'dgem000000000001', quantity: 1 }] }), {}, 'below five containers'],
   ['thorin', T('party', 'thorin', { items: [{ id: 'dgem000000000001', quantity: 1 }] }), { by: 'gm' }, 'below five containers, the Gamemaster'],
+  ['thorin', T('thorin', 'party', { items: [{ id: 'vgem000000000001', quantity: 1 }] }), {}, 'an item an effect hides'],
+  ['thorin', T('thorin', 'party', { items: [{ id: 'vgem000000000002', quantity: 1 }] }), {}, 'in a container an effect hides'],
 ]) assert.deepEqual(refusal(await sent(actorId, transfer, fields)), ['failed', 'gone', null], why)
 assert.equal(writes.length, unchanged, 'nothing written')
+delete thorin.hiddenItems
 made = await takeThorin([{ id: 'sgem000000000001', quantity: 1 }])
 assert.equal(made.result.status, 'done', 'in five containers: listed')
-okay("refuses as `gone` an item the giver hasn't, one that isn't in an inventory, and one the app's sheet can't list: in a container that hides what it holds, at any depth, or below five containers, for the Gamemaster as for players")
+okay("refuses as `gone` an item the giver hasn't, one that isn't in an inventory, and one the app's sheet can't list: in a container that hides what it holds, at any depth, or below five containers, for the Gamemaster as for players, or one an effect hides, or in a container it hides")
 
 stock(party, [
   itemData('Rope', 'loot', { quantity: 2 }, { id: 'rope000000000004' }),
