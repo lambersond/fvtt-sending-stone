@@ -5,7 +5,7 @@
 // has it: a card of dnd5e's own type keeps neither `system.midi` nor a target's `saved`.
 // Run with MIDI=1 and --import ./unref-timers.mjs --import ./dnd5e-register.mjs.
 import assert from 'node:assert/strict'
-import { d20, damage, goblin, midiSettings, ok, orc, settings, speakerOf, start, thorin, tok, withMidi, withSettings } from './results-world.mjs'
+import { d20, damage, goblin, midiSettings, midiState, ok, orc, settings, speakerOf, start, thorin, tok, withMidi, withSettings } from './results-world.mjs'
 
 globalThis._loc ??= key => game.i18n.localize(key) // dnd5e 6's dice ask for words by it
 const { told } = await start()
@@ -240,6 +240,9 @@ for (const [check, seen] of [['none', whole], ['allShow', whole], ['all', ['', 0
     })
   })
 }
-ok('a roll Midi shows players as "??" goes without its number, results told always or not; and a save it rolls for a creature of the Gamemaster\'s, and whether it saved, as its Auto check Saves says players see it')
+midiState.throws = true
+assert.deepEqual(shownOf(await saveOf({ origin: fireball })), hidden, "the Goblin's save, Midi's settings not to be read")
+midiState.throws = false
+ok('a roll Midi shows players as "??" goes without its number, results told always or not; and a save it rolls for a creature of the Gamemaster\'s, and whether it saved, as its Auto check Saves says players see it, or not at all where that can\'t be read')
 console.log('midi-cards: done')
 process.exit(0)

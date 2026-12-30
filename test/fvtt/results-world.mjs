@@ -1,10 +1,11 @@
 // A world for module 0.30.0's runs of what players see (its contract §3.6-§3.7, §3.9): verdict,
-// gmrolls, chat6 and foundry-settings. The real module, dnd5e's real dice classes and its own models of
-// its typed messages, a stand-in Foundry core and chat log, and the game's language in English: the
-// module's own words, dnd5e's for its settings, from its lang file, and Midi-QOL's for its options as
-// the 0.30.0 contract §3.6 has them, Midi's own files never being run or loaded. MIDI=1 puts Midi-QOL's
-// settings in the world, at its defaults, with a switch that makes them unreadable, and dnd5e's
-// aggregateDamageRolls as dnd5e has it for whole rolls, by type. Import first; then `await start()`.
+// gmrolls, chat6, foundry-settings and midi-cards. The real module, dnd5e's real dice classes and
+// its own models of its typed messages, a stand-in Foundry core and chat log, and the game's
+// language in English: the module's own words, dnd5e's for its settings, from its lang file, and
+// Midi-QOL's for its options as the 0.30.0 contract §3.6 has them, Midi's own files never being run
+// or loaded. MIDI=1 puts Midi-QOL's settings in the world, at its defaults, with a switch that makes
+// them unreadable, and dnd5e's aggregateDamageRolls as dnd5e has it for whole rolls, by type. Import
+// first; then `await start()`.
 import { readFileSync } from 'node:fs'
 import { JSDOM } from 'jsdom'
 import { actor, settings, user, users } from './stub.mjs'

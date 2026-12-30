@@ -618,8 +618,8 @@ function trimRolls(message, summaries, trim) {
  * How much of a message's rolls players see, a Gamemaster's attack and damage aside, since 0.65.0:
  * nothing of one Midi-QOL shows them as "??"; and of a save it rolls for the Gamemaster's creature
  * against its card, posted as a message of its own since 14.6, what its Auto check Saves says they
- * see, in its own words: "Result + Rolls" all, "result + save total" its total, any other nothing.
- * All of any other message, and with Gamemaster-only information on.
+ * see, in its own words: "Result + Rolls" all, "result + save total" its total, any other nothing, as
+ * where it can't be read. All of any other message, and with Gamemaster-only information on.
  * @param {ChatMessage} message
  * @param {ResultRules} rules
  * @returns {"full"|"total"|"hidden"}
@@ -628,7 +628,7 @@ function rollsShown(message, rules) {
   if ( rules.gmContent ) return "full";
   if ( obscured(message) ) return "hidden";
   const check = rules.midi?.autoCheckSaves;
-  if ( (typeof check !== "string") || ["none", "allShow"].includes(check) || (message.author?.isGM !== true) ) return "full";
+  if ( !rules.midi || ["none", "allShow"].includes(check) || (message.author?.isGM !== true) ) return "full";
   const src = dnd5eSource(message);
   if ( (src?.roll?.type !== "save") || !midiCard(src.origin) ) return "full";
   // By whose creature it is, as `midiSaveSeen` has it: a player's character's is no secret of theirs.
