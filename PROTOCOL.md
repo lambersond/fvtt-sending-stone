@@ -3303,7 +3303,10 @@ An ask:
   for, the Gamemaster's requests, and concentration checks, each read from the message's own data.
   An answer is linked to its card as dnd5e 6 links one (`system.origin`), so that the card counts it
   and Foundry's damage card offers half to whoever saved, where the save says half. A module before
-  it asks for none of these under dnd5e 6, only for [Midi-QOL's own](#midi-qols-own-saves).
+  it asks for none of these under dnd5e 6, only for [Midi-QOL's own](#midi-qols-own-saves). What a
+  card asked of a character in one shape, a save or a concentration check, can be answered in the
+  other, in [Wild Shape](#wild-shape) or back from it, where a module before it may refuse the
+  answer as `"gone"`.
 - Module 0.65.0 says in a [chat message](#chat-message) what dnd5e 6 keeps in the message's data: a
   request's `ask`, and its buttons' labels as its `text`; an item's description as its card's
   `text`; how a death save ended, in `dnd5e.roll.outcome`, `"revive"`, `"stable"` or `"death"`; what
@@ -5522,10 +5525,10 @@ is off, asks no one.
 
 Since module 0.40.0 a save asked of a transformed character's form is asked of the character: its
 prompt id and `actorId` are the character's, it is answered from the character's seat, and the save
-is rolled on the form, or where the form has ended since, on the character, which a module before
+is rolled on the form, or, where the form has ended since, on the character, which a module before
 0.65.0 may refuse as `"gone"`. A card targeting the form, or a concentration card the form speaks,
-asks the character, for any listener, and the form's save closes the character's prompt; see [Wild
-Shape](#wild-shape).
+asks the character, for any listener, and the form's save closes the character's prompt; see
+[Wild Shape](#wild-shape).
 
 Since module 0.41.0, to a listener that answers `"companions": 2`, a listed
 [companion](#companions) is asked too: by a save card targeting it, where every one of its
@@ -6776,20 +6779,20 @@ which it never sends, and has no words for the reason. To any other listener, wh
 character's own sheet, the rest are made on the character's own actor, as before. For every listener,
 initiative is rolled for the combatant that is the character's now, the form's while transformed (of
 the form's token, or of the character's own), on that combatant's actor, as dnd5e rolls it; End Turn
-and its Undo act on that combatant's turn. For every listener, a form's
-combatant, chat messages and the saves asked of it are the character's: a save asked of the form, by
-dnd5e's card or Midi-QOL, is asked of the character, answered from the character's seat and rolled on
-the form, or, where a card asked it and the form has ended since, on the character ([Saves the game
-asks for](#saves-the-game-asks-for)); a combat with only the form in it
-stays the campaign's after the return, and the form's combatant the character's, with the
-character's hit points and turn, even one with no token, which still names the deleted form; a chat
-message the form spoke stays the character's after the form is deleted, though Foundry finds no
-speaker for one with no token, but for a Wild Shape form's card of one of the character's own items,
-whose speaker is the character since module 0.59.0 (above); a concentration ended while transformed
-is ended on the form and on the character both, and the prompt its card asked closes once whoever
-spoke it no longer concentrates; a companion summoned by the form's copy of an item is the
-character's while the form exists, and one set to act right after its character follows a combatant
-made from the form's token; and a dish cooked while transformed has the character as its cook.
+and its Undo act on that combatant's turn. For every listener, a form's combatant, chat messages and
+the saves asked of it are the character's: a save asked of the form, by dnd5e's card or Midi-QOL, is
+asked of the character, answered from the character's seat and rolled on the form, or, where a card
+asked it and the form has ended since, on the character
+([Saves the game asks for](#saves-the-game-asks-for)); a combat with only the form in it stays the
+campaign's after the return, and the form's combatant the character's, with the character's hit
+points and turn, even one with no token, which still names the deleted form; a chat message the form
+spoke stays the character's after the form is deleted, though Foundry finds no speaker for one with
+no token, but for a Wild Shape form's card of one of the character's own items, whose speaker is the
+character since module 0.59.0 (above); a concentration ended while transformed is ended on the form
+and on the character both, and the prompt its card asked closes once whoever spoke it no longer
+concentrates; a companion summoned by the form's copy of an item is the character's while the form
+exists, and one set to act right after its character follows a combatant made from the form's token;
+and a dish cooked while transformed has the character as its cook.
 
 **One at a time.** A change, return or learn waits for its character's earlier commands, and their
 next ones for it; `forms`, which writes nothing, waits on a queue of its own.
