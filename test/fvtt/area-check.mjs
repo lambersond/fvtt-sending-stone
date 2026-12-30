@@ -229,7 +229,7 @@ const d6 = (number, type) => [{ number, denomination: 6, types: [type] }]
 // feature's 30-foot cone from herself; a cube that asks saves and deals no damage; another module's
 // sphere; a save at one creature, with no area; an attack at a 20-foot sphere; Spirit Guardians, a
 // Self radius, which Midi-QOL places around her; Twin Flares, two 10-foot spheres; and under
-// Midi-QOL its emanation with no template.
+// Midi-QOL its emanation with no template, and an attack at everyone about her, a Self radius too.
 const ember = add(new Actor5e({ id: 'ember', name: 'Ember', owners: ['alice'], mods: { cha: 3, dex: 2 }, hp: { value: 30, max: 30, temp: 0 } }))
 alice.character = ember
 equip(ember, {
@@ -252,6 +252,7 @@ equip(ember, {
     spell('flares', 'Twin Flares', 2, { id: 'flares-burst', type: 'save', range: 'ft', template: 'sphere', templateSize: 10, templateCount: 2, affects: 'creature', save: ['dex'], dc: 13, damage: d6(2, 'fire') }),
     ...(MIDI ? [
       spell('calm', 'Calming Aura', 1, { id: 'calm-aura', type: 'save', range: 'self', template: 'emanationNoTemplate', affects: 'creature', save: ['wis'], dc: 15, effects: ['Calmed'] }),
+      spell('whirl', 'Whirling Acid', 1, { id: 'whirl-attack', type: 'attack', ability: 'cha', range: 'self', template: 'radius', templateSize: 10, affects: 'creature', damage: d6(1, 'fire') }),
     ] : []),
   ],
 })
@@ -763,7 +764,7 @@ const sprayCard = useCard(sprayed.id)
     }
   } else {
     // Without Midi-QOL nothing places a Self radius around its user: Spirit Guardians' card has Place
-    // area, as any area's, for midiAreaAroundUser is asked on Midi's path alone.
+    // area, as any area's, for midiAreaAroundUser is asked of Midi's card alone.
     const guardians = await use('guardians', 'guardians-aura', { targets: [pick('cb-gob')], slot: 'spell3' })
     assert.equal(guardians.status, 'done', JSON.stringify(guardians))
     const guardiansCard = useCard(guardians.id)
@@ -923,11 +924,35 @@ if (MIDI) {
       await placeOn(itsCard, { x: 1100, y: 1100 })
       const { activity, item } = placement.given.at(-1).flags.dnd5e
       assert.deepEqual([activity, item, idsOf(game.user.targets)], [undefined, undefined, ['tok-wolf']], "tied to no workflow, the Gamemaster's targets put back")
+      midi.retargetsArea = false
+      // Select those inside waits for a use from the app in flight, held as its saves are asked.
+      let release = null
+      midi.beforeSaves = () => new Promise(resolve => { release = resolve })
+      const held = use('mire', 'mire-pull', { targets: [pick('cb-wolf')], slot: 'spell1' })
+      await until(() => release, 'the mire to ask its saves')
+      const select = (await render(itsCard)).querySelector('.sending-stone-area-select')
+      select.click()
+      await wait(60)
+      const meanwhile = [select.disabled, idsOf(game.user.targets)]
+      release()
+      assert.equal((await held).status, 'done', 'the mire made')
+      await until(() => !select.disabled, 'Select those inside')
+      assert.deepEqual([meanwhile, idsOf(game.user.targets)], [[true, ['tok-wolf']], ['tok-goblin', 'tok-orc']], 'those inside targeted after it')
+      // Made with Auto Target off: the card keeps Midi's Place Measured Template, which the line tells from Place area;
+      // and an area Midi places around its user has neither, here an attack's, which only that setting lets through.
+      midi.settings.autoTarget = 'none'
+      midi.placeTemplateButton = true
+      for (const [item, activity, shown] of [['spray', 'spray-attack', [1, 1]], ['whirl', 'whirl-attack', [0, 0]]]) {
+        const made = await attack(item, activity, { targets: [pick('cb-gob')], slot: 'spell1' })
+        assert.equal(made.status, 'done', JSON.stringify(made))
+        const html = await render(useCard(made.id))
+        assert.deepEqual([placesOf(html).length, whichOf(html).length], shown, `${item}: Place area, and the line`)
+      }
     } finally {
-      Object.assign(midi, { endsUnrolled: false, retargetsArea: false })
+      Object.assign(midi, { endsUnrolled: false, retargetsArea: false, placeTemplateButton: false })
       midi.settings.autoCheckHit = hits
     }
-    ok("A11: an area attack Midi ends without its damage, hits not checked, has Place area once its damage is in too, placed with no link, the Gamemaster's targets put back")
+    ok("A11: an area attack Midi ends without its damage, hits not checked, has Place area once its damage is in too, placed with no link, the Gamemaster's targets put back; Select those inside waits its turn; and cast with Auto Target off it has the line that tells the buttons apart, but no Place area where Midi places the area around its user")
   } finally {
     midi.settings.autoTarget = 'none'
   }
