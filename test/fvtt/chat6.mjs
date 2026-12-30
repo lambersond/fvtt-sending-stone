@@ -62,6 +62,15 @@ const death = await save(null, 15, { type: 'death', ability: undefined })
 assert.equal(told(death).dnd5e.roll.type, 'death')
 assert.equal(told(death).dnd5e.save, undefined, 'a death save is no save')
 ok("a dnd5e 6 save is told by `system.origin`: a player's card shows everyone, the Gamemaster's no player under Show only from other players, and none, the roll itself; concentration's among them, never a death save")
+// The card's id alone, whether it's still there or not: dnd5e gives the card itself, or null once it's deleted. A turn's
+// card names there what it tells of, a combat and a combatant (turn-message-data.mjs:27-30), which is no card.
+const swept = await ChatMessage.create({ author: 'alice', speaker: speakerOf(thorin), content: '' })
+const sweptSave = await save(swept, 15)
+game.messages.delete(swept.id)
+assert.deepEqual([sweptSave.system.origin, told(sweptSave).dnd5e.originatingMessage], [null, swept.id], 'its card deleted since')
+const turn = await ChatMessage.create({ author: 'gm', speaker: { actor: null, alias: 'Gamemaster' }, content: '', type: 'turn', system: { origin: { combat: 'fightfightfight1', combatant: 'thorinthorinthor' } } })
+assert.deepEqual([turn.system.origin.combat, told(turn).dnd5e.messageType, told(turn).dnd5e.originatingMessage], ['fightfightfight1', 'turn', null], "a turn's card")
+ok("since module 0.65.0: a message says the id of the card it was rolled from, once that's deleted too; a turn's card, which names a combat there, says none")
 
 // ---- A check ----
 const skill = await d20(16, { target: 15 }).then(roll => typed('check', { ability: 'wis', skill: 'prc', tool: null, type: 'ability', origin: aliceCard, targets: [] }, { author: 'alice', speaker: speakerOf(thorin), rolls: [roll] }))

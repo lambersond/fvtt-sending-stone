@@ -224,9 +224,11 @@ for (const [by, author] of [[thorin, 'alice'], [goblin, 'gm']]) {
   await withSettings({ chatResults: 'always' }, async () => assert.deepEqual(shownOf(await saveOf({ by, author, flags: { 'midi-qol': { obscureRoll: true } } })), hidden, 'told always: still'))
 }
 const fireball = await card({ ...bare, by: thorin })
+const swept = { id: 'sweptcard0000001' } // a card deleted since, whose id the save keeps
 for (const [check, seen] of [['none', whole], ['allShow', whole], ['all', ['', 0, 14, '']], ['allNoRoll', hidden], ['whisper', hidden], ['gmOnly', hidden]]) {
   await withMidi({ autoCheckSaves: check }, async () => {
     assert.deepEqual(shownOf(await saveOf({ origin: fireball })), seen, `the Goblin's save against Midi's card, Auto check Saves ${check}`)
+    assert.deepEqual(shownOf(await saveOf({ origin: swept })), seen, `the same told again once that card is deleted, ${check}`)
     assert.deepEqual(shownOf(await saveOf({ by: thorin, author: 'alice', origin: fireball })), whole, `a player's own, ${check}`)
     assert.deepEqual(shownOf(await saveOf({ by: thorin, author: 'gm', origin: fireball })), whole, `a player's character's, which the Gamemaster's Foundry rolled, ${check}`)
     assert.deepEqual(shownOf(await saveOf()), whole, `the Goblin's, rolled from no card of Midi's, ${check}`)

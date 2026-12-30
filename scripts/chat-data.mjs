@@ -619,7 +619,8 @@ function trimRolls(message, summaries, trim) {
  * nothing of one Midi-QOL shows them as "??"; and of a save it rolls for the Gamemaster's creature
  * against its card, posted as a message of its own since 14.6, what its Auto check Saves says they
  * see, in its own words: "Result + Rolls" all, "result + save total" its total, any other nothing, as
- * where it can't be read. All of any other message, and with Gamemaster-only information on.
+ * where it can't be read. The same of one whose card is deleted since, which may have been Midi's. All
+ * of any other message, and with Gamemaster-only information on.
  * @param {ChatMessage} message
  * @param {ResultRules} rules
  * @returns {"full"|"total"|"hidden"}
@@ -630,7 +631,8 @@ function rollsShown(message, rules) {
   const check = rules.midi?.autoCheckSaves;
   if ( !rules.midi || ["none", "allShow"].includes(check) || (message.author?.isGM !== true) ) return "full";
   const src = dnd5eSource(message);
-  if ( (src?.roll?.type !== "save") || !midiCard(src.origin) ) return "full";
+  const fromMidi = src?.origin ? midiCard(src.origin) : Boolean(src?.originatingMessage);
+  if ( (src?.roll?.type !== "save") || !fromMidi ) return "full";
   // By whose creature it is, as `midiSaveSeen` has it: a player's character's is no secret of theirs.
   if ( message.speakerActor?.hasPlayerOwner === true ) return "full";
   return (check === "all") ? "total" : "hidden";
@@ -813,8 +815,10 @@ function dnd5eSource(message) {
   if ( !kind && !own ) return null;
   const system = kind ? message.system : {};
   const named = key => (system[key]?.uuid ? system[key] : (own?.[key] ?? system[key])) ?? null;
-  const flagged = (typeof own?.originatingMessage === "string") ? own.originatingMessage : null;
-  const originatingMessage = system.origin?.id ?? system.origin ?? flagged;
+  // As it's stored: read, `system.origin` is the card itself, null once that's deleted; and a turn's
+  // card names a combat and a combatant there, no card.
+  const originatingMessage = [system.origin?.id, system._source?.origin, system.origin, own?.originatingMessage]
+    .find(id => typeof id === "string") ?? null;
   return {
     messageType: kind ?? own.messageType ?? null,
     roll: kind ? systemRoll(kind, system) : (own.roll ?? null),

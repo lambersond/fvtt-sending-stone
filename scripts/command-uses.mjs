@@ -1045,12 +1045,11 @@ export function storedUseOf(card) {
  *                       Midi-QOL workflow waiting for it, or `"dnd5e"`, as a roll of its own, since
  *                       0.65.0 on Midi's card too where Midi ended the attack without it, so that
  *                       whether a card is Midi's is `midiCard`'s to say, never this. On Midi-QOL's,
- *                       the targets' `tokenIds`, since 0.57.0
- *                       the `sceneId` they're on, and whether it's an `area`'s; since 0.61.0 `asIs`
- *                       on one used as it is, its card finished in Foundry, and on no other; and
- *                       `pickTokens`, each pick's token uuid or null, in the order of `targets`
- *                       wherever there are picks, none for a use at no one picked, by which
- *                       area-check.mjs checks who an area catches.
+ *                       the targets' `tokenIds`, since 0.57.0 the `sceneId` they're on, and whether
+ *                       it's an `area`'s; since 0.61.0 `asIs` on one used as it is, its card finished
+ *                       in Foundry, and on no other; and `pickTokens`, each pick's token uuid or null,
+ *                       in the order of `targets` wherever there are picks, none for a use at no one
+ *                       picked, by which area-check.mjs checks who an area catches.
  * @returns {Promise<void>}
  */
 async function storeUse(card, use) {
