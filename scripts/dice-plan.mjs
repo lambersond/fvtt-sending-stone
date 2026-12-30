@@ -33,7 +33,7 @@ import { COST_BEGUN, COST_CHECK, CRITICAL_AS_DND5E, DAMAGE_FACES, DIE_FACES, MOD
  * follows took its player's value: never after a die Foundry's computer threw. That file registers
  * itself here (`registerLaterDice`), so that this one never imports it. And since 0.44.0 the dice
  * costs dnd5e rolls for the module's own check of what a use would spend, which it throws away, are
- * Foundry's computer dice, never asked of anyone (`costCheck`), under dnd5e 5 or 6, as are those of
+ * Foundry's computer dice, never asked of anyone (`costCheck`), as are those of
  * Midi-QOL's own check of a use the module hands it (`checkedUntilSpent`), and, since 0.49.0, of
  * its check of a reaction it looks for, where it looks as its line for dnd5e 5 does
  * (`isReactionLookup`), and of Midi's check of a typed roll's run's other activity, and, since
