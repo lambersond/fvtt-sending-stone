@@ -348,28 +348,32 @@ assert.deepEqual([sheet6.inventory.encumbrance.encumbered, sheet6.inventory.encu
 assert.deepEqual(sheet6.inventory.sections.map(s => s.id), ['weapons', 'equipment', 'consumables', 'tool', 'loot'])
 ok("dnd5e 6.0: senses labelled by objects, speeds under movement.speeds, its hidden Jump left out, rarity from its set; and without the variant rule, no thresholds")
 
-// Module 0.65.0: an item an effect hides from dnd5e 6's own sheet is on none of the app's.
+// Module 0.65.0: an item an effect hides from dnd5e 6's own sheet is on none of the app's; nor is one an
+// enchantment brought, once that's turned off, where an effect of its own hides nothing.
 vex.itemTypes = { ...byType, feat: [item('trance', 'feat', 'Trance')] }
+items.get('dagger').dependentOrigin = { active: false, parent: items.get('dagger') }
 sendCharacter('vex')
 await wait(50)
 const sheet65 = take().find(e => e.type === 'character.updated').data.character.sheet
-const idsOf = value => [...value.inventory.sections.flatMap(section => section.items), ...value.inventory.containers.flatMap(function deep(box) { return [box, ...(box.contents ?? []).flatMap(each => (each.contents === undefined) ? [each] : deep(each))] }), ...value.features.flatMap(section => section.features)].map(({ id }) => id)
+const idsOf = value => [...value.inventory.sections.flatMap(section => section.items), ...value.inventory.containers.flatMap(function deep(box) { return [box, ...(box.contents ?? []).flatMap(each => (each.contents === undefined) ? [each] : deep(each))] }), ...value.features.flatMap(section => section.features), ...value.spells.flatMap(section => section.spells)].map(({ id }) => id)
 const shown = idsOf(sheet65)
 const feature = sheet65.features.flatMap(section => section.features)[0]?.id
 const inside = sheet65.inventory.containers.flatMap(box => box.contents ?? []).find(each => each.contents === undefined)?.id
-const hide = ['staff', inside, feature]
+const hide = ['staff', inside, feature, 'shield']
 assert.ok(feature && inside && hide.every(id => shown.includes(id)), JSON.stringify(shown))
 vex.hiddenItems = new Set(hide)
+items.get('gem').dependentOrigin = { active: false, parent: items.get('staff') }
 sendCharacter('vex')
 await wait(50)
-assert.deepEqual(idsOf(take().find(e => e.type === 'character.updated').data.character.sheet), shown.filter(id => !hide.includes(id)))
+assert.deepEqual(idsOf(take().find(e => e.type === 'character.updated').data.character.sheet), shown.filter(id => ![...hide, 'gem'].includes(id)))
 vex.hiddenItems = new Set()
+for (const id of ['dagger', 'gem']) delete items.get(id).dependentOrigin
 items.delete('trance')
 vex.itemTypes = byType
 sendCharacter('vex')
 await wait(50)
 take()
-ok("an item an effect hides from dnd5e 6's own sheet, carried, in a container or a feature, is left out of the app's")
+ok("an item an effect hides from dnd5e 6's own sheet, carried, in a container, a feature or a spell, is left out of the app's; so is one an enchantment brought, while that's off")
 
 // ---- nothing to show ----
 dnd5eSettings.encumbrance = 'none'

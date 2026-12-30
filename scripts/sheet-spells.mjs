@@ -1,7 +1,7 @@
 import { enchantmentsOf } from "./sheet-enchant.mjs";
 import { usesOf } from "./sheet-features.mjs";
 import { rollsIfAny } from "./sheet-rolls.mjs";
-import { castCopy, finite, localize } from "./sheet-values.mjs";
+import { castCopy, finite, localize, shownItems } from "./sheet-values.mjs";
 
 /**
  * A character's spellcasting and spellbook, as dnd5e's Spells tab shows them: sections built the
@@ -70,7 +70,7 @@ export function spellbookOf(actor, texts) {
     levels.forEach(level => register(config.getSpellSlotKey(level), level, config));
   }
 
-  const spells = [...(actor.itemTypes?.spell ?? [])].sort((a, b) =>
+  const spells = shownItems(actor, actor.itemTypes?.spell).sort((a, b) =>
     ((a.system?.level ?? 0) - (b.system?.level ?? 0))
     || ((a.sort ?? 0) - (b.sort ?? 0))
     || a.name.localeCompare(b.name, game.i18n.lang));
