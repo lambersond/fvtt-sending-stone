@@ -1081,7 +1081,9 @@ the card shows whether they saved.
 - **A character in Wild Shape**, or transformed otherwise, is asked for the saves the game asks of
   the form, since 0.40.0: a card at the form's token, the form's concentration check, or Midi-QOL's
   save of it shows on the character's own page in the app, the player rolls it there, and the game
-  rolls it on the form, whose save it is, closing the character's request.
+  rolls it on the form, whose save it is, closing the character's request. Where the form has ended
+  before they answer a card at it, the game rolls the save on the character, since 0.65.0; before,
+  it was refused.
 - **Companions**, since 0.41.0, with an app that reads them: the saves the game asks of a companion
   are asked in the app, on its own sheet, as a character's are, and the character's sheet says so; a
   Gamemaster's request in chat asks the characters only. A card at a companion asks it where every

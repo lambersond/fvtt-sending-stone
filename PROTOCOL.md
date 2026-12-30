@@ -6778,7 +6778,8 @@ the form's token, or of the character's own), on that combatant's actor, as dnd5
 and its Undo act on that combatant's turn. For every listener, a form's
 combatant, chat messages and the saves asked of it are the character's: a save asked of the form, by
 dnd5e's card or Midi-QOL, is asked of the character, answered from the character's seat and rolled on
-the form ([Saves the game asks for](#saves-the-game-asks-for)); a combat with only the form in it
+the form, or, where a card asked it and the form has ended since, on the character ([Saves the game
+asks for](#saves-the-game-asks-for)); a combat with only the form in it
 stays the campaign's after the return, and the form's combatant the character's, with the
 character's hit points and turn, even one with no token, which still names the deleted form; a chat
 message the form spoke stays the character's after the form is deleted, though Foundry finds no
