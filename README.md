@@ -1565,8 +1565,8 @@ dnd5e 5 must not open it again.
    dnd5e and of each module, and each character's armor class, speed and hit points. Back up any
    module of your own that holds compendiums too, as dnd5e 6 rewrites those as well, and every other
    dnd5e world on the same Foundry, as each moves the next time a Gamemaster opens it.
-2. **Update Foundry,** to 14.371, on an earlier day if you like. If anybody plays after it, back up
-   again before the next step: going back goes to that backup.
+2. **Update Foundry,** to 14.371, on an earlier day if you like. Then back up again before the next
+   step: going back goes to that backup.
 3. **Turn Sending Stone off,** and whatever else is made for dnd5e, but for a module of your own
    that only holds compendiums, before dnd5e 6 opens the world: dnd5e then rewrites the old chat,
    which Sending Stone, left on, would send to the app again.
@@ -1594,8 +1594,9 @@ to the copy.
 **To go back,** stop the world, with no browser tab left open on it, and don't open it. Back it up
 as it is first, under another name: the old backup writes over what was played since the move. Put
 dnd5e and every module you updated back to the version you wrote down, and Sending Stone to 0.64.0,
-by its own manifest URL above; then put back the last backup from before dnd5e 6, not a later one,
-and only then open the world. The app works with 0.64.0 as well, so nothing in it needs changing.
+by its own manifest URL above; then put back the last backup from before dnd5e 6, not a later one, of
+the world and of all you backed up with it, and only then open a world. The app works with 0.64.0 as
+well, so nothing in it needs changing.
 
 ### Local development
 
