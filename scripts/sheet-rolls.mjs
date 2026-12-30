@@ -8,6 +8,7 @@ import {
   aloneSubject, challenge, checkOptions, criticalAdditions, DND5E_ACTIVITIES, eligibleSlots, ownDamageConfig,
   previewDamage, readsLevel, slotChoice
 } from "./sheet-links.mjs";
+import { midiCard } from "./midi-card.mjs";
 import { isMidiActivity } from "./midi-economy.mjs";
 import { ANY_KIND, TARGET_NEEDED } from "./in-foundry.mjs";
 import { SLOT_BACK } from "./feature-slots.mjs";
@@ -507,12 +508,15 @@ export function atRollLevel(activity, forward=null) {
 }
 
 /**
- * The kinds of chat card that say what a character last did, since 0.64.0, as `usedLevelOf` reads
- * them: dnd5e's of a use, and of a rest. character-sync.mjs sends their sheet again as one comes or
- * goes.
- * @type {string[]}
+ * Does a chat card say what a character last did, since 0.64.0, as `usedLevelOf` reads them: dnd5e's
+ * of a use, and of a rest; and since 0.65.0 Midi-QOL's of a use, whatever its type? character-sync.mjs
+ * sends their sheet again as one comes or goes.
+ * @param {ChatMessage} message
+ * @returns {boolean}
  */
-export const LAST_DONE = ["usage", "rest"];
+export function saysLastDone(message) {
+  return ["usage", "rest"].includes(message.type) || midiCard(message);
+}
 
 /**
  * The level a utility was last used at, since 0.64.0, where its own roll reads one, as the 2014
@@ -536,7 +540,7 @@ function usedLevelOf(item, activity) {
     // it is from the newest back, and none older than theirs: a log may hold thousands. One whose
     // token is another actor's isn't asked: Foundry builds an unlinked token's creature to answer.
     const speakerOf = ({ scene, token, actor }) => game.scenes?.get(scene)?.tokens.get(token)?.actorId ?? actor;
-    const card = game.messages.contents.filter(message => LAST_DONE.includes(message.type))
+    const card = game.messages.contents.filter(saysLastDone)
       .sort((one, other) => one.timestamp - other.timestamp)
       .findLast(message => (speakerOf(message.speaker ?? {}) === item.actor.id)
         && (message.getAssociatedActor()?.[whose] === item.actor[whose]));

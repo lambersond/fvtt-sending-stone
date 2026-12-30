@@ -59,6 +59,8 @@ run groups X=1 SLIM_CHECK=1
 for v in X=1 MIDI=1; do run foundry-settings $v; run verdict $v; done
 for v in X=1 MIDI=1; do run gmrolls $v; done           # §3.7 F6: a Gamemaster's rolls on Midi's cards
 run chat6 X=1   # Since module 0.62.0, the module's own attacks and damage by their kind
+# Since module 0.65.0, Midi-QOL 14.7's card in every shape: whom it hit and who saved, and no roll it hides.
+run midi-cards MIDI=1
 # Module 0.31.0: moving items and coins, and Hit/miss and save results in the app, Always.
 run transfers X=1 SLIM_CHECK=1
 # Module 0.32.0: players type in what their own dice show (with and without Midi-QOL's stand-ins), and an

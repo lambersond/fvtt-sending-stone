@@ -86,6 +86,7 @@ const LAYERS = [
       'campaigns.mjs',
       'dice-plan.mjs',
       'midi-economy.mjs',
+      'midi-card.mjs',              // imports nothing: what Midi-QOL's card and its workflow say, read from The game up
       'issue-links.mjs',
       'dnd5e-generation.mjs',
       'dnd5e-release.mjs',

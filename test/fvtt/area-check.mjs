@@ -95,6 +95,7 @@ game.i18n.format = function (key, data = {}) {
 
 const { Actor5e } = await import('./actor5e.mjs')
 const { Activity, AttackActivity, SaveActivity, DamageActivity, HealActivity, activityTypes, equip } = await import('./activity5e.mjs')
+const { drawCard } = await import('./usage-card.mjs')
 const { midi, placeables, installMidi } = await import('./midi-fake.mjs')
 
 // ---- dnd5e's placing, scripted ----
@@ -395,11 +396,16 @@ const swapped = async (viewer, run) => {
     Object.defineProperty(game, 'user', was)
   }
 }
+// What was rolled of a use, beneath its card's face: a row too, whose roll and whose delete button are
+// buttons (templates/chat/usage-card.hbs, documents/chat-message.mjs:244).
+const SUMMARY = '<div class="card-summary"><section class="icon-row save-summary"><button class="dice-roll"></button><button data-action="deleteMessage"></button></section></div>'
 async function render(card, viewer = gm) {
   const html = document.createElement('li')
   html.className = 'chat-message message'
-  html.innerHTML = `<header class="message-header"></header><div class="message-content">${card.content ?? ''}</div>`
-  await swapped(viewer, () => Hooks.callAll('dnd5e.renderChatMessage', card, html))
+  await swapped(viewer, () => {
+    html.innerHTML = `<header class="message-header"></header><div class="message-content">${drawCard(card)}${SUMMARY}</div>`
+    return Hooks.callAll('dnd5e.renderChatMessage', card, html)
+  })
   return html
 }
 const placesOf = html => html.querySelectorAll('.sending-stone-area-place')
@@ -459,6 +465,9 @@ const card = useCard(fireball.id)
   const drawn = await render(card)
   assert.equal(placesOf(drawn).length, 1, "one Place area on the Gamemaster's client")
   assert.equal(placesOf(drawn)[0].textContent.trim(), 'Place area', 'its words')
+  // Beneath the card's last row of buttons, at the end of its face, before what was rolled of it.
+  const { previousElementSibling: before, nextElementSibling: after, parentElement: face } = placesOf(drawn)[0]
+  assert.ok(before.matches('.icon-row') && before.querySelector('button') && !after && face.matches('.chat-card'), drawn.innerHTML)
   await swapped(gm, () => Hooks.callAll('dnd5e.renderChatMessage', card, drawn))
   assert.equal(placesOf(drawn).length, 1, 'drawn again, still one')
   assert.equal(placesOf(await render(card, alice)).length, 0, "none on a player's")
@@ -521,9 +530,9 @@ const sprayCard = useCard(sprayed.id)
   assert.equal(lineOf(drawn), 'Area placed at 8:12 PM. In it: Goblin, Orc. Outside it: Wolf. Elsewhere: Bandit.', 'the line')
   assert.deepEqual([...drawn.querySelectorAll('.sending-stone-area-buttons button')].map(button => button.textContent.trim()),
     ['Select those inside', 'Place again'], 'Select those inside and Place again beneath it')
-  // Placed, the line and then its buttons are put at the end of the card's content.
+  // Placed, the line and then its buttons are put at the end of the card's face.
   const [line, buttons] = [drawn.querySelector('.sending-stone-area-line'), drawn.querySelector('.sending-stone-area-buttons')]
-  assert.deepEqual([line?.parentElement, line?.nextElementSibling], [drawn.querySelector('.message-content'), buttons], 'the line, then its buttons, in the content')
+  assert.ok((line.parentElement === drawn.querySelector('.chat-card')) && (line.nextElementSibling === buttons), drawn.innerHTML)
   const after = chatEvents(card.id).slice(told)
   assert.deepEqual(after.map(e => [e.type, e.data.changes]), [['chat.message.updated', ['flags']]], 'the app told once, of its flags')
   assert.deepEqual(after[0].data.message, before, 'the message as the app was told it before')
@@ -863,6 +872,16 @@ if (MIDI) {
     await until(() => ended(workflowOf(mire.id)), "the mire's workflow to end")
     assert.equal(placesOf(await render(useCard(mire.id))).length, 1, 'a save-only area: one at once')
     ok('A11: a save-only area, with no damage to wait for, has Place area once its use is done')
+
+    // Module 0.65.0: Midi's workflow stopped at saves it leaves to be checked by hand; and, Foundry
+    // loaded again, one it rebuilds from the card, begun by nothing.
+    midi.settings.autoCheckSaves = 'none'
+    const byHand = await use('mire', 'mire-pull', { targets: [pick('cb-wolf')], slot: 'spell1' })
+    delete midi.settings.autoCheckSaves
+    assert.deepEqual([workflowOf(byHand.id).outcome, placesOf(await render(useCard(byHand.id))).length], ['manualSaves', 1], 'saves checked by hand')
+    globalThis.MidiQOL.Workflow.reload()
+    assert.equal(placesOf(await render(autoCard)).length, 1, 'Foundry loaded again')
+    ok("A11: Place area too where Midi leaves the saves to be checked by hand, and once Foundry is loaded again")
 
     canvas.tokens.setTargets(['tok-wolf'])
     midi.retargetsArea = true

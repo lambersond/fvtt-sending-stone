@@ -580,7 +580,7 @@ const rebuke = fields => send({ id: `alone-${++ids}`, actorId: 'wren', kind: 'it
 const d = (faces, ...results) => ({ faces, results })
 const FOUR = [d(6, 3, 5, 2, 6)]
 const THREE = [d(6, 3, 5, 2)]
-const usageCards = since => [...messages.values()].slice(since).filter(m => m.type === 'usage')
+const usageCards = since => [...messages.values()].slice(since).filter(m => /(^|\.)usage$/.test(m.type))
 const failedAs = (made, reason, error = null) => assert.deepEqual([made.status, made.reason, made.error], ['failed', reason, error], JSON.stringify(made))
 const doneOf = made => { assert.equal(made.status, 'done', JSON.stringify(made)); return messageOf(made.id) }
 const chosenOf = card => card.flags['sending-stone'].chosen
@@ -1927,7 +1927,7 @@ if (MIDI) {
   /** A use made by hand in Foundry that spends nothing: its card is all it leaves. */
   const byHand = (actor, item, usage, activity = PART) => actor.items.get(item).system.activities.get(activity).use({ consume: false, ...usage }, { configure: false }, {})
   const sleepByHand = () => byHand(thorin, 'sleep', { spell: { slot: 'spell2' } })
-  const lastCard = () => [...messages.values()].filter(message => message.type === 'usage').at(-1)
+  const lastCard = () => [...messages.values()].filter(message => /(^|\.)usage$/.test(message.type)).at(-1)
   /** A card deleted as Foundry deletes one: gone from the log, then the hook. */
   const cardDeleted = card => {
     messages.delete(card.id)
@@ -2086,7 +2086,7 @@ if (MIDI) {
   delete card.getAssociatedActivity
   assert.deepEqual(await after(hurt(-1)), [1, SECOND], 'its card read again')
   // An older card isn't asked whose it is: one whose token can't be made again does nothing.
-  const [oldest] = [...messages.values()].filter(message => message.type === 'usage')
+  const [oldest] = [...messages.values()].filter(message => /(^|\.)usage$/.test(message.type))
   oldest.getAssociatedActor = () => { throw new Error('A token that cannot be made again') }
   assert.deepEqual([now('sleep'), await rolled('sleep', SEVEN)], [SECOND, [`${SECOND} = 28`]], "an older one's token unreadable")
   delete oldest.getAssociatedActor

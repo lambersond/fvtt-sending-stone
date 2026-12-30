@@ -354,7 +354,7 @@ const drawing = () => ((typeof globalThis.document?.createElement === 'function'
 export async function renderCard(message, { asGm = true } = {}) {
   const html = drawing().createElement('li')
   html.className = 'chat-message message'
-  html.innerHTML = `<header class="message-header"><span class="message-metadata"><time>now</time></span></header><div class="message-content">${(message.type === 'usage' && !message.content) ? (await import('./usage-card.mjs')).drawCard(message) : (message.content ?? '')}</div>`
+  html.innerHTML = `<header class="message-header"><span class="message-metadata"><time>now</time></span></header><div class="message-content">${(/(^|\.)usage$/.test(message.type) && !message.content) ? (await import('./usage-card.mjs')).drawCard(message) : (message.content ?? '')}</div>`
   const viewer = game.users.find(user => user.isGM === asGm)
   const was = Object.getOwnPropertyDescriptor(game, 'user')
   Object.defineProperty(game, 'user', { configurable: true, get: () => viewer })

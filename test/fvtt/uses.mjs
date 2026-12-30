@@ -854,6 +854,15 @@ if (!MIDI) {
   assert.deepEqual(gmTargets(), ['tok-ogre'], 'the Gamemaster\'s targets are put back')
   ok('Fireball\'s damage goes into Midi\'s workflow, which rolls the goblins\' saving throws and halves it for one made, at the area the player picked, not the Gamemaster\'s target')
 
+  // Auto check Saves off (module 0.65.0): Midi's workflow stops at the saves, and the use is made.
+  midi.settings.autoCheckSaves = 'none'
+  const { value: slots } = thorin.system.spells.spell2
+  const byHand = await use('hold', 'grip', { targets: [target('cb-gob')] })
+  thorin.system.spells.spell2.value = slots
+  delete midi.settings.autoCheckSaves
+  assert.deepEqual([byHand.status, workflowOf(byHand.id).outcome], ['done', 'manualSaves'], JSON.stringify(byHand))
+  ok("a use whose workflow stops at its saves, Midi leaving them to be checked by hand, is made at once and holds none after it")
+
   // Midi targeting an area itself waits for its template, which isn't placed: it takes the player's.
   midi.settings.autoTarget = 'wallsBlock'
   midi.saves.clear()

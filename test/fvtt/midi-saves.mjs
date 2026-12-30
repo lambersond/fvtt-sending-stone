@@ -288,9 +288,10 @@ const saves = {
     this.failedSaves = new Set(this.hitTargets)
     this.saves = new Set()
     if (!this.saveActivity) return this.WorkflowState_AllRollsComplete
+    if (this.stopsAtSaves()) return null
     if (settings.autoCheckSaves !== 'none') {
       await this.callMidiHooks('midi-qol.preCheckSaves')
-      if (this.aborted) return this.WorkflowState_Abort
+      if (this.aborted) return this.abort()
       const hook = Hooks.on('renderChatMessageHTML', this.processSaveRoll.bind(this))
       try {
         const saveDisplay = ((this.activity.saveDisplay ?? 'default') === 'default') ? settings.autoCheckSaves : this.activity.saveDisplay
@@ -302,7 +303,7 @@ const saves = {
         Hooks.off('renderChatMessageHTML', hook)
       }
       await this.callMidiHooks('midi-qol.postCheckSaves')
-      if (this.aborted) return this.WorkflowState_Abort
+      if (this.aborted) return this.abort()
     }
     return this.WorkflowState_AllRollsComplete
   },

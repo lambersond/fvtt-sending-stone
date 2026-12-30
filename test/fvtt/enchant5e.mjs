@@ -533,7 +533,7 @@ export function midiEnchantActivity(MidiActivity) {
         if ((activity.uuid === this.uuid) && midiEnchant.abortDeleting && usage.workflow) {
           usage.workflow.WorkflowState_Start = async function () {
             await this.chatCard?.delete()
-            return this.WorkflowState_Abort
+            return this.abort()
           }
         }
         return true

@@ -1,6 +1,7 @@
 import { MODULE_ID } from "./constants.mjs";
 import { dnd5eGeneration } from "./dnd5e-generation.mjs";
 import { isBridge } from "./bridge-role.mjs";
+import { inState, midiWorkflow, workflowOver } from "./midi-card.mjs";
 import {
   cardActivity, currentTargets, midiAreaAroundUser, midiAutoTargetOf, midiQueued, setTargets, storedUseOf
 } from "./command-uses.mjs";
@@ -31,12 +32,6 @@ export const AREA_SLACK = 0.01;
  * @type {{action: string, dataset: {action: string}}}
  */
 const PLACE = { action: "placeTemplate", dataset: { action: "placeTemplate" } };
-
-/**
- * The states a Midi-QOL workflow has ended in, as command-uses.mjs's `workflowSettled` reads them.
- * @type {string[]}
- */
-const ENDED = ["WorkflowState_Completed", "WorkflowState_RollFinished", "WorkflowState_Cleanup"];
 
 /**
  * What of a measured template's data changes its shape or where it is.
@@ -172,8 +167,9 @@ function placeableUseOf(card) {
 /**
  * Is a use done with the Gamemaster's targets, so that its area may be placed: always without
  * Midi-QOL or under its Auto Target off; else once its damage is in, or it has none to wait for, and
- * on the bridge, which ran its workflow, once that has ended there too. Another Gamemaster's client
- * never had the workflow, and reads the card alone.
+ * on the bridge, which ran its workflow, once that is over there too, or was rebuilt from the card
+ * after a reload, begun by nothing. Another Gamemaster's client never ran it, and reads the card
+ * alone.
  * @param {ChatMessage} card
  * @param {{stored: object, activity: Activity}} found   What `placeableUseOf` gave.
  * @param {object} settings                              Midi's settings.
@@ -183,8 +179,8 @@ function settledFor(card, { stored, activity }, settings) {
   if ( (stored.path !== "midi") || (midiAutoTargetOf(activity, settings) === "none") ) return true;
   const done = Boolean(card.flags?.[MODULE_ID]?.damage) || (stored.preview === null);
   if ( !done || !isBridge() ) return done;
-  const workflow = globalThis.MidiQOL?.Workflow?.getWorkflow?.(card.uuid);
-  return !workflow || ENDED.some(state => workflow.currentAction === workflow[state]);
+  const workflow = midiWorkflow(card);
+  return !workflow || workflowOver(workflow) || inState(workflow, ["NoAction"]);
 }
 
 /**

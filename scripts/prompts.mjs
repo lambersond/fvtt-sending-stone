@@ -6,6 +6,7 @@ import { askedSave, cardSource, chatAudience, savedFrom } from "./chat-data.mjs"
 import { resultsAlways } from "./config.mjs";
 import { companionOfActor, companionPart, creatureKey } from "./creatures.mjs";
 import { companionPromptReader, onCompanionPromptReader, onCompanionsLeft, toldList } from "./creature-sync.mjs";
+import { midiCard } from "./midi-card.mjs";
 import { midiActivities } from "./midi-economy.mjs";
 import { findMidiPrompt, midiCompanionPrompts, midiOpenPrompts, releaseCompanionPrompts } from "./midi-prompts.mjs";
 import { showsChallenge } from "./results.mjs";
@@ -100,8 +101,7 @@ function companionPrompting(campaign) {
  */
 function leftToMidi(save, message) {
   if ( save.source !== "save" ) return false;
-  const workflowCard = (game.modules.get("midi-qol")?.active === true)
-    && (typeof message.flags?.["midi-qol"]?.messageType === "string");
+  const workflowCard = (game.modules.get("midi-qol")?.active === true) && midiCard(message);
   if ( !midiActivities() && !workflowCard ) return false;
   return globalThis.MidiQOL?.configSettings?.()?.autoCheckSaves !== "none";
 }

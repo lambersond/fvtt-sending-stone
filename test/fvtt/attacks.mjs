@@ -1172,6 +1172,35 @@ if (!MIDI) {
   game.user.targets = new Set()
   ok("an area attack at a target the Gamemaster isn't viewing says nothing of whether it hit that one, which Midi didn't check")
 
+  // The Gamemaster's Foundry loaded again (module 0.65.0): Midi rebuilds the workflow from its card.
+  game.user.targets = new Set()
+  const left = await attack()
+  globalThis.MidiQOL.Workflow.reload()
+  const lost = await damage(left.id, [{ faces: 8, results: [5] }])
+  assert.deepEqual([left.attack.outcome, lost.status, lost.reason], ['hit', 'failed', 'gone'], "never that it's rolled already")
+  ok("an attack's damage, asked once Foundry is loaded again, is refused as gone where Midi's workflow, rebuilt from its card, waits for none")
+
+  // Midi's 14.7.1 waits for no damage with Auto Check Hits off: rolled then as dnd5e's own.
+  Object.assign(midi, { endsUnrolled: true })
+  midi.settings.autoCheckHit = 'none'
+  const unwaited = await attack()
+  assert.deepEqual([unwaited.status, !!unwaited.damage, workflowOf(unwaited.id).damageRolls], ['done', true, null])
+  assert.deepEqual((await damage(unwaited.id, [{ faces: 8, results: [5] }])).rolls.map(roll => roll.total), [8])
+  Object.assign(midi, { endsUnrolled: false })
+  midi.settings.autoCheckHit = 'all'
+  ok("an attack Midi ends without its damage, hits not checked, still offers it, rolled as dnd5e's own")
+
+  // One Midi refuses, cancels or splits by target, and stops in the state it's in: by how it came out alone.
+  const flow = globalThis.MidiQOL.Workflow.prototype
+  const passed = flow.WorkflowState_PreambleComplete
+  for (const [outcome, reason] of [['invalid', 'midi'], ['cancelled', 'midi'], ['split', 'no-attack']]) {
+    flow.WorkflowState_PreambleComplete = function () { this.outcome = outcome; return null }
+    const refused = await attack()
+    assert.deepEqual([refused.status, refused.reason], ['failed', reason], outcome)
+  }
+  flow.WorkflowState_PreambleComplete = passed
+  ok('an attack Midi refuses, cancels or splits by target, as its outcome alone says, is told so at once, and holds up nobody after it')
+
   // A Gamemaster answering what Midi asks them, after the app was told it took too long.
   midi.holdNext = 80_000
   const slow = attackCommand()

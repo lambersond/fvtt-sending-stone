@@ -44,7 +44,11 @@
 // stand for Midi itself. Since module 0.57.0, under `midi.placeTemplateButton`, dnd5e's Place Template
 // on the card of an area Midi neither places nor targets as it's used, and the Gamemaster's press of
 // it (`pressPlaceTemplate`, `processPlacedTemplates`, Workflow.ts:1747-1785,
-// MidiActivityMixin.ts:613-641). Install it before the module is imported.
+// MidiActivityMixin.ts:613-641). Since module 0.65.0, by what two papers of Midi's author say of 14.7,
+// whose code wasn't read ("Midi's papers" here: docs/flowchart.md and docs/workflowfields-2026-11-17.md
+// in its repository): its states' names, none of them for an abort, a workflow's outcome, its sets of
+// tokens, its stop at saves left to be checked by hand, a workflow rebuilt from its card, and the card,
+// of a kind of its own that keeps its workflow (`ownKind`). Install it before the module is imported.
 
 import {
   AttackActivity, CastActivity, CheckActivity, DamageActivity, ForwardActivity, HealActivity, SaveActivity, SummonActivity,
@@ -231,6 +235,11 @@ export const midi = {
    * area it neither places nor targets itself. Off unless a harness turns it on.
    */
   placeTemplateButton: false,
+  /**
+   * Since module 0.65.0: with Auto Check Hits off, an attack ends without waiting for its damage, as
+   * Midi's change log says of 14.7.1, by its words alone. Off unless a harness turns it on.
+   */
+  endsUnrolled: false,
 }
 
 /**
@@ -470,11 +479,33 @@ async function doReactions(target, workflow, triggerType) {
   return { name: chosen.name, uuid: chosen.uuid }
 }
 
+/**
+ * Midi's papers (module 0.65.0): its sets of tokens, read directly as the canvas's tokens, and by
+ * their uuids the same in every version.
+ */
+class TokenDocumentSet extends Set {
+  get uuids() { return [...this].map(token => token.document.uuid) }
+}
+
 class Workflow {
   static workflows = new Map()
   static getWorkflow(id) { return Workflow.workflows.get(id) }
   static addWorkflow(workflow) { Workflow.workflows.set(workflow.id, workflow) }
   static removeWorkflow(id) { Workflow.workflows.delete(id) }
+
+  /**
+   * Midi's papers (module 0.65.0): the Gamemaster's Foundry loaded again, each workflow rebuilt from
+   * its card with what the card keeps and what's worked out from it, `suspended`, as one that hasn't
+   * begun; not `whisperAttackCard`, which is in neither. Supposed: that its state is NoAction.
+   */
+  static reload() {
+    for (const [id, was] of Workflow.workflows) {
+      const { targets, hitTargets, hitTargetsEC, saves, failedSaves, isCritical, isFumble, attackRoll, damageRolls, chatCard } = was
+      Workflow.workflows.set(id, Object.assign(new Workflow(was.actor, was.activity, was), {
+        id, targets, hitTargets, hitTargetsEC, saves, failedSaves, isCritical, isFumble, attackRoll, damageRolls, chatCard, suspended: true,
+      }))
+    }
+  }
 
   constructor(actor, activity, { workflowOptions = {} } = {}) {
     Object.assign(this, { actor, activity, id: activity.uuid })
@@ -487,13 +518,15 @@ class Workflow {
       autoRollDamage: midi.settings.gmAutoDamage,
       ...workflowOptions,
     }
-    this.targets = new Set()
-    this.hitTargets = new Set()
-    this.hitTargetsEC = new Set()
-    this.failedSaves = new Set()
-    this.saves = new Set()
+    this.targets = new TokenDocumentSet()
+    this.hitTargets = new TokenDocumentSet()
+    this.hitTargetsEC = new TokenDocumentSet()
+    this.failedSaves = new TokenDocumentSet()
+    this.saves = new TokenDocumentSet()
     this.suspended = false
-    this.currentAction = null
+    // Midi's papers (module 0.65.0): NoAction before it starts, and its outcome once it has one.
+    this.currentAction = this.WorkflowState_NoAction
+    this.outcome = undefined
     this.aborted = false
     this.damageRollCount = 0
     this.isCritical = false
@@ -526,11 +559,11 @@ class Workflow {
    * none hit.
    */
   setTargets(targets) {
-    this.targets = new Set(targets)
-    this.saves = new Set()
-    this.failedSaves = new Set(this.targets)
-    this.hitTargets = new Set()
-    this.hitTargetsEC = new Set()
+    this.targets = new TokenDocumentSet(targets)
+    this.saves = new TokenDocumentSet()
+    this.failedSaves = new TokenDocumentSet(this.targets)
+    this.hitTargets = new TokenDocumentSet()
+    this.hitTargetsEC = new TokenDocumentSet()
   }
 
   /**
@@ -566,6 +599,12 @@ class Workflow {
     if (this.suspended && (this.currentAction === this.WorkflowState_AwaitTemplate)) this.unSuspend()
     return true
   }
+
+  /** Midi's papers (module 0.65.0): a state's name, as "WaitForSaves". */
+  nameForState(state) { return state.name.replace(/^WorkflowState_/, '') }
+
+  /** Midi's papers: whether its activity, or its other one, has a save or a check. */
+  get hasSave() { return [this.activity, this.otherActivity].some(activity => activity?.save || activity?.check) }
 
   /** The workflow's item, as Midi keeps it. */
   get item() { return this.activity?.item }
@@ -741,6 +780,7 @@ class Workflow {
   }
 
   WorkflowState_Suspend() { return null }
+  WorkflowState_NoAction() { return null }
 
   /**
    * Workflow.ts:1990-2011: an area auto-targeted waits for its template; since module 0.55.0 by the
@@ -767,8 +807,8 @@ class Workflow {
    * macro might: a supposed path, not one traced.
    */
   WorkflowState_TemplatePlaced() {
-    this.hitTargets = new Set()
-    this.hitTargetsEC = new Set()
+    this.hitTargets = new TokenDocumentSet()
+    this.hitTargetsEC = new TokenDocumentSet()
     if (midi.retargetsTemplate && this.templateUuids.length && (midi.settings.autoTarget !== 'none')) {
       setTargets(templateTokens(this.activity).map(token => token.id))
       midi.templateRetargets++
@@ -789,7 +829,7 @@ class Workflow {
     const allowed = Number(this.activity.target?.affects?.count)
     if (scaledCount(this.activity) && allowed && (this.targets.size > allowed)) {
       screen.notifications.push('midi-qol.wrongNumberTargets')
-      return this.WorkflowState_Abort
+      return this.abort()
     }
     return this.WorkflowState_PreambleComplete
   }
@@ -815,8 +855,8 @@ class Workflow {
   WorkflowState_WaitForAttackRoll(context) {
     if (context.attackRoll) return this.WorkflowState_AttackRollComplete
     if (this.activity.type !== 'attack') {
-      this.hitTargets = new Set(this.targets)
-      this.hitTargetsEC = new Set()
+      this.hitTargets = new TokenDocumentSet(this.targets)
+      this.hitTargetsEC = new TokenDocumentSet()
       if (this.activity.roll?.formula) return this.WorkflowState_WaitForUtilityRoll
       return this.WorkflowState_WaitForDamageRoll
     }
@@ -847,7 +887,9 @@ class Workflow {
         || ['blind', 'gm'].includes(game.settings.get('core', 'messageMode'))
     }
     const allMissed = (this.hitTargets.size === 0) && (this.targets.size !== 0) && (midi.settings.autoCheckHit !== 'none')
+    if (allMissed) this.outcome = 'allMissed'
     if (allMissed && this.workflowOptions.forceCompletion) return this.WorkflowState_RollFinished
+    if (midi.endsUnrolled && (midi.settings.autoCheckHit === 'none')) return this.WorkflowState_RollFinished
     return this.WorkflowState_WaitForDamageRoll
   }
 
@@ -856,7 +898,7 @@ class Workflow {
     if (!this.activity.roll?.formula || context.utilityRolls) return this.WorkflowState_UtilityRollComplete
     if (this.workflowOptions.autoRollDamage !== 'none') {
       const rolls = await this.activity.rollFormula({ workflow: this }, {}, { create: false })
-      if (!rolls) return this.WorkflowState_Abort
+      if (!rolls) return this.abort()
       this.setUtilityRolls(rolls)
       return this.WorkflowState_UtilityRollComplete
     }
@@ -914,9 +956,9 @@ class Workflow {
    */
   async WorkflowState_DamageRollStarted() {
     if ((autoTargetOf(this.activity) === 'none') && hasArea(this.activity) && (this.activity.type !== 'attack')) {
-      this.targets = new Set(game.user.targets)
-      this.hitTargets = new Set(game.user.targets)
-      this.hitTargetsEC = new Set()
+      this.targets = new TokenDocumentSet(game.user.targets)
+      this.hitTargets = new TokenDocumentSet(game.user.targets)
+      this.hitTargetsEC = new TokenDocumentSet()
     }
     await this.rollAllBonusDamage()
     return this.WorkflowState_DamageRollComplete
@@ -938,11 +980,12 @@ class Workflow {
     }
     const self = this.activity.target?.affects?.type === 'self'
     if (!this.workflowOptions.ignoreUserTargets && (this.activity.type !== 'attack') && !self) {
-      this.targets = new Set(game.user.targets)
-      this.hitTargets = new Set(this.targets)
+      this.targets = new TokenDocumentSet(game.user.targets)
+      this.hitTargets = new TokenDocumentSet(this.targets)
     }
-    this.failedSaves = new Set(this.hitTargets)
-    this.saves = new Set()
+    this.failedSaves = new TokenDocumentSet(this.hitTargets)
+    this.saves = new TokenDocumentSet()
+    if (this.stopsAtSaves()) return null
     if (this.activity.save) {
       for (const token of this.hitTargets) {
         const success = midi.saves.get(token.id) === true
@@ -968,6 +1011,13 @@ class Workflow {
       }
     }
     return this.WorkflowState_AllRollsComplete
+  }
+
+  /** Midi's papers (module 0.65.0): with Auto check Saves off it stops at the saves, everyone in them failing. */
+  stopsAtSaves() {
+    if (!this.hasSave || (midi.settings.autoCheckSaves !== 'none')) return false
+    this.outcome = 'manualSaves'
+    return true
   }
 
   /**
@@ -1009,9 +1059,15 @@ class Workflow {
     return this.WorkflowState_Cleanup
   }
   WorkflowState_Cleanup() { return this.WorkflowState_Completed }
-  WorkflowState_Completed() { return null }
-  WorkflowState_Abort() {
+  WorkflowState_Completed() {
+    this.outcome ??= 'ok'
+    return null
+  }
+
+  /** Midi's papers name no state for it (module 0.65.0): it stops in the one it's in. */
+  abort() {
     this.aborted = true
+    this.outcome = 'aborted'
     return null
   }
 }
@@ -1063,11 +1119,6 @@ function rangedTargets(user, activity) {
   }
   setTargets(ids)
 }
-
-/** The target descriptors Midi puts on its card, from the workflow's targets. */
-const descriptors = targets => [...targets].map(token => ({
-  name: token.name, img: token.actor.img, uuid: token.actor.uuid, ac: token.actor.system.attributes.ac.value,
-}))
 
 /** What each of Midi's activities does in place of dnd5e's. */
 export const MidiActivity = Base => class extends Base {
@@ -1215,13 +1266,11 @@ export const MidiActivity = Base => class extends Base {
       dialog.configure = Array.isArray(check) && (check.length > 0)
     }
 
-    const preUse = (activity, usageConfig, dialogConfig, messageConfig) => {
+    const preUse = activity => {
       if (workflow.activity.uuid !== activity.uuid) return true
       workflow.activity = activity
       // Since module 0.55.0, :797: filed under the instance it's given, before dnd5e scales it.
       filed.set(activity, workflow)
-      const flags = messageConfig?.data?.flags?.dnd5e
-      if (flags) flags.targets = descriptors(workflow.targets)
       return true
     }
     // 822-828: once dnd5e has scaled the activity for its slot, it's the workflow's.
@@ -1299,6 +1348,7 @@ export const MidiActivity = Base => class extends Base {
       workflow?.setTargets(new Set(game.user.targets))
       foundry.utils.setProperty(message, 'data.system.targets', dnd5e.dataModels.chatMessage.fields.TargetsField.getDescriptors())
     }
+    ownKind(message)
     return super._createUsageMessage(message)
   }
 
@@ -1527,6 +1577,31 @@ export async function pressPlaceTemplate(card) {
 function counted(actor, most) {
   const actions = actor?.flags?.['midi-qol']?.actions
   return Number.isFinite(actions?.[most]) ? actions : null
+}
+
+/**
+ * Since module 0.65.0: a use's card of a kind of Midi's own, which keeps its workflow in `system.midi`,
+ * as Midi's papers have 14.7's, and none of Midi's old flags, as from 14.8.0. Its targets keep what
+ * Midi marks on them, who saved among it: by its notes of 14.6.0 they carry "midi's per-target save
+ * and damage detail". That its kind is called so, and is made from dnd5e's use, is supposed: neither
+ * paper says.
+ * @param {object} message   The card's configuration, as `_createUsageMessage` is given it.
+ */
+function ownKind(message) {
+  const own = CONFIG.ChatMessage.dataModels
+  if (!own['midi-qol.usage']) {
+    CONFIG.ChatMessage.dataModels = {
+      ...own,
+      'midi-qol.usage': class MidiUsageData extends own.usage {
+        static defineSchema() {
+          const { ArrayField, ObjectField } = foundry.data.fields
+          return { ...super.defineSchema(), targets: new ArrayField(new ObjectField()), midi: new ObjectField() }
+        }
+      },
+    }
+  }
+  foundry.utils.setProperty(message, 'data.type', 'midi-qol.usage')
+  foundry.utils.setProperty(message, 'data.system.midi', { state: {}, attackRollCount: 0, damageRollCount: 0, records: {} })
 }
 
 /** Put Midi in the world: its activities in place of dnd5e's, and its API. */

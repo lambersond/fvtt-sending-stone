@@ -9,6 +9,7 @@ import {
   costTargetClass, isOwnRoll, planAlive, registerLaterDice, withPlan, workOutDice, wrap
 } from "./dice-plan.mjs";
 import { dnd5eTried } from "./dnd5e-generation.mjs";
+import { calledOff, inState } from "./midi-card.mjs";
 import { isOpen } from "./midi-prompts.mjs";
 import { activityName } from "./sheet-rolls.mjs";
 import { send } from "./transport.mjs";
@@ -506,17 +507,14 @@ function releaseWorkflow(workflow) {
 }
 
 /**
- * Has a Midi-QOL workflow ended: cleaning up, completed, or aborted? Not while it finishes its roll
+ * Has a Midi-QOL workflow ended: cleaning up, completed, or called off? Not while it finishes its roll
  * (`WorkflowState_RollFinished`), where Midi calls its `postActiveEffects` macros, whose rolls are
  * still the workflow's.
  * @param {object} workflow
  * @returns {boolean}
  */
 function workflowEnded(workflow) {
-  if ( workflow.aborted === true ) return true;
-  const ended = ["WorkflowState_Abort", "WorkflowState_Cleanup", "WorkflowState_Completed"]
-    .map(state => workflow[state]).filter(state => typeof state === "function");
-  return ended.includes(workflow.currentAction);
+  return calledOff(workflow) || inState(workflow, ["Cleanup", "Completed"]);
 }
 
 /**
@@ -528,7 +526,7 @@ function sweepRuns() {
   const now = Date.now();
   for ( const run of Array.from(runs.values()) ) {
     if ( run.running && (now - run.openedAt < RUN_WITHIN) ) continue;
-    const aborted = Array.from(run.workflows).some(workflow => workflow.aborted === true);
+    const aborted = Array.from(run.workflows).some(calledOff);
     if ( (now - run.openedAt >= RUN_WITHIN) ) closeRun(run, aborted ? "gone" : "expired");
     else if ( !run.running && Array.from(run.workflows).every(workflowEnded) ) closeRun(run, aborted ? "gone" : "expired");
   }
@@ -1340,7 +1338,7 @@ export function checkAsks() {
  */
 function checkAsk(ask) {
   const { run } = ask;
-  if ( Array.from(run.workflows).some(workflow => workflow.aborted === true) ) return void closeAsk(ask, "gone");
+  if ( Array.from(run.workflows).some(calledOff) ) return void closeAsk(ask, "gone");
   if ( Date.now() >= ask.expiresAt ) return void closeAsk(ask, "expired");
   if ( !asksNow(run) ) closeAsk(ask, "expired");
 }

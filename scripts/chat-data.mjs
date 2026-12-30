@@ -3,9 +3,10 @@ import { anyAbilityReader, CHECK_KEY, isAbilitySent } from "./check-abilities.mj
 import { includeGmContent } from "./config.mjs";
 import { campaignActors, charactersSeenBy, speakerCharacterId } from "./characters.mjs";
 import { messageCompanion } from "./creature-sync.mjs";
+import { isAttackRoll, midiCard, midiHitsOn, midiSavesOn, untoldD20 } from "./midi-card.mjs";
 import {
-  attacksShown, challengeAudience, gmRollTrim, midiCard, midiHighlightShown, midiHitsShown, midiSaveSeen,
-  midiTotalShown, outcomeOf as attackOutcome, readSetting, resultRules, resultsTold
+  attacksShown, challengeAudience, gmRollTrim, midiHighlightShown, midiHitsShown, midiSaveSeen, midiTotalShown,
+  outcomeOf as attackOutcome, readSetting, resultRules, resultsTold
 } from "./results.mjs";
 import { traitLabel } from "./sheet-details.mjs";
 import { ownActivityName } from "./sheet-rolls.mjs";
@@ -117,9 +118,10 @@ export function serializeMessage(message, campaign, audience=chatAudience(messag
   // What players see of its results, and of a Gamemaster's rolls on Midi-QOL's card, as set now.
   const rules = resultRules();
   const trim = gmRollTrim(rules, message);
+  const shown = rollsShown(message, rules);
   const author = message.author;
   const speaker = message.speaker ?? {};
-  const content = sharedContent(message, rules, trim);
+  const content = (shown === "full") ? sharedContent(message, rules, trim) : "";
   const companion = messageCompanion(message, campaign);
   return {
     id: message.id,
@@ -147,7 +149,8 @@ export function serializeMessage(message, campaign, audience=chatAudience(messag
     // A day's passing holds the dice of all that every creature regained, which each player's Foundry
     // draws only for those they may see (D6 data/chat-message/time-passed-message-data.mjs:84-88).
     rolls: ((kindOf(message) === "timePassed") && !rules.gmContent) ? []
-      : trimRolls(message, message.rolls.map(summarizeRoll), trim),
+      : trimRolls(message, message.rolls.map(summarizeRoll), trim)
+        .map(roll => ((shown === "full") ? roll : hiddenRoll(roll, shown))),
     system: rules.gmContent ? systemData(message) : null,
     dnd5e: dnd5eData(message, campaign, rules),
     ...gmRollOf(message)
@@ -235,6 +238,8 @@ function challengeShown(message) {
 function sharedContent(message, rules=resultRules(), trim=null) {
   const content = message.content ?? "";
   if ( (typeof content !== "string") || !content || rules.gmContent ) return content;
+  // The hidden parts are known well enough to take out in a card marked as Midi-QOL 14.0 marks it alone.
+  if ( trim && ((message.type !== CONST.BASE_DOCUMENT_TYPE) || !midiCard(message)) ) return "";
   const body = new DOMParser().parseFromString(content, "text/html").body;
   if ( !body ) return "";
   for ( const section of body.querySelectorAll(".midi-qol-hits-display, .midi-qol-saves-display") ) {
@@ -539,17 +544,6 @@ export function summarizeRoll(roll) {
 }
 
 /**
- * Is a roll the attack among a message's rolls: by Midi-QOL's tag on the attack it writes on its
- * card, or dnd5e's own kind of roll, which it copies from its attack message's flags to each roll?
- * @param {Roll} roll
- * @returns {boolean}
- */
-function isAttackRoll(roll) {
-  const options = roll?.options ?? {};
-  return (options["midi-qol"]?.rollType === "attack") || (options.rollType === "attack");
-}
-
-/**
  * The words dnd5e's damage card names a kind of damage or healing by, such as "Piercing" or "Temp
  * HP": its short label where it has one, as the card's breakdown has it, in the game's language.
  * Empty for a type dnd5e doesn't have, never one named after what any object answers to.
@@ -600,9 +594,8 @@ function bonusFlavor(options) {
 function trimRolls(message, summaries, trim) {
   if ( !trim ) return summaries;
   const rolls = message.rolls ?? [];
-  const flags = message.flags?.["midi-qol"] ?? {};
-  const trimmed = summaries.map((summary, index) => ((summary.attack === true)
-    ? trimAttack(summary, rolls[index], trim, flags) : summary));
+  const trimmed = summaries.map((summary, index) => (((summary.attack === true) || untoldD20(rolls[index]))
+    ? trimAttack(summary, rolls[index], trim, midiHitsOn(message)) : summary));
   // Midi draws no critical mark on damage: one shows only where the attack's does.
   const critical = trimmed.some(summary => (summary.attack === true) && (summary.critical === true));
   const damage = DAMAGE_DISPLAYS.has(trim.damage) ? trim.damage : "hidden";
@@ -622,6 +615,42 @@ function trimRolls(message, summaries, trim) {
 }
 
 /**
+ * How much of a message's rolls players see, a Gamemaster's attack and damage aside, since 0.65.0:
+ * nothing of one Midi-QOL shows them as "??"; and of a save it rolls for the Gamemaster's creature
+ * against its card, posted as a message of its own since 14.6, what its Auto check Saves says they
+ * see, in its own words: "Result + Rolls" all, "result + save total" its total, any other nothing.
+ * All of any other message, and with Gamemaster-only information on.
+ * @param {ChatMessage} message
+ * @param {ResultRules} rules
+ * @returns {"full"|"total"|"hidden"}
+ */
+function rollsShown(message, rules) {
+  if ( rules.gmContent ) return "full";
+  if ( obscured(message) ) return "hidden";
+  const check = rules.midi?.autoCheckSaves;
+  if ( (typeof check !== "string") || ["none", "allShow"].includes(check) || (message.author?.isGM !== true) ) return "full";
+  const src = dnd5eSource(message);
+  if ( (src?.roll?.type !== "save") || !midiCard(src.origin) ) return "full";
+  // By whose creature it is, as `midiSaveSeen` has it: a player's character's is no secret of theirs.
+  if ( message.speakerActor?.hasPlayerOwner === true ) return "full";
+  return (check === "all") ? "total" : "hidden";
+}
+
+/**
+ * A roll as players see one Midi-QOL hides: without its formula, dice, critical and fumble, and
+ * without its total unless that's shown.
+ * @param {object} roll   As `summarizeRoll` describes it.
+ * @param {"total"|"hidden"} shown
+ * @returns {object}
+ */
+function hiddenRoll(roll, shown) {
+  return {
+    ...roll, formula: "", dice: [], ...((shown === "hidden") && { total: null }),
+    ...(("critical" in roll) && { critical: false }), ...(("fumble" in roll) && { fumble: false })
+  };
+}
+
+/**
  * An attack roll on a Gamemaster's card of Midi-QOL's, as its GM Attack Roll Display shows it:
  * its formula, dice and total, each where shown; its critical and fumble only where Midi marks the
  * total (`trim.marked`), or its hits section's ✓✓ shows a critical; and its advantage, which its
@@ -629,10 +658,10 @@ function trimRolls(message, summaries, trim) {
  * @param {object} summary
  * @param {Roll} roll
  * @param {{attack: string, marked: boolean, hits: boolean, fake: boolean}} trim
- * @param {object} flags   The card's Midi-QOL flags.
+ * @param {MidiHits|null} found   What Midi found of the attack, as `midiHitsOn` has it.
  * @returns {object}
  */
-function trimAttack(summary, roll, trim, flags) {
+function trimAttack(summary, roll, trim, found) {
   const display = ATTACK_DISPLAYS.has(trim.attack) ? trim.attack : "hidden";
   if ( display === "full" ) return summary;
   const out = { ...summary, formula: "", dice: [] };
@@ -649,13 +678,12 @@ function trimAttack(summary, roll, trim, flags) {
   let critical = false;
   let fumble = false;
   if ( display === "hitMissCrit" ) {
-    critical = (flags.isCritical === true) || marked(summary.critical);
-    fumble = !critical && ((flags.isFumble === true) || marked(summary.fumble));
+    critical = Boolean(found?.isCritical) || marked(summary.critical);
+    fumble = !critical && (Boolean(found?.isFumble) || marked(summary.fumble));
   }
   else if ( !["hitMiss", "hidden"].includes(display) ) {
     // The hits section draws a critical's rows ✓✓, outside Hit/Miss Only and Hidden (MQX Workflow:7465-7467).
-    const aimed = Array.isArray(flags.targets) && (flags.targets.length > 0);
-    critical = marked(summary.critical) || (trim.hits && aimed && (flags.isCritical === true));
+    critical = marked(summary.critical) || (trim.hits && Boolean(found?.isCritical) && (found.aimed.length > 0));
     fumble = marked(summary.fumble);
   }
   if ( ("critical" in summary) || critical ) out.critical = critical;
@@ -808,14 +836,17 @@ function dnd5eSource(message) {
  * @param {ChatMessage} message
  * @returns {string|null}
  */
-function kindOf({ type, system }) {
+function kindOf(message) {
+  const { type, system } = message;
   if ( (game.system.id !== "dnd5e") || !system || (typeof system !== "object") ) return null;
   if ( SYSTEM_TYPES.has(type) ) return type;
   const models = CONFIG.ChatMessage?.dataModels ?? {};
   for ( let model = system.constructor; model; model = Object.getPrototypeOf(model) ) {
     for ( const kind of SYSTEM_TYPES ) if ( models[kind] === model ) return kind;
   }
-  return null;
+  // A card of Midi-QOL's own kind made from none of dnd5e's names its use's item and activity as theirs do.
+  const own = (type !== CONST.BASE_DOCUMENT_TYPE) && midiCard(message) && Boolean(system.activity ?? system.item);
+  return own ? "usage" : null;
 }
 
 /**
@@ -1058,7 +1089,7 @@ function outcomesByAc(roll, targets) {
 /**
  * A dnd5e attack in a world with Midi-QOL, as players see it: Midi draws no tray of targets on any
  * message (MQX ChatMessageMidi:194-219), which leaves dnd5e's highlight of the total, against the
- * one target it has (D5 documents/chat-message.mjs:236-246), as Midi leaves that (:494, 547-556).
+ * one target it has (D6 dice/d20-roll.mjs:205), as Midi leaves that (:494, 547-556).
  * So only an attack at one target, whose d20 has its armor class, of one d20 dnd5e judges; and none
  * under total cover, which gives the d20 no target.
  * @param {Roll} roll
@@ -1076,7 +1107,7 @@ function highlightedAttack(roll, targets, rules) {
 
 /**
  * The target of a roll's d20, its armor class or DC, where it has one, as dnd5e gives it one for an
- * attack at a single target (D5 documents/activity/attack.mjs:101; dice/d20-roll.mjs:236).
+ * attack at a single target (D6 documents/activity/attack.mjs:98; dice/d20-roll.mjs:271).
  * @param {Roll|null|undefined} roll
  * @returns {number|null}
  */
@@ -1086,8 +1117,8 @@ function d20Target(roll) {
 }
 
 /**
- * Is a roll's first die one d20, unmodified, as dnd5e tests a roll before it marks it (D5
- * documents/chat-message.mjs:227-234)?
+ * Is a roll's first die one d20, unmodified, as dnd5e tests a roll before it marks it (D6
+ * dice/d20-roll.mjs:201-202)?
  * @param {Roll} roll
  * @returns {boolean}
  */
@@ -1118,9 +1149,8 @@ function midiJudges(roll) {
 }
 
 /**
- * Whom Midi-QOL's attack hit, as players see it on its card once it has checked, written after it
- * checked (`GMOnlyAttackRoll`), and where the card has its attack. By the three ways Midi shows
- * hits (results.mjs), in this order:
+ * Whom Midi-QOL's attack hit, as players see it on its card once it has checked (`midiHitsOn`), and
+ * where the card has its attack. By the three ways Midi shows hits (results.mjs), in this order:
  * - H1, its hits section, where shown: each target as Midi checked it, by its hits and the targets
  *   it checked, by their tokens, each taken for its actor; nothing for a miss on a critical card,
  *   whose rows Midi draws all hit;
@@ -1128,9 +1158,10 @@ function midiJudges(roll) {
  *   Fumble: for a card at one target, the word Midi writes, where it decides something of it;
  * - H2, the success or failure Midi marks on the total of an attack at one target, against its d20's
  *   target, where shown.
- * Told to every reader of the card, whatever its whispers, as Midi draws it. With Gamemaster-only
- * information on, or since 0.31.0 the results told always, everything Midi checked; and where it
- * checked nothing, H2's outcome for a card at one target, and for one at several, each target by the
+ * Told to every reader of the card, whatever its whispers, as Midi draws it; but nothing while its
+ * workflow says it whispers the hits to the Gamemaster. With Gamemaster-only information on, or since
+ * 0.31.0 the results told always, everything Midi checked, whispered or not; and where it checked
+ * nothing, H2's outcome for a card at one target, and for one at several, each target by the
  * armor class Midi writes on the card, one under total cover missed. Nothing for a target that can't
  * be found by its token, as one deleted since, nor where two tokens of one actor came out
  * differently.
@@ -1140,31 +1171,30 @@ function midiJudges(roll) {
  * @returns {object[]|null}   Null where nothing is told.
  */
 function midiHits(message, targets, rules) {
-  const flags = message.flags["midi-qol"];
   const check = rules.midi?.autoCheckHit;
-  const rolls = message.rolls ?? [];
-  if ( (flags.GMOnlyAttackRoll !== false) || (typeof check !== "string") || !rolls.some(isAttackRoll) ) return null;
-  const attack = rolls.find(roll => roll?.options?.["midi-qol"]?.rollType === "attack") ?? null;
+  const attack = (message.rolls ?? []).find(isAttackRoll);
+  const found = (attack && (typeof check === "string")) ? midiHitsOn(message) : null;
+  if ( !found ) return null;
   const aimed = d20Target(attack);
   const one = targets.length === 1;
   const byTotal = () => [{ outcome: attackOutcome(attack, { ac: aimed }) }];
 
   if ( resultsTold(rules) ) {
-    if ( check !== "none" ) return checkedHits(flags, targets);
+    if ( check !== "none" ) return checkedHits(found, targets);
     if ( one && (aimed !== null) && midiJudges(attack) ) return byTotal();
-    if ( !attack || !midiJudges(attack) ) return null;
-    return outcomesByAc(attack, targets);
+    return midiJudges(attack) ? outcomesByAc(attack, targets) : null;
   }
-  if ( midiHitsShown(rules) ) return checkedHits(flags, targets, { critical: flags.isCritical === true });
+  if ( found.whispered ) return null;
+  if ( midiHitsShown(rules) ) return checkedHits(found, targets, { critical: found.isCritical });
 
   const display = rules.midi.gmAttackDisplay;
   const byGM = message.author?.isGM === true;
   const words = ["hitMiss", "hitMissCrit"].includes(display) && ["none", "all"].includes(check)
-    && (typeof flags.isHit === "boolean") && ((check !== "none") || (aimed !== null));
+    && (found.isHit !== undefined) && ((check !== "none") || (aimed !== null));
   if ( one && byGM && words ) {
-    let outcome = flags.isHit ? "hit" : "miss";
-    if ( (display === "hitMissCrit") && (flags.isCritical === true) ) outcome = "hit";
-    else if ( (display === "hitMissCrit") && (flags.isFumble === true) ) outcome = "miss";
+    let outcome = found.isHit ? "hit" : "miss";
+    if ( (display === "hitMissCrit") && found.isCritical ) outcome = "hit";
+    else if ( (display === "hitMissCrit") && found.isFumble ) outcome = "miss";
     return [{ outcome }];
   }
   if ( one && midiTotalShown(rules) && (aimed !== null) && midiJudges(attack) && !(byGM && (display === "hidden")) ) {
@@ -1176,7 +1206,7 @@ function midiHits(message, targets, rules) {
 /**
  * Each target as Midi-QOL checked it: hit, by its hits, a hit through EC alone among them, or
  * missed, by the targets it checked; each by its tokens, taken for their actors.
- * @param {object} flags   The card's Midi-QOL flags.
+ * @param {MidiHits} found   What Midi found of the attack.
  * @param {object[]} targets
  * @param {object} [options]
  * @param {boolean} [options.critical]   Is the card a critical, whose rows Midi draws all hit, even
@@ -1184,10 +1214,9 @@ function midiHits(message, targets, rules) {
  *                                       target is told nothing.
  * @returns {object[]}
  */
-function checkedHits(flags, targets, { critical=false }={}) {
-  const hit = new Set([...tokenUuids(flags.hitTargetUuids), ...tokenUuids(flags.hitECTargetUuids)]);
-  const aimed = tokenUuids((Array.isArray(flags.targets) ? flags.targets : []).map(target => target?.uuid));
-  const verdicts = verdictsByActor([...hit, ...aimed], token => (hit.has(token) ? "hit" : "miss"));
+function checkedHits(found, targets, { critical=false }={}) {
+  const hit = new Set(found.hit);
+  const verdicts = verdictsByActor([...hit, ...found.aimed], token => (hit.has(token) ? "hit" : "miss"));
   return targets.map(({ uuid }) => {
     const verdict = verdicts.get(uuid)?.verdict;
     return (verdict && !(critical && (verdict === "miss"))) ? { outcome: verdict } : {};
@@ -1208,13 +1237,11 @@ function checkedHits(flags, targets, { critical=false }={}) {
  * @returns {object[]|null}   Null where nothing is told.
  */
 function midiSaves(message, targets, rules) {
-  const flags = message.flags["midi-qol"];
   const check = rules.midi?.autoCheckSaves;
-  if ( (typeof check !== "string") || (check === "none") || !Array.isArray(flags.saveUuids) ) return null;
-  if ( !targets.some(target => typeof target?.saved === "boolean") ) return null;
-  const saved = new Set(tokenUuids(flags.saveUuids));
-  const failed = tokenUuids(flags.failedSaveUuids);
-  const verdicts = verdictsByActor([...saved, ...failed], token => (saved.has(token) ? "success" : "failure"));
+  const saves = ((typeof check === "string") && (check !== "none")) ? midiSavesOn(message) : null;
+  if ( !saves ) return null;
+  const saved = new Set(saves.saved);
+  const verdicts = verdictsByActor([...saved, ...saves.failed], token => (saved.has(token) ? "success" : "failure"));
   return targets.map(({ uuid }) => {
     const found = verdicts.get(uuid);
     return (found?.verdict && midiSaveSeen(rules, found.actor)) ? { save: found.verdict } : {};
@@ -1247,7 +1274,11 @@ function rollResult(message, campaign, rules, src) {
   if ( !field ) return null;
   const target = message.speakerActor?.uuid;
   if ( typeof target !== "string" ) return null;
-  if ( !rules.gmContent && obscured(message) ) return { field, value: { target } };
+  // Nothing of one shown as "??"; nor, since 0.65.0, of a save Midi-QOL rolls whose number is hidden,
+  // where its card tells players nothing of whether the creature saved.
+  if ( (rollsShown(message, rules) === "hidden") && (obscured(message) || !midiSaveSeen(rules, message.speakerActor)) ) {
+    return { field, value: { target } };
+  }
   const outcome = rollOutcome(message, src);
   if ( !outcome ) return { field, value: { target } };
   if ( !resultsTold(rules) && !midiHighlightShown(rules) ) return { field, value: { target } };
@@ -1286,15 +1317,6 @@ function rollOutcome(message, src) {
  */
 function obscured(message) {
   return message.flags?.["midi-qol"]?.obscureRoll === true;
-}
-
-/**
- * The uuids of tokens a Midi-QOL card lists.
- * @param {unknown} list
- * @returns {string[]}
- */
-function tokenUuids(list) {
-  return Array.isArray(list) ? list.filter(uuid => typeof uuid === "string") : [];
 }
 
 /**

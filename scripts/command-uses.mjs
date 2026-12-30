@@ -12,6 +12,7 @@ import { answerCreature, transformChoice, transformFlag } from "./command-transf
 import { midiIntegration, resultsAlways } from "./config.mjs";
 import { commandActor } from "./creatures.mjs";
 import { bindWorkflow, midiAverages } from "./later-dice.mjs";
+import { calledOff, hitBy, inState, midiWorkflow, workflowOver } from "./midi-card.mjs";
 import {
   fightOf, isMidiActivity, markMidiBonusAction, markMidiReaction, midiActivities, midiBonusActionUsed,
   midiReactionUsed
@@ -114,10 +115,7 @@ const CREATURES = new Set(["creature", "enemy", "ally", "willing"]);
  * Gamemaster's, once its damage is rolled.
  * @type {string[]}
  */
-const TAKING_TARGETS = [
-  "WorkflowState_WaitForDamageRoll", "WorkflowState_ConfirmRoll", "WorkflowState_RollConfirmed",
-  "WorkflowState_DamageRollStarted"
-];
+const TAKING_TARGETS = ["WaitForDamageRoll", "ConfirmRoll", "RollConfirmed", "DamageRollStarted"];
 
 /**
  * Since 0.57.0, dnd5e's Place Template button in a usage card's content, one tag whose action is
@@ -1488,7 +1486,7 @@ async function midiUseNow(command, campaign, actor, use) {
       castFromItem(use, results);
       card = results?.message ?? null;
       if ( !card ) return "aborted";
-      workflow = midiCall.workflow ?? globalThis.MidiQOL.Workflow.getWorkflow(card.uuid);
+      workflow = midiCall.workflow ?? midiWorkflow(card);
       if ( !workflow ) return "aborted";
       bindWorkflow(command.id, workflow);
       return workflowSettled(workflow);
@@ -1501,13 +1499,18 @@ async function midiUseNow(command, campaign, actor, use) {
     const critical = attack && (workflow.isCritical === true);
     const ammo = attack ? (workflow.ammunition ?? null) : null;
     const mode = attack ? (workflow.attackMode ?? attackMode ?? null) : null;
+    // Since 0.65.0 an attack whose use is over with no damage rolled, Midi having checked no hits, as
+    // its notes have it from 14.7.1 with Auto Check Hits off: its damage is the player's still, rolled
+    // as dnd5e's own, the workflow waiting for none.
+    const over = attack && (state === "ended") && (settings.autoCheckHit === "none") && !workflow.damageRolls?.length;
     // Since 0.61.0 none for one used as it is, as through dnd5e: its card is finished in Foundry,
     // and the app rolls none of its damage. Asked here, not left to `previewDamage`'s kinds.
-    const preview = (!use.asIs && (state === "waiting") && !averaged)
+    const preview = (!use.asIs && ((state === "waiting") || over) && !averaged)
       ? previewDamage(workflow.activity, { attackMode: mode ?? undefined, ammunition: ammo, isCritical: critical })
       : null;
     await storeUse(card, {
-      path: "midi", type: activity.type, attackMode: mode, ammunition: ammo?.id ?? null, critical, targets,
+      path: over ? "dnd5e" : "midi",
+      type: activity.type, attackMode: mode, ammunition: ammo?.id ?? null, critical, targets,
       tokenIds: tokens.map(token => token.id), sceneId,
       area: Boolean(activity.target?.template?.type), preview, actor: actor.uuid, pickTokens: pickTokensOf(use),
       ...(use.asIs && { asIs: true })
@@ -1520,14 +1523,14 @@ async function midiUseNow(command, campaign, actor, use) {
     const always = resultsAlways();
     const shown = (tokens.length > 0) && (always || ((settings.autoCheckHit === "all") && !workflow.whisperAttackCard));
     const acs = (always && (settings.autoCheckHit === "none")) ? cardTargetAcs(card) : null;
+    const hit = hitBy(workflow);
     const outcome = target => {
       if ( acs ) {
         const uuid = target.token?.actor?.uuid;
         return acs.has(uuid) ? outcomeOf(workflow.attackRoll, { ac: acs.get(uuid) }) : null;
       }
-      const token = target.token?.object;
-      if ( !shown || !token ) return null;
-      return (workflow.hitTargets?.has(token) || workflow.hitTargetsEC?.has(token)) ? "hit" : "miss";
+      if ( !shown || !target.token?.object ) return null;
+      return hit.includes(target.token.uuid) ? "hit" : "miss";
     };
     // Midi writes its card after its rolls, so they're taken from the workflow.
     return attackResult(command, card, use.character ?? actor, campaign, [workflow.attackRoll], {
@@ -1638,7 +1641,7 @@ async function midiEnchantNow(command, campaign, actor, use) {
     const card = results.message?.id ? results.message : null;
     if ( !card ) return notApplied(command, null, actor, campaign, "midi", use);
     await markUnseenEconomy(economy, actor);
-    const workflow = midiUsage.workflow ?? globalThis.MidiQOL?.Workflow?.getWorkflow(card.uuid);
+    const workflow = midiUsage.workflow ?? midiWorkflow(card);
     if ( !workflow ) return notApplied(command, card, actor, campaign, "midi", use);
     const state = await workflowSettled(workflow);
     if ( state === "aborted" ) return notApplied(command, card, actor, campaign, "midi", use);
@@ -1702,9 +1705,9 @@ function rollsFormula(activity) {
 }
 
 /**
- * Wait for a Midi-QOL workflow to settle: until it waits for its damage, ends, or is aborted, as it
- * can be with no change of state, as for a weapon with no ammunition left. One waiting for a
- * template to be placed goes on without one: its targets are the player's.
+ * Wait for a Midi-QOL workflow to settle: until it waits for its damage, is over (`workflowOver`), or
+ * is called off (`calledOff`), as for a weapon with no ammunition left. One waiting for a template to
+ * be placed goes on without one: its targets are the player's.
  * @param {Workflow} workflow
  * @returns {Promise<"waiting"|"ended"|"aborted"|"late">}
  */
@@ -1712,14 +1715,13 @@ async function workflowSettled(workflow) {
   const until = Date.now() + USE_WITHIN;
   let released = false;
   for ( ;; ) {
-    if ( workflow.aborted || (workflow.currentAction === workflow.WorkflowState_Abort) ) return "aborted";
-    if ( workflow.suspended && (workflow.currentAction === workflow.WorkflowState_WaitForDamageRoll) ) return "waiting";
-    if ( !released && workflow.suspended && (workflow.currentAction === workflow.WorkflowState_AwaitTemplate) ) {
+    if ( calledOff(workflow) ) return "aborted";
+    if ( waitingForDamage(workflow) ) return "waiting";
+    if ( !released && workflow.suspended && inState(workflow, ["AwaitTemplate"]) ) {
       released = true;
-      Promise.resolve(workflow.unSuspend({ itemUseComplete: true })).catch(() => null);
+      Promise.resolve(workflow.unSuspend?.({ itemUseComplete: true })).catch(() => null);
     }
-    if ( [workflow.WorkflowState_Completed, workflow.WorkflowState_RollFinished, workflow.WorkflowState_Cleanup]
-      .includes(workflow.currentAction) ) return "ended";
+    if ( workflowOver(workflow) ) return "ended";
     if ( Date.now() >= until ) return "late";
     await new Promise(resolve => setTimeout(resolve, CHECK_EVERY));
   }
@@ -1890,8 +1892,9 @@ async function dnd5eDamage(command, card, stored, actor, made, character=actor) 
  * @returns {Promise<Roll[]|string|undefined>}   The rolls, or why not.
  */
 async function midiDamage(command, card, stored, made) {
-  const workflow = globalThis.MidiQOL?.Workflow?.getWorkflow(card.uuid);
-  if ( !workflow ) return "gone";
+  const workflow = midiWorkflow(card);
+  // Since 0.65.0 nor one Midi rebuilt from the card after a reload that waits for nothing.
+  if ( !workflow || inState(workflow, ["NoAction"]) ) return "gone";
   if ( !waitingForDamage(workflow) ) return "not-waiting";
   // Since 0.44.0 the workflow is this damage's run from now on: Midi's other damage among its rolls.
   bindWorkflow(command.id, workflow);
@@ -1960,7 +1963,7 @@ function undrawnPicksOf({ sceneId, tokenIds }) {
  * @returns {boolean}
  */
 function waitingForDamage(workflow) {
-  return workflow.suspended && (workflow.currentAction === workflow.WorkflowState_WaitForDamageRoll);
+  return workflow.suspended && inState(workflow, ["WaitForDamageRoll"]);
 }
 
 /**
@@ -1972,8 +1975,7 @@ function waitingForDamage(workflow) {
 async function pastTargeting(workflow) {
   const until = Date.now() + TARGETS_HELD;
   while ( Date.now() < until ) {
-    if ( workflow.aborted ) return;
-    if ( !TAKING_TARGETS.some(state => workflow.currentAction === workflow[state]) ) return;
+    if ( calledOff(workflow) || !inState(workflow, TAKING_TARGETS) ) return;
     await new Promise(resolve => setTimeout(resolve, CHECK_EVERY));
   }
 }
