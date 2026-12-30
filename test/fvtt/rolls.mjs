@@ -1131,11 +1131,27 @@ ok("a character's roll after hit dice spent at once waits for all of them")
     markAppRoll({ flags: { 'sending-stone': { request: 'r', by: 'gm' } } }, html)
     game.i18n.localize = localize
     assert.deepEqual([html.querySelector('b'), html.querySelector('.sending-stone-gm span').textContent], [null, '<b>GM</b>'])
+    // A save rolled from a card, which dnd5e draws as a row on that card, its own message hidden (6.1.2's
+    // chat-message.mjs:167-172, usage-card.hbs and save-summary.hbs): each marked there, by its creature's name.
+    const rows = [['Thorin', { request: 'r' }], ['Vex', { request: 'r', typed: true }], ['Pip', { request: 'r', by: 'gm' }], ['Goblin', null]]
+    const asking = card()
+    const content = asking.appendChild(window.document.createElement('div'))
+    content.className = 'message-content'
+    content.innerHTML = rows.map(([name, flags]) => {
+      messages.set(`save-of-${name}`, fakeMessage(`save-of-${name}`, { flags: flags ? { 'sending-stone': flags } : {} }))
+      return `<div class="card-summary" data-message-id="save-of-${name}"><section class="icon-row save-summary with-buttons"><i class="fa-fw fa-solid fa-dice"></i><ul class="pills unlist"><li class="pill target transparent">${name}</li></ul><button></button></section></div>`
+    }).join('') + '<div class="card-summary" data-message-id="deleted"><section class="icon-row"></section></div>'
+    markAppRoll({ flags: {} }, asking)
+    markAppRoll({ flags: {} }, asking)
+    assert.deepEqual([...asking.querySelectorAll('.sending-stone-badge')].map(badge => [badge.closest('.card-summary')?.dataset.messageId, badge.getAttribute('aria-label')]),
+      [['save-of-Thorin', 'SENDINGSTONE.Roll.Badge'], ['save-of-Vex', 'SENDINGSTONE.Roll.BadgeTyped'], ['save-of-Pip', 'SENDINGSTONE.Roll.BadgeGM']])
+    assert.ok([...asking.querySelectorAll('.sending-stone-badge')].every(badge => badge.parentElement.matches('.pill.target') && !badge.previousSibling), "before its creature's name")
+    for (const [name] of rows) messages.delete(`save-of-${name}`)
   } finally {
     delete globalThis.HTMLElement
     delete globalThis.document
   }
-  ok('marks the Gamemaster\'s card "GM", its label theirs, as text; the player\'s as ever; and no card without the flags')
+  ok('marks the Gamemaster\'s card "GM", its label theirs, as text; the player\'s as ever; and no card without the flags; and since module 0.65.0 a save on the row dnd5e draws of it on the card it was rolled from')
 }
 
 // ---- What the player sees ----

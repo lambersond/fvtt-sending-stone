@@ -2097,18 +2097,31 @@ export function describeResult(command, message, actor, campaign, { rolls=messag
  * Mark a roll made from the app on its chat card, for everyone to see; one the Gamemaster made
  * there as the character, "GM"; and since 0.32.0 one whose dice the player typed in from their own,
  * with a keyboard, "Entered by hand". Since 0.38.0 a dish's card, with a bowl, "Magical Recipe Book
- * link": the app vouches for the link that sent it, not that the cookbook made it.
+ * link": the app vouches for the link that sent it, not that the cookbook made it. Since 0.65.0 a
+ * save or check is marked by its creature's name too, on the card it was rolled from, where dnd5e 6
+ * draws it as a row and hides its own message (D6 documents/chat-message.mjs:167-172).
  * @param {ChatMessage} message
  * @param {HTMLElement} html
  */
 export function markAppRoll(message, html) {
-  const flags = message.flags?.[MODULE_ID];
+  if ( !(html instanceof HTMLElement) ) return;
+  putMark(message, html.querySelector(".message-header .message-metadata") ?? html.querySelector(".message-header"));
+  for ( const row of html.querySelectorAll(".card-summary[data-message-id]") ) {
+    putMark(game.messages.get(row.dataset.messageId), row.querySelector(".pill.target") ?? row.firstElementChild);
+  }
+}
+
+/**
+ * Put a message's mark, where it has one, at the start of an element, once.
+ * @param {ChatMessage|undefined} message
+ * @param {Element|null} place
+ */
+function putMark(message, place) {
+  const flags = message?.flags?.[MODULE_ID];
   const gm = flags?.by === "gm";
   const typed = !gm && (flags?.typed === true);
   const dish = !gm && Boolean(flags?.dish);
-  if ( !(flags?.request || flags?.use || gm || dish) || !(html instanceof HTMLElement) ) return;
-  const header = html.querySelector(".message-header .message-metadata") ?? html.querySelector(".message-header");
-  if ( !header || header.querySelector(".sending-stone-badge") ) return;
+  if ( !(flags?.request || flags?.use || gm || dish) || !place || place.querySelector(".sending-stone-badge") ) return;
   const badge = document.createElement("span");
   badge.className = gm ? "sending-stone-badge sending-stone-gm"
     : (typed ? "sending-stone-badge sending-stone-typed" : (dish ? "sending-stone-badge sending-stone-dish-badge" : "sending-stone-badge"));
@@ -2124,5 +2137,5 @@ export function markAppRoll(message, html) {
     who.textContent = game.i18n.localize("SENDINGSTONE.Roll.GM");
     badge.append(who);
   }
-  header.prepend(badge);
+  place.prepend(badge);
 }
