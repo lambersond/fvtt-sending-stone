@@ -1321,9 +1321,11 @@ export class CheckActivity extends Activity {
     return this.check.ability
   }
 
-  /** check-data.mjs:61-74 */
+  /** 6.1.2's base-activity.mjs:887-893: `mod` by its ability, 0 for one written "spellcasting". */
+  getRollData() { return { ...super.getRollData(), mod: this.actor?.system.abilities?.[this.ability]?.mod ?? 0 } }
+
+  /** 6.1.2's check-data.mjs:63-77, which leaves an ability written "spellcasting" as it is. */
   prepareFinalData() {
-    if (this.check.ability === 'spellcasting') this.check.ability = this.spellcastingAbility
     let ability
     if (this.check.dc.calculation) ability = this.ability
     else this.check.dc.value = simplified(this.check.dc.formula, this.getRollData())
@@ -1343,14 +1345,14 @@ export class CheckActivity extends Activity {
   }
 
   /**
-   * check.mjs:94-120: a button on its card clicked, rolling for the user's character, or else each
-   * of the tokens they target.
+   * 6.1.2's check.mjs:103-140, but the activity's own bonus: a button on its card clicked, rolling
+   * for the user's character, or else each of the tokens they target.
    */
   async rollCheck(dataset, actors = [game.user.character].filter(Boolean)) {
     let { ability, dc, skill, tool } = dataset
     dc = parseInt(dc)
     const rollData = { target: Number.isFinite(dc) ? dc : this.check.dc.value }
-    if (ability in CONFIG.DND5E.abilities) rollData.ability = ability
+    if ((ability in CONFIG.DND5E.abilities) || (ability === 'spellcasting')) rollData.ability = ability
     for (const actor of actors) {
       if (skill) await actor.rollSkill({ ...rollData, skill }, {}, {})
       else if (tool) {

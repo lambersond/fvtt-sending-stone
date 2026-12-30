@@ -967,6 +967,23 @@ nothingAsked()
   delete check.bonus
   ok("since module 0.65.0: a check activity's own bonus is rolled with its check; one that rolls dice, or a check dnd5e keeps to the Gamemaster, isn't offered")
 }
+// Made with the character's own spellcasting ability, which dnd5e 6 leaves written "spellcasting" on the activity:
+// by the sheet, Zanna's Intelligence, as is @mod in its bonus, as dnd5e's button reads it (check.mjs:110-114).
+{
+  const Item5e = zanna.items.get('maze').constructor
+  zanna.items.set('attune', new Item5e(zanna, { id: 'attune', name: 'Attunement', type: 'feat', system: {}, activities: [
+    check('attune-check', 'Attune', { associated: [], ability: 'spellcasting', dc: { calculation: '', formula: '12' } })] }))
+  const { check: own } = zanna.items.get('attune').system.activities.get('attune-check')
+  assert.equal(own.ability, 'spellcasting', 'as dnd5e keeps it')
+  const told = () => entryOf(zanna, 'attune', 'attune-check').check
+  assert.deepEqual(told(), { checks: [{ type: 'check', ability: 'int' }], dc: 12, own: true })
+  own.bonus = '@mod'
+  assert.deepEqual(told(), { checks: [{ type: 'check', ability: 'int', bonus: 5 }], dc: 12, own: true })
+  const made = await roll('zanna', 'ability', 'int', { item: 'attune', activity: 'attune-check' })
+  assert.deepEqual([made.status, made.rolls[0]?.total, made.outcome], ['done', 22, 'success'], '12 + 5 + 5')
+  zanna.items.delete('attune')
+  ok("since module 0.65.0: a check with the caster's own ability is offered and rolled with it, and @mod in its bonus is that ability's modifier")
+}
 const opened = await roll('rook', 'skill', 'slt', { item: 'locked', activity: 'open-check', dice: [{ faces: 20, results: [7] }] })
 assert.deepEqual([opened.status, opened.rolls[0]?.total, opened.outcome], ['done', 12, 'success'], 'the one beside them that\'s to be used')
 ok('refuses another\'s check, one not offered, one not to be used, a check activity that isn\'t one made here, an item not the character\'s, and anything malformed; the hello under dnd5e 7 says no')

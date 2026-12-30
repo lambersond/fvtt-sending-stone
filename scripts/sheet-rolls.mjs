@@ -1592,7 +1592,7 @@ export function checkUsable(item, activity) {
 export function checkOf(item, activity, { anyAbility=false }={}) {
   if ( (activity?.type !== "check") || !checkUsable(item, activity) ) return null;
   if ( activity.check?.visible === false ) return null;
-  const given = wholeBonus(activity.check?.bonus, activity);
+  const given = checkBonus(activity);
   if ( given === null ) return null;
   const skills = CONFIG.DND5E?.skills ?? {};
   const tools = CONFIG.DND5E?.tools ?? {};
@@ -1620,6 +1620,19 @@ export function checkOf(item, activity, { anyAbility=false }={}) {
 }
 
 /**
+ * A check activity's own bonus, which dnd5e 6 lets it give, as its card's button adds it: worked out
+ * from the activity's numbers, but for a check made with the caster's own ability with that ability's
+ * modifier as its "@mod" (D6 documents/activity/check.mjs:110-114).
+ * @param {Activity} activity
+ * @returns {number|null}   As `wholeBonus` says.
+ */
+export function checkBonus(activity) {
+  const mod = activity.actor?.system?.abilities?.[activity.spellcastingAbility]?.mod ?? 0;
+  const own = { getRollData: () => ({ ...activity.getRollData?.(), mod }) };
+  return wholeBonus(activity.check?.bonus, (activity.ability === "spellcasting") ? own : activity);
+}
+
+/**
  * A bonus to checks as dnd5e adds it to one rolled from a check activity's card, a tool item's own or
  * since dnd5e 6 the activity's: a whole number, or one worked out from the character's; null for one
  * that throws dice, or isn't a whole number, which the app can't add.
@@ -1627,7 +1640,7 @@ export function checkOf(item, activity, { anyAbility=false }={}) {
  * @param {Item|Activity} owner   Whose numbers it's worked out from.
  * @returns {number|null}
  */
-export function wholeBonus(bonus, owner) {
+function wholeBonus(bonus, owner) {
   if ( (bonus === undefined) || (bonus === null) || (String(bonus).trim() === "") ) return 0;
   let total = Number(bonus);
   if ( !Number.isFinite(total) ) {

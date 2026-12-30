@@ -21,7 +21,7 @@ import {
 } from "./midi-prompts.mjs";
 import { findPrompt, outcomeOf } from "./prompts.mjs";
 import { MOST_LINKS } from "./sheet-links.mjs";
-import { atRollLevel, castSpellOf, checkOf, forwardTarget, shownActivity, wholeBonus } from "./sheet-rolls.mjs";
+import { atRollLevel, castSpellOf, checkBonus, checkOf, forwardTarget, shownActivity } from "./sheet-rolls.mjs";
 import { castFrom } from "./sheet-spells.mjs";
 
 /**
@@ -1467,7 +1467,7 @@ function activityCheck(command, actor, anyAbility=false) {
     check,
     // The DC the sheet sends, so that its outcome is the one the app shows: none for one it can't show.
     dc: offered.dc,
-    bonus: wholeBonus(activity.check?.bonus, activity) || null,
+    bonus: checkBonus(activity) || null,
     tool: own ? { bonus: owner.system.bonus, prof: owner.system.prof, item: owner } : null
   };
 }
