@@ -361,6 +361,7 @@ const feature = sheet65.features.flatMap(section => section.features)[0]?.id
 const inside = sheet65.inventory.containers.flatMap(box => box.contents ?? []).find(each => each.contents === undefined)?.id
 const hide = ['potion', inside, feature, 'shield', 'wand-bolt']
 assert.ok(feature && inside && hide.every(id => shown.includes(id)), JSON.stringify(shown))
+assert.ok(shown.includes('dagger'), 'one whose own effect is off is listed still')
 vex.hiddenItems = new Set(hide)
 items.get('gem').dependentOrigin = { active: false, parent: items.get('staff') }
 sendCharacter('vex')

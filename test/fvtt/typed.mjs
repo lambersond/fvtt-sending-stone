@@ -826,6 +826,10 @@ ok('the sheet: Bless applied from Vex\'s concentration lists {name "Bless", effe
   const merged = new PlainEffect(sage, { name: 'Boon', system: { changes: [change('abilities.dex.bonuses.save', '1d6'), change('bonuses.abilities.save', '1d6'), change('skills.ath.bonuses.check', '1d6')] } })
   assert.deepEqual(read([merged], { 'abilities.dex.bonuses.save': '1d6', 'bonuses.abilities.save': '1d6', 'skills.ath.bonuses.check': '1d6' }).map(each => each.on),
     [['save', 'skill.ath', 'death', 'concentration']])
+  // The four kinds of attack by dnd5e 6's own keys, as Bless has them by the old ones: one entry for all four, none for three.
+  const boon = kinds => new PlainEffect(sage, { name: 'Boon', system: { changes: kinds.map(kind => change(`rolls.attack.${kind}.bonus`, '1d4')) } })
+  const held = Object.fromEntries(ATTACKS.map(kind => [`rolls.attack.${kind}.bonus`, '1d4']))
+  assert.deepEqual([ATTACKS, ATTACKS.slice(1)].map(kinds => read([boon(kinds)], held).map(each => each.on)), [[['attack']], []])
   // Not listed: an attack kind alone; what isn't one plain die; a subtraction or an override; a field
   // that doesn't hold it as prepared; an effect off, suppressed or concealed.
   assert.deepEqual(read([on('bonuses.mwak.attack', '1d4')], { 'bonuses.mwak.attack': '1d4' }), [], 'melee weapon attacks alone')

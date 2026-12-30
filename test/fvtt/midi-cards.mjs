@@ -119,6 +119,7 @@ for (const [why, workflow, expected, rolls] of [
   ['an attack called off before its check', { ...unchecked, outcome: 'aborted' }, none],
   ...['cancelled', 'invalid', 'aborted', 'split'].map(outcome => [`a use ${outcome}`, { outcome, hitTargets: everyone, saves: set(), failedSaves: everyone }, none, []]),
   ["a macro's own set of tokens", { hitTargets: new Set([...set(orc)]), hasSave: false }, HITS],
+  ['a hit through EC alone', { hitTargets: set(), hitTargetsEC: set(orc), hasSave: false }, HITS],
 ]) assert.deepEqual(results(await card({ ...bare, workflow, rolls })), expected, why)
 // Nor by its targets' own marks, should Midi mark them all as failed, as its list has them.
 const failing = [target(orc, 15, { saved: false }), target(goblin, 20, { saved: false })]
@@ -186,7 +187,7 @@ await withMidi({ gmAttackDisplay: 'hidden', gmDamageDisplay: 'hidden' }, async (
     for (const tag of ['tagged by Midi', 'tagged by dnd5e alone', 'tagged by neither']) {
       const [byMidi, byDnd5e] = [tag === 'tagged by Midi', tag === 'tagged by dnd5e alone']
       const rolls = [await d20(12, { midi: byMidi, attack: byDnd5e, target: 15 }), await damage('1d8 + 3', 'fire', { thrown: [8], section: byMidi ? 'defaultDamage' : null })]
-      for (const so of [rolls, rolls.slice(0, 1)]) { // the attack and its damage; the attack alone, its damage not rolled yet
+      for (const so of [rolls, rolls.slice(0, 1), rolls.slice(1)]) { // the attack and its damage; the attack alone, its damage not rolled yet; the damage alone
         const sent = told(await card({ ...shape, by: goblin, author: 'gm', rolls: so, content: '<div class="anything">17 to hit, 11 fire</div>' }))
         assert.deepEqual(sent.rolls.map(({ formula, dice, total }) => [formula, dice.length, total]), so.map(() => ['', 0, null]), `${name}, ${tag}, ${so.length} of its rolls`)
         assert.ok(!/\b(17|11|12|1d20|1d8)\b/.test(JSON.stringify({ ...sent, id: '', uuid: '', timestamp: 0 })), `${name}: no number of it anywhere: ${JSON.stringify(sent)}`)
@@ -196,6 +197,13 @@ await withMidi({ gmAttackDisplay: 'hidden', gmDamageDisplay: 'hidden' }, async (
   // What isn't Midi's to hide: dnd5e's own attack.
   const own = told(await card({ type: 'attack', by: goblin, author: 'gm' }))
   assert.equal(own.rolls[0].total, 17, "dnd5e's own card of an attack, as Foundry shows it")
+  // Nor a check, by Midi's tag or by dnd5e's own, on a message with no type.
+  for (const options of [{ 'midi-qol': { rollType: 'check' } }, { rollType: 'check' }]) {
+    const roll = await d20(12, { formula: '1d20 + 2' })
+    Object.assign(roll.options, options)
+    const message = await ChatMessage.create({ author: 'gm', speaker: speakerOf(goblin), type: 'base', rolls: [roll] })
+    assert.equal(told(message).rolls[0].total, 14, `a check, as ${Object.keys(options)} says`)
+  }
   // Nor initiative, which core posts with no type, and dnd5e 6 types by the ability its roll names: none
   // for a combatant with no actor.
   for (const ability of ['dex', undefined]) {
@@ -208,10 +216,10 @@ await withMidi({ gmAttackDisplay: 'hidden', gmDamageDisplay: 'hidden' }, async (
 ok(`GM Attack and Damage Roll Display Hidden: not one number of a Gamemaster's attack goes to the app in any of ${Object.keys(HIDDEN).length} shapes, three of them known by nothing, its rolls tagged or not`)
 
 // ---- A roll Midi shows as "??", and the saves it rolls for the Gamemaster's creatures ----
-async function saveOf({ by = goblin, author = 'gm', flags = {}, origin = null } = {}) {
+async function saveOf({ by = goblin, author = 'gm', flags = {}, origin = null, thrown = 12 } = {}) {
   const system = { ability: 'dex', origin: origin?.id ?? null, targets: [], type: 'ability' }
   return ChatMessage.create({
-    author, speaker: speakerOf(by), content: '14', type: 'save', rolls: [await d20(12, { formula: '1d20 + 2', target: 13 })],
+    author, speaker: speakerOf(by), content: '14', type: 'save', rolls: [await d20(thrown, { formula: '1d20 + 2', target: 13 })],
     system: { ...system, toObject: () => structuredClone(system) }, flags,
   })
 }
@@ -242,9 +250,39 @@ for (const [check, seen] of [['none', whole], ['allShow', whole], ['all', ['', 0
     })
   })
 }
+// A natural 20 or 1 isn't given away beside the number that's hidden.
+const naturalsOf = async shape => {
+  const { rolls: [{ critical, fumble }] } = told(await saveOf(shape))
+  return [critical, fumble]
+}
+for (const thrown of [20, 1]) {
+  assert.deepEqual(await naturalsOf({ thrown }), [thrown === 20, thrown === 1], `a ${thrown} shown`)
+  assert.deepEqual(await naturalsOf({ thrown, flags: { 'midi-qol': { obscureRoll: true } } }), [false, false], `a ${thrown} shown as "??"`)
+  await withMidi({ autoCheckSaves: 'whisper' }, async () => {
+    assert.deepEqual(await naturalsOf({ thrown, origin: fireball }), [false, false], `a ${thrown} of a creature whose save is the Gamemaster's alone`)
+  })
+}
 midiState.throws = true
 assert.deepEqual(shownOf(await saveOf({ origin: fireball })), hidden, "the Goblin's save, Midi's settings not to be read")
 midiState.throws = false
 ok('a roll Midi shows players as "??" goes without its number, results told always or not; and a save it rolls for a creature of the Gamemaster\'s, and whether it saved, as its Auto check Saves says players see it, or not at all where that can\'t be read')
+
+// ---- And what else such a card, or dnd5e's own, says ----
+const { getWorkflow } = globalThis.MidiQOL.Workflow
+globalThis.MidiQOL.Workflow.getWorkflow = () => { throw new Error('no such workflow') }
+assert.deepEqual(results(await card({ type: OWN, midi, flags, targets: marked })), BOTH, 'Midi failing to find its workflow: by the card')
+globalThis.MidiQOL.Workflow.getWorkflow = getWorkflow
+const { askedSave } = await import(`${process.env.MODULE_DIR}/scripts/chat-data.mjs`)
+const askedBy = async action => askedSave(await ChatMessage.create({
+  author: 'gm', speaker: speakerOf(goblin), content: '', type: 'usage',
+  system: { targets: [], buttons: [{ action, visibility: 'all', dataset: { ability: 'dex', dc: 13 }, label: { value: 'DC 13 DEX', hidden: 'DEX' } }] },
+}))?.type ?? null
+assert.deepEqual([await askedBy('rollSave'), await askedBy('rollCheck')], ['save', null], "a card's Check button asks no save")
+const endedOf = async (type, outcome) => told(await ChatMessage.create({
+  author: 'alice', speaker: speakerOf(thorin), content: '', type: 'save', rolls: [await d20(2, { formula: '1d20 + 2', target: 10 })],
+  system: { ability: 'con', outcome, targets: [], type },
+})).dnd5e.roll.outcome ?? null
+assert.deepEqual([await endedOf('death', 'death'), await endedOf('concentration', 'broken')], ['death', null], "how it ended is told of a death save's alone")
+ok("a card is read by what it keeps where Midi fails to find its workflow; a Check button asks no save; a death save's end alone is told as its outcome")
 console.log('midi-cards: done')
 process.exit(0)

@@ -861,7 +861,14 @@ if (!MIDI) {
   thorin.system.spells.spell2.value = slots
   delete midi.settings.autoCheckSaves
   assert.deepEqual([byHand.status, workflowOf(byHand.id).outcome], ['done', 'manualSaves'], JSON.stringify(byHand))
-  ok("a use whose workflow stops at its saves, Midi leaving them to be checked by hand, is made at once and holds none after it")
+  // One ended before its damage, as a macro may, hits not checked either: its damage isn't an attack's, so the app offers none.
+  midi.settings.autoCheckHit = 'none'
+  Hooks.once('midi-qol.preWaitForDamageRoll', () => false)
+  const cut = await use('breath', 'exhale', { targets: [target('cb-ogre')] })
+  thorin.system.spells.spell2.value = slots
+  midi.settings.autoCheckHit = 'all'
+  assert.deepEqual([cut.status, cut.damage ?? null], ['done', null], JSON.stringify(cut))
+  ok("a use whose workflow stops at its saves, Midi leaving them to be checked by hand, is made at once and holds none after it; one a macro ends before its damage offers none")
 
   // Midi targeting an area itself waits for its template, which isn't placed: it takes the player's.
   midi.settings.autoTarget = 'wallsBlock'

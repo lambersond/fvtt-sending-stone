@@ -1,7 +1,8 @@
 // A world whose dnd5e is older than the first the module works under (module 0.65.0): OLD=5.3.3 or
 // OLD=6.0.5. Each Gamemaster is told once, a player nothing; no setting and no hook is registered, and
-// nothing is sent. With no OLD, dnd5e 6.1.0, the first: it works as ever. The real module and its own
-// words for it.
+// nothing is sent. With no OLD, dnd5e 6.1.0, the first: it works as ever; another system is never too
+// old, whatever its version; and under a dnd5e 7 nothing is set up for the dice the game rolls later.
+// The real module and its own words for it.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { actor, message, registered, settings, settle, user, users } from './stub.mjs'
@@ -49,4 +50,14 @@ if (OLD) {
   assert.equal(sent.at(-1).type, 'chat.message.created')
   assert.deepEqual(told.filter(each => String(each).includes('0.64.0')), [], 'no word of an older dnd5e')
   ok('under dnd5e 6.1.0 it works as ever')
+  const { dnd5eTooOld } = await import(`${MODULE}/scripts/dnd5e-release.mjs`)
+  Object.assign(game.system, { id: 'other', version: '2.3.1' })
+  assert.equal(dnd5eTooOld(), false)
+  // The script afresh, by an address of its own, as it's set up once.
+  const { installLaterDice, laterDiceStatus } = await import(`${MODULE}/scripts/later-dice.mjs?untried`)
+  Object.assign(game.system, { id: 'dnd5e', version: '7.0.0' })
+  const hooks = waiting.length
+  installLaterDice()
+  assert.deepEqual([laterDiceStatus.ready, laterDiceStatus.reason, waiting.length], [false, 'system', hooks])
+  ok('another system is never too old; under a dnd5e 7 nothing is set up for later dice')
 }

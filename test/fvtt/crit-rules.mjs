@@ -298,6 +298,8 @@ await more('1d6 + 4', { bonusDamage: '1d4' }, '4d6 + 4 + 1d4')
 await more('1d6r<=2 + 4', {}, '4d6r<=2 + 4')
 // Since module 0.65.0: and a die that may explode only so often, in all, as Sorcerous Burst's.
 assert.equal(built('1d8x3=8').formula, '2d8x3=8')
+// But one that keeps or drops some of its dice stays two: the best two of three, twice, aren't the best two of six.
+assert.deepEqual([built('3d6kh2').formula, built('2d6dl1').formula], ['3d6kh2 + 3d6kh2', '2d6dl1 + 2d6dl1'])
 ok(`C7: a die more of a critical hit is dnd5e's critical of one die more: 4d6 + 4; 4d6 + 4 under Critical Damage Modifiers too (module 0.33.0); 2d6 + 12 + 4; 5d6 + 4; 4d6 + 4 + 1d4; 4d6r<=2 + 4; never what was doubled doubled again; the dice the app plans those the roll throws`)
 
 // ---- C8: configured twice ----
