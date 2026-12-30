@@ -426,12 +426,21 @@ let card = await saveAt([wolf1.actor, wolf2.actor])
     id: `${asked.id}-brakka`, actorId: 'brakka', messageId: asked.id, type: 'concentration', abilities: ['con'], dc: null,
     label: 'Bless', openedAt: iso(asked.timestamp), expiresAt: iso(asked.timestamp + 600_000),
   })
+  // One that a form of hers spoke, which has ended since, asks no one: a companion in another shape is none.
+  const { endedForms } = await import(`${MODULE}/scripts/characters.mjs`)
+  endedForms.set('brakkaApe0000000', 'brakka')
+  const asApe = await concentrationCard(brakka, 12)
+  await asApe.update({ speaker: { actor: 'brakkaApe0000000', token: null, scene: null } })
+  const listed = (await hello()).data.prompts.map(each => each.messageId)
+  assert.deepEqual([asked, asApe].map(each => listed.includes(each.id)), [true, false], 'a check her form was asked asks her nothing')
+  endedForms.clear()
+  await done(asApe)
   const ended = await send({ id: `end-${++ids}`, actorId: 'brakka', of: 'thorin', kind: 'endConcentration', concentration: { effect: effect.id }, ...plain, dice: [] })
   assert.equal(ended.status, 'done', JSON.stringify(ended))
   await settle()
   assert.deepEqual(closeOf(prompt.id), { id: prompt.id, reason: 'gone' })
   await done(asked)
-  ok("6. Brakka, linked: a save card's prompt is <card>-brakka, filed under brakka, answered on her own actor as Alice; her concentration card asks her, its ability her own; ended from the app, of: thorin, it closes gone; and Thorin's save, asked of his linked token, is spoken by it under his own name")
+  ok("6. Brakka, linked: a save card's prompt is <card>-brakka, filed under brakka, answered on her own actor as Alice; her concentration card asks her, its ability her own, and one that a form of hers spoke no one; ended from the app, of: thorin, it closes gone; and Thorin's save, asked of his linked token, is spoken by it under his own name")
 }
 
 /* -------------------------------------------- */

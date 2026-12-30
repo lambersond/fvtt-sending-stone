@@ -1,7 +1,7 @@
 import { EVENTS, MODULE_ID, PROMPT_LIFETIME } from "./constants.mjs";
 import { canSend } from "./bridge-role.mjs";
 import { getCampaigns, prompting } from "./campaigns.mjs";
-import { campaignCharacterId, endedForms, originalOf } from "./characters.mjs";
+import { campaignCharacterId, endedForms, originalOf, speakerCharacterId } from "./characters.mjs";
 import { askedSave, cardSource, chatAudience, savedFrom } from "./chat-data.mjs";
 import { resultsAlways } from "./config.mjs";
 import { companionOfActor, companionPart, creatureKey } from "./creatures.mjs";
@@ -121,13 +121,13 @@ function overTimeAction(message) {
  * Whom a card asks a save of: the campaign's characters, of those whose players can read it: the one
  * who speaks it, for a card that asks no one else, and for dnd5e's concentration check while they
  * still concentrate on what it asked about, as `concentratesSince` has it; the targets of a save's
- * card, since 0.65.0 one whose form it was at, though that form has ended since (`endedForms`);
- * and, for a request a Gamemaster posts in chat, every one. Since 0.41.0, where the campaign
+ * card; and, for a request a Gamemaster posts in chat, every one. Since 0.41.0, where the campaign
  * asks companions' saves, the companions it was last told of too, each matched by its live actor: the
  * one who speaks it, whoever the card is whispered to, as a concentration check gives nothing away;
  * and a save card's targets, where every character it's a companion of has a player who can read the
- * card; never by a request. Each once, with the actor its save is described by, the id part its prompt
- * names, and the id it's filed under, its key for a companion.
+ * card; never by a request. Since 0.65.0 a character is asked what a form of theirs was, though the
+ * form has ended since (`endedForms`). Each once, with the actor its save is described by, the id part
+ * its prompt names, and the id it's filed under, its key for a companion.
  * @param {ChatMessage} message
  * @param {AskedSave} save
  * @param {Campaign} campaign
@@ -147,12 +147,14 @@ function askedOf(message, save, campaign) {
     }
   };
   switch ( save.source ) {
-    case "concentration":
-      if ( (save.type !== "concentration") || concentratesSince(message.speakerActor, message) ) {
-        character(campaignCharacterId(message.speakerActor, campaign));
+    case "concentration": {
+      const id = speakerCharacterId(message, campaign);
+      if ( (save.type !== "concentration") || concentratesSince(message.speakerActor ?? game.actors.get(id), message) ) {
+        character(id);
         companion(message.speakerActor, () => true);
       }
       break;
+    }
     case "save":
       for ( const uuid of cardSource(message).targets ) {
         const actor = actorOf(uuid);
@@ -171,7 +173,8 @@ function askedOf(message, save, campaign) {
  * Does a character still concentrate on what a concentration card asked them about, since module
  * 0.29.0: on something they began concentrating on no later than the card was posted, as both
  * documents' server clocks have it? Ended, as from the app, it asks them no more; and nor does it
- * once they concentrate on something new instead, which the card never asked about. An effect, or
+ * once they concentrate on something new instead, which the card never asked about. Since 0.65.0 what
+ * a form holds a copy of began when the character's own did, not when the form was made. An effect, or
  * a card, whose time can't be read is taken to be what the card asked about.
  * @param {Actor|null|undefined} actor
  * @param {ChatMessage} message   dnd5e's concentration card.
@@ -180,7 +183,7 @@ function askedOf(message, save, campaign) {
 function concentratesSince(actor, message) {
   const asked = message._stats?.createdTime;
   return Array.from(actor?.concentration?.effects ?? []).some(effect => {
-    const begun = effect._stats?.createdTime;
+    const begun = (originalOf(actor)?.effects.get(effect.id) ?? effect)._stats?.createdTime;
     return !Number.isFinite(begun) || !Number.isFinite(asked) || (begun <= asked);
   });
 }

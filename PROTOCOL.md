@@ -5523,7 +5523,7 @@ is off, asks no one.
 Since module 0.40.0 a save asked of a transformed character's form is asked of the character: its
 prompt id and `actorId` are the character's, it is answered from the character's seat, and the save
 is rolled on the form, or where the form has ended since, on the character, which a module before
-0.65.0 refuses as `"gone"`. A card targeting the form, or a concentration card the form speaks,
+0.65.0 may refuse as `"gone"`. A card targeting the form, or a concentration card the form speaks,
 asks the character, for any listener, and the form's save closes the character's prompt; see [Wild
 Shape](#wild-shape).
 
@@ -5559,10 +5559,11 @@ concentration card asks its character only while they concentrate on something t
 concentrating on no later than the card was posted, as both documents' server times
 (`_stats.createdTime`) have it: once the last of those ends, from the app or in Foundry by anyone,
 its prompt closes as `"gone"`, a later hello leaves it out and an answer is refused (`"gone"`), and
-concentrating on something new after doesn't bring it back. A request in chat for a concentration
-check is asked as before, whatever the character concentrates on, and Midi-QOL's own concentration
-cards are left to [Midi's prompts](#midi-qols-own-saves), untouched. [`roll.prompt.closed`](#prompts)
-says when it closes. The player answers it with a `save` naming it:
+concentrating on something new after doesn't bring it back. Since module 0.65.0 what a transformed
+character's form holds a copy of began when the character's own did. A request in chat for a
+concentration check is asked as before, whatever the character concentrates on, and Midi-QOL's own
+concentration cards are left to [Midi's prompts](#midi-qols-own-saves), untouched.
+[`roll.prompt.closed`](#prompts) says when it closes. The player answers it with a `save` naming it:
 
 | Roll field | Meaning |
 | --- | --- |

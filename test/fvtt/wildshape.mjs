@@ -4848,13 +4848,40 @@ ok("queue: a transform waits behind the same character's held roll, by its actor
   await settle(120)
   assert.deepEqual(app.events.slice(caveFrom).filter(e => (e.type === 'combat.ended') && (e.data.combat.id === 'cave')), [], 'the form deleted by hand: its fight never ended')
   game.combats.delete('cave')
+  // A concentration check asked of her in one shape is answered in the other: of herself through her token, then as the Wolf,
+  // whose copy of the concentration is newer than the card; and of the Wolf by a card that names no token, as where the
+  // bridge's canvas doesn't show her, then as herself.
+  if (!MIDI) {
+    await reset()
+    concentrateOn(elowen, new PlainEffect(elowen, {
+      _id: 'bothConcTen00000', name: 'Concentrating: Moonbeam', origin: 'Actor.elowen.Item.elowenMoonbeam00',
+      flags: { dnd5e: { item: { id: 'elowenMoonbeam00', type: 'spell', uuid: 'Actor.elowen.Item.elowenMoonbeam00' } } },
+    }))
+    const checked = async (actor, speaker) => {
+      asked = opened().length
+      foundryLike(await actor.challengeConcentration({ dc: 10 }), speaker)
+      await until(() => opened().length > asked, 'the prompt of a concentration card')
+      return opened().at(-1)
+    }
+    const answered = async ({ id, abilities }) => {
+      const { result } = await made(roll({ kind: 'save', key: abilities[0], prompt: id }, 15))
+      return [result.status, result.reason, speakerOf(result)]
+    }
+    const asHerself = await checked(elowen, { token: elowenForest })
+    assert.equal((await made(transform(wolfId))).result.status, 'done')
+    const shaped = formOf()
+    assert.deepEqual(await answered(asHerself), ['done', null, shaped.id], 'a concentration check asked of herself, answered as the Wolf')
+    const asWolf = await checked(shaped, { tokenless: true })
+    assert.equal((await made(revert())).result.status, 'done')
+    assert.deepEqual(await answered(asWolf), ['done', null, 'elowen'], 'a concentration check asked of the Wolf, answered as herself')
+  }
   // As it was: her hit points and uses, the campaign's switches, chat and the fight.
   await reset()
   await campaignAs({ rolls: false, attacks: false, prompts: false, transfers: false, effects: false, dishes: false })
   for (const key of ['chatEvents', 'chatScope', 'combatEvents']) settings.delete(key)
   game.combat = null
 }
-ok(`the seat while shaped: a skill and a save rolled on the form, its card hers under Connected; since 0.42.0 Bless on the form listed on her seat's sheet, the form's, its d4 taken by a save typed on the form; the Bite on the form's item; initiative its combatant's; End Turn on its turn done; a familiar her form summoned hers; a dnd5e save card at the form asked of Elowen (<card>-elowen), answered from her seat, the save the form's, closed and gone from the open list; the form's concentration card answered the same${MIDI ? "; Midi-QOL's save asked of the form reaches the app as Elowen's, is answered, and rolled on the form" : ''}; a favorite, since 0.47.0 her favorites put in order, an effect, a move to and from her and a removal "shaped"; End concentration ends both copies and what they kept up; charges and an activity's use spent on the form's copies, her sheet first; a dish's card spoken by Elowen, her id the cook's; to an app that takes no Wild Shape, a skill on her own actor, End concentration on both copies, a spend on her own item, her initiative the form's combatant's and a card's save at the form rolled on it; since 0.65.0 a card's save asked in one shape and answered in the other, on the shape she has, spoken by the token the card names; Heroic Inspiration used on the form's copy${MIDI ? '' : "; the form's concentration ended in Foundry closes its card's prompt, her own copy alone leaves it open; a card through her token answered by the form stays answered after the return"}; a fight with only the Wolf's combatant stays the campaign's through the 0 hit points ending, the combatant hers, as do fights whose combatant's token names the deleted form or that has none, that combatant with no token hers with her hit points and its turn hers to end, and one whose form is deleted by hand; the form's card with no token stays hers after the return, updated and deleted`)
+ok(`the seat while shaped: a skill and a save rolled on the form, its card hers under Connected; since 0.42.0 Bless on the form listed on her seat's sheet, the form's, its d4 taken by a save typed on the form; the Bite on the form's item; initiative its combatant's; End Turn on its turn done; a familiar her form summoned hers; a dnd5e save card at the form asked of Elowen (<card>-elowen), answered from her seat, the save the form's, closed and gone from the open list; the form's concentration card answered the same${MIDI ? "; Midi-QOL's save asked of the form reaches the app as Elowen's, is answered, and rolled on the form" : ''}; a favorite, since 0.47.0 her favorites put in order, an effect, a move to and from her and a removal "shaped"; End concentration ends both copies and what they kept up; charges and an activity's use spent on the form's copies, her sheet first; a dish's card spoken by Elowen, her id the cook's; to an app that takes no Wild Shape, a skill on her own actor, End concentration on both copies, a spend on her own item, her initiative the form's combatant's and a card's save at the form rolled on it; since 0.65.0 a card's save asked in one shape and answered in the other, on the shape she has, spoken by the token the card names; Heroic Inspiration used on the form's copy${MIDI ? '' : "; the form's concentration ended in Foundry closes its card's prompt, her own copy alone leaves it open; a card through her token answered by the form stays answered after the return; since 0.65.0 a concentration check asked in one shape is answered in the other"}; a fight with only the Wolf's combatant stays the campaign's through the 0 hit points ending, the combatant hers, as do fights whose combatant's token names the deleted form or that has none, that combatant with no token hers with her hit points and its turn hers to end, and one whose form is deleted by hand; the form's card with no token stays hers after the return, updated and deleted`)
 
 /* -------------------------------------------- */
 /*  17. Manage Campaigns and the settings row   */
