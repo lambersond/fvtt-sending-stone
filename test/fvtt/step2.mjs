@@ -359,7 +359,7 @@ const idsOf = value => [...value.inventory.sections.flatMap(section => section.i
 const shown = idsOf(sheet65)
 const feature = sheet65.features.flatMap(section => section.features)[0]?.id
 const inside = sheet65.inventory.containers.flatMap(box => box.contents ?? []).find(each => each.contents === undefined)?.id
-const hide = ['staff', inside, feature, 'shield']
+const hide = ['potion', inside, feature, 'shield', 'wand-bolt']
 assert.ok(feature && inside && hide.every(id => shown.includes(id)), JSON.stringify(shown))
 vex.hiddenItems = new Set(hide)
 items.get('gem').dependentOrigin = { active: false, parent: items.get('staff') }
@@ -373,7 +373,7 @@ vex.itemTypes = byType
 sendCharacter('vex')
 await wait(50)
 take()
-ok("an item an effect hides from dnd5e 6's own sheet, carried, in a container, a feature or a spell, is left out of the app's; so is one an enchantment brought, while that's off")
+ok("an item an effect hides from dnd5e 6's own sheet, carried, in a container, a feature or a spell, one a wand casts too, is left out of the app's; so is one an enchantment brought, while that's off")
 
 // ---- nothing to show ----
 dnd5eSettings.encumbrance = 'none'
