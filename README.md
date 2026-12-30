@@ -1561,14 +1561,15 @@ From 0.65.0 Sending Stone works on dnd5e 6, from 6.1 on, and, where a world uses
 14.7; 14.8 isn't supported yet. The move goes in one direction: once dnd5e 6 has opened a world,
 dnd5e 5 must not open it again.
 
-1. **Back up the world.** It's the only way back. Write down the version of dnd5e and of each
-   module, and each character's armor class, speed and hit points.
+1. **Back up the world.** It's the only way back. Write down the version of Foundry, of dnd5e and of
+   each module, and each character's armor class, speed and hit points.
 2. **Update Foundry,** to 14.371, on an earlier day if you like. If anybody plays after it, back up
-   again before the next step: going back goes to the last backup.
+   again before the next step: going back goes to that backup.
 3. **Turn Sending Stone off,** and whatever else is made for dnd5e, before dnd5e 6 opens the world:
    dnd5e then rewrites the old chat, which Sending Stone, left on, would send to the app again.
-4. **Install dnd5e 6.1,** then DAE 14.6 and Midi-QOL 14.7 where the world uses them: one at a time,
-   each looked at in the world before the next.
+4. **Install dnd5e 6.1,** then DAE 14.6 and Midi-QOL 14.7 where the world uses them, and whatever
+   else you turned off that has a version for dnd5e 6.1: one at a time, with the world stopped, each
+   turned on and looked at in the world before the next.
 5. **Install Sending Stone last,** and turn it on. Its campaigns, companions and notes are as they
    were, and your players have nothing to do. Then lock each of them to its version, where your host
    lets you.
@@ -1589,8 +1590,8 @@ to the copy.
 
 **To go back,** stop the game, and don't open the world. Put dnd5e and every module you updated back
 to the version you wrote down, and Sending Stone to 0.64.0, by its own manifest URL above; then put
-the newest backup back, and only then open the world. The app works with 0.64.0 as well, so nothing
-in it needs changing.
+back the last backup from before dnd5e 6, not a later one, and only then open the world. The app
+works with 0.64.0 as well, so nothing in it needs changing.
 
 ### Local development
 
