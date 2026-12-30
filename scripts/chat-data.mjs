@@ -917,12 +917,14 @@ export function cardTargetAcs(message) {
  * a link in the card, isn't it; nor is any after another attack from that card, as a spell's next
  * ray, whose damage dnd5e then rolls. Read from the chat as it is now, so that one rolled while
  * this client was away counts and one deleted since doesn't, and by when each was made, as the log
- * may hold them in another order.
+ * may hold them in another order. Since 0.65.0 damage on the card itself is it too: Midi-QOL writes
+ * there what's rolled from its card, and the card keeps it when Midi has no workflow for it any more.
  * @param {ChatMessage} card   The use's card.
  * @param {string} use         The attack or use the app asked for, whose card it is.
  * @returns {boolean}
  */
 export function damageRolledFrom(card, use) {
+  if ( Array.from(card.rolls ?? []).some(roll => roll instanceof CONFIG.Dice.DamageRoll) ) return true;
   const activity = dnd5eSource(card)?.activity?.uuid ?? null;
   const rolled = game.messages.contents
     .map(message => ({ message, source: dnd5eSource(message) }))

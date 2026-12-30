@@ -1195,6 +1195,11 @@ if (!MIDI) {
   await rolledInto.activity.rollDamage({ workflow: rolledInto, midiOptions: { fastForwardDamage: true } }, { configure: false }, { create: false })
   const twice = await damage(elsewhere.id, [{ faces: 8, results: [5] }])
   assert.deepEqual([rolledInto.damageRolls.length, twice.status, twice.reason], [1, 'failed', 'not-waiting'])
+  // Nor once Foundry is loaded again and Midi has no workflow for the card: the card itself holds its damage.
+  await rolledInto.displayDamageRolls()
+  globalThis.MidiQOL.Workflow.removeWorkflow(rolledInto.id)
+  const later = await damage(elsewhere.id, [{ faces: 8, results: [5] }])
+  assert.deepEqual([later.status, later.reason], ['failed', 'not-waiting'], JSON.stringify(later))
   // Nor offered where Midi's workflow has it by its end; nor where that isn't over in five minutes, which pass here at the
   // module's next look at it, and for that look alone.
   Hooks.once('midi-qol.preRollFinished', workflow => { workflow.damageRolls = [workflow.attackRoll] })
@@ -1209,7 +1214,7 @@ if (!MIDI) {
   Date.now = now
   assert.deepEqual([unended.status, unended.damage ?? null, looks > 1], ['done', null, true], "its workflow not over: Midi's still to roll")
   midi.settings.autoCheckHit = 'all'
-  ok("an attack Midi ends without its damage, hits not checked, still offers it, rolled as dnd5e's own, unless it was rolled meanwhile in Midi's workflow; never one whose damage is there by its end, or whose workflow isn't over")
+  ok("an attack Midi ends without its damage, hits not checked, still offers it, rolled as dnd5e's own, unless it was rolled meanwhile in Midi's workflow, or is on Midi's card once that workflow is gone; never one whose damage is there by its end, or whose workflow isn't over")
 
   // What the last arrow adds, which Midi's workflow alone keeps, as it's deleted as it's fired and Midi makes no attack message.
   for (const over of [false, true]) {

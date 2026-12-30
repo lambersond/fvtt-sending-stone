@@ -1847,8 +1847,9 @@ export function offersTypes(types, preview) {
  * Gamemaster's of the moment. Since 0.64.0 `"not-waiting"` where it was rolled from that card in
  * Foundry meanwhile, as `midiDamage` has it once Midi's workflow waits no more. Since 0.65.0 it names
  * its card, by which dnd5e's tray gives a target that saved half of it or none; and that of an attack
- * Midi ended without it is `"not-waiting"` too once Midi's workflow has it, and takes from there the
- * last of its ammunition, deleted as it was fired, which no attack message of Midi's keeps.
+ * Midi ended without it is `"not-waiting"` too once Midi's workflow or its card has it, and takes from
+ * the workflow the last of its ammunition, deleted as it was fired, which no attack message of Midi's
+ * keeps.
  * @param {object} command
  * @param {ChatMessage} card
  * @param {object} stored   What the use kept on the card.
