@@ -821,7 +821,7 @@ function dnd5eSource(message) {
     item: named("item"),
     activity: named("activity"),
     targets: kind ? Array.from(system.targets ?? []).map(target => ({ name: target?.name, uuid: target?.actor, ac: target?.ac }))
-      : (own.targets ?? []),
+      : (Array.isArray(own.targets) ? own.targets : []),
     origin: originatingMessage ? (game.messages?.get(originatingMessage) ?? null) : null,
     originatingMessage,
     forceSuccess: (kind ? system.forceSuccess : own.roll?.forceSuccess) === true

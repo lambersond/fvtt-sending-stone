@@ -169,6 +169,12 @@ ok("since module 0.65.0: a day's passing says so, and nothing of what each creat
   CONFIG.ChatMessage.dataModels = own
 }
 ok("since module 0.65.0: another module's card made from dnd5e's use is told as dnd5e's use")
+{
+  const theirs = await ChatMessage.create({ ...byGm, content: 'Boom', flags: { dnd5e: { targets: { vex: true } } } })
+  sent = told(theirs)
+  assert.deepEqual([sent.text, sent.dnd5e.targets], ['Boom', []])
+}
+ok('a message whose dnd5e flags hold no list of targets is told all the same, with none')
 
 // ---- A legendary resistance ----
 const resisted = await save(aliceCard, 4, { resisted: true })
