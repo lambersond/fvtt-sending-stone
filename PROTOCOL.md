@@ -708,11 +708,11 @@ with `inFoundry`. It's dnd5e's own by Challenge Rating, such as Polymorph, or in
 where it offers more than one at some level it's cast at, such as the harness's Shapes of the Pack
 at the 3rd; or Midi-QOL's own, which takes dnd5e's place while Midi's *Replace dnd5e activities with
 midi-qol equivalents* is on, into set creatures, one or several, and by Challenge Rating only where
-it's `choosable`, one on its user alone (its target Self) too. Never Wild Shape's preset, dnd5e 6's forms, nor one offering
-no profile at any level it's cast at, a set creature that can't be found not offered. A Cast row and
-a companion's are sent alike, never `choosable`, Midi-QOL's own by Challenge Rating not at all; a
-forward to one is sent no `activity`, as before. Any other is as before: dnd5e's own into one set
-creature at every level is [used as it is](#uses-finished-in-foundry).
+it's `choosable`, one on its user alone (its target Self) too. Never Wild Shape's preset, dnd5e 6's
+forms, nor one offering no profile at any level it's cast at, a set creature that can't be found not
+offered. A Cast row and a companion's are sent alike, never `choosable`, Midi-QOL's own by Challenge
+Rating not at all; a forward to one is sent no `activity`, as before. Any other is as before:
+dnd5e's own into one set creature at every level is [used as it is](#uses-finished-in-foundry).
 
 | Field | Meaning |
 | --- | --- |
@@ -3040,11 +3040,11 @@ An ask:
   Foundry ([Uses finished in Foundry](#uses-finished-in-foundry)): a summon activity whose creatures
   can't be found, where dnd5e offers it a profile at its own level, with no `summon`, and a
   Transform activity into one set creature, never Midi-QOL's own (Midi's while its *Replace dnd5e
-  activities with midi-qol equivalents* is on), `type` `"transform"`; a Cast whose spell leads with one too. It's sent only in
-  the sheets built for a listener that answers `"inFoundry": 1`, a character's, a form's and a
-  companion's, and they're sent again when a heartbeat's answer turns it on or off. A listener
-  before 0.58.0 never answers it and is sent none: those activities have no `activity`, as before. A
-  module before 0.58.0 sends no mark.
+  activities with midi-qol equivalents* is on), `type` `"transform"`; a Cast whose spell leads with
+  one too. It's sent only in the sheets built for a listener that answers `"inFoundry": 1`, a
+  character's, a form's and a companion's, and they're sent again when a heartbeat's answer turns it
+  on or off. A listener before 0.58.0 never answers it and is sent none: those activities have no
+  `activity`, as before. A module before 0.58.0 sends no mark.
 - Module 0.58.0 takes a `use` of one marked `inFoundry` ([Uses finished in
   Foundry](#uses-finished-in-foundry)), from a listener that answers `"inFoundry": 1`: at no one,
   with no creature or enchantment chosen, dnd5e's own use with nothing asked, nothing placed or
@@ -4288,12 +4288,12 @@ the Gamemaster to finish, is sent on the [sheet](#what-an-item-rolls) with `acti
   character's): `type` `"summon"`, with no `summon`, whether or not the listener reads summons;
 - and a Transform activity into one set creature, never Midi-QOL's own, which takes dnd5e's place
   while Midi's *Replace dnd5e activities with midi-qol equivalents* is on, as by default: `type`
-  `"transform"`, its mode not by Challenge Rating, one profile offered at its own level (another may be offered at a higher one),
-  and its preset not Wild Shape's. Since module 0.59.0, to a listener that also answers
-  `"transforms": 1`, one offering more than one at some level it's cast at is instead a
-  [transformation with a choice](#transformations), never marked so, as the harness's Shapes of
-  the Pack is. Since module 0.61.0, to a listener that answers `"transforms": 2` or more, one
-  marked so names the one creature it turns into, `form`, its name as dnd5e's card has it, up to
+  `"transform"`, its mode not by Challenge Rating, one profile offered at its own level (another may
+  be offered at a higher one), and its preset not Wild Shape's. Since module 0.59.0, to a listener
+  that also answers `"transforms": 1`, one offering more than one at some level it's cast at is
+  instead a [transformation with a choice](#transformations), never marked so, as the harness's
+  Shapes of the Pack is. Since module 0.61.0, to a listener that answers `"transforms": 2` or more,
+  one marked so names the one creature it turns into, `form`, its name as dnd5e's card has it, up to
   200 characters, such as `"Wolf"`, where every profile it has, at any level, names the same
   creature and that creature can be found; none otherwise. It's words alone: nothing the module
   takes reads it.
