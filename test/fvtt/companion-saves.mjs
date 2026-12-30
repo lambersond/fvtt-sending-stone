@@ -396,7 +396,7 @@ let card = await saveAt([wolf1.actor, wolf2.actor])
 }
 
 /* -------------------------------------------- */
-/*  6. Brakka, linked                           */
+/*  6. Brakka, linked; and Thorin's own token   */
 /* -------------------------------------------- */
 
 {
@@ -408,6 +408,16 @@ let card = await saveAt([wolf1.actor, wolf2.actor])
   await settle()
   assert.deepEqual(closeOf(`${card.id}-brakka`), { id: `${card.id}-brakka`, reason: 'answered' })
   await done(card)
+  // Thorin's token, linked too, has a name of its own: his save is spoken by that token, under his own name as all he rolls
+  // (Midi names each save's speaker itself, a linked actor's without its token).
+  const masked = placeToken(arena, thorin, { id: 'masked', name: 'Masked Dwarf', actorLink: true })
+  card = await saveAt([{ name: masked.name, img: thorin.img, uuid: thorin.uuid, token: masked }])
+  const his = await answer({ prompt: `${card.id}-thorin` })
+  assert.equal(his.status, 'done', JSON.stringify(his))
+  const { actor, token, alias } = messages.get(his.messageId).speaker
+  assert.deepEqual([actor, token, alias], ['thorin', MIDI ? undefined : 'masked', 'Thorin'])
+  await done(card)
+  await masked.delete()
   // Her concentration card, whispered to her owners, asked; ended from the app, closed gone.
   const effect = await brakka.beginConcentrating({ id: 'bless-use', item: brakka.items.get('bless') })
   const asked = await concentrationCard(brakka, 12)
@@ -421,7 +431,7 @@ let card = await saveAt([wolf1.actor, wolf2.actor])
   await settle()
   assert.deepEqual(closeOf(prompt.id), { id: prompt.id, reason: 'gone' })
   await done(asked)
-  ok("6. Brakka, linked: a save card's prompt is <card>-brakka, filed under brakka, answered on her own actor as Alice; her concentration card asks her, its ability her own; ended from the app, of: thorin, it closes gone")
+  ok("6. Brakka, linked: a save card's prompt is <card>-brakka, filed under brakka, answered on her own actor as Alice; her concentration card asks her, its ability her own; ended from the app, of: thorin, it closes gone; and Thorin's save, asked of his linked token, is spoken by it under his own name")
 }
 
 /* -------------------------------------------- */
