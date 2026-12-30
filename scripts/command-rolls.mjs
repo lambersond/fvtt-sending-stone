@@ -1722,8 +1722,9 @@ async function rollFormula(command, actor, message) {
  * 120-137): the card in the save's own data, by which alone dnd5e counts who saved, for half damage,
  * and shows the save on the card, with the card's item and activity; the activity's Save Bonus, with
  * the numbers of whoever's it is; and as its speaker the token the card names, by which dnd5e counts
- * it, whichever scene the Gamemaster has in view: by the token's own name where the creature is the
- * token's, one of two wolves told from the other, else by the actor's. Of a prompt, the card alone.
+ * it, whichever scene the Gamemaster has in view, and whatever shape the card was at, the druid's own
+ * or their form's: by the token's own name where the creature is the token's, one of two wolves told
+ * from the other, else by the actor's. Of a prompt, the card alone.
  * @param {string} messageId
  * @param {Actor} actor
  * @returns {{roll: {parts?: string[], data?: object}, data: {system: object, speaker?: object}}}
@@ -1738,8 +1739,9 @@ function onCard(messageId, actor) {
   }
   const { BasicRoll } = CONFIG.Dice;
   const bonus = activity?.save?.bonus;
-  const target = Array.from(card?.system?.targets ?? []).find(each => each?.actor === actor.uuid);
-  const token = target?.token ? fromUuidSync(target.token, { strict: false }) : null;
+  const tokenOf = target => target?.token ? fromUuidSync(target.token, { strict: false }) : null;
+  const token = tokenOf(Array.from(card?.system?.targets ?? [])
+    .find(each => (each?.actor === actor.uuid) || (tokenOf(each)?.actor?.uuid === actor.uuid)));
   return {
     roll: bonus ? BasicRoll.constructParts({
       activityBonus: BasicRoll.replaceFormulaData(bonus, activity.getRollData(), { missing: 0 })

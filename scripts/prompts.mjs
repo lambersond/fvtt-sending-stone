@@ -121,7 +121,8 @@ function overTimeAction(message) {
  * Whom a card asks a save of: the campaign's characters, of those whose players can read it: the one
  * who speaks it, for a card that asks no one else, and for dnd5e's concentration check while they
  * still concentrate on what it asked about, as `concentratesSince` has it; the targets of a save's
- * card; and, for a request a Gamemaster posts in chat, every one. Since 0.41.0, where the campaign
+ * card, since 0.65.0 one whose form it was at, though that form has ended since (`endedForms`);
+ * and, for a request a Gamemaster posts in chat, every one. Since 0.41.0, where the campaign
  * asks companions' saves, the companions it was last told of too, each matched by its live actor: the
  * one who speaks it, whoever the card is whispered to, as a concentration check gives nothing away;
  * and a save card's targets, where every character it's a companion of has a player who can read the
@@ -155,7 +156,7 @@ function askedOf(message, save, campaign) {
     case "save":
       for ( const uuid of cardSource(message).targets ) {
         const actor = actorOf(uuid);
-        character(campaignCharacterId(actor, campaign));
+        character(campaignCharacterId(actor, campaign) ?? endedForms.get(String(uuid).split(".").at(-1)));
         companion(actor, entry => entry.of.every(id => readers.has(id)));
       }
       break;

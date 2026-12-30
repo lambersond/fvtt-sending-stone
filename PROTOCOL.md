@@ -5522,7 +5522,8 @@ is off, asks no one.
 
 Since module 0.40.0 a save asked of a transformed character's form is asked of the character: its
 prompt id and `actorId` are the character's, it is answered from the character's seat, and the save
-is rolled on the form. A card targeting the form, or a concentration card the form speaks,
+is rolled on the form, or where the form has ended since, on the character, which a module before
+0.65.0 refuses as `"gone"`. A card targeting the form, or a concentration card the form speaks,
 asks the character, for any listener, and the form's save closes the character's prompt; see [Wild
 Shape](#wild-shape).
 
