@@ -618,9 +618,9 @@ function trimRolls(message, summaries, trim) {
  * How much of a message's rolls players see, a Gamemaster's attack and damage aside, since 0.65.0:
  * nothing of one Midi-QOL shows them as "??"; and of a save it rolls for the Gamemaster's creature
  * against its card, posted as a message of its own since 14.6, what its Auto check Saves says they
- * see, in its own words: "Result + Rolls" all, "result + save total" its total, any other nothing, as
- * where it can't be read. The same of one whose card is deleted since, which may have been Midi's. All
- * of any other message, and with Gamemaster-only information on.
+ * see, in its own words: "Off" and "Result + Rolls" all, "result + save total" its total, any other
+ * nothing, as where it can't be read. The same of one whose card is deleted since, which may have
+ * been Midi's. All of any other message, and with Gamemaster-only information on.
  * @param {ChatMessage} message
  * @param {ResultRules} rules
  * @returns {"full"|"total"|"hidden"}

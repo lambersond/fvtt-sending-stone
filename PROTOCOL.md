@@ -3305,8 +3305,8 @@ An ask:
   and Foundry's damage card offers half to whoever saved, where the save says half. A module before
   it asks for none of these under dnd5e 6, only for [Midi-QOL's own](#midi-qols-own-saves). What a
   card asked of a character in one shape, a save or a concentration check, can be answered in the
-  other, in [Wild Shape](#wild-shape) or back from it, where a module before it may refuse the
-  answer as `"gone"`.
+  other, in [Wild Shape](#wild-shape) or back from it, but for a check on a concentration begun in
+  the form, once they're back from it; a module before it may refuse any of these as `"gone"`.
 - Module 0.65.0 says in a [chat message](#chat-message) what dnd5e 6 keeps in the message's data: a
   request's `ask`, and its buttons' labels as its `text`; an item's description as its card's
   `text`; how a death save ended, in `dnd5e.roll.outcome`, `"revive"`, `"stable"` or `"death"`; what

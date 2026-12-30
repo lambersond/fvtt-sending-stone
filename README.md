@@ -1540,7 +1540,9 @@ https://github.com/lambersond/fvtt-sending-stone/releases/latest/download/module
 ```
 
 It needs Foundry VTT 14 and dnd5e 6.1 or later. Foundry lists it as **illagria/sending-stone**, from
-0.37.0. Its id, and the folder name below, is still `sending-stone`.
+0.37.0. Its id, and the folder name below, is still `sending-stone`. What's new in each version is
+in the app's
+[CHANGELOG.md](https://github.com/lambersond/sending-stone-player/blob/main/CHANGELOG.md).
 
 For a world that stays on dnd5e 5, or one of another game system, whose chat and combat events it
 sent, install 0.64.0, the last version that works with either, by a manifest URL of its own:
@@ -1561,13 +1563,15 @@ dnd5e 5 must not open it again.
 
 1. **Back up the world.** It's the only way back. Write down the version of dnd5e and of each
    module, and each character's armor class, speed and hit points.
-2. **Update Foundry,** to 14.371, on an earlier day if you like.
+2. **Update Foundry,** to 14.371, on an earlier day if you like. If anybody plays after it, back up
+   again before the next step: going back goes to the last backup.
 3. **Turn Sending Stone off,** and whatever else is made for dnd5e, before dnd5e 6 opens the world:
    dnd5e then rewrites the old chat, which Sending Stone, left on, would send to the app again.
 4. **Install dnd5e 6.1,** then DAE 14.6 and Midi-QOL 14.7 where the world uses them: one at a time,
    each looked at in the world before the next.
 5. **Install Sending Stone last,** and turn it on. Its campaigns, companions and notes are as they
-   were, and your players have nothing to do.
+   were, and your players have nothing to do. Then lock each of them to its version, where your host
+   lets you.
 
 The same steps for a world on The Forge, each with what to see before the next, are in the app's
 repository:
@@ -1583,10 +1587,10 @@ on, at the same address and in the same browser, the copy *is* your campaign to 
 characters, chat and notes take the place of the real ones, and what your players do meanwhile goes
 to the copy.
 
-**To go back,** stop the game, and don't open the world. Put dnd5e, DAE and Midi-QOL back to the
-versions you wrote down, and Sending Stone to 0.64.0, by its own manifest URL above; then put the
-backup back, and only then open the world. The app works with 0.64.0 as well, so nothing in it
-needs changing.
+**To go back,** stop the game, and don't open the world. Put dnd5e and every module you updated back
+to the version you wrote down, and Sending Stone to 0.64.0, by its own manifest URL above; then put
+the newest backup back, and only then open the world. The app works with 0.64.0 as well, so nothing
+in it needs changing.
 
 ### Local development
 
