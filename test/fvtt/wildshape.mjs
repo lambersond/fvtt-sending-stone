@@ -1412,6 +1412,18 @@ async function effectsCarriedBack(formId) {
         await endsAll(b, how)
         await b.gone()
       }
+      // Since module 0.65.0, one begun under dnd5e 5 in a world moved while she is in form: dnd5e 6's
+      // migration has put its origin in `system.origin`.
+      {
+        const wolf = await shapeAs()
+        const moved = { origin: null, system: { type: 'concentrating', origin: { item: `${wolf.uuid}.Item.${MOONBEAM}` } } }
+        const b = await begunOn(wolf, 'moved', { data: moved })
+        await back()
+        const mine = hers(b.concId)
+        assert.deepEqual([mine?._source.origin, mine?._source.system.origin.item, mine?.origin], [null, HER_MOONBEAM, HER_MOONBEAM], 'moved from dnd5e 5 in form: from her own Moonbeam')
+        await endsAll(b, 'moved from dnd5e 5 in form')
+        await b.gone()
+      }
       await elowen.items.get(LUCKY_ID).update({ 'system.uses.spent': luckyWas })
       ok("0.58.0, item 76: a concentration of hers begun on the Wolf, on her Moonbeam, comes back on her with its id, its time left, and its origin, dnd5e's item and activity and description naming her own Moonbeam, on her sheet as a concentration on Moonbeam; the effect it put on the Wolf comes back tied to her copy, and Rowan's Glow is tied to her copy; ending hers ends both; on the app's return, time, the Gamemaster's sidebar return, that return with the canvas not ready and a use spent in form, her player's own return and the bridge's deletion of the leftover (nothing written of the Glow from her player's client), a deletion by hand, and a change (on the Black Bear too, as hers going in)")
 
