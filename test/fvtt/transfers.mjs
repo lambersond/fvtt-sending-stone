@@ -1342,7 +1342,7 @@ okay("Manage Campaigns' Player actions tab has \"Players move items and coins\",
 // Changed on purpose (round 0.38.0 §D8.3): the dish switch's notes, as the moves' above. Under another
 // system, that dishes need dnd5e 6; with the switch on, where the app has commands but takes no dishes, as
 // one before 0.38.0, that it doesn't take them yet; neither once it does.
-const NEEDS_6 = 'Dishes need dnd5e 6.x for now.'
+const NEEDS_6 = 'Dishes need D&D Fifth Edition 6 for now.'
 const NOT_YET = "Your Sending Stone doesn't take dishes yet."
 const dishNotes = async () => {
   const opened = await openSettings()
@@ -1388,7 +1388,7 @@ campaignAs({ dishes: true })
 assert.deepEqual(rowsOf(report(), 'campaign').find(row => row.id === 'dishes'),
   { id: 'dishes', label: 'Dishes from the Magical Recipe Book', value: true, text: 'On' })
 game.system.id = 'pf2e'
-assert.equal(rowsOf(report(), 'campaign').find(row => row.id === 'dishes').note, 'Dishes need dnd5e 6.x for now.')
+assert.equal(rowsOf(report(), 'campaign').find(row => row.id === 'dishes').note, NEEDS_6)
 game.system.id = 'dnd5e'
 campaignAs()
 assert.deepEqual(rowsOf(report(), 'campaign').find(row => row.id === 'transfers'), { id: 'transfers', label: 'Players move items and coins', value: true, text: 'On' })

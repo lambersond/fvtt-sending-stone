@@ -255,7 +255,7 @@ ok(`the hello's features.effects, last, after dishes: off with the switch off, a
 
 {
   /* ------------------------------------------ */
-  /*  11. dnd5e 6.0.5                           */
+  /*  11. dnd5e 6                               */
   /* ------------------------------------------ */
   const sheet = characterSheet(thorin)
   const rows = sheet.effects.flatMap(section => section.effects)

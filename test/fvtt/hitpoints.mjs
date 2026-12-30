@@ -559,7 +559,7 @@ ok("where the campaign asks its players for their saves in the app, the concentr
   it = await made(setting({ value: 0 }, { value: 30 }, { actorId: 'brakka', of: 'thorin' }))
   assert.deepEqual([...brakka.downed], [], 'nothing under "none", the default')
   await made(setting({ value: 30 }, { value: 0 }, { actorId: 'brakka', of: 'thorin' }))
-  ok('dnd5e 6.0.5, autoApplyDowned "npcs", in combat: a companion NPC not important set to 0 is Dead, an important one Unconscious, as dnd5e 6 applies them on the client that writes; healed, its auto Dead goes; under "none", nothing')
+  ok('dnd5e 6\'s autoApplyDowned "npcs", in combat: a companion NPC not important set to 0 is Dead, an important one Unconscious, as dnd5e 6 applies them on the client that writes; healed, its auto Dead goes; under "none", nothing')
 }
 
 /* -------------------------------------------- */

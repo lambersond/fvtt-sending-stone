@@ -51,5 +51,5 @@ its code unread. No Midi-QOL file is copied, shipped in module.zip, or run.
 
 ## Foundry VTT
 
-No Foundry VTT file is used. stub.mjs, dice-core.mjs, settings-app.mjs and crit-parentheticals.mjs
-are stand-ins written for the harness.
+No Foundry VTT file is used. stub.mjs, dice-core.mjs, foundry-data.mjs, settings-app.mjs and
+crit-parentheticals.mjs are stand-ins written for the harness.

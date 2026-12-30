@@ -87,7 +87,7 @@ game.i18n.format = (key, data = {}) => (words[key] ?? key).replace(/\{(\w+)\}/g,
 foundry.utils.escapeHTML = value => String(value).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#x27;' })[ch])
 foundry.applications.ux.TextEditor = { implementation: { async enrichHTML(html) { return html } } }
 
-// dnd5e's own favorites, which favorites-core.mjs ports: the same here, 5.3.3's or 6.0.5's.
+// dnd5e's own favorites, which favorites-core.mjs ports: the same here.
 const characterData = readFileSync(`${D}/data/actor/character.mjs`, 'utf8')
 for (const line of [
   'return !!this.favorites.find(f => f.id === favoriteId);',

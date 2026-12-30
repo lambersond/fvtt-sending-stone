@@ -49,7 +49,7 @@ const userId = () => game.user?.id ?? 'gm'
  * `refuseEffect` names an effect whose creation throws, alone or in a batch, creating nothing;
  * `resetEffectStart` makes creating an effect, and turning one on, write its `start` anew, and gives
  * one created with a duration and no expiry `turnStart`, as dnd5e 6's `_preCreate` does in a
- * started fight (D6 documents/active-effect.mjs:754-762), here in a fight or out of one [core,
+ * started fight (D6 documents/active-effect.mjs:767-772), here in a fight or out of one [core,
  * unverified: whether core starts an effect's time afresh], and since module 0.58.0 a new actor's
  * effects too, as a form's are created with it; `slowEffects` is how many turns more a creation
  * waits, as a slow round trip.
@@ -57,8 +57,8 @@ const userId = () => game.user?.id ?? 'gm'
  * it lands is refused whole, as Foundry refuses a document of an id its parent holds; and dnd5e's
  * prompt to end a concentration noted in `prompts` (`{actor, name}`), once a batch, where an effect
  * created turned on Incapacitates or kills an actor holding a concentration turned on, as dnd5e 6
- * whispers it to the actor's owners (D6 documents/active-effect.mjs:768-777 and :964-969,
- * documents/actor/actor.mjs:1205-1215).
+ * whispers it to the actor's owners (D6 documents/active-effect.mjs:778-794 and :977-982,
+ * documents/actor/actor.mjs:1270-1280).
  * Since module 0.58.0 dnd5e's registry of dependents (effects-core.mjs's DependentsRegistry, as
  * `dnd5e.registry.dependents`), and an effect deleted from an actor deletes what depends on it, as
  * dnd5e's does on the active Gamemaster's client alone (D5 documents/active-effect.mjs:667-673
@@ -920,7 +920,7 @@ export class TActor extends Character {
    * unless it is there: `system.rider.statuses`, and since module 0.58.0 a status's own riders, of
    * each of its statuses (Unconscious's Prone, and so Sleeping's; D6
    * data/abstract/active-effect-data-model.mjs:149-170). They are sent a turn after the hook,
-   * unawaited (D6 documents/active-effect.mjs:768-783) [core, unverified: whether core awaits
+   * unawaited (D6 documents/active-effect.mjs:778-794) [core, unverified: whether core awaits
    * `_onCreateOperation` before a creation resolves]; no row rests on when, as the module puts no
    * condition on from this hook and leaves a rider to dnd5e. A rider that can't be made is logged,
    * as dnd5e's uncaught failure is in the console.
@@ -1372,7 +1372,7 @@ function freshStart() {
 
 /**
  * An effect's data as `resetEffectStart` creates it: its `start` anew and, under dnd5e 6, `turnStart`
- * for one with a duration and no expiry (D6 documents/active-effect.mjs:754-762), which dnd5e 6 gives
+ * for one with a duration and no expiry (D6 documents/active-effect.mjs:767-772), which dnd5e 6 gives
  * only in a started fight and this in a fight or out of one.
  * @param {object} source   Changed in place.
  * @returns {object}

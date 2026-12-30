@@ -3748,8 +3748,8 @@ await saveKeep({ constantCompanions: [] })
 // The app's ROADMAP item 189: the NPC a constant companion is, found by dnd5e's own copy of it read
 // from its other end, where the copy is the one marked, or a copy of the NPC the marked one was
 // itself copied from. The copies are made by dnd5e's own `Actor5e.fetchExisting`, read from its
-// source under either release, so that what's read here is what it writes; core's clone and its
-// import from a compendium are stood in for, writing the `_stats` dnd5e gives, or the entry's uuid.
+// source, so that what's read here is what it writes; core's clone and its import from a compendium
+// are stood in for, writing the `_stats` dnd5e gives, or the entry's uuid.
 const fetchSource = methodOf('documents/actor/actor.mjs', 'static async fetchExisting(uuid, options={})')
 const { deepClone, expandObject, mergeObject } = foundry.utils
 /** A compendium's NPC, unlinked. */

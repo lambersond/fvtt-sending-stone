@@ -972,7 +972,7 @@ export class SummonActivity extends Activity {
 }
 
 /**
- * Since module 0.54.0, summon-usage-dialog.mjs (both releases alike) over activity-usage-dialog.mjs's
+ * Since module 0.54.0, dnd5e's summon-usage-dialog.mjs over activity-usage-dialog.mjs's
  * ActivityUsageDialog, as far as a card's Summon button opens it: its activity, item and `config`, the
  * very object it's given (14-19, 82-118); a render in core's order [core, V12/V13; the V14 pages say
  * only that preRender fires before the render and is awaited]: `isFirstRender` set, the base context

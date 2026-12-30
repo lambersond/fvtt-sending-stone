@@ -52,7 +52,7 @@ body:
     attributes:
       label: Foundry version
       description: In Foundry's Settings sidebar, or on the app's campaign card under Foundry settings, Versions.
-      placeholder: "14.365"
+      placeholder: "14.371"
     validations:
       required: true
   - type: input

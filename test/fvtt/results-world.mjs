@@ -88,7 +88,7 @@ game.i18n.localize = key => words[key] ?? key
 game.i18n.has = key => Object.hasOwn(words, key)
 game.i18n.format = (key, data = {}) => (words[key] ?? key).replace(/\{(\w+)\}/g, (match, name) => (Object.hasOwn(data, name) ? String(data[name]) : match))
 
-// ---- dnd5e's settings, as it registers them (D5 settings.mjs:538-578; D6 settings.mjs:226-233) ----
+// ---- dnd5e's settings, as it registers them (D6 settings.mjs:236-243, :720 and :748) ----
 game.settings.settings = new Map([
   ['dnd5e.attackRollVisibility', {
     name: 'SETTINGS.DND5E.VISIBILITY.Attack.Name', scope: 'world', default: 'none',

@@ -11,7 +11,7 @@ import { DND5E } from './paths.mjs'
 const MODULE = process.env.MODULE_DIR
 const ok = msg => console.log('ok -', msg)
 await import('./dice-core.mjs')
-// dnd5e 5.3.3's real DamageRoll, which the module builds a damage link's parts with, to see that a
+// dnd5e's real DamageRoll, which the module builds a damage link's parts with, to see that a
 // player can throw their dice (module 0.21.0).
 const { default: DamageRoll } = await import(`${DND5E}/module/dice/damage-roll.mjs`)
 CONFIG.Dice.DamageRoll = DamageRoll

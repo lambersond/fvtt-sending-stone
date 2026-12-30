@@ -233,7 +233,7 @@ export class PlainEffect {
 }
 
 /**
- * An effect's origin as dnd5e 6 prepares it (D6 documents/active-effect.mjs:331-335): the first of
+ * An effect's origin as dnd5e 6 prepares it (D6 documents/active-effect.mjs:341-345): the first of
  * `system.origin`'s `effect`, `behavior`, `activity`, `item` and `actor`, else its own `origin`.
  * @param {object} source
  * @returns {string|null}

@@ -537,7 +537,7 @@ const sprayCard = useCard(sprayed.id)
   assert.deepEqual(after.map(e => [e.type, e.data.changes]), [['chat.message.updated', ['flags']]], 'the app told once, of its flags')
   assert.deepEqual(after[0].data.message, before, 'the message as the app was told it before')
   ok(`A4: dnd5e's placing of the Fireball as cast, ${MIDI ? 'unlinked under Midi-QOL' : 'linked to its activity'}, the card's id in its flags; the line "Area placed at 8:12 PM. In it: Goblin, Orc. Outside it: Wolf. Elsewhere: Bandit."; the app told only that its flags changed`)
-  ok(`A4, since module 0.62.0 (item 183): under dnd5e 6 the card as the app was told it has messageType "usage", roll none, and its targets the four picks${MIDI ? ", the Bandit kept by the module's flags where Midi's card names the three drawn in `system`" : ''}`)
+  ok(`A4, since module 0.62.0 (item 183): under dnd5e 6 the card as the app was told it has messageType "usage", roll none, and its targets the four picks its \`system\` names${MIDI ? ', the Bandit, on another scene, among them, though Midi-QOL draws only three' : ''}`)
 }
 {
   // Acid Spray's area placed alike: the attack kept its picks (pickTokens) as a use does, so the Wolf
@@ -739,7 +739,7 @@ const sprayCard = useCard(sprayed.id)
   await none(hexCard, 'a card posted as it is')
   const lash = await use('lash', 'lash-crack', { targets: [pick('cb-gob')] })
   await none(useCard(lash.id), 'a use with no area')
-  const own = await activityOf('fireball', 'fireball-blast')._createUsageMessage({ data: { flags: { dnd5e: activityOf('fireball', 'fireball-blast').messageFlags } } })
+  const own = await activityOf('fireball', 'fireball-blast')._createUsageMessage({ data: {} })
   if (!MIDI) assert.ok(actionsOf(own).includes('placeTemplate'), "the Gamemaster's own card keeps dnd5e's Place Template")
   await none(own, 'a card not from the app')
   if (MIDI) {

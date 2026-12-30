@@ -75,7 +75,7 @@ const ATTACK_KINDS = ["mwak", "rwak", "msak", "rsak"];
 /**
  * The fields of a character dnd5e adds to a d20 roll, `system.` left off, each with the rolls it's
  * added to (D6 documents/actor/actor.mjs:1546-1551, :1672-1674, :1747-1749, :1835-1837, :1923-1925;
- * documents/activity/attack.mjs:121-124): the death save adds the saving throws' bonus too, as does a
+ * data/activity/attack-data.mjs:281-284): the death save adds the saving throws' bonus too, as does a
  * concentration check, which adds its ability's save bonus as well; an ability's check bonus is added
  * to that ability's checks, the skills and tools that use it and initiative where it's initiative's
  * ability. A `*` is one key: an ability's, a skill's, a tool's, or an attack kind's.

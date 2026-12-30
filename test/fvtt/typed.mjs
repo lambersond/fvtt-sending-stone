@@ -11,11 +11,10 @@
 // hasPermission (stub.mjs); jsdom for the badge; a stand-in Foundry core and app. A text roll's mark is
 // checked in texts.mjs, a Midi answer's in midi-prompts.mjs, and the Players tab's mark in dialog.mjs.
 // And since module 0.42.0 (its contract §8.2): the dice a character's effects add, listed on its sheet
-// by the spell or item they come from (effects-core.mjs's effects, the stand-in's attack bonus as
-// dnd5e's actorBonus), typed or skipped, by faces and sign; rerolls kept at the table where the roll
-// says so; their self-tests, with dice-core.mjs's staleModifiers, nestNegative and freshTerms; a
-// Midi-QOL save, and Midi's concentration checks, answered with them are in midi-prompts.mjs, and a
-// shaped druid's in wildshape.mjs. And since module 0.42.1 (its contract §7.1): the 2024 Bardic
+// by the spell or item they come from (effects-core.mjs's effects), typed or skipped, by faces and
+// sign; rerolls kept at the table where the roll says so; their self-tests, with dice-core.mjs's
+// staleModifiers, nestNegative and freshTerms; a Midi-QOL save, and Midi's concentration checks,
+// answered with them are in midi-prompts.mjs, and a shaped druid's in wildshape.mjs. And since module 0.42.1 (its contract §7.1): the 2024 Bardic
 // Inspiration another character gave one, offered on its sheet among effectDice, marked offer, the die
 // its bard's scale's, never one dnd5e adds; and that die added to a typed save, attack and death save
 // as one of the roll's extras. Run with SLIM_CHECK=1 and --import ./unref-timers.mjs --import

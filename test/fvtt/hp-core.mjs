@@ -1,7 +1,7 @@
 // dnd5e's own handling of a change of hit points, for the harnesses (module 0.44.0): ported from
 // dnd5e 5.3.3's AttributesFields.preUpdateHP and onUpdateHP (module/data/actor/templates/
 // attributes.mjs:514-567), with what dnd5e 6.0.5's (attributes.mjs:664-703) adds: its onUpdateHP
-// also runs Actor5e#updateDowned (module/documents/actor/actor.mjs:3649-3680) and
+// also runs Actor5e#updateDowned (module/documents/actor/actor.mjs:3727-3758 in 6.1.2) and
 // applyFallProne, which does nothing without `options.dnd5e.fall` (rules/falling.mjs:80-81) and so
 // isn't ported. Around the actor's own update, as Foundry runs them: `preUpdateActor`, which may stop
 // the write, and dnd5e's _preUpdate, then the write, then dnd5e's _onUpdate and `updateActor`; for a
@@ -87,7 +87,7 @@ async function onUpdateHP(actor, changed, options, userId) {
 }
 
 /**
- * actor.mjs:3649-3680: with autoApplyDowned not "none", above 0 its auto conditions removed; at 0, in
+ * D6 documents/actor/actor.mjs:3727-3758: with autoApplyDowned not "none", above 0 its auto conditions removed; at 0, in
  * combat and not already dead, an NPC not important Dead, an important one Unconscious (unless
  * "deadOnly"), a character Unconscious under "all", Dead after three failed death saves.
  */

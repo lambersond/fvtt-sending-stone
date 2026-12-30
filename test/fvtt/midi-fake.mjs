@@ -1455,7 +1455,8 @@ export class MidiAttackActivity extends MidiActivity(AttackActivity) {
     workflow.isCritical = rolls[0].isCritical === true
     workflow.isFumble = rolls[0].isFumble === true
     // The card is written later, through a throttled update, with every roll it holds by then
-    // (Workflow.ts:4669), so never without damage written on it first.
+    // (Workflow.ts:4669), so never without damage written on it first: here set without Foundry's
+    // update event, so the module isn't told of the attack until something else changes the card.
     setTimeout(() => { if (workflow.chatCard) workflow.chatCard.rolls = workflow.chatRolls }, 200)
     if (workflow.suspended) workflow.unSuspend({ attackRoll: rolls[0] })
     return rolls

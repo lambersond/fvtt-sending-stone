@@ -265,7 +265,7 @@ if (process.env.BREAK_REROLL) {
 }
 assert.equal(diceStatus.ready, true, `self-test: ${diceStatus.error}`)
 assert.equal(diceStatus.hitDice, true, `hit die self-test: ${diceStatus.hitDiceError}`)
-// Under dnd5e 5.x, a check activity's checks may be rolled for it (module 0.21.0); attacks needn't be.
+// A check activity's checks may be rolled for it (module 0.21.0; under dnd5e 6 since 0.65.0); attacks needn't be.
 // Since module 0.32.0 `features.transfers` says whether a party's things may be sent and distributed,
 // and since 0.33.0 `features.removals` that an item may be removed from a character, with no switch;
 // since 0.34.0 `features.notes` that journal notes are kept, under any system, with none made yet.
@@ -395,13 +395,6 @@ assert.deepEqual(made.roll.dice[0].results.map(r => [r.result, r.active]).slice(
 assert.equal(made.roll.dice[0].results.length, 2)
 assert.equal(made.roll.dice[0].results[1].active, true)
 ok("a Halfling's reroll of the player's 1 is Foundry's")
-
-thorin.flags.dnd5e.elvenAccuracy = true
-made = await roll({ mode: 1, explicit: true, dice: [{ faces: 20, results: [6, 4] }] })
-thorin.flags.dnd5e.elvenAccuracy = false
-assert.equal(made.roll.dice[0].results.length, 3)
-assert.deepEqual(made.roll.dice[0].results.slice(0, 2).map(r => r.result), [6, 4])
-ok("Elven Accuracy's third d20 is Foundry's")
 
 made = await roll({ kind: 'tool', key: 'thief', dice: [{ faces: 20, results: [8] }] })
 assert.deepEqual([made.result.status, made.message.type, faces(made.roll)], ['done', 'check', [[8]]])

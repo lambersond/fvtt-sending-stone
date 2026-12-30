@@ -14,10 +14,10 @@
 // ./unref-timers.mjs --import ./dnd5e-register.mjs, and SLIM_CHECK=1 (every full sheet posted slims and
 // expands back). Since module 0.61.0, to an app that reads `inFoundry` 2, any spell's activity the app
 // doesn't use itself, marked by its structure, never by its kind (F16-F20, F22): an Order activity,
-// another module's, an enchantment with nothing to enchant with, a check not made here, a
-// transformation into the first of two creatures or by Challenge Rating, and a forward to any of them,
-// each posted as it is from the app, its card's Place Template kept; and any such use made at the
-// player's picks, its user among them, as any use is (F10, F19-F22). And since module 0.61.0 a held
+// another module's, an enchantment with nothing to enchant with, a transformation into the first of
+// two creatures or by Challenge Rating, and a forward to any of them, each posted as it is from the
+// app, its card's Place Template kept; and any such use made at the player's picks, its user among
+// them, as any use is (F10, F19-F22). And since module 0.61.0 a held
 // spell's later parts: while Thorin concentrates on Conjure Animals its save spends no slot
 // (`consumesSlot: false`), named at the level it was cast at to an app that reads `heldAt`, read from
 // the effect or, under Midi-QOL, from the casting's card; used from the app at that level, whatever
@@ -219,7 +219,7 @@ equip(thorin, {
     // Since module 0.61.0, spells of kinds the app doesn't use, each posted as it is to an app that
     // reads inFoundry 2: an Order activity at a creature; another module's kind at two, with its free
     // casting, a forward to it spending its own use; an enchantment with nothing to enchant with; a
-    // check, made here under dnd5e 5 alone; an attack, then another module's kind at one creature;
+    // check, made here, and so not marked; an attack, then another module's kind at one creature;
     // and Polymorph, by Challenge Rating (transform5e.mjs's).
     plainSpell('riteOfOrder0000', 'Rite of Order', [{ id: 'riteOrder0000000', type: 'order', affects: 'creature', count: 1 }]),
     plainSpell('hedgeCharm00000', 'Hedge Charm', [{ id: 'hedgeCharmUse000', type: 'homebrew', affects: 'creature', count: 2 },
@@ -871,7 +871,7 @@ const MARKED = (type, fields = {}) => ({ type, inFoundry: true, ...fields })
   assert.ok(rowOf(sheet, 'riddleStone0000').check, 'its check offered')
   assert.deepEqual(['orderly', 'homebrew', 'enchantLater'].map(id => actionOf(sheet, id)), [null, null, null], 'features as at format 1')
   assert.ok(!JSON.stringify(sheetOf('thorin', 'camp-b')).includes('inFoundry'), "Mirkwood's marks none")
-  ok(`F17: at format 2 only the activities it marks differ, each none before, its own type: Rite of Order, Hedge Charm, Bless the Blade (no enchant block), Briar Lash's second activity (its attack kept), the free castings${MIDI ? ', Shapes of the Pack (Midi\'s by a set creature); Polymorph, Midi\'s by Challenge Rating, not' : ', Polymorph'}; Riddle of Stone marked, no check made here under dnd5e 6; features and Mirkwood's sheet as before`)
+  ok(`F17: at format 2 only the activities it marks differ, each none before, its own type: Rite of Order, Hedge Charm, Bless the Blade (no enchant block), Briar Lash's second activity (its attack kept), the free castings${MIDI ? ', Shapes of the Pack (Midi\'s by a set creature); Polymorph, Midi\'s by Challenge Rating, not' : ', Polymorph'}; Riddle of Stone not marked, its check made here; features and Mirkwood's sheet as before`)
 }
 const TARGET_NEEDED = { ...ANY_KIND, inFoundry: 3 }
 /** Each `someone` a sheet's activities say, as `<activity>:<someone>`. */
@@ -1154,16 +1154,14 @@ if (MIDI) {
   // F26, since module 0.62.0: which of Midi-QOL's own transformations it makes only at their targets
   // (`midiTransformsTargets`). Two spells of Thorin's for this block alone, each offering one form
   // where it's cast, so that a use made as it is reaches Midi's refusal: Shape of the Bear, of mode
-  // "form", at a creature, its one effect its form under dnd5e 6 and its one profile under dnd5e 5;
-  // and Shape of the Self, into the Wolf, on its user alone. Under dnd5e 6, which puts a form of
-  // that mode on its user whoever is targeted, Shape of the Bear at no one is posted as any use is,
-  // Midi leaving it to dnd5e: its card in chat, a slot spent, no one transformed and no warning of
-  // Midi's; under dnd5e 5, where its mode is a creature's, refused "target", as Shapes of the Pack is
-  // (F20). At the Kobold it's posted at the Kobold in both. On its user alone, either, made as it
-  // is, is cast at Thorin's token, his on the arena for this block alone, its card naming him, and
-  // not counted among the none it takes, under Midi's Requires Targets at "always" too, where
-  // Midi doesn't count its user's own token against a count it isn't given (the 2nd-level slots
-  // those spend given back). Each cast at the 2nd, the 1st-level slots spent by now.
+  // "form", at a creature, its one effect its form; and Shape of the Self, into the Wolf, on its user
+  // alone. As dnd5e 6 puts a form of that mode on its user whoever is targeted, Shape of the Bear at
+  // no one is posted as any use is, Midi leaving it to dnd5e: its card in chat, a slot spent, no one
+  // transformed and no warning of Midi's. At the Kobold it's posted at the Kobold. On its user alone,
+  // either, made as it is, is cast at Thorin's token, his on the arena for this block alone, its card
+  // naming him, and not counted among the none it takes, under Midi's Requires Targets at "always"
+  // too, where Midi doesn't count its user's own token against a count it isn't given (the 2nd-level
+  // slots those spend given back). Each cast at the 2nd, the 1st-level slots spent by now.
   // A transformation alone is: Ward of the Self, another module's kind built on Midi's utility, on
   // its user alone, made as it is at no one, is posted at no one, no token given Midi's workflow,
   // its card in chat, the 2nd-level slot it spends given back so that later rows' are as they were.
@@ -1239,14 +1237,14 @@ if (MIDI) {
       ['midi', true, [], before.spell2 - 1, cards + 1], 'Ward of the Self on its user alone, at no one, its card in chat')
     thorin.system.spells.spell2.value = before.spell2
     // F27 under Midi-QOL, since module 0.62.0: at format 3, on its user alone, neither says it's made
-    // only at someone, each used at Thorin. Shape of the Bear at a creature again says so at 3 under
-    // dnd5e 5, where its mode is a creature's, and not under dnd5e 6, which posts it at no one; at 2
-    // neither; under Requires Targets at "always" refused "target" at no one under both, its mark
-    // the same. With Requires Targets at none, every marked transformation in Thorin's and Elowen's
-    // sheets at 3 says so exactly where at no one it's refused "target": Shapes of the Pack, Shape
-    // of the Bear, Shape of the Self, each cast at the 5th, which nothing else in this harness casts
-    // at, so that the slots later rows spend are as they were. Nor does a transformation the app
-    // chooses for, unmarked, to an app that reads transformations at 1 or 2: Thorin's Polymorphs.
+    // only at someone, each used at Thorin. Nor does Shape of the Bear at a creature again, at 3 or
+    // at 2, which dnd5e 6 posts at no one; under Requires Targets at "always" it's refused "target" at
+    // no one, its mark the same. With Requires Targets at none, every marked transformation in
+    // Thorin's and Elowen's sheets at 3 says so exactly where at no one it's refused "target": Shapes
+    // of the Pack, Shape of the Bear, Shape of the Self, each cast at the 5th, which nothing else in
+    // this harness casts at, so that the slots later rows spend are as they were. Nor does a
+    // transformation the app chooses for, unmarked, to an app that reads transformations at 1 or 2:
+    // Thorin's Polymorphs.
     const at = inFoundry => characterSheet(thorin, undefined, { summons: 1, inFoundry })
     const unmarkedOf = transforms => rowsOf(characterSheet(thorin, undefined, { summons: 1, inFoundry: 3, transforms }))
       .flatMap(row => [row.activity, ...(row.activities ?? []).map(each => each.activity)].map(activity => ({ item: row.id, activity })))

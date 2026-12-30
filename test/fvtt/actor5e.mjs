@@ -165,7 +165,6 @@ export class Actor5e {
     rollConfig.hookNames = [...(config.hookNames ?? []), type, 'abilityCheck', 'd20Test']
     rollConfig.rolls = [CONFIG.Dice.D20Roll.mergeConfigs({
       options: {
-        elvenAccuracy: this.getFlag('dnd5e', 'elvenAccuracy') === true,
         maximum: Math.min(relevant?.roll.max ?? Infinity, ability?.check.roll.max ?? Infinity),
         minimum: Math.max(relevant?.roll.min ?? -Infinity, ability?.check.roll.min ?? -Infinity),
       },
