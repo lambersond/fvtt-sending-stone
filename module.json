@@ -5,9 +5,18 @@
   "version": "0.1.0",
   "compatibility": {
     "minimum": "14",
-    "verified": "14.365"
+    "verified": "14.371"
   },
   "relationships": {
+    "systems": [
+      {
+        "id": "dnd5e",
+        "type": "system",
+        "compatibility": {
+          "minimum": "6.1.0"
+        }
+      }
+    ],
     "recommends": [
       {
         "id": "lib-wrapper",

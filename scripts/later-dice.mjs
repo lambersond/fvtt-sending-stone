@@ -8,7 +8,8 @@ import { commandActor } from "./creatures.mjs";
 import {
   costTargetClass, isOwnRoll, planAlive, registerLaterDice, withPlan, workOutDice, wrap
 } from "./dice-plan.mjs";
-import { dnd5eGeneration } from "./dnd5e-generation.mjs";
+import { dnd5eTried } from "./dnd5e-generation.mjs";
+import { calledOff, inState } from "./midi-card.mjs";
 import { isOpen } from "./midi-prompts.mjs";
 import { activityName } from "./sheet-rolls.mjs";
 import { send } from "./transport.mjs";
@@ -34,7 +35,7 @@ import { send } from "./transport.mjs";
  * roll whose run is waiting isn't timed out meanwhile (commands.mjs's watchdog asks `heldFor`).
  *
  * dice-plan.mjs makes the rolls, with the values given; it never imports this file, which
- * registers itself there. Only under dnd5e 5: under dnd5e 6 no run opens, and the hello says why.
+ * registers itself there. Under a system it wasn't tried on no run opens, and the hello says why.
  */
 
 /**
@@ -93,9 +94,9 @@ const LONGEST = { label: 200, formula: 400, flavor: 200 };
 const ID = /^[A-Za-z0-9]{1,64}$/;
 
 /**
- * Whether this world can ask for later dice: once set up under dnd5e 5 and its self-test has
- * passed (`ready`); and if not, why not: `"pending"`, `"system"` (another system, dnd5e 6
- * among them) or `"self-test"`, with what went wrong (`error`).
+ * Whether this world can ask for later dice: once set up and its self-test has passed (`ready`); and
+ * if not, why not: `"pending"`, `"system"` (another system, or a dnd5e they weren't tried on) or
+ * `"self-test"`, with what went wrong (`error`).
  * @type {{ready: boolean, reason: string|null, error: string|null}}
  */
 export const laterDiceStatus = { ready: false, reason: "pending", error: null };
@@ -280,25 +281,15 @@ let testAnswers = null;
 /* -------------------------------------------- */
 
 /**
- * Is this world one whose later dice are asked: under dnd5e 5? Under dnd5e 6, whose support is
- * to come with its own Midi-QOL line, they aren't.
- * @returns {boolean}
- */
-function dnd5e5() {
-  if ( game.system?.id !== "dnd5e" ) return false;
-  return dnd5eGeneration() === 5;
-}
-
-/**
  * Set up asking for later dice, on a Gamemaster's client, once, after the dice plans: dnd5e's roll
  * and consumption hooks; and where Midi-QOL is active and has them, its bonus damage's macros and
  * rolls, and its check of a workflow's other activity's consumption, wrapped through libWrapper
- * where it's active. Under any system but dnd5e 5 nothing is set up, and the hello says why.
+ * where it's active. Under a system it wasn't tried on nothing is set up, and the hello says why.
  * @returns {void}
  */
 export function installLaterDice() {
   if ( installed ) return;
-  if ( !dnd5e5() ) {
+  if ( !dnd5eTried() ) {
     Object.assign(laterDiceStatus, { ready: false, reason: "system", error: null });
     return;
   }
@@ -334,13 +325,13 @@ function active() {
 
 /**
  * What a campaign's hello says of asking its players for their later dice, in `features.rolls`:
- * whether they're asked, and if not, why not. Under any system but dnd5e 5, "system"; where its
+ * whether they're asked, and if not, why not. Under a system it wasn't tried on, "system"; where its
  * players don't type in their dice, "manualDice"; where the self-test failed, "self-test".
  * @param {Campaign} campaign
  * @returns {{diceAsks: boolean, diceAsksReason: string|null}}
  */
 export function diceAskFeatures(campaign) {
-  if ( !dnd5e5() ) return { diceAsks: false, diceAsksReason: "system" };
+  if ( !dnd5eTried() ) return { diceAsks: false, diceAsksReason: "system" };
   if ( !manualDiceOn(campaign) ) return { diceAsks: false, diceAsksReason: "manualDice" };
   if ( !active() ) return { diceAsks: false, diceAsksReason: "self-test" };
   return { diceAsks: true, diceAsksReason: null };
@@ -396,8 +387,8 @@ function warnOnce(kind, text, err) {
 /**
  * Open the run of a typed roll as it's about to be made: a player's own, `typed` and never the
  * Gamemaster's, of a kind whose item's later rolls are asked, or of any other, whose own dice may
- * be thrown again. Nothing where later dice aren't asked here at all: under another system than
- * dnd5e 5, or where the self-test failed, the game's later dice are rolled as before 0.44.0.
+ * be thrown again. Nothing where later dice aren't asked here at all: under a system they weren't
+ * tried on, or where the self-test failed, the game's later dice are rolled as before 0.44.0.
  * @param {object} command
  * @param {Campaign} campaign
  * @returns {Run|null}
@@ -516,17 +507,14 @@ function releaseWorkflow(workflow) {
 }
 
 /**
- * Has a Midi-QOL workflow ended: cleaning up, completed, or aborted? Not while it finishes its roll
+ * Has a Midi-QOL workflow ended: cleaning up, completed, or called off? Not while it finishes its roll
  * (`WorkflowState_RollFinished`), where Midi calls its `postActiveEffects` macros, whose rolls are
  * still the workflow's.
  * @param {object} workflow
  * @returns {boolean}
  */
 function workflowEnded(workflow) {
-  if ( workflow.aborted === true ) return true;
-  const ended = ["WorkflowState_Abort", "WorkflowState_Cleanup", "WorkflowState_Completed"]
-    .map(state => workflow[state]).filter(state => typeof state === "function");
-  return ended.includes(workflow.currentAction);
+  return calledOff(workflow) || inState(workflow, ["Cleanup", "Completed"]);
 }
 
 /**
@@ -538,7 +526,7 @@ function sweepRuns() {
   const now = Date.now();
   for ( const run of Array.from(runs.values()) ) {
     if ( run.running && (now - run.openedAt < RUN_WITHIN) ) continue;
-    const aborted = Array.from(run.workflows).some(workflow => workflow.aborted === true);
+    const aborted = Array.from(run.workflows).some(calledOff);
     if ( (now - run.openedAt >= RUN_WITHIN) ) closeRun(run, aborted ? "gone" : "expired");
     else if ( !run.running && Array.from(run.workflows).every(workflowEnded) ) closeRun(run, aborted ? "gone" : "expired");
   }
@@ -1350,7 +1338,7 @@ export function checkAsks() {
  */
 function checkAsk(ask) {
   const { run } = ask;
-  if ( Array.from(run.workflows).some(workflow => workflow.aborted === true) ) return void closeAsk(ask, "gone");
+  if ( Array.from(run.workflows).some(calledOff) ) return void closeAsk(ask, "gone");
   if ( Date.now() >= ask.expiresAt ) return void closeAsk(ask, "expired");
   if ( !asksNow(run) ) closeAsk(ask, "expired");
 }
@@ -1609,7 +1597,8 @@ async function thrownOrLater(ask) {
 
 /**
  * The asks waiting in a campaign, for its hello (bridge.mjs), in the order asked: none while its app
- * doesn't read them, nor before asking is set up, as under dnd5e 6, where none is ever asked.
+ * doesn't read them, nor before asking is set up, as under a dnd5e it wasn't tried on, where none is
+ * ever asked.
  * @param {Campaign} campaign
  * @returns {object[]}
  */

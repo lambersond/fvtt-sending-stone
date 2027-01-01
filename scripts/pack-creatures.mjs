@@ -54,14 +54,19 @@ export function isMadeCreature(entry, pack) {
 /**
  * A creature's armor class as its index has it: its flat one where it's natural or flat, ten and its
  * Dexterity modifier where it's worked out by default, as a stat block's is with no armour; else null.
+ * Since 0.65.0 as dnd5e 6 stores it too: one that stands above any (`override`), and a list of the ways
+ * it's worked out (`calcs`); a creature not saved again since is stored the old way.
  * @param {object} entry
  * @returns {number|null}
  */
 export function indexAc(entry) {
   const ac = entry.system?.attributes?.ac ?? {};
-  if ( ["natural", "flat"].includes(ac.calc) ) return finite(Number(ac.flat));
+  if ( Number.isFinite(ac.override) ) return ac.override;
+  const ways = ac.calc ? [ac.calc] : Array.from(ac.calcs ?? ["default"]);
+  if ( ways.includes("natural") || ways.includes("flat") ) return finite(Number(ac.flat));
   const dex = entry.system?.abilities?.dex?.value;
-  return ((ac.calc ?? "default") === "default") && Number.isFinite(dex) ? 10 + Math.floor((dex - 10) / 2) : null;
+  const plain = ways.every(way => ["default", "unarmored", "armored"].includes(way));
+  return plain && Number.isFinite(dex) ? 10 + Math.floor((dex - 10) / 2) : null;
 }
 
 /**

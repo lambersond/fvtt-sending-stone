@@ -1,18 +1,18 @@
-// Saving throws the game asks players for, and their answers from the app: the real module, dnd5e
-// 5.3.3's real dice classes, a stand-in Foundry core and dnd5e actor with dnd5e's concentration
-// (challengeConcentration, rollConcentration, endConcentration, ported from its actor.mjs), the
-// chat cards dnd5e posts for a save's activity and for a Gamemaster's request (as its templates
-// render them), jsdom's HTML parser, and a stand-in app. MIDI=1 adds Midi-QOL: its settings, its
-// concentration card and its concentration hook (ported from its Hooks.ts and patching.ts).
-// Run with --import ./unref-timers.mjs --import ./dnd5e-register.mjs.
+// Saving throws the game asks players for, and their answers from the app: the real module, dnd5e's
+// real dice classes, a stand-in Foundry core and dnd5e actor with dnd5e's concentration
+// (challengeConcentration, rollConcentration, endConcentration, ported from its actor.mjs), the chat
+// cards dnd5e posts for a save's activity and for a Gamemaster's request (as its templates render
+// them), jsdom's HTML parser, and a stand-in app. MIDI=1 adds Midi-QOL: its settings, its concentration
+// card and its concentration hook (ported from its Hooks.ts and patching.ts). Run with --import
+// ./unref-timers.mjs --import ./dnd5e-register.mjs.
 import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
 import { settings, user, users, actors } from './stub.mjs'
 
 const MODULE = process.env.MODULE_DIR
 const MIDI = Boolean(process.env.MIDI)
-import { DND5E5 } from './paths.mjs'
-const DND5E = `${DND5E5}/module/dice`
+import { DND5E } from './paths.mjs'
+const DICE = `${DND5E}/module/dice`
 const ok = message => console.log('ok -', message)
 
 // Foundry's hooks: callAll and call run their handlers at once, as Foundry's do.
@@ -36,10 +36,10 @@ globalThis.setTimeout = (fn, ms = 0, ...args) => realSetTimeout(fn, ms >= 1000 ?
 globalThis.DOMParser = new JSDOM('').window.DOMParser
 
 const { messages } = await import('./dice-core.mjs')
-const { default: BasicDie } = await import(`${DND5E}/basic-die.mjs`)
-const { default: BasicRoll } = await import(`${DND5E}/basic-roll.mjs`)
-const { default: D20Die } = await import(`${DND5E}/d20-die.mjs`)
-const { default: D20Roll } = await import(`${DND5E}/d20-roll.mjs`)
+const { default: BasicDie } = await import(`${DICE}/basic-die.mjs`)
+const { default: BasicRoll } = await import(`${DICE}/basic-roll.mjs`)
+const { default: D20Die } = await import(`${DICE}/d20-die.mjs`)
+const { default: D20Roll } = await import(`${DICE}/d20-roll.mjs`)
 Object.assign(CONFIG.Dice, { BasicDie, BasicRoll, D20Die, D20Roll })
 CONFIG.Dice.terms.d = BasicDie
 CONFIG.DND5E = {
@@ -53,10 +53,12 @@ settings.set('messageMode', 'gm')
 // dnd5e's default: players see the DC, and whether they saved, on their own cards and other players'.
 settings.set('challengeVisibility', 'player')
 
-const { Character, saveCard, requestCard, requestCardHtml, midiConcentrationCard, deleteMessage } = await import('./dnd5e-cards.mjs')
+const { Character, saveCard, requestCard, midiConcentrationCard, deleteMessage } = await import('./dnd5e-cards.mjs')
 
 // Documents by uuid, as far as the cards name them.
+const placed = { id: 'tok', uuid: 'Scene.hall.Token.tok', parent: { id: 'hall' } }
 globalThis.fromUuidSync = uuid => {
+  if (uuid === placed.uuid) return placed
   const [type, id, embedded, embeddedId] = String(uuid).split('.')
   if (type !== 'Actor') return null
   const actor = actors.get(id) ?? null
@@ -203,8 +205,9 @@ assert.equal(made.result.status, 'done')
 assert.equal(made.roll.total, 7)
 assert.deepEqual(made.roll.dice[0].results.map(r => r.result), [4])
 assert.equal(made.roll.options.target, 12)
-assert.equal(made.message.flags.dnd5e.originatingMessage, card.id)
-assert.equal(made.message.flags.dnd5e.roll.type, 'save')
+assert.deepEqual([made.message.type, made.message.system.type, made.message.system.origin], ['save', 'concentration', card])
+// dnd5e offers to end concentration on a failed check until the check says it has ended (D6 save-message-data.mjs:112-118).
+assert.equal(made.message.system.outcome, MIDI ? null : 'broken')
 assert.deepEqual(made.message.flags['sending-stone'], { request: made.asked.id })
 assert.equal(made.message.author.id, 'alice')
 assert.equal(made.result.outcome, null)
@@ -243,7 +246,7 @@ assert.deepEqual(burning.map(p => [p.id, p.type, p.abilities, p.dc, p.label]), [
 assert.deepEqual(opened('camp-b').length, 0)
 ok("asks each targeted character's player for the save a spell's card calls for, in each campaign that asks, and no one else")
 
-await vex.rollSavingThrow({ ability: 'dex', target: 13 }, { configure: false }, { data: { flags: { dnd5e: { originatingMessage: card.id } } } })
+await vex.rollSavingThrow({ ability: 'dex', target: 13 }, { configure: false }, { data: { system: { origin: card.id } } })
 await settle()
 assert.deepEqual(closed().at(-1), { id: `${card.id}-vex`, reason: 'rolled' })
 made = await save({ actorId: 'vex', key: 'dex', prompt: `${card.id}-vex` })
@@ -256,7 +259,7 @@ made = await save({ key: 'dex', prompt: `${card.id}-vex` })
 assert.deepEqual([made.result.status, made.result.reason, made.result.error], ['failed', 'prompt', 'character'])
 made = await save({ key: 'dex', prompt: `${card.id}-thorin`, dice: [{ faces: 20, results: [10] }] })
 assert.deepEqual([made.result.status, made.roll.total, made.roll.options.target, made.result.outcome], ['done', 11, 13, null])
-assert.equal(made.message.flags.dnd5e.originatingMessage, card.id)
+assert.equal(made.message.system.origin, card, 'on the card')
 assert.deepEqual(closed().at(-1), { id: `${card.id}-thorin`, reason: 'answered' })
 ok("refuses an ability the card doesn't offer and another character's prompt; makes the save on the card")
 
@@ -279,7 +282,7 @@ await settle()
 made = await save({ key: 'dex', prompt: `${card.id}-thorin`, dice: [{ faces: 20, results: [10] }], by: 'gm' })
 assert.deepEqual([made.result.status, made.roll.total, made.message.author.id], ['done', 11, 'alice'])
 assert.deepEqual(made.message.flags['sending-stone'], { request: made.asked.id, by: 'gm' })
-assert.equal(made.message.flags.dnd5e.originatingMessage, card.id)
+assert.equal(made.message.system.origin, card)
 assert.deepEqual(closed().at(-1), { id: `${card.id}-thorin`, reason: 'answered' })
 made = await save({ key: 'dex', prompt: `${card.id}-thorin`, dice: [{ faces: 20, results: [10] }] })
 assert.deepEqual([made.result.status, made.result.reason, made.result.error], ['failed', 'prompt', 'answered'])
@@ -320,6 +323,31 @@ await settle()
 assert.equal(opened().length, before)
 ok("asks no one for a save on a card its player can't read")
 
+// What a use's card may have besides: a save whose "Visible to All" is off, the Gamemaster's to call
+// for; an item used up, which the card alone still names; a save's own Save Bonus, added as a click on
+// the card adds it; and its target's token, by which dnd5e counts who saved (D6
+// usage-message-data.mjs:97-116), in another scene.
+const messageSources = {
+  item: { id: 'scroll', name: 'Spell Scroll: Web', type: 'consumable', uuid: 'Actor.goblin.Item.scroll' },
+  activity: { id: 'save', name: 'Save', type: 'save', uuid: 'Actor.goblin.Item.scroll.Activity.save' },
+}
+const cardOf = button => ChatMessage.create({ type: 'usage', author: 'gm', speaker: ChatMessage.getSpeaker({ actor: goblin }), system: {
+  ...structuredClone(messageSources), targets: [{ name: 'Thorin', actor: thorin.uuid, token: placed.uuid }],
+  buttons: [{ action: 'rollSave', dataset: { dc: 13, ability: 'dex' }, visibility: 'all', ...button }],
+} })
+await cardOf({ visibility: 'creator' })
+await settle()
+assert.equal(opened().length, before, 'not visible to all')
+card = await cardOf({})
+await settle()
+assert.deepEqual([opened().at(-1).id, opened().at(-1).label], [`${card.id}-thorin`, 'Spell Scroll: Web'])
+card.getAssociatedActivity = () => ({ save: { bonus: '@prof' }, getRollData: () => ({ prof: 3 }), messageSources })
+made = await save({ key: 'dex', prompt: `${card.id}-thorin`, dice: [{ faces: 20, results: [10] }] })
+assert.deepEqual([made.result.status, made.roll.total], ['done', 14], '10, his 1 and its 3')
+assert.deepEqual([made.message.system.origin, made.message.system.item.name, made.message.system.activity.type], [card, 'Spell Scroll: Web', 'save'], 'on the card, with its item and activity')
+assert.deepEqual([made.message.speaker.scene, made.message.speaker.token, made.message.speaker.actor], ['hall', 'tok', 'thorin'])
+ok("module 0.65.0: asks no one for a save not visible to all; names an item used up by its card; adds the save's own bonus; and speaks as the token its card names")
+
 // ---- A request in chat ----
 card = await requestCard({ abilities: ['dex', 'str'], dc: 15 })
 await settle()
@@ -350,36 +378,22 @@ ok("asks every character whose player can read a Gamemaster's request, with each
 // skill=ath/acr dc=12]] and [[/check int]]: it asks the table, but prompts no one, as before.
 const promptedBefore = opened().length
 for (const buttons of [
-  [{ type: 'skill', ability: 'str', skill: 'ath', dc: 12 }, { type: 'skill', ability: 'dex', skill: 'acr', dc: 12 }],
-  [{ type: 'check', ability: 'int' }],
-]) {
-  await ChatMessage.create({
-    author: 'gm', flavor: 'Roll Request', speaker: { actor: null, alias: 'Gamemaster' },
-    content: requestCardHtml(buttons.map(dataset => ({
-      dataset: { ...dataset, format: 'short', action: 'rollRequest', visibility: 'all' }, buttonLabel: dataset.ability, hiddenLabel: dataset.ability,
-    }))),
-  })
-}
+  [{ type: 'skill', ability: 'str', skill: 'ath', dc: 12, visibility: 'all' }, { type: 'skill', ability: 'dex', skill: 'acr', dc: 12, visibility: 'all' }],
+  [{ type: 'check', ability: 'int', visibility: 'all' }],
+]) await ChatMessage.create({ author: 'gm', type: 'prompt', flavor: 'Roll Request', speaker: { actor: null, alias: 'Gamemaster' }, system: { broadcast: true, buttons } })
 await settle()
 assert.equal(opened().length, promptedBefore)
 ok("prompts no one for a Gamemaster's request for a check")
 
-// A request from a link whose author hid its DC: dnd5e shows it no one, under Show all too, but
-// rolls against it, and shows whether they saved as Challenge Visibility has it.
+// Its DC as Challenge Visibility has it: dnd5e 6 keeps no word of a link's hidden DC on its request.
 settings.set('challengeVisibility', 'all')
-const hiddenRequest = await requestCard({ abilities: ['dex'], dc: 16, hideDC: true })
-await settle()
-assert.deepEqual(opened().slice(-3).map(p => [p.actorId, p.dc]), [['thorin', null], ['vex', null], ['pip', null]])
-made = await save({ actorId: 'vex', key: 'dex', prompt: `${hiddenRequest.id}-vex`, dice: [{ faces: 20, results: [14] }] })
-assert.deepEqual([made.result.status, made.roll.total, made.roll.options.target, made.result.outcome], ['done', 17, 16, 'success'])
 const shownRequest = await requestCard({ abilities: ['dex'], dc: 16 })
 await settle()
 assert.deepEqual(opened().slice(-3).map(p => [p.actorId, p.dc]), [['thorin', 16], ['vex', 16], ['pip', 16]])
 settings.set('challengeVisibility', 'player')
-await deleteMessage(hiddenRequest)
 await deleteMessage(shownRequest)
 await settle()
-ok("a Gamemaster's request that hides its DC tells the app no DC, under Show all too, but is rolled against it, saying whether they saved, as dnd5e does")
+ok("a Gamemaster's request tells the app its DC under Show all")
 
 // ---- Closing ----
 await deleteMessage(publicRequest)

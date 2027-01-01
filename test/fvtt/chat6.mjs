@@ -1,31 +1,21 @@
-// dnd5e 6.0.5's chat messages (module 0.30.0, its contract §3.7 F4): typed, with what they are in
-// `system` rather than dnd5e's flags (D6 data/chat-message/_module.mjs), told as dnd5e 5's are, and
-// their raw `system` without what dnd5e keeps from players. Run with DND5E6=1, which makes the
-// system 6.0.5, and --import ./unref-timers.mjs --import ./dnd5e-register.mjs. The world is
-// results-world.mjs; each message stands in for dnd5e 6's data model: `system` with its getters and
-// `toObject()`, its origin a document as prepared, an id as stored. Module 0.31.0: with Hit/miss and
-// save results in the app Always, outcomes told and `system` as under Follow. Module 0.62.0 (item
-// 183): the module's own attack, damage and card, its dnd5e flags on each, told by their type.
+// dnd5e's chat messages (module 0.30.0, its contract §3.7 F4): typed, with what they are in `system`
+// (data/chat-message/_module.mjs), told, and their raw `system` sent with GM-only details on alone.
+// Run with --import ./unref-timers.mjs --import ./dnd5e-register.mjs. The world is results-world.mjs;
+// each message is made by dnd5e's own data model of its type, its origin a document as prepared, an id
+// as stored. Module 0.31.0: with Hit/miss and save results in the app Always, outcomes told. Module
+// 0.62.0 (item 183): the module's own attack, damage and card, its dnd5e flags on each, told by their
+// type.
 import assert from 'node:assert/strict'
-import { d20, damage, descriptor, DND5E6, goblin, midiSettings, ok, settings, speakerOf, start, thorin, throwing, vex, withSettings } from './results-world.mjs'
+import { d20, damage, descriptor, goblin, midiSettings, ok, settings, speakerOf, start, thorin, throwing, vex, withSettings } from './results-world.mjs'
 
-assert.ok(DND5E6, 'run with DND5E6=1')
 const { told } = await start()
-assert.equal(game.system.version, '6.0.5')
 settings.set('gmContent', false)
 settings.set('attackRollVisibility', 'hideAC')
 settings.set('challengeVisibility', 'player')
 
-/** dnd5e 6's typed message, as its data model has it. */
-function typed(type, system, fields = {}) {
-  const { origin, ...stored } = system
-  const model = {
-    ...structuredClone(stored), origin: origin ?? null,
-    get forceSuccess() { return (type === 'save') && (this.resisted === true) },
-    toObject: () => ({ ...structuredClone(stored), origin: origin?.id ?? null }),
-  }
-  return ChatMessage.create({ type, system: model, flags: {}, ...fields })
-}
+/** dnd5e's typed message, by its own data model: `origin` the message it came of. */
+const typed = (type, { origin, ...system }, fields = {}) => (
+  ChatMessage.create({ type, system: { ...system, ...(origin && { origin: origin.id }) }, flags: {}, ...fields }))
 const target = (who, ac) => ({ ac, actor: who.uuid, img: `${who.id}.webp`, name: who.name, token: `Scene.s.Token.t${who.id}` })
 
 // ---- An attack ----
@@ -71,7 +61,16 @@ await withSettings({ challengeVisibility: 'all' }, () => assert.deepEqual(told(c
 const death = await save(null, 15, { type: 'death', ability: undefined })
 assert.equal(told(death).dnd5e.roll.type, 'death')
 assert.equal(told(death).dnd5e.save, undefined, 'a death save is no save')
-ok("a dnd5e 6 save is told by `system.origin`, as dnd5e 5's by its card: a player's card shows everyone, the Gamemaster's no player under Show only from other players, and none, the roll itself; concentration's among them, never a death save")
+ok("a dnd5e 6 save is told by `system.origin`: a player's card shows everyone, the Gamemaster's no player under Show only from other players, and none, the roll itself; concentration's among them, never a death save")
+// The card's id alone, whether it's still there or not: dnd5e gives the card itself, or null once it's deleted. A turn's
+// card names there what it tells of, a combat and a combatant (turn-message-data.mjs:27-30), which is no card.
+const swept = await ChatMessage.create({ author: 'alice', speaker: speakerOf(thorin), content: '' })
+const sweptSave = await save(swept, 15)
+game.messages.delete(swept.id)
+assert.deepEqual([sweptSave.system.origin, told(sweptSave).dnd5e.originatingMessage], [null, swept.id], 'its card deleted since')
+const turn = await ChatMessage.create({ author: 'gm', speaker: { actor: null, alias: 'Gamemaster' }, content: '', type: 'turn', system: { origin: { combat: 'fightfightfight1', combatant: 'thorinthorinthor' } } })
+assert.deepEqual([turn.system.origin.combat, told(turn).dnd5e.messageType, told(turn).dnd5e.originatingMessage], ['fightfightfight1', 'turn', null], "a turn's card")
+ok("since module 0.65.0: a message says the id of the card it was rolled from, once that's deleted too; a turn's card, which names a combat there, says none")
 
 // ---- A check ----
 const skill = await d20(16, { target: 15 }).then(roll => typed('check', { ability: 'wis', skill: 'prc', tool: null, type: 'ability', origin: aliceCard, targets: [] }, { author: 'alice', speaker: speakerOf(thorin), rolls: [roll] }))
@@ -87,7 +86,7 @@ assert.equal(told(initiative).dnd5e.roll, null, 'initiative is no check')
 assert.equal(told(initiative).dnd5e.check, undefined)
 ok("a dnd5e 6 check with `system.skill` is a skill's, with `system.tool` a tool's, told in `check` as a save is; initiative is none")
 
-// ---- What `system` keeps from players ----
+// ---- `system`, with GM-only details alone ----
 const usage = await typed('usage', {
   buttons: [
     { action: 'rollSave', dataset: { dc: 15, ability: 'dex' }, label: { hidden: 'DEX Saving Throw', value: 'DC 15 DEX Saving Throw' }, icon: 'x' },
@@ -95,67 +94,96 @@ const usage = await typed('usage', {
   ],
   targets: [target(vex, 14)],
 }, { author: 'gm', speaker: { actor: null, alias: 'Gamemaster' } })
-sent = told(usage)
-assert.ok(!('ac' in sent.system.targets[0]), 'no armor class')
-assert.ok(!('dc' in sent.system.buttons[0].dataset), 'no DC')
-assert.equal(sent.system.buttons[0].label.value, 'DEX Saving Throw', 'labelled without its DC')
-assert.equal(sent.system.buttons[1].label.value, 'Damage')
-assert.ok(!JSON.stringify(sent.system).includes('15'), JSON.stringify(sent.system))
-const shown = await withSettings({ gmContent: true }, () => told(usage))
-assert.equal(shown.system.targets[0].ac, 14)
-assert.equal(shown.system.buttons[0].dataset.dc, 15)
-assert.equal(shown.system.buttons[0].label.value, 'DC 15 DEX Saving Throw')
-await withSettings({ challengeVisibility: 'all' }, () => assert.equal(told(usage).system.buttons[0].label.value, 'DC 15 DEX Saving Throw', 'where players see DCs'))
-assert.ok(!('ac' in told(attack).system.targets[0]))
-// A label with nothing kept from it is the one dnd5e draws for players, as its `||` has it (D6
-// usage-message-data.mjs:265-267): never blanked.
-const plain = await typed('usage', { buttons: [{ action: 'rollDamage', label: { hidden: '', value: 'Damage' } }], targets: [] }, { author: 'gm', speaker: { actor: null, alias: 'Gamemaster' } })
-assert.equal(told(plain).system.buttons[0].label.value, 'Damage', 'a blank label without the DC: the label')
-ok("a dnd5e 6 message's raw `system` goes without targets' armor class, buttons' DCs, and labels with DCs players don't see, with Gamemaster-only information off; as it is with it on")
-
-// ---- dnd5e 6's prompts: a roll request and a concentration check ----
-// Each keeps its DC on the button itself, not in a dataset (D6 data/chat-message/
-// prompt-message-data.mjs:49-56; enrichers.mjs:1801-1809), and has no label stored: each client
-// draws it, with the DC only where it shows them (:96-103). Posted by the Gamemaster, as a request
-// is (enrichers.mjs:1773-1792), and whispered to the owners of a concentrating actor, as dnd5e
-// whispers its check (documents/actor/actor.mjs:1188-1197).
-const prompt = (system, fields) => ChatMessage.create({ type: 'prompt', system: { ...structuredClone(system), toObject: () => structuredClone(system) }, flags: {}, content: '', ...fields })
-const requested = await prompt({ broadcast: true, buttons: [
-  { type: 'save', ability: 'dex', dc: 17, format: 'long', visibility: 'all' },
-  { type: 'skill', ability: 'wis', skill: 'prc', dc: 12, format: 'long', visibility: 'all' },
-] }, { author: 'gm', speaker: { actor: null, alias: 'Gamemaster' } })
-const concentrating = await prompt({ broadcast: false, buttons: [{ dc: 13, format: 'short', type: 'concentration', ability: 'con' }] },
-  { author: 'gm', speaker: speakerOf(thorin), whisper: ['alice'] })
 for (const challengeVisibility of ['none', 'player', 'all']) {
-  await withSettings({ challengeVisibility }, () => {
-    sent = told(requested)
-    assert.deepEqual(sent.system, { broadcast: true, buttons: [
-      { type: 'save', ability: 'dex', format: 'long', visibility: 'all' },
-      { type: 'skill', ability: 'wis', skill: 'prc', format: 'long', visibility: 'all' },
-    ] }, `a request under ${challengeVisibility}: no DC`)
-    sent = told(concentrating)
-    assert.deepEqual(sent.audience.characters, ['thorin'], 'whispered to its owner')
-    assert.deepEqual(sent.system, { broadcast: false, buttons: [{ format: 'short', type: 'concentration', ability: 'con' }] }, `a concentration check under ${challengeVisibility}: no DC`)
-    for (const message of [requested, concentrating]) assert.ok(!/1[237]/.test(JSON.stringify(told(message).system)), JSON.stringify(told(message).system))
+  await withSettings({ challengeVisibility, attackRollVisibility: 'all' }, () => {
+    for (const message of [usage, attack]) {
+      sent = told(message)
+      assert.equal(sent.system, null)
+      assert.ok(!/"(?:ac|dc)"/.test(JSON.stringify(sent)), JSON.stringify(sent))
+    }
   })
 }
-await withSettings({ gmContent: true }, () => {
-  assert.deepEqual(told(requested).system.buttons.map(button => button.dc), [17, 12])
-  assert.equal(told(concentrating).system.buttons[0].dc, 13)
+sent = await withSettings({ gmContent: true }, () => told(usage))
+assert.deepEqual([sent.system.targets[0].ac, sent.system.buttons[0].dataset.dc, sent.system.buttons[0].label.value], [14, 15, 'DC 15 DEX Saving Throw'])
+ok("since module 0.65.0: a dnd5e message's raw `system` is sent with GM-only details on alone, as it is; else null, and no armor class or DC anywhere in the message")
+
+// ---- dnd5e's prompts: a roll request and a concentration check ----
+// Each has its DC on the button itself (D6 data/chat-message/prompt-message-data.mjs:28-66;
+// enrichers.mjs:1778-1814), and no text: each client draws its labels, with the DC only where it shows
+// them (:86-100). Posted by the Gamemaster, as a request is, and whispered to the owners of a
+// concentrating actor, as dnd5e whispers its check (documents/actor/actor.mjs:1249-1262).
+const LABELS = { save: 'Dexterity saving throw', skill: 'Wisdom (Perception) check', concentration: 'Concentration', endConcentration: 'Break Concentration' }
+dnd5e.enrichers = { createRollLabel: ({ type, dc, hideDC }) => `${(dc && !hideDC) ? `DC ${dc} ` : ''}${LABELS[type] ?? ''}` }
+const prompt = (system, fields) => typed('prompt', system, fields)
+const byGm = { author: 'gm', speaker: { actor: null, alias: 'Gamemaster' } }
+const requested = await prompt({ broadcast: true, buttons: [{ type: 'save', ability: 'dex', dc: 17, format: 'long', visibility: 'all' }] }, byGm)
+const checked = await prompt({ broadcast: true, buttons: [{ type: 'skill', ability: 'wis', skill: 'prc', dc: 12, format: 'long', visibility: 'all' }] }, byGm)
+const hers = { author: 'gm', speaker: speakerOf(thorin), whisper: ['alice'] }
+const concentrating = await prompt({ broadcast: false, buttons: [{ dc: 13, format: 'short', type: 'concentration', ability: 'con', visibility: 'all' }] }, hers)
+const breaking = await prompt({ broadcast: false, buttons: [{ type: 'endConcentration', visibility: 'all' }] }, hers)
+const said = message => { const { text, ask, system } = told(message); return [text, ask, system] }
+for (const challengeVisibility of ['none', 'player']) {
+  await withSettings({ challengeVisibility }, () => {
+    assert.deepEqual(said(requested), ['Dexterity saving throw', { type: 'save', abilities: ['dex'] }, null], challengeVisibility)
+    assert.deepEqual(said(checked), ['Wisdom (Perception) check', { type: 'check', checks: [{ type: 'skill', ability: 'wis', skill: 'prc' }] }, null], challengeVisibility)
+    assert.deepEqual(said(concentrating), ['Concentration', null, null], challengeVisibility)
+  })
+}
+await withSettings({ challengeVisibility: 'all' }, () => {
+  assert.deepEqual(said(requested), ['DC 17 Dexterity saving throw', { type: 'save', abilities: ['dex'], dc: 17 }, null])
+  assert.deepEqual(said(checked)[1].dc, 12)
+  assert.deepEqual(said(concentrating), ['DC 13 Concentration', null, null])
 })
-// Since 0.52.0, to an app that reads checks on any ability: a dnd5e 6 request on Honor is still no
-// ask, dnd5e 6's requests being none the app reads (its buttons are in `system`).
+assert.deepEqual(said(breaking), ['Break Concentration', null, null])
+assert.deepEqual(told(concentrating).audience.characters, ['thorin'], 'whispered to its owner')
+await withSettings({ gmContent: true }, () => assert.deepEqual([requested, concentrating].map(message => told(message).system.buttons[0].dc), [17, 13]))
+// A check on Honor: asked of an app that reads checks on any ability, of no other.
 {
   const { noteAnyAbilityFormat } = await import(`${process.env.MODULE_DIR}/scripts/check-abilities.mjs`)
   CONFIG.DND5E.abilities.hon = { label: 'Honor', abbreviation: 'hon' }
+  const honor = await prompt({ broadcast: true, buttons: [{ type: 'check', ability: 'hon', dc: 12, format: 'long', visibility: 'all' }] }, byGm)
+  assert.equal(told(honor).ask, null)
   noteAnyAbilityFormat('camp-a', { anyAbility: 1 })
-  const honor = await prompt({ broadcast: true, buttons: [{ type: 'check', ability: 'hon', dc: 12, format: 'long', visibility: 'all' }] },
-    { author: 'gm', speaker: { actor: null, alias: 'Gamemaster' } })
-  assert.equal(told(honor).ask, null, 'a dnd5e 6 request on Honor asks nothing of the app')
+  assert.deepEqual(told(honor).ask, { type: 'check', checks: [{ type: 'check', ability: 'hon' }] })
   noteAnyAbilityFormat('camp-a', {})
   delete CONFIG.DND5E.abilities.hon
 }
-ok("dnd5e 6's prompts, a request and a concentration check, go without each button's DC, kept on the button itself, with Gamemaster-only information off, whatever Challenge Visibility; with it on, with them; one on Honor asks nothing, to an app that reads checks on any ability too")
+ok("since module 0.65.0: dnd5e's prompts say what they ask, in its own words, with a DC only where Challenge Visibility shows it, and a request asks it of the app, a check on Honor of one that reads any ability; a concentration check and Break Concentration ask nothing in chat")
+
+// ---- What else dnd5e says of itself ----
+const shownItem = concealed => typed('item', { item: { id: 'stone', name: 'Stone’s Endurance', type: 'feat', uuid: 'Actor.thorin.Item.stone' }, description: '<p>Focus your stone to shrug off injury.</p>', concealed }, { title: 'Stone’s Endurance', ...byGm })
+assert.equal(told(await shownItem(false)).text, 'Focus your stone to shrug off injury.')
+const concealed = await shownItem(true)
+assert.ok(!JSON.stringify(told(concealed)).includes('shrug'), 'concealed from players')
+assert.equal(await withSettings({ gmContent: true }, () => told(concealed).text), 'Focus your stone to shrug off injury.')
+ok("since module 0.65.0: an item with nothing to use says its description, as dnd5e's card shows it, but never one the Gamemaster conceals")
+const ended = await typed('save', { type: 'death', outcome: 'revive', targets: [] }, { author: 'alice', speaker: speakerOf(thorin), rolls: [await d20(20)] })
+assert.deepEqual(told(ended).dnd5e.roll, { type: 'death', outcome: 'revive' })
+assert.deepEqual(told(death).dnd5e.roll, { type: 'death' })
+ok('since module 0.65.0: a death save that ends them says how, as dnd5e writes it on the save')
+throwing(4)
+game.time ??= { worldTime: 0 }
+const day = await typed('timePassed', { changes: [{ uuid: goblin.uuid, deltas: { deleted: [{ name: 'Hidden Amulet' }] } }] }, { ...byGm, title: 'Passage of Time', content: 'A new day has begun.', rolls: [await new CONFIG.Dice.BasicRoll('1d6').evaluate()] })
+sent = told(day)
+assert.deepEqual([sent.text, sent.rolls, sent.system], ['A new day has begun.', [], null])
+assert.equal((await withSettings({ gmContent: true }, () => told(day))).rolls.length, 1)
+ok("since module 0.65.0: a day's passing says so, and nothing of what each creature regained")
+{
+  // Another module's own type, its data made from dnd5e's use, as Midi-QOL 14.7's card may be.
+  const own = CONFIG.ChatMessage.dataModels
+  CONFIG.ChatMessage.dataModels = { ...own, 'midi-qol.usage': class extends own.usage { } }
+  const theirs = await ChatMessage.create({ type: 'midi-qol.usage', flags: {}, ...byGm, system: { targets: [target(vex, 14)] } })
+  sent = told(theirs)
+  assert.deepEqual([sent.type, sent.dnd5e.messageType, sent.dnd5e.targets, sent.system], ['midi-qol.usage', 'usage', [{ name: 'Vex', uuid: 'Actor.vex' }], null])
+  CONFIG.ChatMessage.dataModels = own
+}
+ok("since module 0.65.0: another module's card made from dnd5e's use is told as dnd5e's use")
+{
+  const theirs = await ChatMessage.create({ ...byGm, content: 'Boom', flags: { dnd5e: { targets: { vex: true } } } })
+  sent = told(theirs)
+  assert.deepEqual([sent.text, sent.dnd5e.targets], ['Boom', []])
+}
+ok('a message whose dnd5e flags hold no list of targets is told all the same, with none')
 
 // ---- A legendary resistance ----
 const resisted = await save(aliceCard, 4, { resisted: true })
@@ -171,25 +199,17 @@ await withSettings({ chatResults: 'always', attackRollVisibility: 'none', challe
     { name: 'Thorin', uuid: 'Actor.thorin', outcome: 'miss' },
     { name: 'Vex', uuid: 'Actor.vex', outcome: 'miss' },
   ], 'every target told, under Hide all')
-  assert.ok(sent.system.targets.every(t => !('ac' in t)), 'no armor class in `system`')
   assert.deepEqual(told(await save(gmCard, 15)).dnd5e.save, { target: 'Actor.thorin', outcome: 'success' }, "the Gamemaster's card, under Hide all: to everyone")
   assert.deepEqual(told(skill).dnd5e.check, { target: 'Actor.thorin', outcome: 'success' }, 'a check, to everyone')
-  sent = told(usage)
-  assert.ok(!('ac' in sent.system.targets[0]) && !('dc' in sent.system.buttons[0].dataset), 'no armor class or DC')
-  assert.equal(sent.system.buttons[0].label.value, 'DEX Saving Throw')
-  assert.ok(!JSON.stringify(sent.system).includes('15'))
-  assert.ok(!/1[237]/.test(JSON.stringify(told(requested).system)) && !/1[237]/.test(JSON.stringify(told(concentrating).system)), 'prompts: no DC')
+  assert.deepEqual([usage, attack, requested, concentrating].map(message => told(message).system), [null, null, null, null])
 })
-const follow = told(usage).system
-await withSettings({ chatResults: 'always' }, () => assert.deepEqual(told(usage).system, follow, '`system` as under Follow'))
-ok('dnd5e 6, with Hit/miss and save results in the app Always and GM-only details off: every attack target told, and saves and checks to everyone, under Hide all; `system` as under Follow, with no armor class or DC, prompts too')
+ok('with Hit/miss and save results in the app Always and GM-only details off: every attack target told, and saves and checks to everyone, under Hide all; no `system`')
 
 // ---- The module's own attack, damage and use card (item 183) ----
-// Under dnd5e 6 the module writes `flags.dnd5e` on a use's card and on its attack and damage from
-// the app, the player's picks in `targets` and the card in `originatingMessage` (command-uses.mjs's
-// dnd5eUse, dnd5eAttack and dnd5eDamage), and the picks in `system.targets` too (sixthData), as
-// dnd5e 6 types each. Since module 0.62.0 each is told by its type, as dnd5e 6's own are, whatever
-// its flags; its targets the flags', where they're an array.
+// The player's picks are in `system.targets` of a use's card, of its attack and of its damage from the
+// app, and the card in `system.origin` (command-uses.mjs's dnd5eUse, dnd5eAttack and dnd5eDamage). A
+// module before 0.65.0 wrote both in `flags.dnd5e` too, as here. Since module 0.62.0 each is told by its
+// type, as dnd5e 6's own are, and since 0.65.0 its targets by its data alone, whatever its flags.
 {
   const sources = {
     activity: { id: 'atk', img: 'atk.webp', name: 'Attack', type: 'attack', uuid: 'Actor.thorin.Item.axe.Activity.atk' },
@@ -219,18 +239,25 @@ ok('dnd5e 6, with Hit/miss and save results in the app Always and GM-only detail
   assert.deepEqual(sent.dnd5e.targets, named, "the card's targets the picks")
   ok("since module 0.62.0 (item 183): under dnd5e 6 the module's own attack, damage and card, with its flags on each, told by their type: the attack's picks hit or missed, total cover a miss, its card its origin; each one's targets the picks")
 
-  // A card on which the module names none, as an enchantment's or Midi-QOL's enchantment card,
-  // where dnd5e 6 names the Gamemaster's own target in `system`: the module's none.
+  // Since module 0.65.0: what a target that saves takes of a spell's damage, which dnd5e 6 keeps in `system.onSave`.
+  for ( const onSave of ['half', 'none'] ) {
+    const burst = await typed('damage', { ...sources, targets: picks, onSave }, { ...fromApp, rolls: [await damage('8d6', 'fire', { section: null, thrown: [1, 2, 3, 4, 5, 6, 1, 2] })] })
+    assert.deepEqual(told(burst).dnd5e.roll, { type: 'damage', damageOnSave: onSave })
+  }
+  ok("since module 0.65.0: damage says what a target that saves takes of it, as dnd5e 6's `system.onSave` has it; none where it says nothing")
+
+  // Since module 0.65.0 a card of the module's own is read as any other of dnd5e 6's, by the targets in
+  // its `system`: where it names no one, as an enchantment's, it writes none there.
   const none = await typed('usage', { ...sources, targets: [target(goblin, 12)] }, { ...fromApp, flags: { dnd5e: { targets: [] } } })
   sent = told(none)
-  assert.deepEqual([sent.dnd5e.messageType, sent.dnd5e.roll, sent.dnd5e.targets], ['usage', null, []], "a card naming none: no targets, not the Gamemaster's")
+  assert.deepEqual([sent.dnd5e.messageType, sent.dnd5e.roll, sent.dnd5e.targets], ['usage', null, [{ name: 'Goblin', uuid: 'Actor.goblin' }]], "a card's targets, by its `system` alone")
   // A hit die from the app, with the module's roll flag alone (command-rolls.mjs's rollHitDie), as
   // dnd5e 6 types it, naming no targets.
   throwing(6)
   const hitDie = await typed('hitDie', { targets: [] }, { ...fromApp, rolls: [await new CONFIG.Dice.BasicRoll('1d10 + 2').evaluate()], flags: { dnd5e: { roll: { type: 'hitDie' } } } })
   sent = told(hitDie)
   assert.deepEqual([sent.dnd5e.messageType, sent.dnd5e.roll, sent.dnd5e.targets], ['hitDie', { type: 'hitDie' }, []], 'a hit die from the app, by its type')
-  ok("since module 0.62.0 (item 183): under dnd5e 6 a card whose flags name no targets has none, whatever `system` names; a hit die from the app with the module's roll flag is told as dnd5e 6 types it")
+  ok("since module 0.65.0 a card is told the targets its `system` names, whatever its flags name; since module 0.62.0 (item 183) a hit die from the app with the module's roll flag is told as dnd5e 6 types it")
 
   // A damage roll whose dnd5e flags name another kind, as a world module's or Midi-QOL's might:
   // told by its type, the flags' `messageType` and `roll` never read on a typed message.
@@ -241,8 +268,8 @@ ok('dnd5e 6, with Hit/miss and save results in the app Always and GM-only detail
 
   // While Midi-QOL is active, which draws no tray of targets on any message (F7), the module's own
   // attack, as on an activity not Midi's: at one pick told by dnd5e's highlight of its total
-  // against the d20's target, its armor class, and at two told nothing, as dnd5e 5's is with
-  // Midi-QOL. Midi stands in by its settings alone, as results-world.mjs has it under MIDI=1.
+  // against the d20's target, its armor class, and at two told nothing. Midi stands in by its
+  // settings alone, as results-world.mjs has it under MIDI=1.
   game.modules.set('midi-qol', { id: 'midi-qol', title: 'Midi QOL', version: '14.1.2', active: true })
   globalThis.MidiQOL = { configSettings: () => midiSettings }
   try {

@@ -6,6 +6,7 @@ import { resultsAlways } from "./config.mjs";
 import { companionOfActor, companionPart } from "./creatures.mjs";
 import { companionPromptReader, toldList } from "./creature-sync.mjs";
 import { wrap } from "./dice-plan.mjs";
+import { calledOff } from "./midi-card.mjs";
 import { OUTCOME_SHOWN, showsChallenge } from "./results.mjs";
 import { concentratingOn, ownConcentrationAbility } from "./sheet-effects.mjs";
 import { send } from "./transport.mjs";
@@ -953,7 +954,7 @@ function checkWaiting() {
  * @returns {void}
  */
 function checkEntry(entry) {
-  if ( entry.workflow?.aborted === true ) return release(entry, "gone");
+  if ( calledOff(entry.workflow) ) return release(entry, "gone");
   if ( !canSend() || (Date.now() >= entry.expiresAt) ) return release(entry, "expired");
   const asking = getCampaigns().filter(campaign => entry.campaignIds.has(campaign.id) && prompting(campaign)
     && readers.has(campaign.id));

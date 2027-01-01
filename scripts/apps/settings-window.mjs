@@ -849,7 +849,7 @@ export default class SettingsWindow extends HandlebarsApplicationMixin(Applicati
    * done in this game, and whether they may enter their own dice results, which needs Manual Dice;
    * and since 0.31.0, whether they may move items and coins, which needs D&D Fifth Edition and an
    * app that takes moves, an older one answering with commands but not with `transfers`; and since
-   * 0.38.0, whether it takes dishes from the Magical Recipe Book, which need dnd5e 5 and an app that
+   * 0.38.0, whether it takes dishes from the Magical Recipe Book, which need dnd5e and an app that
    * takes them, an older one answering with commands but not with `dishes`; and since 0.39.0, whether
    * its players may turn off, turn on and delete their own characters' effects, which needs D&D Fifth
    * Edition and an app that takes them, an older one answering with commands but not with `effects`;

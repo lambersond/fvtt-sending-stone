@@ -1,12 +1,12 @@
 // Party sheets (module 0.30.0, its contract §2.2-§2.4, §3.2-§3.5, §3.9): a campaign's Group actors,
 // listed in its hello and each sent in `group.updated` to an app that reads them, `features.groups`,
 // with who may see it as Foundry lets them; members by name and portrait alone; its inventory with
-// nothing to roll or use; and its descriptions without secrets or links to act on. Kept current as
-// the group, its items, its members and who may see it change, and removed when it's deleted. And
-// Manage Campaigns' Party tab, from its own templates (settings-app.mjs). The real module, a
-// stand-in Foundry core and app; dnd5e 5.3.3's groups (data/actor/group.mjs), or 6.0.5's with
-// DND5E6=1, with fractional coins. Run with SLIM_CHECK=1 (every full sheet posted, a group's
-// among them, slims and expands back) and --import ./unref-timers.mjs --import ./dnd5e-register.mjs.
+// nothing to roll or use; and its descriptions without secrets or links to act on. Kept current as the
+// group, its items, its members and who may see it change, and removed when it's deleted. And Manage
+// Campaigns' Party tab, from its own templates (settings-app.mjs). The real module, a stand-in Foundry
+// core and app; dnd5e's groups (data/actor/group.mjs), with fractional coins. Run with SLIM_CHECK=1
+// (every full sheet posted, a group's among them, slims and expands back) and --import
+// ./unref-timers.mjs --import ./dnd5e-register.mjs.
 import assert from 'node:assert/strict'
 import { actor, actors, settings, user, users } from './stub.mjs'
 import { click, find, openSettings, save, view } from './settings-app.mjs'
@@ -14,7 +14,6 @@ import { expandSheet } from './slim-expand.mjs'
 import { oldModule } from './paths.mjs'
 
 const MODULE = process.env.MODULE_DIR
-const DND5E6 = Boolean(process.env.DND5E6)
 const ok = msg => console.log('ok -', msg)
 let now = Date.parse('2026-10-19T20:00:00Z')
 Date.now = () => now
@@ -30,7 +29,6 @@ console.warn = console.error = (...args) => logged.push(args.map(String).join(' 
 // ---- dnd5e ----
 CONST.DOCUMENT_OWNERSHIP_LEVELS = { INHERIT: -1, NONE: 0, LIMITED: 1, OBSERVER: 2, OWNER: 3 }
 game.documentTypes = { Actor: ['character', 'npc', 'vehicle', 'group', 'encounter'] }
-if (DND5E6) game.system.version = '6.0.5'
 CONFIG.DND5E = {
   abilities: Object.fromEntries(['str', 'dex', 'con', 'int', 'wis', 'cha'].map(a => [a, { label: a.toUpperCase(), abbreviation: a }])),
   // dnd5e's coins, each with its rate, how many make one gp (config.mjs, `conversion`, the same in
@@ -106,7 +104,7 @@ const party = group('party', 'The Company', {
   members: [vex, thorin, cart, wolf, anna, gone, hazard],
   ownership: { alice: 2, bob: 3, cara: 1, dave: 0, default: 2 },
   description: { full: `<p>Sworn at Erebor.</p>${SECRET}`, summary: '<p>Four of Erebor. Each must make a [[/save dex dc=15]].</p>' },
-  currency: { gp: DND5E6 ? 12.5 : 12, sp: 7 },
+  currency: { gp: 12.5, sp: 7 },
 })
 item(party, 'sword', 'weapon', 'Sword of the Company', {
   description: { value: `<p>A blade.</p>${SECRET}` }, activities: new Map([['atk', { id: 'atk', type: 'attack' }]]), equipped: true,
@@ -217,14 +215,14 @@ assert.ok(sheet.members.every(m => Object.keys(m).join() === 'id,name,img,type,c
 assert.ok(!JSON.stringify(sheet.members).includes('hp'), 'no hit points, level or class')
 assert.equal(sheet.inventory.encumbrance, null)
 assert.equal(sheet.inventory.attunement, null)
-assert.deepEqual(sheet.inventory.currency.find(c => c.id === 'gp').value, DND5E6 ? 12.5 : 12, DND5E6 ? 'fractional coins under dnd5e 6' : 'coins')
+assert.deepEqual(sheet.inventory.currency.find(c => c.id === 'gp').value, 12.5, 'fractional coins under dnd5e 6')
 assert.deepEqual(sheet.inventory.currency.map(c => [c.id, c.conversion]), [['pp', 0.1], ['gp', 1], ['ep', 2], ['sp', 10], ['cp', 100]], "each coin's rate, as a character's sheet has it")
 const rows = [...sheet.inventory.sections.flatMap(s => s.items), ...sheet.inventory.containers, ...sheet.inventory.containers.flatMap(c => c.contents)]
 assert.deepEqual(rows.map(r => r.id).sort(), ['bag', 'gem', 'rope', 'sword', 'torch'])
 const ROLL_KEYS = ['activation', 'activationType', 'range', 'target', 'toHit', 'attackId', 'activity', 'attackModes', 'ammunition', 'save', 'damage', 'activities', 'consumable', 'enchantments', 'enchantment', 'rollFormula', 'check']
 for (const row of rows) assert.ok(ROLL_KEYS.every(key => !(key in row)), `${row.id}: ${Object.keys(row).join(' ')}`)
 assert.ok(sheet.description.full && sheet.description.summary)
-ok(`a group's sheet: its members by exactly five keys, characters first, as dnd5e lists them; its inventory with containers, nothing to roll, use or enchant, no encumbrance or attunement${DND5E6 ? ', and coins as dnd5e 6 keeps them, fractional' : ''}, each coin with its rate; and its descriptions by hash`)
+ok(`a group's sheet: its members by exactly five keys, characters first, as dnd5e lists them; its inventory with containers, nothing to roll, use or enchant, no encumbrance or attunement, and coins as dnd5e 6 keeps them, fractional, each coin with its rate; and its descriptions by hash`)
 
 // ---- Its descriptions: no secrets, no links to act on ----
 const textsSent = posts.filter(e => (e.type === 'character.texts') && (e.campaign.id === 'camp-a')).reduce((all, e) => ({ ...all, ...e.data.texts }), {})
@@ -526,5 +524,5 @@ await win.close()
 game.system.id = 'dnd5e'
 ok("Manage Campaigns' Party tab, between Players and Actions, lists a campaign's groups with whom they're seen by, or a warning in the row where no player may see one; adds them from a picker, the primary party first, and removes them; its header's line of what players see follows dnd5e's settings without drawing again; saves existing groups alone; none under another system")
 
-console.log(`groups${DND5E6 ? ' (dnd5e 6)' : ''}: done`)
+console.log(`groups (dnd5e 6): done`)
 process.exit(0)

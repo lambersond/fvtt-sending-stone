@@ -1,23 +1,22 @@
 // The saves the game asks of companions (module 0.41.0, its contract §3, §4.6, §8.2.3): a save card's
 // targets, a concentration card's speaker and Midi-QOL's own saves, asked of an app that answers
 // `companions: 2` where they're a listed companion's, filed under its key, its token's or actor's id in
-// the prompt's; answered from the app with `of`, on its live actor, as its character's player; closed by
-// the companion's own save, from the app or clicked in Foundry, and `gone` as it leaves the list; sent
-// again when the app first says it reads them. The real module; dnd5e 5.3.3's real dice classes, or
-// 6.0.5's with DND5E6=1; companions.mjs's world on token-core.mjs (Brakka linked, two Wolf tokens of
-// one base, the Bat Find Familiar summoned, the Draconic Spirit no player owns) and the Mule Thorin
-// and Mira share; dnd5e's cards (dnd5e-cards.mjs), read with jsdom's parser; with MIDI=1,
-// midi-fake.mjs's workflow and midi-saves.mjs's saves; a stand-in Foundry core and app. Run with
-// --import ./unref-timers.mjs --import ./dnd5e-register.mjs.
+// the prompt's; answered from the app with `of`, on its live actor, as its character's player; closed
+// by the companion's own save, from the app or clicked in Foundry, and `gone` as it leaves the list;
+// sent again when the app first says it reads them. The real module; dnd5e's real dice classes;
+// companions.mjs's world on token-core.mjs (Brakka linked, two Wolf tokens of one base, the Bat Find
+// Familiar summoned, the Draconic Spirit no player owns) and the Mule Thorin and Mira share; dnd5e's
+// cards (dnd5e-cards.mjs), read with jsdom's parser; with MIDI=1, midi-fake.mjs's workflow and
+// midi-saves.mjs's saves; a stand-in Foundry core and app. Run with --import ./unref-timers.mjs
+// --import ./dnd5e-register.mjs.
 import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
 import { settings, user, users, actors } from './stub.mjs'
-import { DND5E5, DND5E6 as DND5E6_ROOT } from './paths.mjs'
+import { DND5E } from './paths.mjs'
 
 const MODULE = process.env.MODULE_DIR
 const MIDI = Boolean(process.env.MIDI)
-const DND5E6 = Boolean(process.env.DND5E6)
-const DND5E = DND5E6 ? `${DND5E6_ROOT}/module/dice` : `${DND5E5}/module/dice`
+const DICE = `${DND5E}/module/dice`
 let oks = 0
 const ok = message => { oks++; console.log('ok -', message) }
 
@@ -53,14 +52,13 @@ globalThis.DOMParser = new JSDOM('').window.DOMParser
 
 // ---- dnd5e ----
 const { messages } = await import('./dice-core.mjs')
-const { default: BasicDie } = await import(`${DND5E}/basic-die.mjs`)
-const { default: BasicRoll } = await import(`${DND5E}/basic-roll.mjs`)
-const { default: D20Die } = await import(`${DND5E}/d20-die.mjs`)
-const { default: D20Roll } = await import(`${DND5E}/d20-roll.mjs`)
-const { default: DamageRoll } = await import(`${DND5E}/damage-roll.mjs`)
+const { default: BasicDie } = await import(`${DICE}/basic-die.mjs`)
+const { default: BasicRoll } = await import(`${DICE}/basic-roll.mjs`)
+const { default: D20Die } = await import(`${DICE}/d20-die.mjs`)
+const { default: D20Roll } = await import(`${DICE}/d20-roll.mjs`)
+const { default: DamageRoll } = await import(`${DICE}/damage-roll.mjs`)
 Object.assign(CONFIG.Dice, { BasicDie, BasicRoll, D20Die, D20Roll, DamageRoll })
 CONFIG.Dice.terms.d = BasicDie
-if (DND5E6) game.system.version = '6.0.5'
 const TYPES = ['slashing', 'piercing', 'bludgeoning', 'fire', 'thunder', 'force']
 CONFIG.DND5E = {
   skills: { prc: { label: 'Perception', ability: 'wis' } },
@@ -80,7 +78,6 @@ settings.set('messageMode', 'public')
 settings.set('challengeVisibility', 'player')
 settings.set('criticalDamageModifiers', false)
 settings.set('criticalDamageMaxDice', false)
-globalThis._loc ??= (key, data) => (data ? game.i18n.format(key, data) : game.i18n.localize(key))
 
 // Documents by uuid, as far as the cards name them: a world actor and its items; token-core.mjs adds
 // what's on a scene.
@@ -102,15 +99,7 @@ globalThis.dnd5e = {
   settings: { rulesVersion: 'modern' },
   dice: { DamageRoll },
   documents: { activity: { AttackActivity, SaveActivity, DamageActivity, HealActivity } },
-  registry: {
-    messages: {
-      get(id, type) {
-        return [...messages.values()].filter(m => (m.flags?.dnd5e?.originatingMessage === id) && (m.flags?.dnd5e?.roll?.type === type))
-      },
-    },
-  },
 }
-globalThis.Item = { implementation: class { constructor(data) { Object.assign(this, data); this.system ??= {} } } }
 foundry.utils.escapeHTML ??= value => String(value).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#x27;' })[ch])
 foundry.applications.ux.TextEditor = { implementation: { async enrichHTML(html) { return String(html ?? '') } } }
 
@@ -173,8 +162,8 @@ withConcentration(companionActor('mule', 'Mule', { owners: ['alice', 'bea'], lin
 const mule = actors.get('mule')
 // A wolf, Alice's, unlinked, two of its tokens on the arena.
 const wolf = withConcentration(companionActor('wolf', 'Wolf', { owners: ['alice'], linked: false, spec: creature({ str: 2, dex: 2 }) }))
-const wolf1 = placeToken(arena, wolf, { id: 'wolf1', name: 'Wolf' })
-const wolf2 = placeToken(arena, wolf, { id: 'wolf2', name: 'Wolf' })
+const wolf1 = placeToken(arena, wolf, { id: 'wolf1', name: 'Wolf (1)' })
+const wolf2 = placeToken(arena, wolf, { id: 'wolf2', name: 'Wolf (2)' })
 // The Bat, Find Familiar's template, summoned onto the arena by Thorin.
 const summoned = (item, activity) => ({ dnd5e: { summon: { origin: `Actor.thorin.Item.${item}`, activity } } })
 const bat = withConcentration(companionActor('bat', 'Bat', {
@@ -365,14 +354,16 @@ let card = await saveAt([wolf1.actor, wolf2.actor])
   const message = messages.get(made.messageId)
   assert.equal(message.speakerActor, wolf1.actor, "Wolf 1's synthetic actor")
   assert.deepEqual([message.speaker.token, message.author.id, message.rolls[0].total, message.rolls[0].options.target], ['wolf1', 'alice', 16, 13])
+  // Its token's name, as a click on the card has it, by which the table tells the two apart.
+  assert.equal(message.speaker.alias, 'Wolf (1)')
   assert.deepEqual(message.flags['sending-stone'], { request: made.id, companion: WOLF1 })
-  assert.equal(message.flags.dnd5e.originatingMessage, card.id)
+  assert.equal(message.system.origin, card)
   await settle()
   assert.deepEqual(closeOf(`${card.id}-wolf1`), { id: `${card.id}-wolf1`, reason: 'answered' })
   assert.equal(closeOf(`${card.id}-wolf2`), undefined, "Wolf 2's open")
   assert.deepEqual(refusal(await answer({ actorId: WOLF1, of: 'thorin', prompt: `${card.id}-wolf1` })), ['failed', 'prompt', 'answered'])
-  // A core that gives a token's creature's speaker without its token: closed by the app's own mark.
-  const again = await saveAt([wolf1.actor, wolf2.actor])
+  // A core that gives a token's creature's speaker without its token, its card naming none either: closed by the app's own mark.
+  const again = await saveAt([wolf1, wolf2].map(({ actor: { name, img, uuid } }) => ({ name, img, uuid })))
   faults.speakerNoToken = true
   const blind = await answer({ actorId: WOLF1, of: 'thorin', prompt: `${again.id}-wolf1` })
   faults.speakerNoToken = false
@@ -386,7 +377,7 @@ let card = await saveAt([wolf1.actor, wolf2.actor])
 {
   // 4. Wolf 2's clicked on the card in Foundry, by the Gamemaster with Wolf 2's token selected.
   await wolf2.actor.rollSavingThrow({ ability: 'dex', target: 13 }, { configure: false }, {
-    data: { flags: { dnd5e: { originatingMessage: card.id } }, speaker: ChatMessage.getSpeaker({ actor: wolf2.actor, token: wolf2 }) },
+    data: { system: { origin: card.id }, speaker: ChatMessage.getSpeaker({ actor: wolf2.actor, token: wolf2 }) },
   })
   await settle()
   assert.deepEqual(closeOf(`${card.id}-wolf2`), { id: `${card.id}-wolf2`, reason: 'rolled' })
@@ -405,7 +396,7 @@ let card = await saveAt([wolf1.actor, wolf2.actor])
 }
 
 /* -------------------------------------------- */
-/*  6. Brakka, linked                           */
+/*  6. Brakka, linked; and Thorin's own token   */
 /* -------------------------------------------- */
 
 {
@@ -417,6 +408,16 @@ let card = await saveAt([wolf1.actor, wolf2.actor])
   await settle()
   assert.deepEqual(closeOf(`${card.id}-brakka`), { id: `${card.id}-brakka`, reason: 'answered' })
   await done(card)
+  // Thorin's token, linked too, has a name of its own: his save is spoken by that token, under his own name as all he rolls
+  // (Midi names each save's speaker itself, a linked actor's without its token).
+  const masked = placeToken(arena, thorin, { id: 'masked', name: 'Masked Dwarf', actorLink: true })
+  card = await saveAt([{ name: masked.name, img: thorin.img, uuid: thorin.uuid, token: masked }])
+  const his = await answer({ prompt: `${card.id}-thorin` })
+  assert.equal(his.status, 'done', JSON.stringify(his))
+  const { actor, token, alias } = messages.get(his.messageId).speaker
+  assert.deepEqual([actor, token, alias], ['thorin', MIDI ? undefined : 'masked', 'Thorin'])
+  await done(card)
+  await masked.delete()
   // Her concentration card, whispered to her owners, asked; ended from the app, closed gone.
   const effect = await brakka.beginConcentrating({ id: 'bless-use', item: brakka.items.get('bless') })
   const asked = await concentrationCard(brakka, 12)
@@ -425,12 +426,21 @@ let card = await saveAt([wolf1.actor, wolf2.actor])
     id: `${asked.id}-brakka`, actorId: 'brakka', messageId: asked.id, type: 'concentration', abilities: ['con'], dc: null,
     label: 'Bless', openedAt: iso(asked.timestamp), expiresAt: iso(asked.timestamp + 600_000),
   })
+  // One that a form of hers spoke, which has ended since, asks no one: a companion in another shape is none.
+  const { endedForms } = await import(`${MODULE}/scripts/characters.mjs`)
+  endedForms.set('brakkaApe0000000', 'brakka')
+  const asApe = await concentrationCard(brakka, 12)
+  await asApe.update({ speaker: { actor: 'brakkaApe0000000', token: null, scene: null } })
+  const listed = (await hello()).data.prompts.map(each => each.messageId)
+  assert.deepEqual([asked, asApe].map(each => listed.includes(each.id)), [true, false], 'a check her form was asked asks her nothing')
+  endedForms.clear()
+  await done(asApe)
   const ended = await send({ id: `end-${++ids}`, actorId: 'brakka', of: 'thorin', kind: 'endConcentration', concentration: { effect: effect.id }, ...plain, dice: [] })
   assert.equal(ended.status, 'done', JSON.stringify(ended))
   await settle()
   assert.deepEqual(closeOf(prompt.id), { id: prompt.id, reason: 'gone' })
   await done(asked)
-  ok("6. Brakka, linked: a save card's prompt is <card>-brakka, filed under brakka, answered on her own actor as Alice; her concentration card asks her, its ability her own; ended from the app, of: thorin, it closes gone")
+  ok("6. Brakka, linked: a save card's prompt is <card>-brakka, filed under brakka, answered on her own actor as Alice; her concentration card asks her, its ability her own, and one that a form of hers spoke no one; ended from the app, of: thorin, it closes gone; and Thorin's save, asked of his linked token, is spoken by it under his own name")
 }
 
 /* -------------------------------------------- */
@@ -822,5 +832,5 @@ if (MIDI) {
   ok("14. under Midi-QOL a constant companion's token, its copy, asked a save by Midi under steelDef, sd1 in its id: the token deleted while Midi waits, its copy the NPC again under the same key, the prompt closes gone at once and Midi takes it its own way")
 }
 
-console.log(`companion-saves${MIDI ? ' (Midi)' : ''}${DND5E6 ? ' (dnd5e 6)' : ''}: done, ${oks} ok`)
+console.log(`companion-saves${MIDI ? ' (Midi)' : ''} (dnd5e 6): done, ${oks} ok`)
 process.exit(0)

@@ -1,7 +1,7 @@
 import { enchantmentsOf } from "./sheet-enchant.mjs";
 import { usesOf } from "./sheet-features.mjs";
 import { rollsIfAny, usageOf } from "./sheet-rolls.mjs";
-import { finite, inventorySections, localize } from "./sheet-values.mjs";
+import { finite, inventorySections, isShown, localize, shownItems } from "./sheet-values.mjs";
 
 /**
  * A character's inventory, as dnd5e's Inventory tab shows it to the character's player: items by
@@ -32,7 +32,7 @@ const DEEPEST = 5;
  * @returns {object}
  */
 export function inventoryOf(actor, texts, { usable=true }={}) {
-  const items = Array.from(actor.items ?? []);
+  const items = shownItems(actor, actor.items);
   const topLevel = items.filter(item => !containerOf(actor, item));
   const sort = list => list.sort((a, b) => ((a.sort ?? 0) - (b.sort ?? 0)) || a.name.localeCompare(b.name, game.i18n.lang));
 
@@ -140,7 +140,7 @@ function usableFields(item, texts) {
 function describeContainer(actor, container, texts, depth, usable=true) {
   const system = container.system ?? {};
   const hidden = hidesContents(container);
-  const contents = (hidden || (depth > DEEPEST)) ? null : Array.from(actor.items ?? [])
+  const contents = (hidden || (depth > DEEPEST)) ? null : shownItems(actor, actor.items)
     .filter(item => containerOf(actor, item) === container)
     .sort((a, b) => ((a.sort ?? 0) - (b.sort ?? 0)) || a.name.localeCompare(b.name, game.i18n.lang))
     .map(item => (item.type === "container")
@@ -164,15 +164,18 @@ export function hidesContents(container) {
  * Does the inventory the app is sent list an item, since 0.31.0 for what may be moved from the
  * app: one at the top, or in containers, each listing what it holds, no deeper than they're
  * followed. Not one in a container that hides its contents, at any depth, nor below the deepest
- * followed, which the app has no row of, and so can't name.
+ * followed, nor, since 0.65.0, one that isn't shown (`isShown`), or in a container that isn't: the
+ * app has no row of any, and so can't name it.
  * @param {Actor} actor
  * @param {Item} item
  * @returns {boolean}
  */
 export function listedInSheet(actor, item) {
+  if ( !isShown(actor, item) ) return false;
   let container = containerOf(actor, item);
   for ( let above = 1; container; above++ ) {
-    if ( (above > DEEPEST) || (container.type !== "container") || hidesContents(container) ) return false;
+    if ( (above > DEEPEST) || (container.type !== "container") || hidesContents(container)
+      || !isShown(actor, container) ) return false;
     container = containerOf(actor, container);
   }
   return true;

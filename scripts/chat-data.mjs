@@ -3,10 +3,10 @@ import { anyAbilityReader, CHECK_KEY, isAbilitySent } from "./check-abilities.mj
 import { includeGmContent } from "./config.mjs";
 import { campaignActors, charactersSeenBy, speakerCharacterId } from "./characters.mjs";
 import { messageCompanion } from "./creature-sync.mjs";
-import { dnd5eGeneration } from "./dnd5e-generation.mjs";
+import { isAttackRoll, midiCard, midiHitsOn, midiSavesOn, untoldD20 } from "./midi-card.mjs";
 import {
-  attacksShown, challengeAudience, gmRollTrim, midiCard, midiHighlightShown, midiHitsShown, midiSaveSeen,
-  midiTotalShown, outcomeOf as attackOutcome, readSetting, resultRules, resultsTold
+  attacksShown, challengeAudience, gmRollTrim, midiHighlightShown, midiHitsShown, midiSaveSeen, midiTotalShown,
+  outcomeOf as attackOutcome, readSetting, resultRules, resultsTold
 } from "./results.mjs";
 import { traitLabel } from "./sheet-details.mjs";
 import { ownActivityName } from "./sheet-rolls.mjs";
@@ -39,8 +39,8 @@ const CONTENT_LINK = /@\w{1,50}\[[^\]@]{0,500}\]\{([^}@]{0,500})\}/g;
 const MIDI_SECTIONS = { defaultDamage: "damage", bonusDamage: "bonus", otherDamage: "other" };
 
 /**
- * dnd5e 6's kinds of chat message, by their `type`, each with its data in `system` rather than
- * dnd5e's flags (D6 data/chat-message/_module.mjs).
+ * dnd5e's kinds of chat message, by their `type`, each with its data in `system` (D6
+ * data/chat-message/_module.mjs).
  * @type {Set<string>}
  */
 const SYSTEM_TYPES = new Set([
@@ -118,9 +118,10 @@ export function serializeMessage(message, campaign, audience=chatAudience(messag
   // What players see of its results, and of a Gamemaster's rolls on Midi-QOL's card, as set now.
   const rules = resultRules();
   const trim = gmRollTrim(rules, message);
+  const shown = rollsShown(message, rules);
   const author = message.author;
   const speaker = message.speaker ?? {};
-  const content = sharedContent(message, rules, trim);
+  const content = (shown === "full") ? sharedContent(message, rules, trim) : "";
   const companion = messageCompanion(message, campaign);
   return {
     id: message.id,
@@ -141,12 +142,16 @@ export function serializeMessage(message, campaign, audience=chatAudience(messag
     title: message.title || null,
     flavor: message.flavor ?? "",
     content,
-    text: htmlToText(content, { challenge: challengeShown(message) }),
+    text: htmlToText(content, { challenge: challengeShown(message) }) || ownText(message, rules),
     ask: askOf(message, campaign),
     blind: message.blind,
     audience,
-    rolls: trimRolls(message, message.rolls.map(summarizeRoll), trim),
-    system: systemData(message, rules),
+    // A day's passing holds the dice of all that every creature regained, which each player's Foundry
+    // draws only for those they may see (D6 data/chat-message/time-passed-message-data.mjs:84-88).
+    rolls: ((kindOf(message) === "timePassed") && !rules.gmContent) ? []
+      : trimRolls(message, message.rolls.map(summarizeRoll), trim)
+        .map(roll => ((shown === "full") ? roll : hiddenRoll(roll, shown))),
+    system: rules.gmContent ? systemData(message) : null,
     dnd5e: dnd5eData(message, campaign, rules),
     ...gmRollOf(message)
   };
@@ -154,17 +159,16 @@ export function serializeMessage(message, campaign, audience=chatAudience(messag
 
 /**
  * The roll a message says the campaign's Gamemaster made from the app as a character, by its id,
- * as `gmRoll`: the roll it was made for, the use whose card it is, or the death save whose outcome
- * it tells. Its author may change its flags, so this is a claim, which the app checks against the
- * rolls it handed over, and since 0.25.0 against the messages each roll's result lists; a message
- * that makes none has no `gmRoll`.
+ * as `gmRoll`: the roll it was made for, or the use whose card it is. Its author may change its
+ * flags, so this is a claim, which the app checks against the rolls it handed over, and since 0.25.0
+ * against the messages each roll's result lists; a message that makes none has no `gmRoll`.
  * @param {ChatMessage} message
  * @returns {{gmRoll?: string}}
  */
 export function gmRollOf(message) {
   const flags = message.flags?.[MODULE_ID];
   if ( flags?.by !== "gm" ) return {};
-  const id = [flags.request, flags.use, flags.outcome].find(value => typeof value === "string");
+  const id = [flags.request, flags.use].find(value => typeof value === "string");
   return (id === undefined) ? {} : { gmRoll: id };
 }
 
@@ -184,8 +188,8 @@ function styleName(style) {
  *
  * Parsed into an inert document: content set on an element of the live page would load its images
  * and run its event handler attributes. Content links are stored unenriched, so they are reduced
- * to their labels. dnd5e's cards, such as a roll request or a spell's saving throw, hold the label
- * of each button twice, with its DC and without, and show one: only that one is kept.
+ * to their labels. A card stored as dnd5e draws its own, as another module's may be, holds the label
+ * of each button twice, with its DC and without, and shows one: only that one is kept.
  * @param {string} html
  * @param {object} [options]
  * @param {boolean} [options.challenge]   Do players see the message's DCs? Its labels without them
@@ -234,6 +238,8 @@ function challengeShown(message) {
 function sharedContent(message, rules=resultRules(), trim=null) {
   const content = message.content ?? "";
   if ( (typeof content !== "string") || !content || rules.gmContent ) return content;
+  // The hidden parts are known well enough to take out in a card marked as Midi-QOL 14.0 marks it alone.
+  if ( trim && ((message.type !== CONST.BASE_DOCUMENT_TYPE) || !midiCard(message)) ) return "";
   const body = new DOMParser().parseFromString(content, "text/html").body;
   if ( !body ) return "";
   for ( const section of body.querySelectorAll(".midi-qol-hits-display, .midi-qol-saves-display") ) {
@@ -273,73 +279,74 @@ function trimContent(body, trim) {
 /**
  * A save a chat card asks for, as its buttons have it, before it's known whom it asks.
  * @typedef {object} AskedSave
- * @property {"concentration"|"save"|"request"} source   dnd5e's concentration card, a save's
- *                                                        card, or a request posted in chat.
+ * @property {"concentration"|"save"|"request"} source   A use's card is a "save". A prompt is a
+ *                                                        "request" where it asks everyone who can
+ *                                                        read it, else a "concentration", asking the
+ *                                                        one who speaks it, as dnd5e's check does.
  * @property {"save"|"concentration"} type
  * @property {string[]} abilities   The abilities its buttons offer; for concentration, the one it
  *                                  names, if any.
  * @property {number|null} dc
- * @property {boolean} hideDC       Does the card keep its DC from everyone, as dnd5e's request for a
- *                                  link whose author hid it does? Its DC is then for rolling against
- *                                  alone.
  */
 
 /**
- * The save a chat card asks for, if it asks for one: as dnd5e's buttons for it say.
+ * A button a card asks for a save or a check with.
+ * @typedef {object} AskingButton
+ * @property {AskedSave["source"]} source
+ * @property {string} type       What it rolls: `save`, `concentration`, `check`, `skill` or `tool`;
+ *                               or `endConcentration`, which rolls nothing.
+ * @property {string} [ability]
+ * @property {string} [skill]
+ * @property {string} [tool]
+ * @property {number|null} dc
+ */
+
+/**
+ * The buttons of a use's card or a prompt that every player is shown, and never those kept to its
+ * author or the Gamemaster.
+ * @param {ChatMessage} message
+ * @returns {object[]}
+ */
+function shownButtons({ system }) {
+  return Array.from(system.buttons ?? []).filter(button => button?.visibility === "all");
+}
+
+/**
+ * The buttons a card asks for a save or a check with: of a use's card, those that roll a save; of a
+ * prompt, each by what it rolls. Only those every player is shown: a save whose "Visible to All" is
+ * off is the Gamemaster's to call for. A prompt asks everyone who can read it (`broadcast`), or else
+ * the one who speaks it.
+ * @param {ChatMessage} message
+ * @returns {AskingButton[]}
+ */
+function askingButtons(message) {
+  const kind = kindOf(message);
+  if ( !["usage", "prompt"].includes(kind) ) return [];
+  const shown = shownButtons(message);
+  const source = (kind === "usage") ? "save" : (message.system.broadcast ? "request" : "concentration");
+  const asking = (kind === "usage")
+    ? shown.filter(({ action }) => action === "rollSave").map(({ dataset }) => ({ ...dataset, type: "save" })) : shown;
+  return asking.map(({ type, ability, skill, tool, dc }) => {
+    const number = Number.parseInt(dc);
+    return { source, type, ability, skill, tool, dc: Number.isFinite(number) ? number : null };
+  });
+}
+
+/**
+ * The save a chat card asks for, if it asks for one, as dnd5e's buttons for it say: with only the
+ * abilities dnd5e has, never a name any object answers to, such as "constructor", which anyone
+ * posting a card could write in.
  * @param {ChatMessage} message
  * @returns {AskedSave|null}
  */
 export function askedSave(message) {
-  const content = message.content;
-  if ( (game.system.id !== "dnd5e") || (typeof content !== "string") || !content.includes("data-action") ) return null;
-  const parsed = new DOMParser().parseFromString(content, "text/html");
-  const buttons = Array.from(parsed.querySelectorAll("button[data-action]"));
-  const concentration = buttons.find(({ dataset }) => (dataset.action === "concentration")
-    && (dataset.type === "concentration"));
-  if ( concentration ) return asked("concentration", "concentration", [concentration]);
-  const saves = buttons.filter(({ dataset }) => dataset.action === "rollSave");
-  if ( saves.length ) return asked("save", "save", saves);
-  const requests = buttons.filter(({ dataset }) => (dataset.action === "rollRequest")
-    && ["save", "concentration"].includes(dataset.type));
-  if ( requests.length ) {
-    const type = requests[0].dataset.type;
-    return asked("request", type, requests.filter(request => request.dataset.type === type));
-  }
-  return null;
-}
-
-/**
- * The save some buttons ask for: only the abilities dnd5e has, never a name any object answers to,
- * such as "constructor", which anyone posting a card could write in.
- * @param {AskedSave["source"]} source
- * @param {AskedSave["type"]} type
- * @param {HTMLButtonElement[]} buttons
- * @returns {AskedSave}
- */
-function asked(source, type, buttons) {
-  const abilities = buttons.map(({ dataset: { ability } }) => ability)
+  const buttons = askingButtons(message);
+  const first = buttons.find(({ type }) => ["save", "concentration"].includes(type));
+  if ( !first ) return null;
+  const { source, type, dc } = first;
+  const abilities = buttons.filter(button => button.type === type).map(({ ability }) => ability)
     .filter(ability => Object.hasOwn(CONFIG.DND5E?.abilities ?? {}, ability));
-  const dc = Number.parseInt(buttons[0].dataset.dc);
-  return {
-    source, type,
-    abilities: Array.from(new Set(abilities)),
-    dc: Number.isFinite(dc) ? dc : null,
-    hideDC: buttons.some(dcHidden)
-  };
-}
-
-/**
- * Does a button keep its DC from everyone? As dnd5e's request for a link whose author hid its DC
- * does, marking it so, and labelling it without the DC both for those who may see DCs and for
- * those who may not; or as any card that labels it the same either way.
- * @param {HTMLButtonElement} button
- * @returns {boolean}
- */
-function dcHidden(button) {
-  if ( button.dataset.hideDc === "true" ) return true;
-  const shown = button.querySelector(".visible-dc");
-  const hidden = button.querySelector(".hidden-dc");
-  return Boolean(shown && hidden) && (shown.textContent.trim() === hidden.textContent.trim());
+  return { source, type, abilities: Array.from(new Set(abilities)), dc };
 }
 
 /**
@@ -349,7 +356,6 @@ function dcHidden(button) {
  *   The checks its buttons offer: an ability check, or a skill or tool check, with the ability
  *   it's made with; a tool with its name.
  * @property {number|null} dc
- * @property {boolean} hideDC   Does the card keep its DC from everyone? As for a save.
  */
 
 /**
@@ -365,23 +371,18 @@ function dcHidden(button) {
  * @returns {AskedCheck|null}
  */
 function askedCheck(message, anyAbility=false) {
-  const content = message.content;
-  if ( (game.system.id !== "dnd5e") || (typeof content !== "string") || !content.includes("rollRequest") ) return null;
-  const parsed = new DOMParser().parseFromString(content, "text/html");
-  const buttons = Array.from(parsed.querySelectorAll("button[data-action]")).filter(({ dataset }) => {
-    return (dataset.action === "rollRequest") && ["check", "skill", "tool"].includes(dataset.type);
-  });
+  const buttons = askingButtons(message)
+    .filter(({ source, type }) => (source === "request") && ["check", "skill", "tool"].includes(type));
   const config = CONFIG.DND5E ?? {};
   const own = (list, key) => ((typeof key === "string") && CHECK_KEY.test(key) && Object.hasOwn(list ?? {}, key))
     ? list[key] : null;
   const known = new Set();
   const checks = [];
-  for ( const { dataset } of buttons ) {
-    const { type } = dataset;
-    const key = (type === "skill") ? dataset.skill : ((type === "tool") ? dataset.tool : null);
+  for ( const { type, skill, tool, ability: named } of buttons ) {
+    const key = (type === "skill") ? skill : ((type === "tool") ? tool : null);
     const entry = (type === "skill") ? own(config.skills, key)
       : ((type === "tool") ? (own(config.tools, key) ?? own(config.vehicleTypes, key)) : true);
-    const ability = dataset.ability || entry?.ability;
+    const ability = named || entry?.ability;
     if ( !entry || (typeof ability !== "string") || !Object.hasOwn(config.abilities ?? {}, ability) ) continue;
     if ( !isAbilitySent(ability, anyAbility) ) return null;
     const id = (type === "check") ? `check:${ability}` : `${type}:${key}`;
@@ -392,16 +393,14 @@ function askedCheck(message, anyAbility=false) {
     else checks.push({ type, ability, tool: key, name: traitLabel(key, "tool") });
   }
   if ( !checks.length || (checks.length > MOST_CHECKS) ) return null;
-  const dc = Number.parseInt(buttons[0].dataset.dc);
-  return { checks, dc: Number.isFinite(dc) ? dc : null, hideDC: buttons.some(dcHidden) };
+  return { checks, dc: buttons[0].dc };
 }
 
 /**
  * The save or check a roll request card asks the table for, as the app shows it: the Gamemaster's,
  * posted from a description, or a player's, posted from the app. Its DC only where players may see
- * it, as dnd5e shows it: never one the card keeps from everyone; and for a player's, what asks for
- * it, such as their item. Since 0.52.0 a check on any ability the game has, to a campaign's app
- * that reads them. Null for any other message.
+ * it, as dnd5e shows it; and for a player's, what asks for it, such as their item. Since 0.52.0 a
+ * check on any ability the game has, to a campaign's app that reads them. Null for any other message.
  * @param {ChatMessage} message
  * @param {Campaign} campaign   The campaign it's described for.
  * @returns {{type: string, abilities?: string[], checks?: object[], dc?: number, label?: string}|null}
@@ -414,9 +413,33 @@ function askOf(message, campaign) {
   const label = askLabel(message);
   return {
     ...(save ? { type: save.type, abilities: save.abilities } : { type: "check", checks: check.checks }),
-    ...(((asked.dc !== null) && !asked.hideDC && challengeShown(message)) && { dc: asked.dc }),
+    ...(((asked.dc !== null) && challengeShown(message)) && { dc: asked.dc }),
     ...(label && { label })
   };
+}
+
+/**
+ * What a message of dnd5e's says that has no text of its own, as each player's Foundry draws it: a
+ * prompt, its buttons' labels, one to a line (D6 data/chat-message/prompt-message-data.mjs:86-100),
+ * with the DC only where players see it; and an item with nothing to use, its description, unless the
+ * Gamemaster conceals it from players. Empty for any other.
+ * @param {ChatMessage} message
+ * @param {ResultRules} rules
+ * @returns {string}
+ */
+function ownText(message, rules) {
+  const { system } = message;
+  switch ( kindOf(message) ) {
+    case "item":
+      return (system.concealed && !rules.gmContent) ? "" : htmlToText(system.description);
+    case "prompt": {
+      const hideDC = !challengeShown(message);
+      return shownButtons(message)
+        .map(button => htmlToText(globalThis.dnd5e?.enrichers?.createRollLabel?.({ ...button, hideDC })))
+        .filter(Boolean).join("\n");
+    }
+    default: return "";
+  }
 }
 
 /**
@@ -521,17 +544,6 @@ export function summarizeRoll(roll) {
 }
 
 /**
- * Is a roll the attack among a message's rolls: by Midi-QOL's tag on the attack it writes on its
- * card, or dnd5e's own kind of roll, which it copies from its attack message's flags to each roll?
- * @param {Roll} roll
- * @returns {boolean}
- */
-function isAttackRoll(roll) {
-  const options = roll?.options ?? {};
-  return (options["midi-qol"]?.rollType === "attack") || (options.rollType === "attack");
-}
-
-/**
  * The words dnd5e's damage card names a kind of damage or healing by, such as "Piercing" or "Temp
  * HP": its short label where it has one, as the card's breakdown has it, in the game's language.
  * Empty for a type dnd5e doesn't have, never one named after what any object answers to.
@@ -582,9 +594,8 @@ function bonusFlavor(options) {
 function trimRolls(message, summaries, trim) {
   if ( !trim ) return summaries;
   const rolls = message.rolls ?? [];
-  const flags = message.flags?.["midi-qol"] ?? {};
-  const trimmed = summaries.map((summary, index) => ((summary.attack === true)
-    ? trimAttack(summary, rolls[index], trim, flags) : summary));
+  const trimmed = summaries.map((summary, index) => (((summary.attack === true) || untoldD20(rolls[index]))
+    ? trimAttack(summary, rolls[index], trim, midiHitsOn(message)) : summary));
   // Midi draws no critical mark on damage: one shows only where the attack's does.
   const critical = trimmed.some(summary => (summary.attack === true) && (summary.critical === true));
   const damage = DAMAGE_DISPLAYS.has(trim.damage) ? trim.damage : "hidden";
@@ -604,6 +615,44 @@ function trimRolls(message, summaries, trim) {
 }
 
 /**
+ * How much of a message's rolls players see, a Gamemaster's attack and damage aside, since 0.65.0:
+ * nothing of one Midi-QOL shows them as "??"; and of a save it rolls for the Gamemaster's creature
+ * against its card, posted as a message of its own since 14.6, what its Auto check Saves says they
+ * see, in its own words: "Off" and "Result + Rolls" all, "result + save total" its total, any other
+ * nothing, as where it can't be read. The same of one whose card is deleted since, which may have
+ * been Midi's. All of any other message, and with Gamemaster-only information on.
+ * @param {ChatMessage} message
+ * @param {ResultRules} rules
+ * @returns {"full"|"total"|"hidden"}
+ */
+function rollsShown(message, rules) {
+  if ( rules.gmContent ) return "full";
+  if ( obscured(message) ) return "hidden";
+  const check = rules.midi?.autoCheckSaves;
+  if ( !rules.midi || ["none", "allShow"].includes(check) || (message.author?.isGM !== true) ) return "full";
+  const src = dnd5eSource(message);
+  const fromMidi = src?.origin ? midiCard(src.origin) : Boolean(src?.originatingMessage);
+  if ( (src?.roll?.type !== "save") || !fromMidi ) return "full";
+  // By whose creature it is, as `midiSaveSeen` has it: a player's character's is no secret of theirs.
+  if ( message.speakerActor?.hasPlayerOwner === true ) return "full";
+  return (check === "all") ? "total" : "hidden";
+}
+
+/**
+ * A roll as players see one Midi-QOL hides: without its formula, dice, critical and fumble, and
+ * without its total unless that's shown.
+ * @param {object} roll   As `summarizeRoll` describes it.
+ * @param {"total"|"hidden"} shown
+ * @returns {object}
+ */
+function hiddenRoll(roll, shown) {
+  return {
+    ...roll, formula: "", dice: [], ...((shown === "hidden") && { total: null }),
+    ...(("critical" in roll) && { critical: false }), ...(("fumble" in roll) && { fumble: false })
+  };
+}
+
+/**
  * An attack roll on a Gamemaster's card of Midi-QOL's, as its GM Attack Roll Display shows it:
  * its formula, dice and total, each where shown; its critical and fumble only where Midi marks the
  * total (`trim.marked`), or its hits section's ✓✓ shows a critical; and its advantage, which its
@@ -611,10 +660,10 @@ function trimRolls(message, summaries, trim) {
  * @param {object} summary
  * @param {Roll} roll
  * @param {{attack: string, marked: boolean, hits: boolean, fake: boolean}} trim
- * @param {object} flags   The card's Midi-QOL flags.
+ * @param {MidiHits|null} found   What Midi found of the attack, as `midiHitsOn` has it.
  * @returns {object}
  */
-function trimAttack(summary, roll, trim, flags) {
+function trimAttack(summary, roll, trim, found) {
   const display = ATTACK_DISPLAYS.has(trim.attack) ? trim.attack : "hidden";
   if ( display === "full" ) return summary;
   const out = { ...summary, formula: "", dice: [] };
@@ -631,13 +680,12 @@ function trimAttack(summary, roll, trim, flags) {
   let critical = false;
   let fumble = false;
   if ( display === "hitMissCrit" ) {
-    critical = (flags.isCritical === true) || marked(summary.critical);
-    fumble = !critical && ((flags.isFumble === true) || marked(summary.fumble));
+    critical = Boolean(found?.isCritical) || marked(summary.critical);
+    fumble = !critical && (Boolean(found?.isFumble) || marked(summary.fumble));
   }
   else if ( !["hitMiss", "hidden"].includes(display) ) {
     // The hits section draws a critical's rows ✓✓, outside Hit/Miss Only and Hidden (MQX Workflow:7465-7467).
-    const aimed = Array.isArray(flags.targets) && (flags.targets.length > 0);
-    critical = marked(summary.critical) || (trim.hits && aimed && (flags.isCritical === true));
+    critical = marked(summary.critical) || (trim.hits && Boolean(found?.isCritical) && (found.aimed.length > 0));
     fumble = marked(summary.fumble);
   }
   if ( ("critical" in summary) || critical ) out.critical = critical;
@@ -720,58 +768,30 @@ function positiveTotal(rolls) {
 /* -------------------------------------------- */
 
 /**
- * The data of a system-defined message subtype, such as D&D Fifth Edition's usage, turn and rest
- * cards. Null for an ordinary message. Since 0.30.0, unless Gamemaster-only information is being
- * sent, without what dnd5e keeps from players there, as its content goes without it: each target's
- * armor class, each button's DC, a button's label with its DC where players may not see DCs, as
- * `challengeShown` has it, and a request's DC and target, whatever dnd5e's version. A button's DC
- * is in its dataset on a usage card, and on the button itself on dnd5e 6's prompts, its roll
- * requests and concentration checks (D6 data/chat-message/prompt-message-data.mjs:49-56), whose
- * labels each client draws for itself, with the DC only where it shows them (:96-103).
+ * The data of a message of a type of its own, as Foundry stores it, for a campaign that is sent
+ * Gamemaster-only information alone: since 0.65.0 no other is sent any of it. dnd5e and Midi-QOL
+ * keep there what each player's Foundry draws only for those who may see it: armor classes and DCs,
+ * a description the Gamemaster conceals, the hit points and items of every creature a card or a
+ * day's passing changed. What players may know of it, `dnd5eData` says.
  * @param {ChatMessage} message
- * @param {ResultRules} rules
  * @returns {object|null}
  */
-function systemData(message, rules) {
+function systemData(message) {
   if ( message.type === CONST.BASE_DOCUMENT_TYPE ) return null;
-  let data;
   try {
-    data = message.system?.toObject?.() ?? null;
+    return message.system?.toObject?.() ?? null;
   } catch {
     return null;
   }
-  if ( !data || (typeof data !== "object") || rules.gmContent ) return data;
-  const shared = foundry.utils.deepClone(data);
-  const challenge = challengeShown(message);
-  for ( const target of Array.isArray(shared.targets) ? shared.targets : [] ) {
-    if ( target && (typeof target === "object") ) delete target.ac;
-  }
-  for ( const button of Array.isArray(shared.buttons) ? shared.buttons : [] ) {
-    if ( !button || (typeof button !== "object") ) continue;
-    delete button.dc;
-    if ( button.dataset && (typeof button.dataset === "object") ) delete button.dataset.dc;
-    const label = button.label;
-    // As dnd5e draws it for them: the label it has without the DC, or where that's blank, its only
-    // one (D6 usage-message-data.mjs:265-267).
-    if ( !challenge && label && (typeof label === "object") ) label.value = label.hidden || label.value;
-  }
-  if ( shared.data && (typeof shared.data === "object") ) {
-    delete shared.data.dc;
-    delete shared.data.target;
-  }
-  return shared;
 }
 
 /* -------------------------------------------- */
 
 /**
- * Where D&D Fifth Edition records what a message is: dnd5e 5's flags, or since 0.30.0 dnd5e 6's
- * typed message, which keeps it in `system` (D6 data/chat-message/_module.mjs), and since 0.62.0
- * so whatever dnd5e flags are on it.
+ * What D&D Fifth Edition records of a message.
  * @typedef {object} Dnd5eSource
- * @property {"flags"|"system"} from
  * @property {string|null} messageType
- * @property {{type: string|null}|null} roll   The kind of roll, as dnd5e 5's flags name it.
+ * @property {{type: string|null}|null} roll   The kind of roll, as the app is told it.
  * @property {object|null} item
  * @property {object|null} activity
  * @property {{name: string, uuid: string, ac: number|null}[]} targets
@@ -781,46 +801,105 @@ function systemData(message, rules) {
  */
 
 /**
- * What D&D Fifth Edition records of a message: from dnd5e 6's typed message, since 0.62.0 whatever
- * dnd5e flags are on it, as the module's own are on its cards, attacks and damage from the app,
- * which give only the targets where they're an array, the player's picks or none, and the item and
- * activity where `system` names none; from dnd5e 5's flags otherwise. Null for none.
+ * What D&D Fifth Edition records of a message: of one of its own kinds, in its `system` (D6
+ * data/chat-message/_module.mjs), the kind of roll by the message's kind; else, as of a message
+ * another module makes, in dnd5e's flags. Its item, its activity and the card it was rolled from
+ * are read from the flags of either where `system` has none, as dnd5e reads them (D6
+ * documents/chat-message.mjs:705-786). Null for a message that says neither.
  * @param {ChatMessage} message
  * @returns {Dnd5eSource|null}
  */
 function dnd5eSource(message) {
-  const flags = message.flags?.dnd5e;
-  const own = (flags && (typeof flags === "object")) ? flags : null;
-  if ( systemTyped(message) ) {
-    const src = systemSource(message);
-    if ( !own ) return src;
-    return {
-      ...src,
-      item: src.item ?? own.item ?? null,
-      activity: src.activity ?? own.activity ?? null,
-      targets: Array.isArray(own.targets) ? own.targets : src.targets
-    };
-  }
-  if ( !own ) return null;
-  const originatingMessage = (typeof own.originatingMessage === "string") ? own.originatingMessage : null;
+  const kind = kindOf(message);
+  const own = message.flags?.dnd5e ?? null;
+  if ( !kind && !own ) return null;
+  const system = kind ? message.system : {};
+  const named = key => (system[key]?.uuid ? system[key] : (own?.[key] ?? system[key])) ?? null;
+  // As it's stored: read, `system.origin` is the card itself, null once that's deleted; and a turn's
+  // card names a combat and a combatant there, no card.
+  const originatingMessage = [system.origin?.id, system._source?.origin, system.origin, own?.originatingMessage]
+    .find(id => typeof id === "string") ?? null;
   return {
-    from: "flags",
-    messageType: own.messageType ?? null,
-    roll: own.roll ?? null,
-    item: own.item ?? null,
-    activity: own.activity ?? null,
-    targets: Array.isArray(own.targets) ? own.targets : [],
+    messageType: kind ?? own.messageType ?? null,
+    roll: kind ? systemRoll(kind, system) : (own.roll ?? null),
+    item: named("item"),
+    activity: named("activity"),
+    targets: kind ? Array.from(system.targets ?? []).map(target => ({ name: target?.name, uuid: target?.actor, ac: target?.ac }))
+      : (Array.isArray(own.targets) ? own.targets : []),
     origin: originatingMessage ? (game.messages?.get(originatingMessage) ?? null) : null,
     originatingMessage,
-    forceSuccess: own.roll?.forceSuccess === true
+    forceSuccess: (kind ? system.forceSuccess : own.roll?.forceSuccess) === true
   };
 }
 
 /**
+ * Which of dnd5e's kinds of message one is: by its type; or, for a type another module adds, by the
+ * nearest of dnd5e's own classes its data is made from, as a card of Midi-QOL's own kind made from
+ * dnd5e's use is a use. Never by the list of types alone, to which every module adds its own (D6
+ * dnd5e.mjs:160). Null for any other.
+ * @param {ChatMessage} message
+ * @returns {string|null}
+ */
+function kindOf(message) {
+  const { type, system } = message;
+  if ( (game.system.id !== "dnd5e") || !system || (typeof system !== "object") ) return null;
+  if ( SYSTEM_TYPES.has(type) ) return type;
+  const models = CONFIG.ChatMessage?.dataModels ?? {};
+  for ( let model = system.constructor; model; model = Object.getPrototypeOf(model) ) {
+    for ( const kind of SYSTEM_TYPES ) if ( models[kind] === model ) return kind;
+  }
+  // A card of Midi-QOL's own kind made from none of dnd5e's names its use's item and activity as theirs do.
+  const own = (type !== CONST.BASE_DOCUMENT_TYPE) && midiCard(message) && Boolean(system.activity ?? system.item);
+  return own ? "usage" : null;
+}
+
+/**
+ * The roll a dnd5e message is, as the app is told it: its kind, the ability, skill or tool it was
+ * made with, what a save leaves of its damage, and since 0.65.0 how a death save that ended them
+ * came out, which dnd5e writes on the save itself (D6 documents/actor/actor.mjs:1804). Null for a
+ * message that is no roll.
+ * @param {string} kind     The message's.
+ * @param {object} system   Its data.
+ * @returns {{type: string, ability?: string, skillId?: string, toolId?: string, outcome?: string, damageOnSave?: string}|null}
+ */
+function systemRoll(kind, system) {
+  const type = systemRollType(kind, system);
+  return type ? {
+    type,
+    ...(system.ability && { ability: system.ability }),
+    ...(system.skill && { skillId: system.skill }),
+    ...(system.tool && { toolId: system.tool }),
+    ...(((type === "death") && system.outcome) && { outcome: system.outcome }),
+    ...(system.onSave && { damageOnSave: system.onSave })
+  } : null;
+}
+
+/**
+ * The actors a dnd5e card is aimed at, by uuid, and its item's uuid and name.
+ * @param {ChatMessage} message
+ * @returns {{targets: string[], item: {uuid?: string, name?: string}|null}}
+ */
+export function cardSource(message) {
+  const source = dnd5eSource(message);
+  return { targets: (source?.targets ?? []).map(({ uuid }) => uuid), item: source?.item ?? null };
+}
+
+/**
+ * The card a save was rolled from, by its id, as dnd5e notes it on the save's message, a concentration
+ * check's too. Null for any other message, and for a save rolled from no card.
+ * @param {ChatMessage} message
+ * @returns {string|null}
+ */
+export function savedFrom(message) {
+  const source = dnd5eSource(message);
+  return (source?.roll?.type === "save") ? source.originatingMessage : null;
+}
+
+/**
  * The armor class of each target a dnd5e card names, by its actor's uuid, as dnd5e and Midi-QOL
- * write it on the card, dnd5e 6's in `system`: null for one under total cover; none for one of no
- * armor class at all. Since 0.31.0, for judging the app's own attack through Midi-QOL where Midi
- * checks no hits, with the results told always.
+ * write it on the card: null for one under total cover; none for one of no armor class at all.
+ * Since 0.31.0, for judging the app's own attack through Midi-QOL where Midi checks no hits, with
+ * the results told always.
  * @param {ChatMessage|null|undefined} message
  * @returns {Map<string, number|null>}
  */
@@ -838,12 +917,14 @@ export function cardTargetAcs(message) {
  * a link in the card, isn't it; nor is any after another attack from that card, as a spell's next
  * ray, whose damage dnd5e then rolls. Read from the chat as it is now, so that one rolled while
  * this client was away counts and one deleted since doesn't, and by when each was made, as the log
- * may hold them in another order.
+ * may hold them in another order. Since 0.65.0 damage on the card itself is it too: Midi-QOL writes
+ * there what's rolled from its card, and the card keeps it when Midi has no workflow for it any more.
  * @param {ChatMessage} card   The use's card.
  * @param {string} use         The attack or use the app asked for, whose card it is.
  * @returns {boolean}
  */
 export function damageRolledFrom(card, use) {
+  if ( Array.from(card.rolls ?? []).some(roll => roll instanceof CONFIG.Dice.DamageRoll) ) return true;
   const activity = dnd5eSource(card)?.activity?.uuid ?? null;
   const rolled = game.messages.contents
     .map(message => ({ message, source: dnd5eSource(message) }))
@@ -858,53 +939,7 @@ export function damageRolledFrom(card, use) {
 }
 
 /**
- * Is a message one of dnd5e 6's typed ones, with what it is in `system`?
- * @param {ChatMessage} message
- * @returns {boolean}
- */
-function systemTyped(message) {
-  if ( !(dnd5eGeneration() >= 6) ) return false;
-  return SYSTEM_TYPES.has(message.type) && Boolean(message.system) && (typeof message.system === "object");
-}
-
-/**
- * What dnd5e 6 records of a typed message, as dnd5e 5's flags named it: the kind of roll by the
- * message's type, and the save's or check's own, its targets, the card it was rolled from
- * (`system.origin`, else dnd5e's flag, D6 documents/chat-message.mjs:770-772), and a legendary
- * resistance's forced success.
- * @param {ChatMessage} message
- * @returns {Dnd5eSource}
- */
-function systemSource(message) {
-  const system = message.system;
-  const origin = system.origin;
-  const flagged = message.flags?.dnd5e?.originatingMessage;
-  const originatingMessage = (typeof origin === "string") ? origin
-    : (origin?.id ?? ((typeof flagged === "string") ? flagged : null));
-  const type = systemRollType(message.type, system);
-  const roll = type ? {
-    type,
-    ...(system.ability && { ability: system.ability }),
-    ...(system.skill && { skillId: system.skill }),
-    ...(system.tool && { toolId: system.tool })
-  } : null;
-  return {
-    from: "system",
-    messageType: message.type,
-    roll,
-    item: system.item ?? null,
-    activity: system.activity ?? null,
-    targets: (Array.isArray(system.targets) ? system.targets : [])
-      .map(target => ({ name: target?.name, uuid: target?.actor, ac: target?.ac })),
-    origin: ((origin && (typeof origin === "object")) ? origin : null)
-      ?? (originatingMessage ? (game.messages?.get(originatingMessage) ?? null) : null),
-    originatingMessage,
-    forceSuccess: system.forceSuccess === true
-  };
-}
-
-/**
- * The kind of roll a dnd5e 6 message is, as dnd5e 5's flags name it: an attack, damage or healing;
+ * The kind of roll a dnd5e message is, as the app is told it: an attack, damage or healing;
  * a save, concentration's among them, or a death save; an ability, skill or tool check, never
  * initiative; or a hit die. Null for anything else.
  * @param {string} type     The message's.
@@ -932,7 +967,7 @@ function systemRollType(type, system) {
  * whether each saved against Midi-QOL's card, and for a save, whose save it is and whether it
  * succeeded, as `targetResults` and `rollResult` have them: each only where players see it in
  * Foundry, unless Gamemaster-only information is being sent. Since 0.30.0, the same of a check, in
- * `check`; and under dnd5e 6 too. Null under any other system, or for a message it did not create.
+ * `check`. Null under any other system, or for a message it did not create.
  * @param {ChatMessage} message
  * @param {Campaign} campaign
  * @param {ResultRules} rules
@@ -1026,14 +1061,12 @@ function targetResults(message, src, rules) {
 
 /**
  * Whether a dnd5e attack hit each of its targets, as dnd5e's card draws it: a critical hit always
- * does; a fumble, or a total under its armor class, misses. One under total cover, of no armor
- * class, is drawn as dnd5e's version draws it (F5): dnd5e 5, comparing the total with null, as hit
- * unless a fumble (D5 documents/chat-message.mjs:463); dnd5e 6 as missed (D6
- * data/chat-message/attack-message-data.mjs:95). Seen by players only while dnd5e's Attack Result
- * Visibility shows them, "Show only results" or "Show results & target ACs". While Midi-QOL is
- * active, which draws no tray of targets on any message, only an attack at one target, by dnd5e's
- * own highlight of its total (F7). Since 0.31.0, told always, every target by its armor class, as
- * with GM-only details.
+ * does; a fumble, or a total under its armor class, misses, and so does any at one under total
+ * cover, of no armor class (D6 data/chat-message/attack-message-data.mjs:95). Seen by players only
+ * while dnd5e's Attack Result Visibility shows them, "Show only results" or "Show results & target
+ * ACs". While Midi-QOL is active, which draws no tray of targets on any message, only an attack at
+ * one target, by dnd5e's own highlight of its total (F7). Since 0.31.0, told always, every target by
+ * its armor class, as with GM-only details.
  * @param {ChatMessage} message
  * @param {Dnd5eSource} src
  * @param {ResultRules} rules
@@ -1045,30 +1078,24 @@ function attackResults(message, src, rules) {
   if ( (src.roll?.type !== "attack") || !D20Roll || !(roll instanceof D20Roll) ) return null;
   if ( !Number.isFinite(roll.total) || !attacksShown(rules) ) return null;
   if ( (rules.midi !== null) && !resultsTold(rules) ) return highlightedAttack(roll, src.targets, rules);
-  return src.targets.map(({ ac }) => {
-    if ( ac === null ) return { outcome: coveredOutcome(roll, src) };
-    return Number.isFinite(ac) ? { outcome: attackOutcome(roll, { ac }) } : {};
-  });
+  return outcomesByAc(roll, src.targets);
 }
 
 /**
- * Whether an attack hit a target under total cover, as dnd5e's card draws it, by its version: under
- * dnd5e 5's flags, its test `!critical && (total < null || fumble)`, as against 0; under dnd5e 6,
- * a miss. The app's own attacks are judged as Midi-QOL has it, a miss either way (`outcomeOf`).
+ * Whether an attack hit each target, by the armor class its card names: one under total cover, of
+ * none, is missed; and nothing of one that has none to name.
  * @param {Roll} roll
- * @param {Dnd5eSource} src
- * @returns {"hit"|"miss"}
+ * @param {{ac: number|null|undefined}[]} targets
+ * @returns {{outcome?: "hit"|"miss"}[]}
  */
-function coveredOutcome(roll, src) {
-  if ( src.from === "system" ) return "miss";
-  const miss = !roll.isCritical && ((roll.total < 0) || roll.isFumble);
-  return miss ? "miss" : "hit";
+function outcomesByAc(roll, targets) {
+  return targets.map(({ ac }) => ((ac === null) || Number.isFinite(ac)) ? { outcome: attackOutcome(roll, { ac }) } : {});
 }
 
 /**
  * A dnd5e attack in a world with Midi-QOL, as players see it: Midi draws no tray of targets on any
  * message (MQX ChatMessageMidi:194-219), which leaves dnd5e's highlight of the total, against the
- * one target it has (D5 documents/chat-message.mjs:236-246), as Midi leaves that (:494, 547-556).
+ * one target it has (D6 dice/d20-roll.mjs:205), as Midi leaves that (:494, 547-556).
  * So only an attack at one target, whose d20 has its armor class, of one d20 dnd5e judges; and none
  * under total cover, which gives the d20 no target.
  * @param {Roll} roll
@@ -1086,7 +1113,7 @@ function highlightedAttack(roll, targets, rules) {
 
 /**
  * The target of a roll's d20, its armor class or DC, where it has one, as dnd5e gives it one for an
- * attack at a single target (D5 documents/activity/attack.mjs:101; dice/d20-roll.mjs:236).
+ * attack at a single target (D6 documents/activity/attack.mjs:98; dice/d20-roll.mjs:271).
  * @param {Roll|null|undefined} roll
  * @returns {number|null}
  */
@@ -1096,8 +1123,8 @@ function d20Target(roll) {
 }
 
 /**
- * Is a roll's first die one d20, unmodified, as dnd5e tests a roll before it marks it (D5
- * documents/chat-message.mjs:227-234)?
+ * Is a roll's first die one d20, unmodified, as dnd5e tests a roll before it marks it (D6
+ * dice/d20-roll.mjs:201-202)?
  * @param {Roll} roll
  * @returns {boolean}
  */
@@ -1128,9 +1155,8 @@ function midiJudges(roll) {
 }
 
 /**
- * Whom Midi-QOL's attack hit, as players see it on its card once it has checked, written after it
- * checked (`GMOnlyAttackRoll`), and where the card has its attack. By the three ways Midi shows
- * hits (results.mjs), in this order:
+ * Whom Midi-QOL's attack hit, as players see it on its card once it has checked (`midiHitsOn`), and
+ * where the card has its attack. By the three ways Midi shows hits (results.mjs), in this order:
  * - H1, its hits section, where shown: each target as Midi checked it, by its hits and the targets
  *   it checked, by their tokens, each taken for its actor; nothing for a miss on a critical card,
  *   whose rows Midi draws all hit;
@@ -1138,9 +1164,10 @@ function midiJudges(roll) {
  *   Fumble: for a card at one target, the word Midi writes, where it decides something of it;
  * - H2, the success or failure Midi marks on the total of an attack at one target, against its d20's
  *   target, where shown.
- * Told to every reader of the card, whatever its whispers, as Midi draws it. With Gamemaster-only
- * information on, or since 0.31.0 the results told always, everything Midi checked; and where it
- * checked nothing, H2's outcome for a card at one target, and for one at several, each target by the
+ * Told to every reader of the card, whatever its whispers, as Midi draws it; but nothing while its
+ * workflow says it whispers the hits to the Gamemaster. With Gamemaster-only information on, or since
+ * 0.31.0 the results told always, everything Midi checked, whispered or not; and where it checked
+ * nothing, H2's outcome for a card at one target, and for one at several, each target by the
  * armor class Midi writes on the card, one under total cover missed. Nothing for a target that can't
  * be found by its token, as one deleted since, nor where two tokens of one actor came out
  * differently.
@@ -1150,32 +1177,30 @@ function midiJudges(roll) {
  * @returns {object[]|null}   Null where nothing is told.
  */
 function midiHits(message, targets, rules) {
-  const flags = message.flags["midi-qol"];
   const check = rules.midi?.autoCheckHit;
-  const rolls = message.rolls ?? [];
-  if ( (flags.GMOnlyAttackRoll !== false) || (typeof check !== "string") || !rolls.some(isAttackRoll) ) return null;
-  const attack = rolls.find(roll => roll?.options?.["midi-qol"]?.rollType === "attack") ?? null;
+  const attack = (message.rolls ?? []).find(isAttackRoll);
+  const found = (attack && (typeof check === "string")) ? midiHitsOn(message) : null;
+  if ( !found ) return null;
   const aimed = d20Target(attack);
   const one = targets.length === 1;
   const byTotal = () => [{ outcome: attackOutcome(attack, { ac: aimed }) }];
 
   if ( resultsTold(rules) ) {
-    if ( check !== "none" ) return checkedHits(flags, targets);
+    if ( check !== "none" ) return checkedHits(found, targets);
     if ( one && (aimed !== null) && midiJudges(attack) ) return byTotal();
-    if ( !attack || !midiJudges(attack) ) return null;
-    return targets.map(({ ac }) => (ac === null) ? { outcome: "miss" }
-      : (Number.isFinite(ac) ? { outcome: attackOutcome(attack, { ac }) } : {}));
+    return midiJudges(attack) ? outcomesByAc(attack, targets) : null;
   }
-  if ( midiHitsShown(rules) ) return checkedHits(flags, targets, { critical: flags.isCritical === true });
+  if ( found.whispered ) return null;
+  if ( midiHitsShown(rules) ) return checkedHits(found, targets, { critical: found.isCritical });
 
   const display = rules.midi.gmAttackDisplay;
   const byGM = message.author?.isGM === true;
   const words = ["hitMiss", "hitMissCrit"].includes(display) && ["none", "all"].includes(check)
-    && (typeof flags.isHit === "boolean") && ((check !== "none") || (aimed !== null));
+    && (found.isHit !== undefined) && ((check !== "none") || (aimed !== null));
   if ( one && byGM && words ) {
-    let outcome = flags.isHit ? "hit" : "miss";
-    if ( (display === "hitMissCrit") && (flags.isCritical === true) ) outcome = "hit";
-    else if ( (display === "hitMissCrit") && (flags.isFumble === true) ) outcome = "miss";
+    let outcome = found.isHit ? "hit" : "miss";
+    if ( (display === "hitMissCrit") && found.isCritical ) outcome = "hit";
+    else if ( (display === "hitMissCrit") && found.isFumble ) outcome = "miss";
     return [{ outcome }];
   }
   if ( one && midiTotalShown(rules) && (aimed !== null) && midiJudges(attack) && !(byGM && (display === "hidden")) ) {
@@ -1187,7 +1212,7 @@ function midiHits(message, targets, rules) {
 /**
  * Each target as Midi-QOL checked it: hit, by its hits, a hit through EC alone among them, or
  * missed, by the targets it checked; each by its tokens, taken for their actors.
- * @param {object} flags   The card's Midi-QOL flags.
+ * @param {MidiHits} found   What Midi found of the attack.
  * @param {object[]} targets
  * @param {object} [options]
  * @param {boolean} [options.critical]   Is the card a critical, whose rows Midi draws all hit, even
@@ -1195,10 +1220,9 @@ function midiHits(message, targets, rules) {
  *                                       target is told nothing.
  * @returns {object[]}
  */
-function checkedHits(flags, targets, { critical=false }={}) {
-  const hit = new Set([...tokenUuids(flags.hitTargetUuids), ...tokenUuids(flags.hitECTargetUuids)]);
-  const aimed = tokenUuids((Array.isArray(flags.targets) ? flags.targets : []).map(target => target?.uuid));
-  const verdicts = verdictsByActor([...hit, ...aimed], token => (hit.has(token) ? "hit" : "miss"));
+function checkedHits(found, targets, { critical=false }={}) {
+  const hit = new Set(found.hit);
+  const verdicts = verdictsByActor([...hit, ...found.aimed], token => (hit.has(token) ? "hit" : "miss"));
   return targets.map(({ uuid }) => {
     const verdict = verdicts.get(uuid)?.verdict;
     return (verdict && !(critical && (verdict === "miss"))) ? { outcome: verdict } : {};
@@ -1206,26 +1230,23 @@ function checkedHits(flags, targets, { critical=false }={}) {
 }
 
 /**
- * Who saved against Midi-QOL's card, as its card records it once it has checked: by the tokens it
- * records as saved, or as failed, each taken for its actor, never by the card's targets' `saved`,
- * which a check made again leaves as it was. Only once Midi has checked saves, by its Auto Check
- * Saves, at all, and shown them, which alone marks a target `saved`: until then, it lists every
- * target as failed. Seen by players for each target as Midi draws it, by the target alone
- * (`midiSaveSeen`): neither the card's speaker, its DC, its whispers nor its activity's own Save
- * Display play any part.
+ * Who saved against Midi-QOL's card, as `midiSavesOn` reads it once Midi has checked: by the tokens
+ * it records as saved, or as failed, each taken for its actor. The card's targets' own `saved`, which
+ * a check made again leaves as it was, counts only where nothing else says. Only once Midi has
+ * checked saves, by its Auto Check Saves, at all, and shown them: until then, it lists every target
+ * as failed. Seen by players for each target as Midi draws it, by the target alone (`midiSaveSeen`):
+ * neither the card's speaker, its DC, its whispers nor its activity's own Save Display play any part.
  * @param {ChatMessage} message
  * @param {object[]} targets
  * @param {ResultRules} rules
  * @returns {object[]|null}   Null where nothing is told.
  */
 function midiSaves(message, targets, rules) {
-  const flags = message.flags["midi-qol"];
   const check = rules.midi?.autoCheckSaves;
-  if ( (typeof check !== "string") || (check === "none") || !Array.isArray(flags.saveUuids) ) return null;
-  if ( !targets.some(target => typeof target?.saved === "boolean") ) return null;
-  const saved = new Set(tokenUuids(flags.saveUuids));
-  const failed = tokenUuids(flags.failedSaveUuids);
-  const verdicts = verdictsByActor([...saved, ...failed], token => (saved.has(token) ? "success" : "failure"));
+  const saves = ((typeof check === "string") && (check !== "none")) ? midiSavesOn(message) : null;
+  if ( !saves ) return null;
+  const saved = new Set(saves.saved);
+  const verdicts = verdictsByActor([...saved, ...saves.failed], token => (saved.has(token) ? "success" : "failure"));
   return targets.map(({ uuid }) => {
     const found = verdicts.get(uuid);
     return (found?.verdict && midiSaveSeen(rules, found.actor)) ? { save: found.verdict } : {};
@@ -1258,7 +1279,11 @@ function rollResult(message, campaign, rules, src) {
   if ( !field ) return null;
   const target = message.speakerActor?.uuid;
   if ( typeof target !== "string" ) return null;
-  if ( !rules.gmContent && obscured(message) ) return { field, value: { target } };
+  // Nothing of one shown as "??"; nor, since 0.65.0, of a save Midi-QOL rolls whose number is hidden,
+  // where its card tells players nothing of whether the creature saved.
+  if ( (rollsShown(message, rules) === "hidden") && (obscured(message) || !midiSaveSeen(rules, message.speakerActor)) ) {
+    return { field, value: { target } };
+  }
   const outcome = rollOutcome(message, src);
   if ( !outcome ) return { field, value: { target } };
   if ( !resultsTold(rules) && !midiHighlightShown(rules) ) return { field, value: { target } };
@@ -1297,15 +1322,6 @@ function rollOutcome(message, src) {
  */
 function obscured(message) {
   return message.flags?.["midi-qol"]?.obscureRoll === true;
-}
-
-/**
- * The uuids of tokens a Midi-QOL card lists.
- * @param {unknown} list
- * @returns {string[]}
- */
-function tokenUuids(list) {
-  return Array.isArray(list) ? list.filter(uuid => typeof uuid === "string") : [];
 }
 
 /**

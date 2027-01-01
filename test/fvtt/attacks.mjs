@@ -1,14 +1,14 @@
-// Players' attacks from the app, made in the game: the real module, dnd5e 5.3.3's real dice classes
-// (D20Roll, DamageRoll and their dice), dnd5e's items and attack activities ported (activity5e.mjs),
-// a stand-in Foundry core and app. MIDI=1 puts a stand-in Midi-QOL workflow in the world
-// (midi-fake.mjs). Run with --import ./unref-timers.mjs --import ./dnd5e-register.mjs, and
-// LIBWRAPPER=1 or OMIT_ROOT=1 as rolls.mjs takes them.
+// Players' attacks from the app, made in the game: the real module, dnd5e's real dice classes (D20Roll,
+// DamageRoll and their dice), dnd5e's items and attack activities ported (activity5e.mjs), a stand-in
+// Foundry core and app. MIDI=1 puts a stand-in Midi-QOL workflow in the world (midi-fake.mjs). Run with
+// --import ./unref-timers.mjs --import ./dnd5e-register.mjs, and LIBWRAPPER=1 or OMIT_ROOT=1 as
+// rolls.mjs takes them.
 import assert from 'node:assert/strict'
 import { combat, combatant, settle, settings, user, users, actors, message as fakeMessage } from './stub.mjs'
 
 const MODULE = process.env.MODULE_DIR
-import { DND5E5 } from './paths.mjs'
-const DND5E = `${DND5E5}/module/dice`
+import { DND5E } from './paths.mjs'
+const DICE = `${DND5E}/module/dice`
 const MIDI = !!process.env.MIDI
 const ok = message => console.log('ok -', message)
 
@@ -35,11 +35,11 @@ globalThis.document = { hidden: false }
 const { core, messages, seedRandom } = await import('./dice-core.mjs')
 if (process.env.OMIT_ROOT) core.omitRoot = true
 
-const { default: BasicDie } = await import(`${DND5E}/basic-die.mjs`)
-const { default: BasicRoll } = await import(`${DND5E}/basic-roll.mjs`)
-const { default: D20Die } = await import(`${DND5E}/d20-die.mjs`)
-const { default: D20Roll } = await import(`${DND5E}/d20-roll.mjs`)
-const { default: DamageRoll } = await import(`${DND5E}/damage-roll.mjs`)
+const { default: BasicDie } = await import(`${DICE}/basic-die.mjs`)
+const { default: BasicRoll } = await import(`${DICE}/basic-roll.mjs`)
+const { default: D20Die } = await import(`${DICE}/d20-die.mjs`)
+const { default: D20Roll } = await import(`${DICE}/d20-roll.mjs`)
+const { default: DamageRoll } = await import(`${DICE}/damage-roll.mjs`)
 Object.assign(CONFIG.Dice, { BasicDie, BasicRoll, D20Die, D20Roll, DamageRoll })
 CONFIG.Dice.terms.d = BasicDie
 CONFIG.DND5E = {
@@ -58,21 +58,13 @@ settings.set('criticalDamageMaxDice', false)
 settings.set('attackRollVisibility', 'hideAC')
 
 const { Actor5e } = await import('./actor5e.mjs')
-const { AttackActivity, equip, screen } = await import('./activity5e.mjs')
+const { AttackActivity, equip, Item5e, screen } = await import('./activity5e.mjs')
 const { midi, placeables, installMidi } = await import('./midi-fake.mjs')
 // dnd5e's registry of messages linked to a use's card, and its own attack activity's prototype.
 globalThis.dnd5e = {
   settings: { rulesVersion: 'modern' },
   documents: { activity: { AttackActivity } },
-  registry: {
-    messages: {
-      get(id, type) {
-        return [...messages.values()].filter(m => (m.flags?.dnd5e?.originatingMessage === id) && (m.flags?.dnd5e?.roll?.type === type))
-      },
-    },
-  },
 }
-globalThis.Item = { implementation: class { constructor(data) { Object.assign(this, data); this.system ??= {} } } }
 
 if (process.env.LIBWRAPPER) {
   globalThis.libWrapper = {
@@ -266,8 +258,8 @@ const checks = ['skill', 'tool', 'ability', 'save', 'death', 'initiative', 'hitD
 // Changed on purpose (module 0.58.0): and charges restored, right after a spell slot.
 // Changed on purpose (module 0.58.0, item 130): and a summoning's creatures listed, right after ending an enchantment.
 assert.deepEqual(hellos, {
-  Ashlands: [...checks, 'endConcentration', 'endTurn', 'undoEndTurn', 'attack', 'use', 'damage', 'endEnchantment', 'summonCreatures', 'spend', 'inspiration', 'spellSlot', 'restore', 'prepare', 'textRoll', 'textDamage', 'itemDamage', 'recharge'],
-  Mirkwood: [...checks, 'endConcentration', 'endTurn', 'undoEndTurn', 'textRoll'],
+  Ashlands: [...checks, 'endConcentration', 'endTurn', 'undoEndTurn', 'attack', 'use', 'damage', 'endEnchantment', 'summonCreatures', 'spend', 'inspiration', 'spellSlot', 'restore', 'prepare', 'ask', 'textRoll', 'textDamage', 'itemDamage', 'recharge'],
+  Mirkwood: [...checks, 'endConcentration', 'endTurn', 'undoEndTurn', 'ask', 'textRoll'],
 })
 const areas = Object.fromEntries(app.events.filter(e => e.type === 'bridge.hello').map(e => [e.campaign.title, e.data.features.rolls.areaAttacks]))
 assert.deepEqual(areas, { Ashlands: true, Mirkwood: false })
@@ -369,7 +361,7 @@ async function criticalAdditions() {
   settings.set('criticalDamageMaxDice', true)
   const powerful = await attack({ item: 'greataxe', activity: 'cleave', ...crit })
   settings.set('criticalDamageMaxDice', false)
-  assert.deepEqual(powerful.damage.rolls.map(r => [r.formula, r.dice, r.perDie]), [['2d12 + 3 + 12 + 1d6', [{ faces: 12, number: 2 }, { faces: 6, number: 1, added: true }], 1]])
+  assert.deepEqual(powerful.damage.rolls.map(r => [r.formula, r.dice, r.perDie]), [['1d12 + 24 + 3 + 1d6', [{ faces: 12, number: 1 }, { faces: 6, number: 1, added: true }], 1]])
   const hit = await attack({ item: 'greataxe', activity: 'cleave' })
   assert.deepEqual(hit.damage.rolls.map(r => [r.formula, r.dice]), [['1d12 + 3', [{ faces: 12, number: 1 }]]])
   ok(`a melee weapon's critical hit throws its wielder's extra die and its critical damage, planned as dnd5e makes them, its critical damage's marked added and never changed${MIDI ? ', into Midi\'s workflow' : ''}; with Powerful Critical, its extra die thrown with its own`)
@@ -439,8 +431,8 @@ async function criticalAdditions() {
 // die, are the damage's own that it adds, never the one it takes away; nor is it rolled at its
 // highest, which would take the most away. A critical hit doubles the die taken away, as dnd5e does.
 async function reducedDamage() {
-  const reduced = thorin.system.bonuses.mwak
-  thorin.system.bonuses.mwak = { damage: '- 1d4' }
+  const reduced = thorin.system.rolls.damage.mwak
+  thorin.system.rolls.damage.mwak = { bonus: '- 1d4' }
   const crit = { dice: [{ faces: 20, results: [20] }] }
   const posted = () => messages.size
   const damageOf = (use, dealt) => (MIDI ? workflowOf(use).damageRolls?.[0] : attackMessage(dealt.id)?.rolls[0])
@@ -502,22 +494,22 @@ async function reducedDamage() {
   const knuckled = await damage(knuckle.id, [])
   assert.equal(knuckled.status, 'done', JSON.stringify(knuckled))
   assert.equal(damageOf(knuckle.id, knuckled).formula, '1d3 + 3 - 1d4')
-  thorin.system.bonuses.mwak = reduced
+  thorin.system.rolls.damage.mwak = reduced
   const brass = await attack({ item: 'fist', activity: 'fist-punch' })
   const brassed = await damage(brass.id, [], { modifiers: { maximize: true } })
   assert.equal(brassed.status, 'done', JSON.stringify(brassed))
   assert.deepEqual([damageOf(brass.id, brassed).formula, brassed.rolls[0].total], ['1d3 + 3', 6])
-  thorin.system.bonuses.mwak = { damage: '- 1d4' }
+  thorin.system.rolls.damage.mwak = { bonus: '- 1d4' }
   ok(`damage the game rolls itself whose formula takes a die away, as a d3's under Reduce, isn't rolled at its highest either: refused, with no card${MIDI ? ' and no roll in its workflow' : ''}; rolled as it is, and at its highest where it takes none away`)
 
   // Ray of Enfeeblement's - 1d8 on a dice-less unarmed strike: Foundry's total, below 0.
-  thorin.system.bonuses.mwak = { damage: '- 1d8' }
+  thorin.system.rolls.damage.mwak = { bonus: '- 1d8' }
   const feeble = await attack({ item: 'unarmed', activity: 'unarmed-strike' })
   const enfeebled = await damage(feeble.id, [{ faces: 8, results: [8] }])
   assert.equal(enfeebled.status, 'done', JSON.stringify(enfeebled))
   assert.equal(enfeebled.rolls[0].total, -4)
   ok("damage that takes away more than it adds comes to Foundry's own total, below 0")
-  thorin.system.bonuses.mwak = reduced
+  thorin.system.rolls.damage.mwak = reduced
 }
 
 // ---- Spells items cast higher (module 0.20.0) ----
@@ -720,6 +712,38 @@ async function gmAttacks() {
   ok(`the Gamemaster's attack and its damage each list the messages they made, in order, never the other's or a player's copy${MIDI ? ', through Midi' : ''}; the player's list none`)
 }
 
+// ---- Since module 0.65.0: the ability an attack is made with ----
+// dnd5e 6 makes an attack with the ability last used on its item, which its dialog in Foundry changes; the app's is made with
+// the one its sheet shows and its damage is rolled with, and leaves an item never attacked with alone.
+{
+  const knife = new Item5e(thorin, weapon('knife', 'Knife', ['fin', 'lgt'], { id: 'knife-stab', attack: { ability: '' }, damage: [{ number: 1, denomination: 4, bonus: '@mod', types: ['piercing'] }] }))
+  thorin.items.set('knife', knife)
+  const written = []
+  const setFlag = knife.setFlag
+  knife.setFlag = function (scope, key, value) { written.push([key, value]); return setFlag.call(this, scope, key, value) }
+  const last = () => knife.getFlag('dnd5e', 'last.knife-stab.ability')
+  const stab = async () => {
+    written.length = 0
+    const made = await attack({ item: 'knife', activity: 'knife-stab' })
+    assert.equal(made.status, 'done', JSON.stringify(made))
+    const roll = MIDI ? workflowOf(made.id).attackRoll : attackMessage(made.id).rolls[0]
+    return [roll.formula, made.damage.rolls[0].formula, written.filter(([, value]) => !('attackMode' in value)).length]
+  }
+  assert.deepEqual(await stab(), ['1d20 + 3 + 3', '1d4 + 3', 0], 'never used: its best, and nothing written first')
+  await knife.setFlag('dnd5e', 'last.knife-stab', { ability: 'dex' })
+  assert.deepEqual(await stab(), ['1d20 + 3 + 3', '1d4 + 3', MIDI ? 1 : 0], 'Dexterity chosen in Foundry, Strength the better')
+  assert.equal(last(), 'str')
+  thorin.system.abilities.dex.mod = 5
+  assert.deepEqual(await stab(), ['1d20 + 5 + 3', '1d4 + 5', MIDI ? 1 : 0], 'a score raised since')
+  thorin.system.abilities.dex.mod = 2
+  thorin.items.delete('knife')
+  ok(`since module 0.65.0: an attack from the app is made with the ability its damage is, the best, whatever was last chosen on the item in Foundry${MIDI ? ", through Midi-QOL's workflow too, with no ammunition" : ''}`)
+}
+
+// The last Arrow of Fire, with fire damage of its own, as the bow's ammunition: deleted as it's fired where `uses` say so.
+const lastArrow = uses => thorin.items.set('fire', new Item5e(thorin, { id: 'fire', _id: 'fire', name: 'Arrow of Fire', type: 'consumable', activities: [],
+  system: { type: { value: 'ammo' }, quantity: 1, properties: [], uses, damage: { base: { number: 1, denomination: 4, types: ['fire'] } } } }))
+
 if (!MIDI) {
   // ---- dnd5e's path ----
   const hit = await attack()
@@ -731,8 +755,8 @@ if (!MIDI) {
   assert.equal(card.type, 'usage')
   assert.equal(card.author.id, 'alice')
   assert.equal(card.whisper.length, 0)
-  assert.deepEqual(card.flags.dnd5e.targets, [{ name: 'Goblin', img: 'goblin.webp', uuid: 'Actor.goblin', ac: 13 }])
-  assert.equal(swing.flags.dnd5e.originatingMessage, card.id)
+  assert.deepEqual(card.system.targets, [{ name: 'Goblin', img: null, actor: 'Actor.goblin', token: 'Scene.scene.Token.tok-goblin', ac: 13 }])
+  assert.equal(swing.system?.origin?.id, card.id)
   assert.equal(swing.author.id, 'alice')
   assert.deepEqual(faces(swing.rolls[0]), [[15]])
   assert.equal(swing.rolls[0].total, 21)
@@ -746,9 +770,9 @@ if (!MIDI) {
   const dealt = await damage(hit.id, [{ faces: 8, results: [6] }])
   assert.equal(dealt.status, 'done', JSON.stringify(dealt))
   const wound = [...messages.values()].find(m => m.flags?.['sending-stone']?.request === dealt.id)
-  assert.equal(wound.flags.dnd5e.roll.type, 'damage')
-  assert.equal(wound.flags.dnd5e.originatingMessage, card.id)
-  assert.deepEqual(wound.flags.dnd5e.targets, card.flags.dnd5e.targets)
+  assert.equal(wound.type, 'damage')
+  assert.equal(wound.system?.origin?.id, card.id)
+  assert.deepEqual(wound.system.targets, card.system.targets)
   assert.deepEqual(faces(wound.rolls[0]), [[6]])
   assert.equal(dealt.rolls[0].total, 9)
   assert.equal(card.flags['sending-stone'].damage, dealt.id)
@@ -807,12 +831,49 @@ if (!MIDI) {
   const shot = await attack({ item: 'bow', activity: 'bow-shot' })
   assert.equal(shot.status, 'done', JSON.stringify(shot))
   assert.equal(thorin.items.get('arrows').system.quantity, 1)
-  assert.equal(attackMessage(shot.id).flags.dnd5e.roll.ammunition, 'arrows')
+  assert.equal(attackMessage(shot.id).system.ammunition, 'arrows')
   await attack({ item: 'bow', activity: 'bow-shot' })
   assert.equal(thorin.items.get('arrows').system.quantity, 0)
   const empty = await attack({ item: 'bow', activity: 'bow-shot' })
   assert.deepEqual([empty.status, empty.reason], ['failed', 'ammo'])
   ok('spends ammunition as dnd5e does, and refuses a weapon with none left')
+
+  // Since module 0.65.0: an arrow's own damage told and rolled, as its card's Damage button rolls it; and the last one's too,
+  // which dnd5e deletes as it's fired and keeps on the attack's own message.
+  const { Item } = globalThis
+  globalThis.Item = class extends Item5e {
+    constructor(data, { parent }) { super(parent, data) }
+    static get implementation() { return this }
+    static [Symbol.hasInstance](value) { return value?.constructor?.name === 'Item5e' }
+    prepareFinalAttributes() {}
+  }
+  for (const uses of [{}, { autoDestroy: true }]) {
+    lastArrow(uses)
+    const lit = await attack({ item: 'bow', activity: 'bow-shot', ammunition: 'fire' })
+    assert.deepEqual(lit.damage?.rolls.map(({ formula }) => formula), ['1d8 + 2', '1d4'], JSON.stringify(lit))
+    const burnt = await damage(lit.id, [{ faces: 8, results: [5] }, { faces: 4, results: [3] }])
+    assert.deepEqual([burnt.status, burnt.rolls.map(({ total }) => total)], ['done', [7, 3]], JSON.stringify(burnt))
+    assert.equal(thorin.items.has('fire'), !uses.autoDestroy, 'the last one deleted where it destroys itself')
+    // Field by field what the card's own Damage button posts (attack.mjs:303-311), at the same target, but for the module's own marks.
+    const card = useCard(lit.id)
+    const { ability, ammunitionItem, mode } = attackMessage(lit.id).system
+    const before = new Set(messages.keys())
+    const theirs = game.user.targets
+    game.user.targets = new Set([placeables.get('tok-goblin')])
+    const event = { target: { closest: () => ({ dataset: { messageId: card.id } }) } }
+    await card.getAssociatedActivity().rollDamage({ event, ability, ammunition: ammunitionItem, attackMode: mode, isCritical: false }, { configure: false })
+    game.user.targets = theirs
+    const bare = ({ type, flavor, speaker, system, rolls }) => ({
+      type, flavor, speaker, system: system.toObject(),
+      rolls: rolls.map(({ formula, options: { sendingStone, ...options } }) => ({ formula, options })),
+    })
+    const pressed = [...messages.values()].find(m => !before.has(m.id))
+    const fromApp = [...messages.values()].find(m => m.flags?.['sending-stone']?.request === burnt.id)
+    assert.deepEqual(bare(fromApp), bare(pressed))
+    thorin.items.delete('fire')
+  }
+  globalThis.Item = Item
+  ok("since module 0.65.0: what an arrow adds is told and rolled, 1d8 + 2 and 1d4, the last one's too, which dnd5e deletes as it's fired")
 
   const bolt = await attack({ item: 'bolt', activity: 'bolt-cast' })
   assert.equal(bolt.status, 'done', JSON.stringify(bolt))
@@ -862,11 +923,11 @@ if (!MIDI) {
   assert.deepEqual(breathed.attack, { critical: false, fumble: false, outcome: null, targets: picked([['cb-gob', 'hit'], ['cb-ogre', 'miss']]) })
   const blast = attackMessage(breathed.id)
   assert.deepEqual([faces(blast.rolls[0]), blast.rolls[0].total, blast.rolls[0].options.target ?? null], [[[12]], 18, null])
-  assert.deepEqual([useCard(breathed.id).flags.dnd5e.targets.map(t => t.name), blast.flags.dnd5e.targets.map(t => t.name)], [['Goblin', 'Ogre'], ['Goblin', 'Ogre']])
+  assert.deepEqual([useCard(breathed.id).system.targets.map(t => t.name), blast.system.targets.map(t => t.name)], [['Goblin', 'Ogre'], ['Goblin', 'Ogre']])
   assert.deepEqual(breathed.damage.rolls[0].dice, [{ faces: 6, number: 2 }])
   const scorched = await damage(breathed.id, [{ faces: 6, results: [3, 4] }])
   assert.equal(scorched.status, 'done', JSON.stringify(scorched))
-  assert.deepEqual([scorched.rolls[0].total, attackMessage(scorched.id).flags.dnd5e.targets.map(t => t.name)], [7, ['Goblin', 'Ogre']])
+  assert.deepEqual([scorched.rolls[0].total, attackMessage(scorched.id).system.targets.map(t => t.name)], [7, ['Goblin', 'Ogre']])
   assert.deepEqual([screen.templates, screen.subsequent, screen.notifications], [0, [], []])
   ok('an area attack is made at the targets picked, without a template, its roll against no armor class, and says whether it hit each, in the order picked')
 
@@ -903,8 +964,8 @@ if (!MIDI) {
   const noTarget = await attack({ target: null, item: 'dagger', activity: 'dagger-stab' })
   assert.equal(noTarget.status, 'done')
   assert.equal(noTarget.attack.outcome, null)
-  assert.deepEqual(useCard(noTarget.id).flags.dnd5e.targets, [])
-  assert.equal(attackMessage(noTarget.id).flags.dnd5e.roll.attackMode, 'oneHanded')
+  assert.deepEqual(useCard(noTarget.id).system.targets, [])
+  assert.equal(attackMessage(noTarget.id).system.mode, 'oneHanded')
   ok('attacks with no target, with the weapon\'s first attack mode')
 
   const knuckle = await attack({ item: 'fist', activity: 'fist-punch' })
@@ -952,7 +1013,7 @@ if (!MIDI) {
   assert.equal(wf.chatCard, card)
   assert.equal(card.author.id, 'gm')
   assert.deepEqual([...wf.targets].map(t => t.id), ['tok-goblin'])
-  assert.deepEqual(card.flags.dnd5e.targets.map(t => t.name), ['Goblin'])
+  assert.deepEqual(card.system.targets.map(t => t.name), ['Goblin'])
   assert.deepEqual([...game.user.targets].map(t => t.id), ['tok-ogre'], 'the Gamemaster\'s targets are put back')
   assert.deepEqual(faces(wf.attackRoll), [[15]])
   assert.equal(hit.attack.outcome, 'hit')
@@ -1003,17 +1064,16 @@ if (!MIDI) {
   ogre.actor.system.attributes.ac.value = null
   const covered = await attack({ target: target('cb-ogre'), dice: [{ faces: 20, results: [18] }] })
   ogre.actor.system.attributes.ac.value = 20
-  assert.deepEqual(useCard(covered.id).flags.dnd5e.targets.map(({ ac }) => ac), [null], 'the card says total cover')
+  assert.deepEqual(useCard(covered.id).system.targets.map(({ ac }) => ac), [null], 'the card says total cover')
   assert.equal(covered.attack.outcome, 'miss', 'Always, Midi checking none: total cover a miss')
   assert.ok(!JSON.stringify(covered).includes('"ac"'), 'no armor class')
   // A target its card doesn't list tells nothing.
-  const unlisted = Hooks.on('preCreateChatMessage', (message, source) => {
-    const flags = source?.flags?.dnd5e ?? message.flags?.dnd5e
-    if (Array.isArray(flags?.targets)) flags.targets = flags.targets.filter(({ uuid }) => uuid !== goblin.actor.uuid)
+  const unlisted = Hooks.on('preCreateChatMessage', message => {
+    message.updateSource({ system: { targets: message.system.targets.filter(({ actor }) => actor !== goblin.actor.uuid) } })
   })
   const unnamed = await attack()
   Hooks.off('preCreateChatMessage', unlisted)
-  assert.deepEqual(useCard(unnamed.id).flags.dnd5e.targets, [], 'the card lists no target')
+  assert.deepEqual(useCard(unnamed.id).system.targets, [], 'the card lists no target')
   assert.equal(unnamed.attack.outcome, null, 'Always, Midi checking none: a target the card doesn\'t list')
   assert.ok(!JSON.stringify(unnamed).includes('"ac"'), 'no armor class')
   settings.delete('chatResults')
@@ -1115,6 +1175,72 @@ if (!MIDI) {
   game.user.targets = new Set()
   ok("an area attack at a target the Gamemaster isn't viewing says nothing of whether it hit that one, which Midi didn't check")
 
+  // The Gamemaster's Foundry loaded again (module 0.65.0): Midi rebuilds the workflow from its card.
+  game.user.targets = new Set()
+  const left = await attack()
+  globalThis.MidiQOL.Workflow.reload()
+  const lost = await damage(left.id, [{ faces: 8, results: [5] }])
+  assert.deepEqual([left.attack.outcome, lost.status, lost.reason], ['hit', 'failed', 'gone'], "never that it's rolled already")
+  ok("an attack's damage, asked once Foundry is loaded again, is refused as gone where Midi's workflow, rebuilt from its card, waits for none")
+
+  // Midi's 14.7.1 waits for no damage with Auto Check Hits off: rolled then as dnd5e's own.
+  Object.assign(midi, { endsUnrolled: true })
+  midi.settings.autoCheckHit = 'none'
+  const unwaited = await attack()
+  assert.deepEqual([unwaited.status, !!unwaited.damage, workflowOf(unwaited.id).damageRolls], ['done', true, null])
+  assert.deepEqual((await damage(unwaited.id, [{ faces: 8, results: [5] }])).rolls.map(roll => roll.total), [8])
+  // Rolled meanwhile in Foundry, into Midi's workflow all the same: not rolled a second time.
+  const elsewhere = await attack()
+  const rolledInto = workflowOf(elsewhere.id)
+  await rolledInto.activity.rollDamage({ workflow: rolledInto, midiOptions: { fastForwardDamage: true } }, { configure: false }, { create: false })
+  const twice = await damage(elsewhere.id, [{ faces: 8, results: [5] }])
+  assert.deepEqual([rolledInto.damageRolls.length, twice.status, twice.reason], [1, 'failed', 'not-waiting'])
+  // Nor once Foundry is loaded again and Midi has no workflow for the card: the card itself holds its damage.
+  await rolledInto.displayDamageRolls()
+  globalThis.MidiQOL.Workflow.removeWorkflow(rolledInto.id)
+  const later = await damage(elsewhere.id, [{ faces: 8, results: [5] }])
+  assert.deepEqual([later.status, later.reason], ['failed', 'not-waiting'], JSON.stringify(later))
+  // Nor offered where Midi's workflow has it by its end; nor where that isn't over in five minutes, which pass here at the
+  // module's next look at it, and for that look alone.
+  Hooks.once('midi-qol.preRollFinished', workflow => { workflow.damageRolls = [workflow.attackRoll] })
+  const whole = await attack()
+  assert.deepEqual([whole.status, whole.damage ?? null], ['done', null], 'its damage rolled by its end')
+  Object.assign(midi, { endsUnrolled: false })
+  const { now } = Date
+  let looks = 0
+  Hooks.once('midi-qol.preAttackRollComplete', workflow => { workflow.WorkflowState_WaitForDamageRoll = () => { looks = 1; return null } })
+  Date.now = () => (looks && new Error().stack.includes('workflowSettled')) ? now() + (300_000 * looks++) : now()
+  const unended = await attack()
+  Date.now = now
+  assert.deepEqual([unended.status, unended.damage ?? null, looks > 1], ['done', null, true], "its workflow not over: Midi's still to roll")
+  midi.settings.autoCheckHit = 'all'
+  ok("an attack Midi ends without its damage, hits not checked, still offers it, rolled as dnd5e's own, unless it was rolled meanwhile in Midi's workflow, or is on Midi's card once that workflow is gone; never one whose damage is there by its end, or whose workflow isn't over")
+
+  // What the last arrow adds, which Midi's workflow alone keeps, as it's deleted as it's fired and Midi makes no attack message.
+  for (const over of [false, true]) {
+    Object.assign(midi, { endsUnrolled: over })
+    midi.settings.autoCheckHit = over ? 'none' : 'all'
+    lastArrow({ autoDestroy: true })
+    const lit = await attack({ item: 'bow', activity: 'bow-shot', ammunition: 'fire' })
+    assert.deepEqual([thorin.items.has('fire'), lit.damage?.rolls.map(({ formula }) => formula)], [false, ['1d8 + 2', '1d4']], JSON.stringify(lit))
+    const burnt = await damage(lit.id, [{ faces: 8, results: [5] }, { faces: 4, results: [3] }])
+    assert.deepEqual([burnt.status, burnt.rolls?.map(({ total }) => total)], ['done', [7, 3]], `${over ? 'ended' : 'waiting'}: ${JSON.stringify(burnt)}`)
+  }
+  Object.assign(midi, { endsUnrolled: false })
+  midi.settings.autoCheckHit = 'all'
+  ok("since module 0.65.0: the last arrow's own damage is told and rolled, 1d8 + 2 and 1d4, whether Midi waits for the damage or ended the attack without it")
+
+  // One Midi refuses, cancels or splits by target, and stops in the state it's in: by how it came out alone.
+  const flow = globalThis.MidiQOL.Workflow.prototype
+  const passed = flow.WorkflowState_PreambleComplete
+  for (const [outcome, reason] of [['invalid', 'midi'], ['cancelled', 'midi'], ['split', 'no-attack']]) {
+    flow.WorkflowState_PreambleComplete = function () { this.outcome = outcome; return null }
+    const refused = await attack()
+    assert.deepEqual([refused.status, refused.reason], ['failed', reason], outcome)
+  }
+  flow.WorkflowState_PreambleComplete = passed
+  ok('an attack Midi refuses, cancels or splits by target, as its outcome alone says, is told so at once, and holds up nobody after it')
+
   // A Gamemaster answering what Midi asks them, after the app was told it took too long.
   midi.holdNext = 80_000
   const slow = attackCommand()
@@ -1148,7 +1274,7 @@ if (!MIDI) {
   // Changed on purpose (round 0.42.1 §U.7.1): and a spell slot spent or restored, after Heroic Inspiration.
   // Changed on purpose (round 0.42.1 §P.6.1): and a spell prepared or unprepared, after the charges.
   // Changed on purpose (module 0.58.0): and charges restored, right after a spell slot.
-  assert.deepEqual(ashlands().at(-1).data.features.rolls.kinds, [...checks, 'endConcentration', 'endTurn', 'undoEndTurn', 'spend', 'inspiration', 'spellSlot', 'restore', 'prepare', 'textRoll', 'textDamage', 'itemDamage', 'recharge'])
+  assert.deepEqual(ashlands().at(-1).data.features.rolls.kinds, [...checks, 'endConcentration', 'endTurn', 'undoEndTurn', 'spend', 'inspiration', 'spellSlot', 'restore', 'prepare', 'ask', 'textRoll', 'textDamage', 'itemDamage', 'recharge'])
   assert.equal(ashlands().at(-1).data.features.rolls.areaAttacks, false)
   assert.equal(ashlands().at(-1).data.features.rolls.modifiers, true)
   const off = await attack()

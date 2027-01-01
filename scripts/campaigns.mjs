@@ -37,7 +37,7 @@ import { diceStatus } from "./dice-plan.mjs";
  *                                    apart from `rolls`.
  * @property {boolean} dishes         Does it take its players' dishes from the Magical Recipe Book,
  *                                    since 0.38.0, a card for the Gamemaster each? Off until the
- *                                    Gamemaster turns it on, apart from `rolls`, under dnd5e 5.
+ *                                    Gamemaster turns it on, apart from `rolls`.
  * @property {boolean} effects        May its players turn off, turn on and delete their own
  *                                    characters' effects from the app, since 0.39.0, those their
  *                                    party put there? Off until the Gamemaster turns it on, apart

@@ -1,36 +1,32 @@
-// Place area on an area use's card from the app (module 0.61.0, item 175): the hello's areaCheck;
-// Place area for the Gamemaster in place of dnd5e's Place Template, once, and none for a player, an
-// Assistant who may not make one or a Gamemaster viewing no scene; dnd5e's own placing of the
-// activity as cast, linked to it without Midi-QOL and not under it; who it catches, each pick in
-// it, outside it or elsewhere, or with no picks everyone it catches, in the card's line; any part
-// of a token's space counting, each of an area's documents on its own (`insideArea`,
-// `insideAnyArea`, `footprintOf`, a pure table); Select those inside; Place again, and a placing
-// cancelled; a move of the area checked again on the bridge alone; none on a card posted as it is,
-// a use with no area, a card not from the app, or an area Midi places around its user. Under
-// Midi-QOL, Place area beside Midi's Place Measured Template where the card keeps it, cast under
-// Auto Target off, with the line that tells them apart, whatever Auto Target is once it's drawn;
-// under Auto Target on, none until the use is done with its targets, the Gamemaster's targets put
-// back after, and the placing waiting its turn among uses from the app. The real module; dnd5e
-// 5.3.3's real dice classes, or 6.0.5's with DND5E6=1; dnd5e's actors, items and activities ported
-// (actor5e.mjs, activity5e.mjs, with its Place Template on); dnd5e's AbilityTemplate (5.3.3,
-// canvas/ability-template.mjs:52-122, 141-281) and TemplatePlacement (6.0.5,
-// canvas/template-placement.mjs:52-189) as their fromActivity hand the activity and its hooks the
-// data, placed by a scripted step or cancelled, made a Region (effects-core.mjs's regionOn) with
-// rings for its shapes or, at A12's switch, a MeasuredTemplate; scenes and tokens as v14 has them
-// (token-core.mjs) on a square grid; with MIDI=1, midi-fake.mjs's workflow; a stand-in Foundry core
-// and app. Run with --import ./unref-timers.mjs --import ./dnd5e-register.mjs, and SLIM_CHECK=1
-// (every full sheet posted slims and expands back). Since module 0.62.0 (item 183), under dnd5e 6,
-// the card as the app was told it by its type, its targets the module's own picks.
+// Place area on an area use's card from the app (module 0.61.0, item 175): the hello's areaCheck; Place
+// area for the Gamemaster in place of dnd5e's Place Template, once, and none for a player, an Assistant
+// who may not make one or a Gamemaster viewing no scene; dnd5e's own placing of the activity as cast,
+// linked to it without Midi-QOL and not under it; who it catches, each pick in it, outside it or
+// elsewhere, or with no picks everyone it catches, in the card's line; any part of a token's space
+// counting, each of an area's documents on its own (`insideArea`, `insideAnyArea`, `footprintOf`, a
+// pure table); Select those inside; Place again, and a placing cancelled; a move of the area checked
+// again on the bridge alone; none on a card posted as it is, a use with no area, a card not from the
+// app, or an area Midi places around its user. Under Midi-QOL, Place area beside Midi's Place Measured
+// Template where the card keeps it, cast under Auto Target off, with the line that tells them apart,
+// whatever Auto Target is once it's drawn; under Auto Target on, none until the use is done with its
+// targets, the Gamemaster's targets put back after, and the placing waiting its turn among uses from
+// the app. The real module; dnd5e's real dice classes; dnd5e's actors, items and activities ported
+// (actor5e.mjs, activity5e.mjs); dnd5e's TemplatePlacement (6.0.5, canvas/template-placement.mjs:52-189)
+// as its fromActivity hands the activity and its hooks the data, placed by a scripted step or cancelled,
+// made a Region (effects-core.mjs's regionOn) with rings for its shapes; scenes and tokens as v14 has
+// them (token-core.mjs) on a square grid; with MIDI=1, midi-fake.mjs's workflow; a stand-in Foundry core
+// and app. Run with --import ./unref-timers.mjs --import ./dnd5e-register.mjs, and SLIM_CHECK=1 (every
+// full sheet posted slims and expands back). Since module 0.62.0 (item 183) the card as the app was told
+// it by its type, its targets the module's own picks.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { JSDOM } from 'jsdom'
 import { settings, user, users, actors, combat, combatant } from './stub.mjs'
-import { DND5E5, DND5E6 as DND5E6_ROOT } from './paths.mjs'
+import { DND5E } from './paths.mjs'
 
 const MODULE = process.env.MODULE_DIR
 const MIDI = Boolean(process.env.MIDI)
-const DND5E6 = Boolean(process.env.DND5E6)
-const DND5E = DND5E6 ? `${DND5E6_ROOT}/module/dice` : `${DND5E5}/module/dice`
+const DICE = `${DND5E}/module/dice`
 let oks = 0
 const ok = message => { oks++; console.log('ok -', message) }
 
@@ -61,19 +57,17 @@ Date.now = () => frozen ?? realNow()
 
 // ---- dnd5e ----
 const { messages } = await import('./dice-core.mjs')
-const { default: BasicDie } = await import(`${DND5E}/basic-die.mjs`)
-const { default: BasicRoll } = await import(`${DND5E}/basic-roll.mjs`)
-const { default: D20Die } = await import(`${DND5E}/d20-die.mjs`)
-const { default: D20Roll } = await import(`${DND5E}/d20-roll.mjs`)
-const { default: DamageRoll } = await import(`${DND5E}/damage-roll.mjs`)
+const { default: BasicDie } = await import(`${DICE}/basic-die.mjs`)
+const { default: BasicRoll } = await import(`${DICE}/basic-roll.mjs`)
+const { default: D20Die } = await import(`${DICE}/d20-die.mjs`)
+const { default: D20Roll } = await import(`${DICE}/d20-roll.mjs`)
+const { default: DamageRoll } = await import(`${DICE}/damage-roll.mjs`)
 Object.assign(CONFIG.Dice, { BasicDie, BasicRoll, D20Die, D20Roll, DamageRoll })
 CONFIG.Dice.terms.d = BasicDie
-if (DND5E6) game.system.version = '6.0.5'
-// dnd5e's areas and the shapes each release draws them as (5.3.3 config.mjs:2520-2566; 6.0.5's the
-// same but its radius an emanation and a ring of its own), and core's cone angle.
+// dnd5e's areas and the shapes it draws them as (config.mjs's areaTargetTypes), and core's cone angle.
 const AREAS = {
-  circle: 'circle', cone: 'cone', cube: 'rect', cylinder: 'circle', line: 'ray', radius: DND5E6 ? 'emanation' : 'circle',
-  sphere: 'circle', square: 'rect', wall: 'ray', ...(DND5E6 && { ring: 'ring' }),
+  circle: 'circle', cone: 'cone', cube: 'rect', cylinder: 'circle', line: 'ray', radius: 'emanation',
+  sphere: 'circle', square: 'rect', wall: 'ray', ring: 'ring',
 }
 CONFIG.DND5E = {
   skills: { prc: { label: 'Perception', ability: 'wis' } },
@@ -98,19 +92,17 @@ Object.assign(game.i18n.translations, {
 game.i18n.format = function (key, data = {}) {
   return this.localize(key).replace(/\{(\w+)\}/g, (match, name) => ((name in data) ? String(data[name]) : match))
 }
-globalThis._loc ??= (key, data) => (data ? game.i18n.format(key, data) : game.i18n.localize(key))
 
 const { Actor5e } = await import('./actor5e.mjs')
-const { Activity, AttackActivity, SaveActivity, DamageActivity, HealActivity, activityTypes, equip, port } = await import('./activity5e.mjs')
+const { Activity, AttackActivity, SaveActivity, DamageActivity, HealActivity, activityTypes, equip } = await import('./activity5e.mjs')
+const { drawCard } = await import('./usage-card.mjs')
 const { midi, placeables, installMidi } = await import('./midi-fake.mjs')
 
 // ---- dnd5e's placing, scripted ----
 // Each placing takes the next step: where the Gamemaster puts it, `x`, `y` and `rotation`; or a
 // cancel; and, where given, a promise it waits on first, `hold`, as a Gamemaster still placing.
-// `given` keeps the data each placing handed dnd5e's hook last, `activities` the activity, and
-// `previews` what dnd5e 5.3.3's preview held of the activity as it drew. `template` makes a
-// MeasuredTemplate in place of a Region (A12).
-const placement = { steps: [], given: [], activities: [], previews: [], template: false }
+// `given` keeps the data each placing handed dnd5e's hook last, and `activities` the activity.
+const placement = { steps: [], given: [], activities: [] }
 const nextStep = () => placement.steps.shift() ?? { x: 0, y: 0, rotation: 0 }
 const { deepClone, mergeObject } = foundry.utils
 
@@ -145,84 +137,6 @@ const ringsOfShape = (shape, grid) => {
   }
 }
 const flat = ring => ({ points: ring.flatMap(point => [point.x, point.y]) })
-/** dnd5e 5.3.3's template data as a Region's shape, as Foundry v14 keeps a template's area. */
-const shapeOfTemplate = (data, grid) => {
-  const scale = grid.size / grid.distance
-  const at = { x: data.x, y: data.y, rotation: data.direction ?? 0 }
-  if (data.t === 'circle') return { ...at, type: 'circle', radius: data.distance * scale }
-  if (data.t === 'cone') return { ...at, type: 'cone', angle: data.angle, radius: data.distance * scale }
-  if (data.t === 'ray') return { ...at, type: 'line', length: data.distance * scale, width: data.width * scale }
-  return { ...at, type: 'rectangle', width: data.width * scale, height: data.width * scale }
-}
-
-// The MeasuredTemplates made at A12's switch, by uuid.
-const templates = new Map()
-let templateIds = 0
-/** A MeasuredTemplate as core keeps one, its placeable drawing its shape about its origin. */
-function templateOn(on, data) {
-  const id = `template${String(++templateIds).padStart(8, '0')}`
-  const template = {
-    ...deepClone(data), id, documentName: 'MeasuredTemplate', parent: on, uuid: `Scene.${on.id}.MeasuredTemplate.${id}`,
-    async update(changes) {
-      Object.assign(this, changes)
-      await Hooks.callAll('updateMeasuredTemplate', this, changes, {}, game.user?.id)
-      return this
-    },
-    async delete() {
-      templates.delete(this.uuid)
-      await Hooks.callAll('deleteMeasuredTemplate', this, {}, game.user?.id)
-      return this
-    },
-  }
-  template.object = { _computeShape: () => flat(ringsOfShape(shapeOfTemplate({ ...template, x: 0, y: 0 }, on.grid), on.grid)[0]) }
-  templates.set(template.uuid, template)
-  return template
-}
-
-/** dnd5e 5.3.3's AbilityTemplate, its fromActivity as the source has it, its preview scripted. */
-class AbilityTemplate {
-  constructor(data) { this.document = data }
-
-  static fromActivity(activity, options = {}) {
-    const target = activity.target?.template ?? {}
-    const templateShape = dnd5e.config.areaTargetTypes[target.type]?.template
-    if (!templateShape) return null
-    const rollData = activity.getRollData()
-    const templateData = mergeObject({
-      t: templateShape, user: game.user.id, distance: target.size, direction: 0, x: 0, y: 0, fillColor: game.user.color,
-      flags: { dnd5e: {
-        dimensions: { size: target.size, width: target.width, height: target.height, adjustedSize: target.type === 'radius' },
-        item: activity.item.uuid, origin: activity.uuid, spellLevel: rollData.item.level,
-      } },
-    }, options)
-    if (templateShape === 'cone') templateData.angle = CONFIG.MeasuredTemplate.defaults.angle
-    if (templateShape === 'rect') Object.assign(templateData, { width: target.size, t: 'ray' })
-    if (templateShape === 'ray') templateData.width = target.width ?? canvas.dimensions.distance
-    if (Hooks.call('dnd5e.preCreateActivityTemplate', activity, templateData) === false) return null
-    placement.activities.push(activity)
-    placement.given.push(deepClone(templateData))
-    const created = Array.from({ length: target.count || 1 }, () => {
-      const object = new this(deepClone(templateData))
-      object.activity = activity
-      object.item = activity.item
-      return object
-    })
-    Hooks.callAll('dnd5e.createActivityTemplate', activity, created)
-    return created
-  }
-
-  /** Resolved with what's made; a cancel rejects with nothing, as dnd5e's does. */
-  async drawPreview() {
-    const step = nextStep()
-    placement.previews.push({ activity: this.activity, item: this.item })
-    await step.hold
-    if (step.cancel) return Promise.reject()
-    const data = { ...this.document, x: step.x, y: step.y, direction: step.rotation ?? 0 }
-    if (placement.template) return canvas.scene.createEmbeddedDocuments('MeasuredTemplate', [data])
-    return canvas.scene.createEmbeddedDocuments('Region', [{ name: 'Template', shapes: [shapeOfTemplate(data, canvas.scene.grid)], flags: data.flags }])
-  }
-}
-
 /** dnd5e 6.0.5's TemplatePlacement, its fromActivity as the source has it, its placing scripted. */
 const TemplatePlacement = {
   createShapeData({ type, ...sizes }) {
@@ -282,24 +196,13 @@ globalThis.dnd5e = {
   settings: { rulesVersion: 'modern' },
   dice: { DamageRoll },
   documents: { activity: { AttackActivity, SaveActivity, DamageActivity, HealActivity } },
-  registry: {
-    messages: {
-      get(id, type) {
-        return [...messages.values()].filter(m => (m.flags?.dnd5e?.originatingMessage === id) && (m.flags?.dnd5e?.roll?.type === type))
-      },
-    },
-  },
   config: CONFIG.DND5E,
-  canvas: { AbilityTemplate, TemplatePlacement },
+  canvas: { TemplatePlacement },
 }
-globalThis.Item = { implementation: class { constructor(data) { Object.assign(this, data); this.system ??= {} } } }
-// Foundry's fromUuidSync for Regions (effects-core.mjs), wrapped by token-core.mjs's for tokens, and
-// here for the MeasuredTemplates A12 makes.
+// Foundry's fromUuidSync for Regions (effects-core.mjs), wrapped by token-core.mjs's for tokens.
 const { installEffectsCore, regionOn, regions } = await import('./effects-core.mjs')
 installEffectsCore()
 const { placeToken, scene } = await import('./token-core.mjs')
-const sceneSync = globalThis.fromUuidSync
-globalThis.fromUuidSync = (uuid, options) => templates.get(uuid) ?? sceneSync(uuid, options)
 
 // ---- The users ----
 users.activeGM = user('gm', 'Gamemaster', true)
@@ -326,7 +229,7 @@ const d6 = (number, type) => [{ number, denomination: 6, types: [type] }]
 // feature's 30-foot cone from herself; a cube that asks saves and deals no damage; another module's
 // sphere; a save at one creature, with no area; an attack at a 20-foot sphere; Spirit Guardians, a
 // Self radius, which Midi-QOL places around her; Twin Flares, two 10-foot spheres; and under
-// Midi-QOL its emanation with no template.
+// Midi-QOL its emanation with no template, and an attack at everyone about her, a Self radius too.
 const ember = add(new Actor5e({ id: 'ember', name: 'Ember', owners: ['alice'], mods: { cha: 3, dex: 2 }, hp: { value: 30, max: 30, temp: 0 } }))
 alice.character = ember
 equip(ember, {
@@ -349,6 +252,7 @@ equip(ember, {
     spell('flares', 'Twin Flares', 2, { id: 'flares-burst', type: 'save', range: 'ft', template: 'sphere', templateSize: 10, templateCount: 2, affects: 'creature', save: ['dex'], dc: 13, damage: d6(2, 'fire') }),
     ...(MIDI ? [
       spell('calm', 'Calming Aura', 1, { id: 'calm-aura', type: 'save', range: 'self', template: 'emanationNoTemplate', affects: 'creature', save: ['wis'], dc: 15, effects: ['Calmed'] }),
+      spell('whirl', 'Whirling Acid', 1, { id: 'whirl-attack', type: 'attack', ability: 'cha', range: 'self', template: 'radius', templateSize: 10, affects: 'creature', damage: d6(1, 'fire') }),
     ] : []),
   ],
 })
@@ -375,14 +279,13 @@ for (const each of [home, far]) {
     },
     /** As core's, its documents made, then each one's hook. */
     async createEmbeddedDocuments(type, data) {
-      const made = data.map(each => ((type === 'Region') ? regionOn(this, each) : templateOn(this, each)))
+      if (type !== 'Region') throw new Error(`No ${type} here`)
+      const made = data.map(each => regionOn(this, each))
       for (const document of made) {
-        if (type === 'Region') {
-          Object.defineProperty(document, 'polygons', {
-            configurable: true, get() { return (this._source.shapes ?? []).flatMap(shape => ringsOfShape(shape, GRID)).map(flat) },
-          })
-        }
-        await Hooks.callAll((type === 'Region') ? 'createRegion' : 'createMeasuredTemplate', document, {}, game.user?.id)
+        Object.defineProperty(document, 'polygons', {
+          configurable: true, get() { return (this._source.shapes ?? []).flatMap(shape => ringsOfShape(shape, GRID)).map(flat) },
+        })
+        await Hooks.callAll('createRegion', document, {}, game.user?.id)
       }
       return made
     },
@@ -415,8 +318,6 @@ if (MIDI) {
     ...canvasOf, scene: home,
     tokens: { setTargets(ids) { game.user.targets = new Set(ids.map(id => canvas.scene?.tokens.get(id)?.object).filter(Boolean)) } },
   }
-  // dnd5e's Place Template on an area's card, which a use from the app goes without.
-  port.placeTemplate = true
 }
 // dnd5e reads the canvas through `game.canvas` (mixin.mjs:775).
 Object.defineProperty(game, 'canvas', { configurable: true, get: () => globalThis.canvas })
@@ -481,12 +382,8 @@ const workflowOf = id => midi.made.find(w => w.workflowOptions.sendingStone === 
 const ended = workflow => workflow.currentAction === workflow.WorkflowState_Completed
 const idsOf = set => [...(set ?? [])].map(token => token.id).sort()
 const activityOf = (item, id) => ember.items.get(item).system.activities.get(id)
-// The buttons a card shows, by action: drawn into its content under dnd5e 5, listed in
-// `system.buttons` under dnd5e 6.
-const actionsOf = card => [
-  ...[...String(card?.content ?? '').matchAll(/data-action="(\w+)"/g)].map(match => match[1]),
-  ...(card?.system?.buttons ?? []).map(button => button.action ?? button.dataset?.action),
-]
+// The buttons a card shows, by action.
+const actionsOf = card => (card?.system?.buttons ?? []).map(button => button.action)
 // Every chat event the app was sent of a message.
 const chatEvents = id => app.events.filter(e => ['chat.message.created', 'chat.message.updated'].includes(e.type) && (e.data.message?.id === id))
 
@@ -500,11 +397,16 @@ const swapped = async (viewer, run) => {
     Object.defineProperty(game, 'user', was)
   }
 }
+// What was rolled of a use, beneath its card's face: a row too, whose roll and whose delete button are
+// buttons (templates/chat/usage-card.hbs, documents/chat-message.mjs:244).
+const SUMMARY = '<div class="card-summary"><section class="icon-row save-summary"><button class="dice-roll"></button><button data-action="deleteMessage"></button></section></div>'
 async function render(card, viewer = gm) {
   const html = document.createElement('li')
   html.className = 'chat-message message'
-  html.innerHTML = `<header class="message-header"></header><div class="message-content">${card.content ?? ''}</div>`
-  await swapped(viewer, () => Hooks.callAll('dnd5e.renderChatMessage', card, html))
+  await swapped(viewer, () => {
+    html.innerHTML = `<header class="message-header"></header><div class="message-content">${drawCard(card)}${SUMMARY}</div>`
+    return Hooks.callAll('dnd5e.renderChatMessage', card, html)
+  })
   return html
 }
 const placesOf = html => html.querySelectorAll('.sending-stone-area-place')
@@ -564,15 +466,16 @@ const card = useCard(fireball.id)
   const drawn = await render(card)
   assert.equal(placesOf(drawn).length, 1, "one Place area on the Gamemaster's client")
   assert.equal(placesOf(drawn)[0].textContent.trim(), 'Place area', 'its words')
-  // dnd5e 5.3.3's card keeps its row of buttons, Place Template taken off it: Place area is put in it.
-  if (!MIDI && !DND5E6) assert.ok(placesOf(drawn)[0].parentElement.matches('.card-buttons'), "Place area in the card's row of buttons")
+  // Beneath the card's last row of buttons, at the end of its face, before what was rolled of it.
+  const { previousElementSibling: before, nextElementSibling: after, parentElement: face } = placesOf(drawn)[0]
+  assert.ok(before.matches('.icon-row') && before.querySelector('button') && !after && face.matches('.chat-card'), drawn.innerHTML)
   await swapped(gm, () => Hooks.callAll('dnd5e.renderChatMessage', card, drawn))
   assert.equal(placesOf(drawn).length, 1, 'drawn again, still one')
   assert.equal(placesOf(await render(card, alice)).length, 0, "none on a player's")
   // Under Midi-QOL with Auto Target off, as here, but Midi's Place Measured Template not on its card
   // (`midi.placeTemplateButton` off): nothing to tell Place area from.
   assert.equal(whichOf(drawn).length, 0, MIDI ? "no line telling the buttons apart where Midi's card has no Place Measured Template" : 'no line telling the buttons apart without Midi-QOL')
-  ok(`A2: ${MIDI ? "Midi's" : `dnd5e ${DND5E6 ? 6 : 5}'s`} card of a Fireball from the app${MIDI ? '' : ', which has no Place Template,'} has one Place area for the Gamemaster, still one drawn twice, and none for a player${MIDI ? "; no line telling the buttons apart, with no Place Measured Template on it, Auto Target off" : ''}`)
+  ok(`A2: ${MIDI ? "Midi's" : `dnd5e 6's`} card of a Fireball from the app${MIDI ? '' : ', which has no Place Template,'} has one Place area for the Gamemaster, still one drawn twice, and none for a player${MIDI ? "; no line telling the buttons apart, with no Place Measured Template on it, Auto Target off" : ''}`)
 }
 // The same picks attacked with Acid Spray, an area attack: its card too has Place area in place of
 // dnd5e's Place Template (dnd5eAttack's own hook, as dnd5eUse's).
@@ -599,14 +502,12 @@ const sprayCard = useCard(sprayed.id)
   const told = chatEvents(card.id).length
   const before = chatEvents(card.id).at(-1).data.message
   // Since module 0.62.0 (item 183): under dnd5e 6, the card as the app was told it is told by its
-  // type, its targets the four picks the module's flags name; under Midi-QOL, whose card's `system`
-  // names only the three drawn, the Bandit, on another scene, kept by the flags alone.
+  // type, its targets the four picks its `system` names: since 0.65.0 under Midi-QOL too, which draws only
+  // three, the Bandit being on another scene.
   const picked = ['Goblin', 'Orc', 'Wolf', 'Bandit']
-  if (DND5E6) {
-    assert.deepEqual([before.dnd5e.messageType, before.dnd5e.roll], ['usage', null], 'the card told by its type')
-    assert.deepEqual(before.dnd5e.targets.map(target => target.name), picked, "the card's targets the four picks")
-    assert.deepEqual(card.system.targets.map(target => target.name), MIDI ? picked.slice(0, 3) : picked, MIDI ? '`system` naming the three drawn' : '`system` naming the four')
-  }
+  assert.deepEqual([before.dnd5e.messageType, before.dnd5e.roll], ['usage', null], 'the card told by its type')
+  assert.deepEqual(before.dnd5e.targets.map(target => target.name), picked, "the card's targets the four picks")
+  assert.deepEqual(card.system.targets.map(target => target.name), picked, '`system` naming the four')
   frozen = new Date(2026, 11, 16, 20, 12).getTime()
   let check
   try {
@@ -617,9 +518,9 @@ const sprayCard = useCard(sprayed.id)
   const [activity, given] = [placement.activities.at(-1), placement.given.at(-1)]
   assert.deepEqual([activity?.id, activity?.item.flags.dnd5e?.scaling, given.flags.dnd5e.spellLevel], ['fireball-blast', 1, 4], "dnd5e's placing given the activity as cast, at the 4th level")
   const activityUuid = `${ember.uuid}.Item.fireball.Activity.fireball-blast`
-  const links = DND5E6 ? [given.flags.dnd5e.activity] : [given.flags.dnd5e.item, given.flags.dnd5e.origin]
-  if (MIDI) assert.deepEqual(links, DND5E6 ? [undefined] : [undefined, undefined], 'unlinked under Midi-QOL')
-  else assert.deepEqual(links, DND5E6 ? [activityUuid] : [`${ember.uuid}.Item.fireball`, activityUuid], 'linked to the activity')
+  const links = [given.flags.dnd5e.activity]
+  if (MIDI) assert.deepEqual(links, [undefined], 'unlinked under Midi-QOL')
+  else assert.deepEqual(links, [activityUuid], 'linked to the activity')
   assert.equal(given.flags['sending-stone'].area, card.id, "the card's id in its flags")
   assert.equal(check.areas.length, 1, 'one area')
   const area = regions.get(check.areas[0])
@@ -630,18 +531,14 @@ const sprayCard = useCard(sprayed.id)
   assert.equal(lineOf(drawn), 'Area placed at 8:12 PM. In it: Goblin, Orc. Outside it: Wolf. Elsewhere: Bandit.', 'the line')
   assert.deepEqual([...drawn.querySelectorAll('.sending-stone-area-buttons button')].map(button => button.textContent.trim()),
     ['Select those inside', 'Place again'], 'Select those inside and Place again beneath it')
-  // Placed, the line and then its buttons are put after the card's row of buttons, where it has one
-  // (dnd5e 5.3.3's, without Midi-QOL), or else at the end of its content.
-  const row = drawn.querySelector('.card-buttons')
+  // Placed, the line and then its buttons are put at the end of the card's face.
   const [line, buttons] = [drawn.querySelector('.sending-stone-area-line'), drawn.querySelector('.sending-stone-area-buttons')]
-  assert.equal(Boolean(row), !MIDI && !DND5E6, "a row of buttons on dnd5e 5.3.3's card alone")
-  if (row) assert.deepEqual([row.nextElementSibling, line?.nextElementSibling], [line, buttons], "the line, then its buttons, after the card's row of buttons")
-  else assert.deepEqual([line?.parentElement, line?.nextElementSibling], [drawn.querySelector('.message-content'), buttons], 'the line, then its buttons, in the content')
+  assert.ok((line.parentElement === drawn.querySelector('.chat-card')) && (line.nextElementSibling === buttons), drawn.innerHTML)
   const after = chatEvents(card.id).slice(told)
   assert.deepEqual(after.map(e => [e.type, e.data.changes]), [['chat.message.updated', ['flags']]], 'the app told once, of its flags')
   assert.deepEqual(after[0].data.message, before, 'the message as the app was told it before')
   ok(`A4: dnd5e's placing of the Fireball as cast, ${MIDI ? 'unlinked under Midi-QOL' : 'linked to its activity'}, the card's id in its flags; the line "Area placed at 8:12 PM. In it: Goblin, Orc. Outside it: Wolf. Elsewhere: Bandit."; the app told only that its flags changed`)
-  if (DND5E6) ok(`A4, since module 0.62.0 (item 183): under dnd5e 6 the card as the app was told it has messageType "usage", roll none, and its targets the four picks${MIDI ? ", the Bandit kept by the module's flags where Midi's card names the three drawn in `system`" : ''}`)
+  ok(`A4, since module 0.62.0 (item 183): under dnd5e 6 the card as the app was told it has messageType "usage", roll none, and its targets the four picks its \`system\` names${MIDI ? ', the Bandit, on another scene, among them, though Midi-QOL draws only three' : ''}`)
 }
 {
   // Acid Spray's area placed alike: the attack kept its picks (pickTokens) as a use does, so the Wolf
@@ -662,8 +559,7 @@ const sprayCard = useCard(sprayed.id)
   await tokens.orc.update({ x: 1399, y: 1100 })
   await tokens.wolf.update({ x: 1399.5, y: 1200 })
   try {
-    // dnd5e 5.3.3 draws a cube as a ray as wide as it's long, from the middle of one side.
-    const check = await placeOn(useCard(mired.id), DND5E6 ? { x: 1000, y: 1000 } : { x: 1000, y: 1200 })
+    const check = await placeOn(useCard(mired.id), { x: 1000, y: 1000 })
     assert.deepEqual([check.inside, check.outside], [['Orc'], ['Goblin', 'Wolf']], 'edge-on and within the slack outside, a pixel in inside')
   } finally {
     for (const [name, home] of homes) await tokens[name].update(home)
@@ -709,8 +605,8 @@ const sprayCard = useCard(sprayed.id)
     ['gridless, the same token caught at its shape, about its position', [circle(350, 250, 20)], footprintOf(ellipse), true],
   ]
   for (const [why, rings, footprint, inside] of rows) assert.equal(insideArea(rings, footprint, slack), inside, why)
-  // Two of dnd5e 5's templates overlapping, a token in both: each checked on its own catches it; their
-  // rings taken as one, even-odd, would take it for one in a hole.
+  // Two areas overlapping, a token in both: each checked on its own catches it; their rings taken as
+  // one, even-odd, would take it for one in a hole.
   const [left, right, both] = [[box(0, 0, 200, 200)], [box(100, 0, 300, 200)], [box(120, 50, 180, 150)]]
   assert.equal(insideAnyArea([left, right], both, slack), true, 'a token where two areas overlap: caught')
   assert.equal(insideArea([...left, ...right], both, slack), false, 'their rings as one, even-odd: not')
@@ -844,7 +740,7 @@ const sprayCard = useCard(sprayed.id)
   await none(hexCard, 'a card posted as it is')
   const lash = await use('lash', 'lash-crack', { targets: [pick('cb-gob')] })
   await none(useCard(lash.id), 'a use with no area')
-  const own = await activityOf('fireball', 'fireball-blast')._createUsageMessage({ data: { flags: { dnd5e: activityOf('fireball', 'fireball-blast').messageFlags } } })
+  const own = await activityOf('fireball', 'fireball-blast')._createUsageMessage({ data: {} })
   if (!MIDI) assert.ok(actionsOf(own).includes('placeTemplate'), "the Gamemaster's own card keeps dnd5e's Place Template")
   await none(own, 'a card not from the app')
   if (MIDI) {
@@ -868,7 +764,7 @@ const sprayCard = useCard(sprayed.id)
     }
   } else {
     // Without Midi-QOL nothing places a Self radius around its user: Spirit Guardians' card has Place
-    // area, as any area's, for midiAreaAroundUser is asked on Midi's path alone.
+    // area, as any area's, for midiAreaAroundUser is asked of Midi's card alone.
     const guardians = await use('guardians', 'guardians-aura', { targets: [pick('cb-gob')], slot: 'spell3' })
     assert.equal(guardians.status, 'done', JSON.stringify(guardians))
     const guardiansCard = useCard(guardians.id)
@@ -889,14 +785,12 @@ if (MIDI) {
     assert.ok(actionsOf(midiCard).includes('placeTemplate'), "Midi's Place Measured Template kept")
     const html = await render(midiCard)
     assert.equal(placesOf(html).length, 1, 'Place area')
-    if (!DND5E6) assert.ok(placesOf(html)[0].closest('.card-buttons')?.querySelector('[data-action="placeTemplate"]'), "beside Midi's, in its row")
     assert.deepEqual([...whichOf(html)].map(each => each.textContent), ['Place area checks who the area catches; Place Measured Template only draws it.'], 'the line beneath, once')
     const workflow = workflowOf(cast.id)
     const [targets, drawn] = [idsOf(workflow.targets), midi.templates.length]
     await placeOn(midiCard, { x: 1100, y: 1100 })
     const given = placement.given.at(-1)
     assert.deepEqual([given.flags.dnd5e.item, given.flags.dnd5e.origin, given.flags.dnd5e.activity], [undefined, undefined, undefined], 'placed with no item, origin or activity')
-    if (!DND5E6) assert.deepEqual(placement.previews.at(-1), { activity: undefined, item: undefined }, "dnd5e 5's preview holding neither")
     assert.deepEqual([idsOf(workflow.targets), midi.templates.length], [targets, drawn], "the workflow's targets and Midi's areas as they were")
     assert.deepEqual(checkOf(midiCard).inside, ['Goblin', 'Orc'], 'who it catches')
     // A use from the app in flight, held as its saves are asked: with Auto Target off Midi takes no
@@ -980,6 +874,16 @@ if (MIDI) {
     assert.equal(placesOf(await render(useCard(mire.id))).length, 1, 'a save-only area: one at once')
     ok('A11: a save-only area, with no damage to wait for, has Place area once its use is done')
 
+    // Module 0.65.0: Midi's workflow stopped at saves it leaves to be checked by hand; and, Foundry
+    // loaded again, one it rebuilds from the card, begun by nothing.
+    midi.settings.autoCheckSaves = 'none'
+    const byHand = await use('mire', 'mire-pull', { targets: [pick('cb-wolf')], slot: 'spell1' })
+    delete midi.settings.autoCheckSaves
+    assert.deepEqual([workflowOf(byHand.id).outcome, placesOf(await render(useCard(byHand.id))).length], ['manualSaves', 1], 'saves checked by hand')
+    globalThis.MidiQOL.Workflow.reload()
+    assert.equal(placesOf(await render(autoCard)).length, 1, 'Foundry loaded again')
+    ok("A11: Place area too where Midi leaves the saves to be checked by hand, and once Foundry is loaded again")
+
     canvas.tokens.setTargets(['tok-wolf'])
     midi.retargetsArea = true
     let seen = null
@@ -1004,6 +908,51 @@ if (MIDI) {
     assert.equal((await lashed).status, 'done', 'made once the area is placed')
     await until(() => !button.disabled, 'the placing')
     ok('A11: a use from the app sent while an area is placed is made only after')
+
+    // Module 0.65.0: an area attack Midi ends without its damage, as with Auto Check Hits off: Midi's all the same.
+    const hits = midi.settings.autoCheckHit
+    Object.assign(midi, { endsUnrolled: true })
+    midi.settings.autoCheckHit = 'none'
+    try {
+      const unrolled = await attack('spray', 'spray-attack', { targets: PICKS, slot: 'spell1' })
+      assert.equal(unrolled.status, 'done', JSON.stringify(unrolled))
+      const itsCard = useCard(unrolled.id)
+      assert.equal(placesOf(await render(itsCard)).length, 0, 'none before its damage')
+      assert.equal((await damage(unrolled.id, diceFor(unrolled.damage, 6))).status, 'done', 'its damage')
+      canvas.tokens.setTargets(['tok-wolf'])
+      midi.retargetsArea = true
+      await placeOn(itsCard, { x: 1100, y: 1100 })
+      const { activity, item } = placement.given.at(-1).flags.dnd5e
+      assert.deepEqual([activity, item, idsOf(game.user.targets)], [undefined, undefined, ['tok-wolf']], "tied to no workflow, the Gamemaster's targets put back")
+      midi.retargetsArea = false
+      // Select those inside waits for a use from the app in flight, held as its saves are asked.
+      let release = null
+      midi.beforeSaves = () => new Promise(resolve => { release = resolve })
+      const held = use('mire', 'mire-pull', { targets: [pick('cb-wolf')], slot: 'spell1' })
+      await until(() => release, 'the mire to ask its saves')
+      const select = (await render(itsCard)).querySelector('.sending-stone-area-select')
+      select.click()
+      await wait(60)
+      const meanwhile = [select.disabled, idsOf(game.user.targets)]
+      release()
+      assert.equal((await held).status, 'done', 'the mire made')
+      await until(() => !select.disabled, 'Select those inside')
+      assert.deepEqual([meanwhile, idsOf(game.user.targets)], [[true, ['tok-wolf']], ['tok-goblin', 'tok-orc']], 'those inside targeted after it')
+      // Made with Auto Target off: the card keeps Midi's Place Measured Template, which the line tells from Place area;
+      // and an area Midi places around its user has neither, here an attack's, which only that setting lets through.
+      midi.settings.autoTarget = 'none'
+      midi.placeTemplateButton = true
+      for (const [item, activity, shown] of [['spray', 'spray-attack', [1, 1]], ['whirl', 'whirl-attack', [0, 0]]]) {
+        const made = await attack(item, activity, { targets: [pick('cb-gob')], slot: 'spell1' })
+        assert.equal(made.status, 'done', JSON.stringify(made))
+        const html = await render(useCard(made.id))
+        assert.deepEqual([placesOf(html).length, whichOf(html).length], shown, `${item}: Place area, and the line`)
+      }
+    } finally {
+      Object.assign(midi, { endsUnrolled: false, retargetsArea: false, placeTemplateButton: false })
+      midi.settings.autoCheckHit = hits
+    }
+    ok("A11: an area attack Midi ends without its damage, hits not checked, has Place area once its damage is in too, placed with no link, the Gamemaster's targets put back; Select those inside waits its turn; and cast with Auto Target off it has the line that tells the buttons apart, but no Place area where Midi places the area around its user")
   } finally {
     midi.settings.autoTarget = 'none'
   }
@@ -1046,71 +995,25 @@ if (MIDI) {
   await wait(30)
   assert.equal(writes.get(card.id), written + 1, "a token's move: nothing written")
   await tokens.orc.update({ x: 1300 })
-  if (!MIDI && !DND5E6) {
-    placement.template = true
-    try {
-      const check = await placeOn(card, { x: 1100, y: 1100 })
-      const template = templates.get(check.areas[0])
-      assert.deepEqual([template?.documentName, template?.flags['sending-stone'].area, check.inside], ['MeasuredTemplate', card.id, ['Goblin', 'Orc']], 'a MeasuredTemplate made, flagged')
-      const before = writes.get(card.id)
-      await template.update({ x: 700, y: 1000 })
-      await until(() => checkOf(card).inside.length === 1, 'the check written again')
-      assert.deepEqual([checkOf(card).inside, checkOf(card).outside], [['Goblin'], ['Orc', 'Wolf']], 'moved: the Orc outside')
-      await swapped(gm2, () => template.update({ x: 1100, y: 1100 }))
-      await wait(30)
-      assert.equal(writes.get(card.id), before + 1, "on another Gamemaster's client: nothing written")
-      const movedCheck = deepClone(checkOf(card))
-      await template.update({ fillColor: '#ff0000' })
-      await wait(30)
-      assert.deepEqual([writes.get(card.id), checkOf(card)], [before + 1, movedCheck], 'its colour changed on the bridge: nothing written')
-    } finally {
-      placement.template = false
-    }
-  }
-  ok(`A12: an area moved on the bridge checked again, the Orc now outside; moved on another Gamemaster's client, renamed on the bridge, a copy of it moved, or a token moved, nothing written${(!MIDI && !DND5E6) ? "; under dnd5e 5.3.3 a MeasuredTemplate placed in place of a Region, flagged, its move checked on the bridge alone, its colour changed not" : ''}`)
+  ok(`A12: an area moved on the bridge checked again, the Orc now outside; moved on another Gamemaster's client, renamed on the bridge, a copy of it moved, or a token moved, nothing written`)
 }
 
 // ---- A13: an area of two templates ----
 // Twin Flares, two 10-foot spheres (its template's count 2), at the Goblin, the Orc and the Wolf:
-// dnd5e 5.3.3 draws each of AbilityTemplate's previews in turn, an area each; dnd5e 6.0.5's
-// TemplatePlacement places each shape in turn and makes the shapes no token holds one Region. Then,
-// under dnd5e 5, the two placed overlapping, the Orc in both, each area checked on its own: not run
-// under dnd5e 6, where they are one Region, whose shapes v14 unions into its polygons and the
-// stand-in's Region doesn't. Under Midi-QOL too, where under dnd5e 5 each preview is drawn holding
-// neither the activity nor its item, not the first alone.
+// dnd5e's TemplatePlacement places each shape in turn and makes the shapes no token holds one Region.
+// The two never overlap here: v14 unions a Region's shapes into its polygons, and the stand-in's
+// doesn't. Under Midi-QOL too.
 {
   const flared = await use('flares', 'flares-burst', { targets: [pick('cb-gob'), pick('cb-orc'), pick('cb-wolf')], slot: 'spell2' })
   assert.equal(flared.status, 'done', JSON.stringify(flared))
   const flaresCard = useCard(flared.id)
   placement.steps.push({ x: 950, y: 950 })
-  const drew = placement.previews.length
   const check = deepClone(await placeOn(flaresCard, { x: 1650, y: 1650 }))
   assert.equal(placement.steps.length, 0, 'a step for each sphere, none left')
-  if (!DND5E6) {
-    const held = MIDI ? [undefined, undefined] : ['flares-burst', 'flares']
-    assert.deepEqual(placement.previews.slice(drew).map(each => [each.activity?.id, each.item?.id]), [held, held],
-      MIDI ? "dnd5e 5's two previews, each holding neither the activity nor its item" : "dnd5e 5's two previews, each holding the activity and its item")
-  }
   assert.deepEqual([check.inside, check.outside], [['Goblin', 'Wolf'], ['Orc']], 'the Goblin in one sphere, the Wolf in the other, the Orc in neither')
-  if (DND5E6) assert.deepEqual([check.areas.length, regions.get(check.areas[0])?._source.shapes.length], [1, 2], 'one Region of two shapes')
-  else {
-    assert.equal(check.areas.length, 2, 'two areas')
-    placement.steps.push({ x: 950, y: 950 })
-    const part = await placeOn(flaresCard, { cancel: true })
-    assert.deepEqual([part.areas.length, part.inside, part.outside], [1, ['Goblin'], ['Orc', 'Wolf']], 'the second cancelled: the first kept, the check of it alone')
-    assert.deepEqual(check.areas.map(uuid => regions.has(uuid)), [false, false], 'the earlier two deleted')
-    placement.steps.push({ x: 1300, y: 1050 })
-    const overlapping = await placeOn(flaresCard, { x: 1400, y: 1050 })
-    assert.deepEqual([overlapping.areas.length, overlapping.inside, overlapping.outside], [2, ['Orc'], ['Goblin', 'Wolf']], 'the two overlapping, the Orc in both: inside')
-    // Place again, cancelled at the first preview: as dnd5e's own Place Template stops at the throw,
-    // the second isn't drawn, and the two areas and their check stay as they were.
-    const [shown, before] = [placement.previews.length, deepClone(checkOf(flaresCard))]
-    const stopped = await placeOn(flaresCard, { cancel: true })
-    assert.deepEqual([placement.previews.length - shown, placement.steps.length], [1, 0], 'one preview drawn, cancelled; the second not drawn')
-    assert.deepEqual([stopped, before.areas.map(uuid => regions.has(uuid))], [before, [true, true]], 'the check and its two areas as they were')
-  }
-  ok(`A13: Twin Flares, two spheres, placed as both: in them the Goblin and the Wolf, the Orc outside; ${DND5E6 ? 'under dnd5e 6 one Region of two shapes' : `under dnd5e 5.3.3 two areas, each preview drawn in turn${MIDI ? ', each holding neither the activity nor its item' : ''}, a cancel at the second keeping the first, the two overlapping, the Orc in both, inside, and a cancel at the first drawing no second and changing nothing`}`)
+  assert.deepEqual([check.areas.length, regions.get(check.areas[0])?._source.shapes.length], [1, 2], 'one Region of two shapes')
+  ok(`A13: Twin Flares, two spheres, placed as both: in them the Goblin and the Wolf, the Orc outside; under dnd5e 6 one Region of two shapes`)
 }
 
-console.log(`area-check${MIDI ? ' (Midi)' : ''}${DND5E6 ? ' (dnd5e 6)' : ''}: done, ${oks} ok`)
+console.log(`area-check${MIDI ? ' (Midi)' : ''} (dnd5e 6): done, ${oks} ok`)
 process.exit(0)

@@ -11,9 +11,11 @@
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { JSDOM } from 'jsdom'
+import { DND5E } from './paths.mjs'
 
 const Handlebars = createRequire(import.meta.url)('handlebars').create()
 const { getProperty, setProperty } = foundry.utils
+const { convertLength } = await import(`${DND5E}/module/utils.mjs`)
 
 /** Where the module under test is, as the harness and the e2e name it: this checkout unless said otherwise. */
 const moduleDir = () => process.env.MODULE || process.env.MODULE_DIR || new URL('../..', import.meta.url).pathname.replace(/\/$/, '')
@@ -132,7 +134,7 @@ function prepare(actor) {
     if (sense && (change.type === 'upgrade')) ranges[sense] = Math.max(Number(ranges[sense] ?? 0), Number(change.value))
   }
   actor.system.attributes.senses = { units: source.senses.units, ranges }
-  actor.system.attributes.exhaustion = source.exhaustion
+  actor.system.attributes.exhaustion = source.level
 }
 
 /**
@@ -158,7 +160,7 @@ export function withDishes(actor, { hp, exhaustion = 0, ci = [], dr = [], dv = [
     faults: { throwOnCreate: false }, creates: 0, updates: 0, actorUpdates: 0, log: [],
     source: {
       hp: { value: given.value ?? 30, max: given.max ?? 40, tempmax: given.tempmax ?? 0, temp: given.temp ?? 0 },
-      exhaustion, traits: { ci: new Set(ci), dr: new Set(dr), dv: new Set(dv) },
+      exhaustion, level: exhaustion, traits: { ci: new Set(ci), dr: new Set(dr), dv: new Set(dv) },
       senses: { units: senses.units ?? 'ft', ranges: { ...(senses.ranges ?? {}) } },
     },
   }
@@ -215,13 +217,29 @@ export function withDishes(actor, { hp, exhaustion = 0, ci = [], dr = [], dv = [
     for (const [path, value] of Object.entries(flatten(changes))) {
       const hit = /^system\.attributes\.hp\.(value|max|tempmax|temp)$/.exec(path)
       if (hit) port.source.hp[hit[1]] = value
-      else if (path === 'system.attributes.exhaustion') port.source.exhaustion = value
+      // Foundry writes nothing where nothing changes, and dnd5e 6 follows the number stored with its condition.
+      else if (path === 'system.attributes.exhaustion') {
+        if (value !== port.source.exhaustion) port.source.exhaustion = port.source.level = value
+      }
       else setProperty(actor, path, value)
     }
     prepare(actor)
     await Hooks.callAll('updateActor', actor, foundry.utils.expandObject(flatten(changes)), {}, game.user?.id)
     return actor
   }
+
+  // dnd5e 6 changes its condition's level alone; where there was none, it then stores 1, and follows that.
+  actor.toggleStatusEffect = async function (id, { levels = 1 } = {}) {
+    if (id !== 'exhaustion') throw new Error(`No ${id} here`)
+    const { source } = port
+    if (source.level) source.level = Math.min(Math.max(source.level + levels, 0), 6)
+    else if (levels > 0) source.level = source.exhaustion ? levels : (source.exhaustion = 1)
+    if (!source.level) source.exhaustion = 0
+    prepare(actor)
+  }
+
+  // The number stored, beside the level its condition has, as Foundry's documents keep what is stored.
+  Object.defineProperty(actor, '_source', { configurable: true, get: () => ({ system: { attributes: { exhaustion: port.source.exhaustion } } }) })
 
   prepare(actor)
   return port
@@ -259,8 +277,11 @@ const TABLES = {
   senses: { blindsight: 'DND5E.SenseBlindsight', darkvision: 'DND5E.SenseDarkvision', tremorsense: 'DND5E.SenseTremorsense', truesight: 'DND5E.SenseTruesight' },
 }
 
-/** dnd5e's units of length, by how many feet each is (D5 config.mjs:2526-2556). */
-const LENGTHS = { ft: 1, mi: 5280, m: 10 / 3, km: 10000 / 3 }
+/** dnd5e's units of length, each by how many feet it is (its config.mjs's `movementUnits`). */
+const LENGTHS = {
+  ft: { label: 'Feet', abbreviation: 'ft', conversion: 1, type: 'imperial' }, mi: { label: 'Miles', abbreviation: 'mi', conversion: 5280, type: 'imperial' },
+  m: { label: 'Meters', abbreviation: 'm', conversion: 10 / 3, type: 'metric' }, km: { label: 'Kilometers', abbreviation: 'km', conversion: 10000 / 3, type: 'metric' },
+}
 
 /**
  * Put in place what the module's dish code calls on Foundry and dnd5e (round 0.38.0 D§8.1):
@@ -299,8 +320,9 @@ export function installDishCore() {
   }
   globalThis.dnd5e ??= {}
   dnd5e.utils ??= {}
-  dnd5e.utils.convertLength ??= (value, from, to) => ((from === to) ? value : value * (LENGTHS[from] ?? 1) / (LENGTHS[to] ?? 1))
+  dnd5e.utils.convertLength = convertLength
   CONFIG.DND5E ??= {}
+  CONFIG.DND5E.movementUnits = LENGTHS
   for (const [table, entries] of Object.entries(TABLES)) CONFIG.DND5E[table] = { ...entries, ...(CONFIG.DND5E[table] ?? {}) }
   CONFIG.DND5E.conditionTypes.exhaustion = { ...CONFIG.DND5E.conditionTypes.exhaustion, levels: 6 }
 }
@@ -332,7 +354,7 @@ const drawing = () => ((typeof globalThis.document?.createElement === 'function'
 export async function renderCard(message, { asGm = true } = {}) {
   const html = drawing().createElement('li')
   html.className = 'chat-message message'
-  html.innerHTML = `<header class="message-header"><span class="message-metadata"><time>now</time></span></header><div class="message-content">${message.content ?? ''}</div>`
+  html.innerHTML = `<header class="message-header"><span class="message-metadata"><time>now</time></span></header><div class="message-content">${(/(^|\.)usage$/.test(message.type) && !message.content) ? (await import('./usage-card.mjs')).drawCard(message) : (message.content ?? '')}</div>`
   const viewer = game.users.find(user => user.isGM === asGm)
   const was = Object.getOwnPropertyDescriptor(game, 'user')
   Object.defineProperty(game, 'user', { configurable: true, get: () => viewer })

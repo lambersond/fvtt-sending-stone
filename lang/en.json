@@ -210,7 +210,7 @@
         "DishesPlayers": "Dishes from the Magical Recipe Book",
         "DishesHint": "Each dish a player sends arrives as a chat card, and you choose who ate it.",
         "DishesApp": "Your Sending Stone doesn't take dishes yet.",
-        "DishesSystem": "Dishes need dnd5e 5.x for now.",
+        "DishesSystem": "Dishes need D&D Fifth Edition 6 for now.",
         "EffectsPlayers": "Allow Players to disable & remove their own active effects",
         "EffectsHint": "Those their party put on them, such as Bless. An item's temporary effect, such as Rage, they only turn off. Never a condition or a concentration.",
         "EffectsApp": "The app this campaign sends to doesn't let players change effects yet.",
@@ -311,6 +311,7 @@
     },
     "Notify": {
       "Problem": "Sending Stone: {problem} {fix}",
+      "OldDnd5e": "Sending Stone needs D&D Fifth Edition 6.1 or later. This world has {version}, so nothing is sent to the app. Update the game system; or to stay on {version}, install Sending Stone 0.64.0, the last version that works with it.",
       "Reconnected": "Sending Stone reaches the app again.",
       "CampaignRecovered": "Sending Stone delivers {campaign}'s events to the app again.",
       "RollsStopped": "Sending Stone has stopped fetching {campaign}'s players' rolls: {problem} {fix} Saving Sending Stone's settings tries again.",

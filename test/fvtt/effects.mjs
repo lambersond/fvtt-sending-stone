@@ -1,16 +1,15 @@
 // A player's own effects turned off, on and deleted from the app (module 0.39.0, its contract §1.2,
-// §1.4, §1.5, §1.9): the hello's `features.effects`, last, after `dishes`, by the campaign's own
-// switch under D&D Fifth Edition; the fetching it needs with every other switch off; each effect
-// row's `ops`, the party's effects by who put them there, an item's temporary ones toggled, never a
-// condition, a concentration or what it keeps up; the `effect` command's checks in their order; the
-// write, with the module's option, and the mark it leaves; what's already so; reading again after a
-// hook stops a write; Foundry's throws; the sheet ahead of every `done` that wrote; the queue; Manage
-// Campaigns and the settings row; and the mark cleared by any other change. With DND5E6=1, dnd5e
-// 6.0.5's condition effects. The real module and its language file; dnd5e 5.3.3's real dice classes
-// for the self-test; a stand-in Foundry core and app; the characters dnd5e-cards.mjs's, given effects
-// by effects-core.mjs on dish-core.mjs's withDishes, with the contract's §1.2 fixtures. Timers of a
-// second or more run a hundred times faster. Run with SLIM_CHECK=1 and --import
-// ./unref-timers.mjs --import ./dnd5e-register.mjs.
+// §1.4, §1.5, §1.9): the hello's `features.effects`, last, after `dishes`, by the campaign's own switch
+// under D&D Fifth Edition; the fetching it needs with every other switch off; each effect row's `ops`,
+// the party's effects by who put them there, an item's temporary ones toggled, never a condition, a
+// concentration or what it keeps up; the `effect` command's checks in their order; the write, with the
+// module's option, and the mark it leaves; what's already so; reading again after a hook stops a write;
+// Foundry's throws; the sheet ahead of every `done` that wrote; the queue; Manage Campaigns and the
+// settings row; and the mark cleared by any other change. The real module and its language file;
+// dnd5e's real dice classes for the self-test; a stand-in Foundry core and app; the characters
+// dnd5e-cards.mjs's, given effects by effects-core.mjs on dish-core.mjs's withDishes, with the
+// contract's §1.2 fixtures. Timers of a second or more run a hundred times faster. Run with
+// SLIM_CHECK=1 and --import ./unref-timers.mjs --import ./dnd5e-register.mjs.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { JSDOM } from 'jsdom'
@@ -18,9 +17,8 @@ import { settings, user, users, actors } from './stub.mjs'
 import { click, find, openSettings, save, settingRow, tick, view, warningsOf } from './settings-app.mjs'
 
 const MODULE = process.env.MODULE_DIR
-const DND5E6 = Boolean(process.env.DND5E6)
-import { DND5E5 } from './paths.mjs'
-const DICE = `${DND5E5}/module/dice`
+import { DND5E } from './paths.mjs'
+const DICE = `${DND5E}/module/dice`
 const ok = message => console.log('ok -', message)
 
 // ---- Foundry ----
@@ -50,7 +48,6 @@ const { window } = new JSDOM('', { pretendToBeVisual: true })
 Object.assign(globalThis, { document: window.document, HTMLElement: window.HTMLElement })
 CONST.DOCUMENT_OWNERSHIP_LEVELS = { INHERIT: -1, NONE: 0, LIMITED: 1, OBSERVER: 2, OWNER: 3 }
 game.documentTypes = { Actor: ['character', 'npc', 'group'], Item: ['weapon', 'equipment', 'consumable', 'feat', 'spell'] }
-if (DND5E6) game.system.version = '6.0.5'
 
 const { messages } = await import('./dice-core.mjs')
 const { default: BasicDie } = await import(`${DICE}/basic-die.mjs`)
@@ -103,17 +100,17 @@ const vex = add({ id: 'vex', name: 'Vex', owners: ['bob'] })
 const bandit = add({ id: 'bandit', name: 'Bandit', owners: [] }, 'npc')
 const cultist = add({ id: 'cultist', name: 'Cultist', owners: [] }, 'npc')
 assert.deepEqual([thorin, vex, bandit, cultist].map(actor => actor.hasPlayerOwner), [true, true, false, false])
-const fx = partyEffects({ thorin, vex, bandit, cultist }, { dnd5e6: DND5E6 })
+const fx = partyEffects({ thorin, vex, bandit, cultist })
 // What the sheet never shows Thorin's player: an effect dnd5e conceals; a cursed amulet's, not yet
 // identified; a flame tongue's rider whose origin is inactive, and another rider dnd5e drops from
-// allApplicableEffects; and dnd5e 5's Poisoned with no time left, a condition listed as one.
+// allApplicableEffects; and Poisoned, a condition's own effect, listed as the condition it is.
 const veiled = effectOn(thorin, { _id: 'veiled', name: 'Veiled Doom', origin: fx.blessSpellItem.uuid, duration: { rounds: 3, value: 3, units: 'rounds', remaining: 3 }, system: { isConcealed: true } })
 const amulet = itemOn(thorin, { _id: 'amulet', name: 'Cursed Amulet', type: 'equipment', identified: false })
 effectOnItem(amulet, { _id: 'curse', name: 'Curse', duration: { rounds: 3, value: 3, units: 'rounds', remaining: 3 } })
 const tongue = itemOn(thorin, { _id: 'tongue', name: 'Flame Tongue', type: 'weapon', flags: { dnd5e: { riders: { effect: ['dropped'] } } } })
 effectOnItem(tongue, { _id: 'ember', name: 'Ember', duration: { rounds: 3, value: 3, units: 'rounds', remaining: 3 }, dependentOrigin: { active: false } })
 effectOnItem(tongue, { _id: 'dropped', name: 'Flare', duration: { rounds: 3, value: 3, units: 'rounds', remaining: 3 } })
-const poisoned = DND5E6 ? null : effectOn(thorin, { _id: dnd5e.utils.staticID('dnd5epoisoned'), name: 'Poisoned', statuses: ['poisoned'] })
+const poisoned = effectOn(thorin, { _id: dnd5e.utils.staticID('dnd5epoisoned'), name: 'Poisoned', type: 'condition', statuses: ['poisoned'] })
 // The Company, a Group actor of the campaign's, whose own effect a dish put there.
 const party = {
   documentName: 'Actor', id: 'party', name: 'The Company', type: 'group', uuid: 'Actor.party', img: 'party.webp', flags: {},
@@ -254,11 +251,11 @@ assert.deepEqual(helloOf().features.effects, OFF, '"off" before "system"')
 game.system.id = 'dnd5e'
 await campaignAs({ effects: true })
 assert.deepEqual(helloOf().features.effects, ON)
-ok(`the hello's features.effects, last, after dishes: off with the switch off, a campaign saved without it among them; "system" with it on under another system, "off" before it; on with it on under dnd5e ${DND5E6 ? '6.0.5' : '5.3.3'}; a saved switch sends the hello again; never among the rolls' or a companion's kinds`)
+ok(`the hello's features.effects, last, after dishes: off with the switch off, a campaign saved without it among them; "system" with it on under another system, "off" before it; on with it on under dnd5e; a saved switch sends the hello again; never among the rolls' or a companion's kinds`)
 
-if (DND5E6) {
+{
   /* ------------------------------------------ */
-  /*  11. dnd5e 6.0.5                           */
+  /*  11. dnd5e 6                               */
   /* ------------------------------------------ */
   const sheet = characterSheet(thorin)
   const rows = sheet.effects.flatMap(section => section.effects)
@@ -271,17 +268,10 @@ if (DND5E6) {
     assert.deepEqual(rowOf(sheet, id)?.ops, ops, `${name}: ${JSON.stringify(ops)}`)
   }
   assert.ok(rows.every(row => Array.isArray(row.ops)))
-  let it = await made(effecting('disable', 'bless'))
-  assert.deepEqual(it.result, { id: it.command.id, ...DONE, effect: { id: 'bless', disabled: true, deleted: false } })
-  assert.equal(markOf(fx.bless), true, 'marked')
-  it = await made(effecting('delete', 'bless'))
-  assert.deepEqual(it.result, { id: it.command.id, ...DONE, effect: { id: 'bless', disabled: null, deleted: true } })
-  assert.ok(!thorin.effects.includes(fx.bless), 'gone')
   for (const id of ['proneCondition', 'invisibleCond', 'hasteConc']) {
     assert.deepEqual(refusal(await made(effecting('disable', id))), ['failed', 'effect', null], id)
   }
-  ok('dnd5e 6.0.5: a type "condition" effect gives no ops, even one an ally put there, and a concentration none; every other fixture as under dnd5e 5; Bless turned off and deleted; Turn off of a condition or a concentration refused "effect"')
-  process.exit(0)
+  ok('a type "condition" effect gives no ops, even one an ally put there, and a concentration none; Turn off of a condition or a concentration refused "effect"')
 }
 
 /* -------------------------------------------- */
@@ -328,12 +318,26 @@ ok('with every other switch off, the campaign is fetched for where its switch is
 const sheetIdOf = effect => ((effect.parent?.documentName === 'Item') ? `${effect.parent.id}.${effect.id}` : effect.id)
 let sheet = characterSheet(thorin)
 for (const [name, ops] of Object.entries(EXPECTED_OPS)) {
-  assert.deepEqual(rowOf(sheet, sheetIdOf(fx[name]))?.ops, ops, `${name}: ${JSON.stringify(ops)}`)
+  // Prone is a condition's own effect, listed as a condition and not here.
+  assert.deepEqual(rowOf(sheet, sheetIdOf(fx[name]))?.ops, (name === 'prone') ? undefined : ops, `${name}: ${JSON.stringify(ops)}`)
   assert.deepEqual(opsOf(fx[name], thorin), ops, `${name}, by opsOf alone`)
 }
 const row = rowOf(sheet, 'bless')
 assert.deepEqual(Object.keys(row), ['id', 'name', 'img', 'source', 'duration', 'disabled', 'ops', 'text'], 'ops after disabled')
 assert.deepEqual([row.name, row.source, row.disabled], ['Bless', 'Vex', false])
+// The three ways an effect names what it's from: another's concentration; an item, or its own effect, as one
+// put on under dnd5e 5 still does in a world moved to dnd5e 6; and the activity that applied it, dnd5e 6's.
+{
+  const found = globalThis.fromUuidSync
+  const cast = { documentName: 'Activity', id: 'blessCast', name: 'Cast', item: fx.blessSpellItem, actor: vex, uuid: `${fx.blessSpellItem.uuid}.Activity.blessCast` }
+  globalThis.fromUuidSync = (uuid, options) => ((uuid === cast.uuid) ? cast : found(uuid, options))
+  const lasting = { seconds: 60, value: 1, units: 'minutes', remaining: 60, label: '1 Minute' }
+  const added = [effectOn(thorin, { _id: 'byActivity', name: 'Bless', duration: lasting, system: { origin: { activity: cast.uuid } } })]
+  const sources = ['bless', 'invisibility', 'byActivity'].map(id => rowOf(characterSheet(thorin), id)?.source)
+  assert.deepEqual(sources, ['Vex', 'Invisibility', 'Bless'], 'its caster, its item, and the item of its activity')
+  for (const effect of added) await effect.delete()
+  globalThis.fromUuidSync = found
+}
 for (const id of ['veiled', 'amulet.curse', 'tongue.ember', 'tongue.dropped', poisoned.id]) assert.equal(rowOf(sheet, id), null, `${id} isn't listed`)
 // Rage, in each of its three states: off as dnd5e keeps it; on, turned on in Foundry; off again from the app.
 await fx.rage.update({ disabled: false })

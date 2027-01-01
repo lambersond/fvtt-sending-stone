@@ -1,28 +1,25 @@
-// Journal notes (module 0.34.0, its contract §2-§5, §7): the hello's `features.notes`, with no
-// switch, and the fetching it needs with the campaign's rolls, moves and removals off; the `note`
-// command's checks; journals found by flag, made lazily per book and campaign, in their folder, with
-// their ownership and flags; a page per chapter and per note, made with the app's id in a call of
-// its own; who may change what, in the app's command and in Foundry; made at most once in effect,
-// one at a time past the watchdog; Foundry's order; `journal.updated` before every result, and after
-// every change heard of in Foundry, with only what's shared as the journal is, never a secret its
-// readers couldn't read in Foundry, and nothing the app's schema wouldn't take, nor to an app that
-// doesn't read it; ownership kept in step with the actors'; who changed a note in Foundry, through
-// the module's own writes; what a journal holds, and who may write; and the safeguards against
-// Foundry's own edits. Since module 0.35.0 (its contract §2-§6, §6.9): a group's notes put in order
-// from the app by anyone who may see the party, Foundry's order kept with new and moved notes last,
-// and who deleted or reordered a page in Foundry, told to an app that answers `notes: 2`. On
-// journal-core.mjs's stand-in for Foundry's journals,
-// stub.mjs's core and a stand-in app; the real module and its language file. Timers of a second or
-// more run a hundred times faster, so the 60 s watchdog fires in 600 ms. Under DND5E6=1 the system
-// says dnd5e 6.0.5: notes touch nothing of dnd5e, so the same cases pass. Run with --import
-// ./unref-timers.mjs --import ./dnd5e-register.mjs.
+// Journal notes (module 0.34.0, its contract §2-§5, §7): the hello's `features.notes`, with no switch,
+// and the fetching it needs with the campaign's rolls, moves and removals off; the `note` command's
+// checks; journals found by flag, made lazily per book and campaign, in their folder, with their
+// ownership and flags; a page per chapter and per note, made with the app's id in a call of its own;
+// who may change what, in the app's command and in Foundry; made at most once in effect, one at a time
+// past the watchdog; Foundry's order; `journal.updated` before every result, and after every change
+// heard of in Foundry, with only what's shared as the journal is, never a secret its readers couldn't
+// read in Foundry, and nothing the app's schema wouldn't take, nor to an app that doesn't read it;
+// ownership kept in step with the actors'; who changed a note in Foundry, through the module's own
+// writes; what a journal holds, and who may write; and the safeguards against Foundry's own edits.
+// Since module 0.35.0 (its contract §2-§6, §6.9): a group's notes put in order from the app by anyone
+// who may see the party, Foundry's order kept with new and moved notes last, and who deleted or
+// reordered a page in Foundry, told to an app that answers `notes: 2`. On journal-core.mjs's stand-in
+// for Foundry's journals, stub.mjs's core and a stand-in app; the real module and its language file.
+// Timers of a second or more run a hundred times faster, so the 60 s watchdog fires in 600 ms. Run with
+// --import ./unref-timers.mjs --import ./dnd5e-register.mjs.
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { settings, user, users, actors } from './stub.mjs'
 
 const MODULE = process.env.MODULE_DIR
-const DND5E6 = Boolean(process.env.DND5E6)
 let oks = 0
 const ok = message => { oks++; console.log('ok -', message) }
 
@@ -37,7 +34,6 @@ ui.notifications.warn = message => warnings.push(message)
 
 // ---- Foundry and the system ----
 game.documentTypes = { Actor: ['character', 'npc', 'vehicle', 'group', 'encounter'] }
-if (DND5E6) game.system.version = '6.0.5'
 CONFIG.DND5E = {
   abilities: Object.fromEntries(['str', 'dex', 'con', 'int', 'wis', 'cha'].map(a => [a, { label: a.toUpperCase(), abbreviation: a }])),
   currencies: Object.fromEntries(['pp', 'gp', 'ep', 'sp', 'cp'].map(id => [id, { label: `DND5E.Currency${id.toUpperCase()}`, abbreviation: id }])),
@@ -1944,5 +1940,5 @@ for (const result of app.events.filter(e => (e.type === 'command.result') && e.d
 }
 ok(`every journal.updated posted (${posted.length}) is one the app's schema takes; no note in chat or the console; no result carries a note's title or text`)
 
-console.log(`notes${DND5E6 ? ' (dnd5e 6)' : ''}: ${oks} done`)
+console.log(`notes (dnd5e 6): ${oks} done`)
 process.exit(0)

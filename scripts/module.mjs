@@ -24,6 +24,7 @@ import { registerSheetSenders } from "./wild-shape.mjs";
 import { registerWildShapeHooks } from "./wild-shape-hooks.mjs";
 import { topUpAfterRest } from "./dish-effects.mjs";
 import { installDicePlans, selfTest } from "./dice-plan.mjs";
+import { dnd5eTooOld, tellDnd5eTooOld } from "./dnd5e-release.mjs";
 import { registerSettingsWatch } from "./foundry-settings.mjs";
 import { registerGroupsWanted } from "./groups.mjs";
 import { startHeartbeat } from "./heartbeat.mjs";
@@ -44,7 +45,20 @@ registerGroupsWanted(groupsWanted);
 registerSheetSync({ sendActor, forgetActorKey, forgetSheetTold, aloneReader });
 registerCombatantCompanion(combatantCompanion);
 
+// Under a dnd5e older than the first it works under, nothing is registered or sent.
 Hooks.once("init", () => {
+  if ( dnd5eTooOld() ) return;
+  Hooks.on("userConnected", checkBridge);
+  Hooks.on(HELLO_WANTED_HOOK, resendHello);
+  Hooks.on(LISTENER_FEATURES_HOOK, noteListenerFeatures);
+  Hooks.on(HELLO_DELIVERED_HOOK, helloDelivered);
+  Hooks.on(SHEET_TERMS_HOOK, sheetTermsChanged);
+  Hooks.on(EVENT_DROPPED_HOOK, eventDropped);
+  Hooks.on("dnd5e.renderChatMessage", markAppRoll);
+  // Since 0.38.0 a dish's card is drawn with its buttons for a Gamemaster, and a long rest wakes a
+  // character at a maximum a dish raised, on the client that rested.
+  Hooks.on("dnd5e.renderChatMessage", renderDishCard);
+  Hooks.on("dnd5e.restCompleted", topUpAfterRest);
   registerSettings();
   registerChatHooks();
   registerCombatHooks();
@@ -74,13 +88,14 @@ Hooks.once("init", () => {
 // campaigns are told whether their players' rolls are made here; and each is ready to ask the app
 // for the saves Midi-QOL asks, should it become the bridge.
 Hooks.once("ready", async () => {
+  if ( dnd5eTooOld() ) return tellDnd5eTooOld();
   await migrateConnectedCharacters();
   if ( game.user.isGM ) {
     // Players' rolls are made under D&D Fifth Edition only; under another system, dice are left be.
     if ( game.system.id === "dnd5e" ) {
       installDicePlans();
       installMidiPrompts();
-      // Since 0.44.0, after the dice plans, whose hooks it follows: under dnd5e 5 alone.
+      // Since 0.44.0, after the dice plans, whose hooks it follows.
       installLaterDice();
     }
     await selfTest();
@@ -88,14 +103,3 @@ Hooks.once("ready", async () => {
   checkBridge();
   startHeartbeat();
 });
-Hooks.on("userConnected", checkBridge);
-Hooks.on(HELLO_WANTED_HOOK, resendHello);
-Hooks.on(LISTENER_FEATURES_HOOK, noteListenerFeatures);
-Hooks.on(HELLO_DELIVERED_HOOK, helloDelivered);
-Hooks.on(SHEET_TERMS_HOOK, sheetTermsChanged);
-Hooks.on(EVENT_DROPPED_HOOK, eventDropped);
-Hooks.on("dnd5e.renderChatMessage", markAppRoll);
-// Since 0.38.0 a dish's card is drawn with its buttons for a Gamemaster, and a long rest wakes a
-// character at a maximum a dish raised, on the client that rested.
-Hooks.on("dnd5e.renderChatMessage", renderDishCard);
-Hooks.on("dnd5e.restCompleted", topUpAfterRest);

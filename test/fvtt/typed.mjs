@@ -1,25 +1,24 @@
-// Players typing in what their own dice show (module 0.32.0, its contract §2.1-§2.4, §3.2-§3.6,
-// §3.10): who may, as each character's `manualDice` says in the hello and since 0.32.0 in
-// character.updated (the campaign's allow, Manual Dice on, and the character's primary player's Make
-// Manual Rolls); sent again when that may have changed, roles' permissions, a user's role, assigned
-// Character or own permissions, or a user added or removed, and only where it did; the `typed` mark
-// on every message a typed command makes, and its badge; and Elven Accuracy: the sheet saying which
-// attacks dnd5e gives it, a third d20 the player sent taken, and the surplus dropped where the roll
-// throws fewer. The real module; dnd5e 5.3.3's real dice classes, or 6.0.5's with DND5E6=1; dnd5e's
-// items and attack activities ported (activity5e.mjs, as dnd5e decides an attack's ability and Elven
-// Accuracy); with MIDI=1, midi-fake.mjs's workflow and Midi's rules for critical hits
-// (midi-critical.mjs); stand-in users with roles and core's hasPermission (stub.mjs); jsdom for the
-// badge; a stand-in Foundry core and app. A text roll's mark is checked in texts.mjs, a Midi answer's
-// in midi-prompts.mjs, and the Players tab's mark in dialog.mjs. And since module 0.42.0 (its
-// contract §8.2): the dice a character's effects add, listed on its sheet by the spell or item they
-// come from (effects-core.mjs's effects, the stand-in's attack bonus as dnd5e's actorBonus), typed or
-// skipped, by faces and sign; rerolls kept at the table where the roll says so; their self-tests,
-// with dice-core.mjs's staleModifiers, nestNegative and freshTerms; a Midi-QOL save, and Midi's
-// concentration checks, answered with them are in midi-prompts.mjs, and a shaped druid's in
-// wildshape.mjs. And since module 0.42.1 (its contract §7.1): the 2024 Bardic Inspiration another
-// character gave one, offered on its sheet among effectDice, marked offer, the die its bard's scale's,
-// never one dnd5e adds; and that die added to a typed save, attack and death save as one of the
-// roll's extras. Run with SLIM_CHECK=1 and --import ./unref-timers.mjs --import ./dnd5e-register.mjs.
+// Players typing in what their own dice show (module 0.32.0, its contract §2.1-§2.4, §3.2-§3.6, §3.10):
+// who may, as each character's `manualDice` says in the hello and since 0.32.0 in character.updated
+// (the campaign's allow, Manual Dice on, and the character's primary player's Make Manual Rolls); sent
+// again when that may have changed, roles' permissions, a user's role, assigned Character or own
+// permissions, or a user added or removed, and only where it did; the `typed` mark on every message a
+// typed command makes, and its badge; and Elven Accuracy: the sheet saying which attacks dnd5e gives
+// it, a third d20 the player sent taken, and the surplus dropped where the roll throws fewer. The real
+// module; dnd5e's real dice classes; dnd5e's items and attack activities ported (activity5e.mjs, as
+// dnd5e decides an attack's ability and Elven Accuracy); with MIDI=1, midi-fake.mjs's workflow and
+// Midi's rules for critical hits (midi-critical.mjs); stand-in users with roles and core's
+// hasPermission (stub.mjs); jsdom for the badge; a stand-in Foundry core and app. A text roll's mark is
+// checked in texts.mjs, a Midi answer's in midi-prompts.mjs, and the Players tab's mark in dialog.mjs.
+// And since module 0.42.0 (its contract §8.2): the dice a character's effects add, listed on its sheet
+// by the spell or item they come from (effects-core.mjs's effects), typed or skipped, by faces and
+// sign; rerolls kept at the table where the roll says so; their self-tests, with dice-core.mjs's
+// staleModifiers, nestNegative and freshTerms; a Midi-QOL save, and Midi's concentration checks,
+// answered with them are in midi-prompts.mjs, and a shaped druid's in wildshape.mjs. And since module
+// 0.42.1 (its contract §7.1): the 2024 Bardic Inspiration another character gave one, offered on its
+// sheet among effectDice, marked offer, the die its bard's scale's, never one dnd5e adds; and that die
+// added to a typed save, attack and death save as one of the roll's extras. Run with SLIM_CHECK=1 and
+// --import ./unref-timers.mjs --import ./dnd5e-register.mjs.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { JSDOM } from 'jsdom'
@@ -27,9 +26,8 @@ import { settings, user, users, actors, combat, combatant } from './stub.mjs'
 
 const MODULE = process.env.MODULE_DIR
 const MIDI = Boolean(process.env.MIDI)
-const DND5E6 = Boolean(process.env.DND5E6)
-import { DND5E5, DND5E6 as DND5E6_ROOT } from './paths.mjs'
-const DND5E = DND5E6 ? `${DND5E6_ROOT}/module/dice` : `${DND5E5}/module/dice`
+import { DND5E } from './paths.mjs'
+const DICE = `${DND5E}/module/dice`
 let oks = 0
 const ok = message => { oks++; console.log('ok -', message) }
 
@@ -53,11 +51,11 @@ const wait = ms => new Promise(resolve => realSetTimeout(resolve, ms))
 globalThis.document = { hidden: false }
 
 const { messages } = await import('./dice-core.mjs')
-const { default: BasicDie } = await import(`${DND5E}/basic-die.mjs`)
-const { default: BasicRoll } = await import(`${DND5E}/basic-roll.mjs`)
-const { default: D20Die } = await import(`${DND5E}/d20-die.mjs`)
-const { default: D20Roll } = await import(`${DND5E}/d20-roll.mjs`)
-const { default: DamageRoll } = await import(`${DND5E}/damage-roll.mjs`)
+const { default: BasicDie } = await import(`${DICE}/basic-die.mjs`)
+const { default: BasicRoll } = await import(`${DICE}/basic-roll.mjs`)
+const { default: D20Die } = await import(`${DICE}/d20-die.mjs`)
+const { default: D20Roll } = await import(`${DICE}/d20-roll.mjs`)
+const { default: DamageRoll } = await import(`${DICE}/damage-roll.mjs`)
 Object.assign(CONFIG.Dice, { BasicDie, BasicRoll, D20Die, D20Roll, DamageRoll })
 CONFIG.Dice.terms.d = BasicDie
 CONFIG.DND5E = {
@@ -75,7 +73,6 @@ settings.set('messageMode', 'gm')
 settings.set('criticalDamageModifiers', false)
 settings.set('criticalDamageMaxDice', false)
 settings.set('attackRollVisibility', 'hideAC')
-globalThis._loc ??= (key, data) => (data ? game.i18n.format(key, data) : game.i18n.localize(key))
 
 const { Actor5e } = await import('./actor5e.mjs')
 const { AttackActivity, equip } = await import('./activity5e.mjs')
@@ -85,15 +82,7 @@ globalThis.dnd5e = {
   settings: { rulesVersion: 'modern' },
   dice: { DamageRoll },
   documents: { activity: { AttackActivity } },
-  registry: {
-    messages: {
-      get(id, type) {
-        return [...messages.values()].filter(m => (m.flags?.dnd5e?.originatingMessage === id) && (m.flags?.dnd5e?.roll?.type === type))
-      },
-    },
-  },
 }
-globalThis.Item = { implementation: class { constructor(data) { Object.assign(this, data); this.system ??= {} } } }
 
 // Manual Dice, installed, active and on: "missing", "inactive", "off" or "active".
 let manualDiceOn = true
@@ -489,15 +478,14 @@ for (const typed of ['yes', false, 1]) {
 // The Gamemaster's: their own mark, never typed.
 made = await roll({ typed: true, by: 'gm' })
 assert.deepEqual([made.status, flagsOf(messageOf(made.id))], ['done', { request: made.id, by: 'gm' }])
-// Hit dice, each card; and 5.3's death-save outcome, its own message.
+// Hit dice, each card; and a death save, what came of it on its own card.
 made = await send({ id: `hd-${++ids}`, actorId: 'thorin', kind: 'hitDice', hitDice: [{ denomination: 'd10', count: 2 }], mode: 0, explicit: false, extras: [], dice: [{ faces: 10, results: [3, 4] }], typed: true })
 assert.equal(made.status, 'done', JSON.stringify(made))
 assert.deepEqual(cardsOf(made.id).map(flagsOf), [typedFlags(made.id), typedFlags(made.id)])
 Object.assign(thorin.system.attributes, { hp: { ...thorin.system.attributes.hp, value: 0 }, death: { ...thorin.system.attributes.death, success: 0, failure: 0 } })
 let before = messages.size
 made = await roll({ kind: 'death', key: undefined, dice: [{ faces: 20, results: [20] }], typed: true })
-const outcome = [...messages.values()].slice(before).find(m => /DeathSave/.test(m.content ?? ''))
-assert.deepEqual([made.status, flagsOf(messageOf(made.id)), outcome?.content, flagsOf(outcome)], ['done', typedFlags(made.id), 'DND5E.DeathSaveCriticalSuccess', { outcome: made.id, typed: true }])
+assert.deepEqual([made.status, flagsOf(messageOf(made.id)), messages.size], ['done', typedFlags(made.id), before + 1])
 // An attack and its damage: every message the typed attack makes marked, its card too, which under
 // Midi-QOL holds the attack's roll; and the damage's.
 made = await attack({ typed: true })
@@ -510,9 +498,9 @@ assert.equal(dealt.status, 'done', JSON.stringify(dealt))
 if (!MIDI) assert.deepEqual(flagsOf(messageOf(dealt.id)), typedFlags(dealt.id), 'its damage')
 made = await attack()
 assert.deepEqual(markOf(flagsOf(useCard(made.id))), { use: made.id }, 'an attack not typed: its card unmarked')
-ok(`a typed command's messages are marked \`typed\`: a check's, an attack's card${MIDI ? ', its roll on it' : ", its roll's and its damage's"}, each card of hit dice, dnd5e 5.3's death-save outcome; its dice used as any; \`typed\` "yes", false or 1 marks nothing and is never refused; the Gamemaster's is theirs alone`)
+ok(`a typed command's messages are marked \`typed\`: a check's, an attack's card${MIDI ? ', its roll on it' : ", its roll's and its damage's"}, each card of hit dice, a death save's; its dice used as any; \`typed\` "yes", false or 1 marks nothing and is never refused; the Gamemaster's is theirs alone`)
 
-// The badge: the keyboard, "Entered by hand on Sending Stone"; the Gamemaster's as ever; none on an outcome.
+// The badge: the keyboard, "Entered by hand on Sending Stone"; the Gamemaster's as ever.
 {
   const { window } = new JSDOM('')
   const kept = globalThis.document
@@ -529,13 +517,12 @@ ok(`a typed command's messages are marked \`typed\`: a check's, an attack's card
     assert.deepEqual(badgeOf({ request: 'r', typed: true }), ['sending-stone-badge sending-stone-typed', 'SENDINGSTONE.Roll.BadgeTyped', 'SENDINGSTONE.Roll.BadgeTyped', 'fa-solid fa-keyboard', true])
     assert.deepEqual(badgeOf({ request: 'r' }), ['sending-stone-badge', 'SENDINGSTONE.Roll.Badge', 'SENDINGSTONE.Roll.Badge', 'fa-solid fa-mobile-screen-button', true])
     assert.equal(badgeOf({ request: 'r', by: 'gm', typed: true })[0], 'sending-stone-badge sending-stone-gm', "the Gamemaster's wins")
-    assert.equal(badgeOf({ outcome: 'o', typed: true }), null, 'no badge on an outcome')
   } finally {
     delete globalThis.HTMLElement
     globalThis.document = kept
   }
 }
-ok("a typed roll's card has the keyboard badge, \"Entered by hand on Sending Stone\", as its tooltip and name; the phone as ever on another; the Gamemaster's badge wins; a death save's outcome has none")
+ok("a typed roll's card has the keyboard badge, \"Entered by hand on Sending Stone\", as its tooltip and name; the phone as ever on another; the Gamemaster's badge wins")
 
 /* -------------------------------------------- */
 /*  Elven Accuracy: the sheet                   */
@@ -618,17 +605,16 @@ made = await attack({ mode: 0, explicit: false, dice: [{ faces: 20, results: [4,
 Hooks.off('dnd5e.postBuildRollConfig', given)
 thrown = attackRollOf(made)
 assert.deepEqual([made.status, d20sOf(thrown), kept(thrown)], ['done', [4, 17, 9], 17])
-ok(`Elven Accuracy${MIDI ? ", through Midi-QOL's workflow" : ''}${DND5E6 ? ' on dnd5e 6.0.5' : ''}: three d20s sent with explicit advantage are the three it throws, 17 kept, even where a module turned the advantage off as it was built; where it throws two, as with the flag off by then, the surplus is dropped so a d20 added keeps its own (11, not 9), and one throws one of two (the added its 8); one dnd5e gives advantage of itself takes all three`)
+ok(`Elven Accuracy${MIDI ? ", through Midi-QOL's workflow" : ''}: three d20s sent with explicit advantage are the three it throws, 17 kept, even where a module turned the advantage off as it was built; where it throws two, as with the flag off by then, the surplus is dropped so a d20 added keeps its own (11, not 9), and one throws one of two (the added its 8); one dnd5e gives advantage of itself takes all three`)
 
 /* -------------------------------------------- */
 /*  Module 0.42.0: the dice effects add         */
 /* -------------------------------------------- */
 
-// Round 0.42.0 §8.2: the dice a character's effects add listed on its sheet by the spell or item
-// they come from, never an actor; a typed roll's values for them taken by faces and sign, after the
-// player's own; rerolls kept at the table where the roll says so; the self-tests that gate both, and
-// the hello's flags. Under DND5E6=1 dnd5e 6.0.5 says no effect's die, and rerolls are kept as under 5.
-if (DND5E6) game.system.version = '6.0.5'
+// Round 0.42.0 §8.2: the dice a character's effects add listed on its sheet by the spell or item they
+// come from, never an actor; a typed roll's values for them taken by faces and sign, after the player's
+// own; rerolls kept at the table where the roll says so; the self-tests that gate both, and the hello's
+// flags.
 const effectsCore = await import('./effects-core.mjs')
 const { PlainEffect, Embedded, effectOn, effectOnItem, itemOn, concentrateOn } = effectsCore
 effectsCore.installEffectsCore()
@@ -642,6 +628,14 @@ const { selfTest, withPlan } = await import(`${MODULE}/scripts/dice-plan.mjs`)
 const { ROLL_TAG } = await import(`${MODULE}/scripts/constants.mjs`)
 CONFIG.DND5E.defaultAbilities.concentration = 'con'
 const ATTACKS = ['mwak', 'rwak', 'msak', 'rsak']
+// An effect's keys as dnd5e 5 wrote them, which it keeps in a world moved to dnd5e 6, and what dnd5e 6 names each
+// field it adds to (data/actor/templates/common.mjs:80-97).
+const MOVED = [
+  [/^bonuses\.abilities\.(save|check|skill)$/, 'rolls.ability.$1.bonus'], [/^abilities\.(\w+)\.bonuses\.(save|check)$/, 'abilities.$1.$2.roll.bonus'],
+  [/^(skills|tools)\.(\w+)\.bonuses\.check$/, '$1.$2.roll.bonus'], [/^attributes\.init\.bonus$/, 'attributes.init.roll.bonus'],
+  [/^attributes\.(death|concentration)\.bonuses\.save$/, 'attributes.$1.roll.bonus'], [/^bonuses\.(mwak|rwak|msak|rsak)\.attack$/, 'rolls.attack.$1.bonus'],
+]
+const newKey = key => MOVED.reduce((k, [from, to]) => k.replace(from, to), key)
 const change = (key, value, type = 'add') => ({ key: `system.${key}`, type, value, phase: 'initial' })
 const BLESS_FIELDS = ['bonuses.abilities.save', ...ATTACKS.map(kind => `bonuses.${kind}.attack`)]
 const blessChanges = value => BLESS_FIELDS.map(key => change(key, value))
@@ -705,10 +699,12 @@ thorin.allApplicableEffects = function* () {
   for (const item of worn) for (const effect of item.effects) if (effect.transfer) yield effect
 }
 const prepared = ({ save = '', check = '', attack = '', death = '', concentration = '' } = {}) => {
-  Object.assign(thorin.system.bonuses.abilities, { save, check })
-  for (const kind of ATTACKS) thorin.system.bonuses[kind].attack = attack
-  thorin.system.attributes.death.bonuses.save = death
-  if (thorin.system.attributes.concentration?.bonuses) thorin.system.attributes.concentration.bonuses.save = concentration
+  const { rolls, attributes } = thorin.system
+  rolls.ability.save.bonus = save
+  rolls.ability.check.bonus = check
+  for (const kind of ATTACKS) rolls.attack[kind].bonus = attack
+  attributes.death.roll.bonus = death
+  if (attributes.concentration?.roll) attributes.concentration.roll.bonus = concentration
 }
 const blessedBy = ({ concentration }, data = {}) => new PlainEffect(thorin, {
   _id: `blessedBy${concentration.parent.id}`.slice(0, 16), name: 'Blessed', origin: concentration.uuid, duration: rounds(10),
@@ -738,10 +734,7 @@ assert.ok(!plainKeys.includes('effectDice'), 'no effect, no effectDice')
 const bless = blessedBy(vexBless)
 having([bless], { save: '1d4', attack: '1d4' })
 let blessed = await thorinSheet()
-if (DND5E6) {
-  assert.ok(!('effectDice' in blessed), 'dnd5e 6: no effectDice, Bless or not')
-  assert.deepEqual(Object.keys(blessed), plainKeys)
-} else {
+{
   assert.deepEqual(blessed.effectDice, [{ name: 'Bless', effect: bless.id, faces: 4, count: 1, sign: 1, on: BLESS_ON }])
   assert.ok(!/Vex|Thorin/.test(JSON.stringify(blessed.effectDice)), "no actor's name")
   assert.deepEqual(slimSheet(blessed).effectDice, blessed.effectDice, 'kept by a slim sheet')
@@ -765,13 +758,13 @@ const sheetDiceRow = readFileSync(new URL('../../PROTOCOL.md', import.meta.url),
 assert.match(sheetDiceRow, /reads an entry only where its keys are exactly these six, `name`, `effect`, `faces`, `count`, `sign` and `on`: an entry with any other key[^|]* is dropped and its die left to Foundry/)
 having([], {})
 assert.deepEqual(Object.keys(await thorinSheet()), plainKeys, "Bless gone: the sheet's keys as before")
-ok((DND5E6 ? 'dnd5e 6.0.5: no effectDice on a sheet, Bless or not' : 'the sheet: Bless applied from Vex\'s concentration lists {name "Bless", effect, d4, count 1, sign 1, on attack, save, death, concentration}, no actor\'s name, kept by a slim sheet; the same from changes of mode 2; named "Bless" from the item itself, by dnd5e\'s flags for a spent scroll\'s concentration, "Blessed" with no origin or an actor\'s; no effect with a die, no effectDice key') + '; PROTOCOL.md says a listener reads an entry only with exactly its six keys, dropping one with any other')
+ok('the sheet: Bless applied from Vex\'s concentration lists {name "Bless", effect, d4, count 1, sign 1, on attack, save, death, concentration}, no actor\'s name, kept by a slim sheet; the same from changes of mode 2; named "Bless" from the item itself, by dnd5e\'s flags for a spent scroll\'s concentration, "Blessed" with no origin or an actor\'s; no effect with a die, no effectDice key; PROTOCOL.md says a listener reads an entry only with exactly its six keys, dropping one with any other')
 
 /* -------------------------------------------- */
 /*  2-3. Names, and what's read                 */
 /* -------------------------------------------- */
 
-if (!DND5E6) {
+{
   // An enemy's Bane, beside another enemy's: "Bane" each, no shaman named anywhere.
   having([baneBy(grukkBane), baneBy(snagBane)], { save: '-1d4 - 1d4', attack: '-1d4 - 1d4' })
   let listed = effectDiceOf(thorin)
@@ -795,18 +788,23 @@ if (!DND5E6) {
   sage.documentName = 'Actor'
   const sageItem = { id: 'amulet', _id: 'amulet', name: 'Periapt of Fortune', documentName: 'Item', parent: sage, get actor() { return sage }, system: {}, effects: new Embedded() }
   const read = (effects, fields = {}) => {
-    for (const ability of Object.values(sage.system.abilities)) ability.bonuses = { check: '', save: '' }
-    for (const entry of [...Object.values(sage.system.skills), ...Object.values(sage.system.tools)]) entry.bonuses = { check: '' }
-    sage.system.bonuses = { abilities: { check: '', save: '', skill: '' }, ...Object.fromEntries(ATTACKS.map(kind => [kind, { attack: '' }])) }
-    sage.system.attributes.init.bonus = ''
-    sage.system.attributes.death.bonuses.save = ''
-    foundry.utils.setProperty(sage.system, 'attributes.concentration.bonuses.save', '')
-    for (const [path, value] of Object.entries(fields)) foundry.utils.setProperty(sage.system, path, value)
+    const { abilities, skills, tools, rolls } = sage.system
+    for (const { check, save } of Object.values(abilities)) check.roll.bonus = save.roll.bonus = ''
+    for (const { roll } of [...Object.values(skills), ...Object.values(tools)]) roll.bonus = ''
+    for (const kind of Object.values(rolls.ability)) kind.bonus = ''
+    rolls.attack = Object.fromEntries(ATTACKS.map(kind => [kind, { bonus: '' }]))
+    for (const kind of ['init', 'death', 'concentration']) foundry.utils.setProperty(sage.system, `attributes.${kind}.roll.bonus`, '')
+    for (const [path, value] of Object.entries(fields)) foundry.utils.setProperty(sage.system, newKey(path), value)
     sage.allApplicableEffects = function* () { yield* effects }
     return effectDiceOf(sage)
   }
   const on = (key, value, extra = {}) => new PlainEffect(sage, { name: 'Boon', system: { changes: [change(key, value)] }, ...extra })
-  const tokens = (key, value = '1d4') => read([on(key, value)], { [key]: value }).map(each => each.on)
+  /** Read alike by the key dnd5e 5 wrote and by dnd5e 6's own. */
+  const tokens = (key, value = '1d4') => {
+    const [old, own] = [key, newKey(key)].map(each => read([on(each, value)], { [key]: value }).map(entry => entry.on))
+    assert.deepEqual(own, old, `${newKey(key)}, as ${key}`)
+    return old
+  }
   assert.deepEqual(read([baneBy(grukkBane)], Object.fromEntries(BLESS_FIELDS.map(key => [key, '-1d4']))).map(each => each.sign), [-1])
   assert.deepEqual(tokens('skills.ath.bonuses.check'), [['skill.ath']], 'Athletic Guidance')
   assert.deepEqual(tokens('abilities.str.bonuses.check', '1d6'), [['check.str', 'skill.ath', 'tool.smith']])
@@ -819,11 +817,18 @@ if (!DND5E6) {
   assert.deepEqual(tokens('attributes.init.bonus'), [['initiative']])
   assert.deepEqual(tokens('attributes.death.bonuses.save'), [['death']])
   assert.deepEqual(tokens('attributes.concentration.bonuses.save'), [['concentration']])
+  // The two that dnd5e 6 has and dnd5e 5 hadn't: every tool's check, and every kind of attack.
+  assert.deepEqual(tokens('rolls.ability.tool.bonus'), [['tool']])
+  assert.deepEqual(tokens('rolls.attack.bonus'), [['attack']])
   assert.deepEqual(read([on('bonuses.abilities.save', '2d4')], { 'bonuses.abilities.save': '2d4' }).map(each => each.count), [2])
   // One effect's changes of one die merge, its kind-wide roll standing for each of its own.
   const merged = new PlainEffect(sage, { name: 'Boon', system: { changes: [change('abilities.dex.bonuses.save', '1d6'), change('bonuses.abilities.save', '1d6'), change('skills.ath.bonuses.check', '1d6')] } })
   assert.deepEqual(read([merged], { 'abilities.dex.bonuses.save': '1d6', 'bonuses.abilities.save': '1d6', 'skills.ath.bonuses.check': '1d6' }).map(each => each.on),
     [['save', 'skill.ath', 'death', 'concentration']])
+  // The four kinds of attack by dnd5e 6's own keys, as Bless has them by the old ones: one entry for all four, none for three.
+  const boon = kinds => new PlainEffect(sage, { name: 'Boon', system: { changes: kinds.map(kind => change(`rolls.attack.${kind}.bonus`, '1d4')) } })
+  const held = Object.fromEntries(ATTACKS.map(kind => [`rolls.attack.${kind}.bonus`, '1d4']))
+  assert.deepEqual([ATTACKS, ATTACKS.slice(1)].map(kinds => read([boon(kinds)], held).map(each => each.on)), [[['attack']], []])
   // Not listed: an attack kind alone; what isn't one plain die; a subtraction or an override; a field
   // that doesn't hold it as prepared; an effect off, suppressed or concealed.
   assert.deepEqual(read([on('bonuses.mwak.attack', '1d4')], { 'bonuses.mwak.attack': '1d4' }), [], 'melee weapon attacks alone')
@@ -878,7 +883,7 @@ if (!DND5E6) {
 
 assert.deepEqual([diceStatus.keptRerolls, diceStatus.effectDice, diceStatus.negativeDice, diceStatus.typedError], [true, true, true, null], 'the self-tests passed')
 let flags = await hello('camp-a')
-assert.deepEqual([flags.effectDice, flags.keptRerolls], [!DND5E6, true], 'camp-a, manual dice on')
+assert.deepEqual([flags.effectDice, flags.keptRerolls], [true, true], 'camp-a, manual dice on')
 // Changed on purpose (module 0.44.0): `diceAsks` and `diceAsksReason` after them, true in camp-a but
 // under dnd5e 6, whose support is to come, and off in camp-b, where no one types in their dice.
 // Changed on purpose (module 0.52.0, item 65): `anyAbility` after them, last.
@@ -890,10 +895,18 @@ assert.deepEqual([flags.effectDice, flags.keptRerolls], [!DND5E6, true], 'camp-a
 // Changed on purpose (module 0.61.0, item 175): and `areaCheck` after it, last: the last twelve.
 // Changed on purpose (module 0.64.0, item 203): and `heldUses` after it, last: the last thirteen.
 assert.deepEqual(Object.keys(flags).slice(-13), ['companionPrompts', 'effectDice', 'keptRerolls', 'diceAsks', 'diceAsksReason', 'anyAbility', 'summons', 'moreTargets', 'transforms', 'gmCreatures', 'asIsTargets', 'areaCheck', 'heldUses'], 'last, after companionPrompts')
-assert.deepEqual([flags.diceAsks, flags.diceAsksReason, flags.kinds.at(-1) === 'dice'], DND5E6 ? [false, 'system', false] : [true, null, true], 'camp-a: dice asks')
+assert.deepEqual([flags.diceAsks, flags.diceAsksReason, flags.kinds.at(-1) === 'dice'], [true, null, true], 'camp-a: dice asks')
 flags = await hello('camp-b')
 assert.deepEqual([flags.effectDice, flags.keptRerolls], [false, false], 'camp-b, manual dice off')
-assert.deepEqual([flags.diceAsks, flags.diceAsksReason, flags.kinds.includes('dice')], [false, DND5E6 ? 'system' : 'manualDice', false], 'camp-b: no dice asks')
+assert.deepEqual([flags.diceAsks, flags.diceAsksReason, flags.kinds.includes('dice')], [false, 'manualDice', false], 'camp-b: no dice asks')
+// Since module 0.65.0 under dnd5e 6 alone: off under a dnd5e 7 nobody has tried.
+{
+  const { version } = game.system
+  game.system.version = '7.0.0'
+  assert.equal((await hello('camp-a')).effectDice, false, 'under a dnd5e 7')
+  game.system.version = version
+  assert.equal((await hello('camp-a')).effectDice, true)
+}
 // Each flag follows its own self-test.
 Object.assign(diceStatus, { effectDice: false })
 assert.deepEqual([(await hello('camp-a')).effectDice, (await hello('camp-a')).keptRerolls], [false, true], 'effectDice off with its self-test')
@@ -905,7 +918,7 @@ const unchecked = await roll({ kind: 'save', key: 'dex', typed: true, dice: [{ f
 having([], {})
 assert.deepEqual([unchecked.status, facesOf(messageOf(unchecked.id).rolls[0], 4)], ['done', [[2]]], "effectDice off: Bless's d4 Foundry's")
 Object.assign(diceStatus, { effectDice: true, keptRerolls: false })
-assert.deepEqual([(await hello('camp-a')).effectDice, (await hello('camp-a')).keptRerolls], [!DND5E6, false], 'keptRerolls off with its self-test')
+assert.deepEqual([(await hello('camp-a')).effectDice, (await hello('camp-a')).keptRerolls], [true, false], 'keptRerolls off with its self-test')
 Object.assign(diceStatus, { keptRerolls: true })
 globalThis.countPrints = true
 // A world whose dice keep a dropped reroll: kept rerolls off, effect dice on.
@@ -922,7 +935,7 @@ thorin.flags.dnd5e.halflingLucky = true
 const staleRoll = messageOf((await roll({ kind: 'save', key: 'dex', typed: true, rerolls: 'kept', dice: [{ faces: 20, results: [1] }] })).id).rolls[0]
 thorin.flags.dnd5e.halflingLucky = false
 assert.deepEqual(stale, [false, true, true, 'string'], `stale modifiers: ${diceStatus.typedError}`)
-assert.deepEqual([flags.effectDice, flags.keptRerolls], [!DND5E6, false], "the hello says so")
+assert.deepEqual([flags.effectDice, flags.keptRerolls], [true, false], "the hello says so")
 assert.equal(staleRoll.dice[0].results[0].rerolled, true, 'a typed 1 sent as kept, rerolled where the self-test failed')
 assert.ok(staleRoll.formula.includes('r1=1'), `made with r1=1: ${staleRoll.formula}`)
 // A world whose parser nests a lone negative die: Bane left off the sheet, Bless kept.
@@ -934,7 +947,7 @@ having([blessedBy(vexBless), baneBy(grukkBane)], { save: '1d4 - 1d4', attack: '1
 const nestedSheet = await thorinSheet()
 diceCore.nestNegative = false
 assert.deepEqual(nested, [true, true, false, 'string'], `nested negative dice: ${diceStatus.typedError}`)
-if (!DND5E6) assert.deepEqual(nestedSheet.effectDice.map(each => each.name), ['Bless'], 'Bane left off, Bless listed')
+assert.deepEqual(nestedSheet.effectDice.map(each => each.name), ['Bless'], 'Bane left off, Bless listed')
 // A world whose rolls throw copies of the dice they add, so the d4 a roll adds isn't the d4 noted:
 // effect dice off, and the lone -1d4 never tried, though it would pass here; kept rerolls on. Under
 // each of a dozen seeds, Foundry's copy showing another face than Bless's 3 under some and, by
@@ -969,7 +982,7 @@ await selfTest()
 assert.deepEqual([diceStatus.attacks, diceStatus.keptRerolls, diceStatus.effectDice, diceStatus.negativeDice, diceStatus.typedError], [true, true, true, true, null])
 having([], {})
 await hello('camp-a')
-ok(`the hello: features.rolls.effectDice ${DND5E6 ? 'false under dnd5e 6' : 'true'} and keptRerolls true in camp-a, both false in camp-b, last after companionPrompts, each off with its own self-test, a typed save's Bless d4 Foundry's while effectDice is off; dice keeping a dropped reroll: keptRerolls false, effectDice true, typedError set, the hello saying so, and a typed 1 kept rerolled all the same by the module, r1=1 kept; a nested lone -1d4: negativeDice false, effectDice true${DND5E6 ? '' : ', Bane left off the sheet and Bless on it'}; rolls throwing copies of the dice they add: effectDice false under each of 12 seeds, Foundry's copy showing Bless's 3 by chance under some (its typed 3 left unused) and another face under others, negativeDice not tried, keptRerolls true, the hello saying so; the attack self-test failing: both still true; nothing printed by them`)
+ok(`the hello: features.rolls.effectDice true and keptRerolls true in camp-a, both false in camp-b, last after companionPrompts, each off with its own self-test, a typed save's Bless d4 Foundry's while effectDice is off; dice keeping a dropped reroll: keptRerolls false, effectDice true, typedError set, the hello saying so, and a typed 1 kept rerolled all the same by the module, r1=1 kept; a nested lone -1d4: negativeDice false, effectDice true; rolls throwing copies of the dice they add: effectDice false under each of 12 seeds, Foundry's copy showing Bless's 3 by chance under some (its typed 3 left unused) and another face under others, negativeDice not tried, keptRerolls true, the hello saying so; the attack self-test failing: both still true; nothing printed by them`)
 
 /* -------------------------------------------- */
 /*  6-8. Routing                                */
@@ -977,7 +990,7 @@ ok(`the hello: features.rolls.effectDice ${DND5E6 ? 'false under dnd5e 6' : 'tru
 
 const save = fields => roll({ kind: 'save', key: 'dex', typed: true, dice: [{ faces: 20, results: [12] }], ...fields })
 const rollOf = made => messageOf(made.id)?.rolls[0]
-if (!DND5E6) {
+{
   const DEX = 4
   // 6. A typed Dexterity save with Bless's d4 typed: the card's d4 3.
   having([blessedBy(vexBless)], { save: '1d4', attack: '1d4' })
@@ -1180,11 +1193,11 @@ wolf.documentName = 'Actor'
 equip(wolf, { items: [] })
 const wolfBless = new PlainEffect(wolf, { _id: 'wolfBlessed', name: 'Blessed', origin: vexBless.concentration.uuid, system: { changes: blessChanges('1d4') } })
 wolf.allApplicableEffects = function* () { yield wolfBless }
-wolf.system.bonuses.abilities.save = '1d4'
-for (const kind of ATTACKS) wolf.system.bonuses[kind].attack = '1d4'
+wolf.system.rolls.ability.save.bonus = '1d4'
+for (const kind of ATTACKS) wolf.system.rolls.attack[kind] = { bonus: '1d4' }
 const companionSheet = characterSheet(wolf, undefined, { ops: false })
-assert.deepEqual(companionSheet.effectDice, DND5E6 ? undefined : [{ name: 'Bless', effect: 'wolfBlessed', faces: 4, count: 1, sign: 1, on: BLESS_ON }])
-ok(`a companion's sheet, built as the module builds one (ops: false), ${DND5E6 ? 'lists no effectDice under dnd5e 6' : 'lists Bless on it'}`)
+assert.deepEqual(companionSheet.effectDice, [{ name: 'Bless', effect: 'wolfBlessed', faces: 4, count: 1, sign: 1, on: BLESS_ON }])
+ok(`a companion's sheet, built as the module builds one (ops: false), lists Bless on it`)
 
 /* -------------------------------------------- */
 /*  12. 0.42.1: Bardic Inspiration offered      */
@@ -1216,7 +1229,7 @@ const inspiredBy = ({ actor, inspire }, data = {}, on = thorin) => new PlainEffe
   system: { changes: [] }, ...data,
 })
 
-if (!DND5E6) {
+{
   const inspiration = vexBard.actor.system.scale.bard.inspiration
   const scaled = (data, fn) => {
     const before = { ...inspiration }
@@ -1236,6 +1249,15 @@ if (!DND5E6) {
   assert.deepEqual(slimSheet(sheet).effectDice, sheet.effectDice, 'kept by a slim sheet')
   having([inspiredBy(vexBard, { origin: vexBard.feat.uuid })], {})
   assert.deepEqual(effectDiceOf(thorin), [offered], 'its origin the feature itself')
+  // As dnd5e 6 applies it, its origin the activity it was applied from (module 0.65.0).
+  {
+    const found = globalThis.fromUuidSync
+    const inspires = { documentName: 'Activity', id: 'inspire', name: 'Inspire', item: vexBard.feat, uuid: `${vexBard.feat.uuid}.Activity.inspire` }
+    globalThis.fromUuidSync = (uuid, options) => ((uuid === inspires.uuid) ? inspires : found(uuid, options))
+    having([inspiredBy(vexBard, { origin: inspires.uuid })], {})
+    assert.deepEqual(effectDiceOf(thorin), [offered], 'its origin the activity it was applied from')
+    globalThis.fromUuidSync = found
+  }
   vexBard.feat.system.identifier = ''
   having([vexInspired], {})
   assert.deepEqual(effectDiceOf(thorin), [offered], "no identifier of its own: dnd5e's, from its name")
@@ -1372,13 +1394,7 @@ if (!DND5E6) {
   assert.match(sheetDiceRow, /Since module 0\.42\.1, an entry may also have `offer`: `true`/)
   having([], {})
   ok("0.42.1, PROTOCOL.md: the sheet's effectDice row keeps its six-key sentence and says an entry may also have offer: true since 0.42.1")
-} else {
-  // 8. dnd5e 6: none.
-  having([inspiredBy(vexBard)], {})
-  assert.ok(!('effectDice' in (await thorinSheet())), 'dnd5e 6: no effectDice')
-  having([], {})
-  ok('0.42.1, dnd5e 6.0.5: Thorin Inspired by Vex, no effectDice')
 }
 
-console.log(`typed${MIDI ? ' (Midi)' : ''}${DND5E6 ? ' (dnd5e 6)' : ''}: done, ${oks} ok`)
+console.log(`typed${MIDI ? ' (Midi)' : ''} (dnd5e 6): done, ${oks} ok`)
 process.exit(0)

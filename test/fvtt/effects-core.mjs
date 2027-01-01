@@ -233,9 +233,8 @@ export class PlainEffect {
 }
 
 /**
- * An effect's origin as dnd5e 6 prepares it (D6 documents/active-effect.mjs:331-335): the first of
- * `system.origin`'s `effect`, `behavior`, `activity`, `item` and `actor`, else its own `origin`. Under
- * dnd5e 5 no effect has a `system.origin`, so its `origin` is read as it is.
+ * An effect's origin as dnd5e 6 prepares it (D6 documents/active-effect.mjs:341-345): the first of
+ * `system.origin`'s `effect`, `behavior`, `activity`, `item` and `actor`, else its own `origin`.
  * @param {object} source
  * @returns {string|null}
  */
@@ -457,14 +456,14 @@ export function installEffectsCore() {
 /**
  * The contract's §1.2 fixtures: on `thorin`, Alice's, every effect of its table, with Vex's, Bob's,
  * spells and concentration, the bandit's and the cultist's, NPCs no player owns; and Boots of Speed's
- * temporary effect, suppressed on its item. Each by its name, its items' too. With `dnd5e6`, Prone is a `type: "condition"` effect, as dnd5e 6 makes one, and so is
- * its concentration; and Invisibility gives a `type: "condition"` Invisible of its own, which no rule
- * but the condition one keeps from its player.
+ * temporary effect, suppressed on its item. Each by its name, its items' too.
+ * Prone and each concentration are `type: "condition"` effects, as dnd5e makes them; and Invisibility
+ * gives a `type: "condition"` Invisible of its own, which no rule but the condition one keeps from its
+ * player.
  * @param {{thorin: object, vex: object, bandit: object, cultist: object}} actors   Each given withEffects.
- * @param {{dnd5e6?: boolean}} [options]
  * @returns {Record<string, PlainEffect|object>}
  */
-export function partyEffects({ thorin, vex, bandit, cultist }, { dnd5e6 = false } = {}) {
+export function partyEffects({ thorin, vex, bandit, cultist }) {
   const spell = (actor, id, name) => actor.items.get(id) ?? itemOn(actor, { _id: id, name, type: 'spell' })
   const rounds = n => ({ rounds: n, value: n, units: 'rounds', remaining: n, label: `${n} Rounds` })
   const minutes = n => ({ seconds: n * 60, value: n, units: 'minutes', remaining: n * 60, label: `${n} Minute${(n === 1) ? '' : 's'}` })
@@ -480,7 +479,7 @@ export function partyEffects({ thorin, vex, bandit, cultist }, { dnd5e6 = false 
 
   // Vex concentrates on Bless, which keeps Thorin's Bless up.
   fx.vexConcentration = concentrateOn(vex, effectOn(vex, {
-    _id: 'vexBlessConc', name: 'Concentrating: Bless', type: dnd5e6 ? 'condition' : 'base', duration: minutes(1),
+    _id: 'vexBlessConc', name: 'Concentrating: Bless', type: 'condition', duration: minutes(1),
     origin: fx.blessSpellItem.uuid, flags: { dnd5e: { item: { id: 'blessSpell', type: 'spell' } } },
   }))
   fx.bless = effectOn(thorin, { _id: 'bless', name: 'Bless', duration: rounds(9), origin: fx.vexConcentration.uuid, flags: { dnd5e: { dependentOn: fx.vexConcentration.uuid } } })
@@ -511,18 +510,14 @@ export function partyEffects({ thorin, vex, bandit, cultist }, { dnd5e6 = false 
   fx.ravenQueen =effectOn(thorin, { _id: 'ravenQueen', name: 'Blessing of the Raven Queen', origin: thorin.uuid })
   fx.bane = effectOn(thorin, { _id: 'bane', name: 'Bane', duration: minutes(1), origin: fx.baneItem.uuid })
   fx.holdPerson = effectOn(thorin, { _id: 'holdPerson', name: 'Hold Person', duration: minutes(1), statuses: ['paralyzed'], origin: fx.holdPersonItem.uuid })
-  fx.prone = dnd5e6
-    ? effectOn(thorin, { _id: 'proneCondition', name: 'Prone', type: 'condition', statuses: ['prone'], duration: rounds(1) })
-    : effectOn(thorin, { _id: dnd5e.utils.staticID('dnd5eprone'), name: 'Prone', statuses: ['prone'], duration: rounds(1) })
+  fx.prone = effectOn(thorin, { _id: 'proneCondition', name: 'Prone', type: 'condition', statuses: ['prone'], duration: rounds(1) })
   fx.thorinConcentration = concentrateOn(thorin, effectOn(thorin, {
-    _id: 'hasteConc', name: 'Concentrating: Haste', type: dnd5e6 ? 'condition' : 'base', duration: minutes(1), origin: fx.hasteItem.uuid,
+    _id: 'hasteConc', name: 'Concentrating: Haste', type: 'condition', duration: minutes(1), origin: fx.hasteItem.uuid,
     flags: { dnd5e: { item: { id: 'haste', type: 'spell' } } },
   }))
   fx.haste = effectOn(thorin, { _id: 'haste', name: 'Haste', duration: rounds(10), origin: fx.thorinConcentration.uuid, flags: { dnd5e: { dependentOn: fx.thorinConcentration.uuid } } })
   fx.thorinConcentration.dependents.push(fx.haste)
-  if (dnd5e6) {
-    fx.invisible = effectOn(thorin, { _id: 'invisibleCond', name: 'Invisible', type: 'condition', statuses: ['invisible'], duration: hours(1), origin: fx.invisibilityItem.uuid })
-  }
+  fx.invisible = effectOn(thorin, { _id: 'invisibleCond', name: 'Invisible', type: 'condition', statuses: ['invisible'], duration: hours(1), origin: fx.invisibilityItem.uuid })
   return fx
 }
 

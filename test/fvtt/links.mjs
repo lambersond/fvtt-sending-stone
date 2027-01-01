@@ -7,13 +7,13 @@ import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
 import { actor, settings, user, users } from './stub.mjs'
 
-import { DND5E5 } from './paths.mjs'
+import { DND5E } from './paths.mjs'
 const MODULE = process.env.MODULE_DIR
 const ok = msg => console.log('ok -', msg)
 await import('./dice-core.mjs')
-// dnd5e 5.3.3's real DamageRoll, which the module builds a damage link's parts with, to see that a
+// dnd5e's real DamageRoll, which the module builds a damage link's parts with, to see that a
 // player can throw their dice (module 0.21.0).
-const { default: DamageRoll } = await import(`${DND5E5}/module/dice/damage-roll.mjs`)
+const { default: DamageRoll } = await import(`${DND5E}/module/dice/damage-roll.mjs`)
 CONFIG.Dice.DamageRoll = DamageRoll
 foundry.utils.getProperty =(object, path) => path.split('.').reduce((o, key) => o?.[key], object)
 
@@ -310,7 +310,7 @@ const checksOf = html => spans(html).map(({ class: c, n, text, ...data }) => [c,
   assert.equal(spans(norm(group('data-type="check" data-skill="slt" data-tool="lute" data-using-tool="lute"', 'x')))[0].usingTool, undefined)
   assert.equal(norm(group('data-type="check" data-tool="thief" data-using-tool="thief"', 'x')), 'x')
   // [[/skill prc passive]]: dnd5e's passive check is no link, and stays text, "check" or not.
-  html = norm(`<p>${'<span class="passive-check" data-type="skill" data-ability="wis" data-skill="prc" data-passive="true" data-tooltip="<section class=&quot;loading&quot; data-passive></section>">passive Wisdom (Perception)</span>'} check, or a passive Wisdom (Perception) check.</p>`)
+  html = norm(`<p><span class="passive-check" data-type="skill" data-ability="wis" data-skill="prc" data-passive="true" data-tooltip="<section class=&quot;loading&quot; data-passive></section>">passive Wisdom (Perception)</span> check, or a passive Wisdom (Perception) check.</p>`)
   assert.equal(spans(html).length, 0)
   assert.equal(textOfHtml(html), 'passive Wisdom (Perception) check, or a passive Wisdom (Perception) check.')
   // [[/check str/dex]], which dnd5e 5.3.3 can't enrich, is its configuration's words.
@@ -972,13 +972,16 @@ ok('enriching: effects with their actor\'s roll data, rules pages without links,
     id: 'chop', type: 'attack', uuid: `${greataxe.uuid}.Activity.chop`, criticalBonus: '1d6',
     // attack-data.mjs:288-330 and base-activity.mjs:768-791, as far as these use them.
     getDamageConfig(config = {}) {
-      const bonus = thorin.system.bonuses.mwak.damage
+      const bonus = thorin.system.rolls.damage.mwak.bonus
       const options = { type: 'slashing', types: ['slashing'], ...(this.criticalBonus && { critical: { bonusDamage: this.criticalBonus } }) }
       return { ...config, rolls: [{ parts: ['1d12 + @mod', ...(bonus ? [bonus] : [])], data: greataxe.getRollData(), options }] }
     },
   }
   greataxe.system.activities = activities([chop])
-  thorin.system.bonuses = { mwak: { damage: '' } }
+  // This one's configuration is its own: dnd5e's class for an attack is set aside meanwhile.
+  const kinds = dnd5e.documents.activity
+  dnd5e.documents.activity = {}
+  thorin.system.rolls = { damage: { mwak: { bonus: '' } } }
   thorin.scale = { barbarian: { rage: 2 } }
   const chopping = { html: '<p>Take [[/damage activity=chop]].</p>', relativeTo: greataxe }
   const plainAxe = { html: '<p>A plain description, of a Wisdom saving throw.</p>', relativeTo: greataxe }
@@ -991,12 +994,13 @@ ok('enriching: effects with their actor\'s roll data, rules pages without links,
     assert.deepEqual(after.map((hash, i) => hash !== axed[i]), expected, label)
   }
   axeChanges('its critical damage', () => { chop.criticalBonus = '1d8' }, () => { chop.criticalBonus = '1d6' }, [true, false])
-  axeChanges('a bonus to melee weapon damage', () => { thorin.system.bonuses.mwak.damage = '2' }, () => { thorin.system.bonuses.mwak.damage = '' }, [true, false])
-  thorin.system.bonuses.mwak.damage = '@scale.barbarian.rage'
+  axeChanges('a bonus to melee weapon damage', () => { thorin.system.rolls.damage.mwak.bonus = '2' }, () => { thorin.system.rolls.damage.mwak.bonus = '' }, [true, false])
+  thorin.system.rolls.damage.mwak.bonus = '@scale.barbarian.rage'
   axed.splice(0, 2, ...[chopping, plainAxe].map(hashOf))
   axeChanges('a scale value the bonus names', () => { thorin.scale.barbarian.rage = 3 }, () => { thorin.scale.barbarian.rage = 2 }, [true, false])
-  delete thorin.system.bonuses
+  delete thorin.system.rolls
   delete thorin.scale
+  dnd5e.documents.activity = kinds
   ok("since 0.20.0 a damage link's description is new when what its damage resolves to changes, or what a critical hit adds to it: an attack's critical damage, a bonus to its damage, a scale value the bonus names; one with no such link keeps its hash")
   // An item not identified yet: its saving throws aren't read, so changing them changes nothing.
   const unknown = { html: '<p>Make a Wisdom saving throw.</p>', relativeTo: hiddenWand }
@@ -1083,10 +1087,10 @@ ok("findLink reads a link from the description on the character's sheet now, wit
 {
   const staff = { documentName: 'Item', id: 'staff', name: 'Worn Bardic Eternal Flame', type: 'equipment' }
   const wisp = { documentName: 'Item', id: 'wisp', name: 'Starry Wisp', type: 'spell', flags: { dnd5e: { cachedFor: '.Item.staff.Activity.cast' } }, system: { linkedActivity: { item: staff } } }
-  assert.deepEqual(originOf(thorin, { relativeTo: wand }), { name: 'Wand of Frost', item: wand })
-  assert.deepEqual(originOf(thorin, { relativeTo: wisp }), { name: 'Starry Wisp (Worn Bardic Eternal Flame)', item: staff, spell: wisp })
+  assert.deepEqual(originOf(thorin, { relativeTo: wand }), { name: 'Wand of Frost' })
+  assert.deepEqual(originOf(thorin, { relativeTo: wisp }), { name: 'Starry Wisp (Worn Bardic Eternal Flame)' })
   assert.deepEqual(originOf(thorin, { relativeTo: { ...hiddenWand, name: 'Unidentified Rod' } }).name, 'Unidentified Rod')
   assert.deepEqual(originOf(thorin, { relativeTo: { documentName: 'ActiveEffect', name: 'Hex', parent: thorin } }), { name: 'Hex' })
   assert.deepEqual(originOf(thorin, { relativeTo: thorin }), { name: 'Thorin' })
 }
-ok('a link comes from its item, as players know it; a spell an item casts, with the item and the spell; an effect; or the character')
+ok('a link comes from its item, as players know it; a spell an item casts, named with the item; an effect; or the character')

@@ -3,8 +3,8 @@
 // #revertOriginalForm (module/documents/actor/actor.mjs:2770-3250), its `wildshape` and `polymorph`
 // presets (module/config.mjs:3415-3540), TransformationSetting (module/data/settings/
 // transformation-setting.mjs) and the Transform activity's data (module/data/activity/
-// transform-data.mjs), as far as the module meets them; with 6.0.5's differences where it differs
-// (a token's `level` kept, conditions made `type: "condition"`, CONFIG.statusEffects an object).
+// transform-data.mjs), as far as the module meets them; with what dnd5e 6 changed of them (a token's
+// `level` kept, conditions made `type: "condition"`, CONFIG.statusEffects an object).
 // Around them, written from dnd5e's and Foundry's behaviour, not ported: actors made from their
 // source data and prepared from it (abilities, saves and skills, merged with an original's as
 // dnd5e merges them, armor class, proficiency by level or Challenge Rating, a druid's scale values by
@@ -12,9 +12,8 @@
 // firing its hooks, its pre-hooks first where Foundry has them; their items (activity5e.mjs's,
 // updated through the actor, `preUpdateItem` first); their effects (effects-core.mjs's), created in
 // a batch with a new id each unless `keepId`, dnd5e's rider conditions after one created active (since
-// module 0.58.0 a status's own too, and under dnd5e 5 sent as the effect is made, sooner than dnd5e 5
-// sends them, as createEmbeddedDocuments says), and updated in a batch; a condition toggled by its
-// status's static id as core's toggleStatusEffect does, its implied statuses with it;
+// module 0.58.0 a status's own too), and updated in a batch; a condition toggled by its status's static
+// id as core's toggleStatusEffect does, its implied statuses with it;
 // scenes' tokens updated in a batch (token-core.mjs's scenes); a canvas showing one scene; and
 // compendiums with their indexes, folders and documents, holding dnd5e 5.3.3's own 2024 Beasts, each
 // fixture's numbers read from its P file (packs/_source), its art from dnd5e's own mapping
@@ -22,17 +21,18 @@
 // the dnd5e dice classes, then call installTransformCore() before the module's scripts start.
 import { actors } from './stub.mjs'
 import { Character } from './dnd5e-cards.mjs'
-import { Activity, Collection, Item5e, SummonActivity, activityTypes, clickCardButton, itemPreparers, screen } from './activity5e.mjs'
+import { Activity, Collection, Item5e, activityTypes, clickCardButton, itemPreparers, screen } from './activity5e.mjs'
+import { lend } from './activity-own.mjs'
+import { activities5e } from './dice-core.mjs'
 import { MidiActivity } from './midi-fake.mjs'
 import { DependentsRegistry, PlainEffect, fromUuidSync as worldUuidSync, installEffectsCore, stillThere, untrackDeleted } from './effects-core.mjs'
 import { installDishCore, setWorldTime } from './dish-core.mjs'
 import { faults as tokenFaults, scenes } from './token-core.mjs'
-import { DND5E5 } from './paths.mjs'
+import { DND5E } from './paths.mjs'
 
-const { default: HitDice } = await import(`${DND5E5}/module/documents/actor/hit-dice.mjs`)
+const { default: HitDice } = await import(`${DND5E}/module/documents/actor/hit-dice.mjs`)
 const { deepClone, getProperty, mergeObject, setProperty } = foundry.utils
 const userId = () => game.user?.id ?? 'gm'
-const sixth = () => String(game.system?.version ?? '').startsWith('6')
 
 /**
  * What the harness reads and switches: each transformInto and revertOriginalForm called, with what;
@@ -47,18 +47,18 @@ const sixth = () => String(game.system?.version ?? '').startsWith('6')
  * and four faults more: `cascadeEffects` makes an actor's deletion fire `deleteActiveEffect` for each
  * of its own effects first, core's other reading of a deleted actor's effects [core, unverified];
  * `refuseEffect` names an effect whose creation throws, alone or in a batch, creating nothing;
- * `resetEffectStart` makes creating an effect, and turning one on, write its `start` anew, and under
- * dnd5e 6 gives one created with a duration and no expiry `turnStart`, as its `_preCreate` does in a
- * started fight (D6 documents/active-effect.mjs:754-762), here in a fight or out of one [core,
+ * `resetEffectStart` makes creating an effect, and turning one on, write its `start` anew, and gives
+ * one created with a duration and no expiry `turnStart`, as dnd5e 6's `_preCreate` does in a
+ * started fight (D6 documents/active-effect.mjs:767-772), here in a fight or out of one [core,
  * unverified: whether core starts an effect's time afresh], and since module 0.58.0 a new actor's
  * effects too, as a form's are created with it; `slowEffects` is how many turns more a creation
  * waits, as a slow round trip.
  * Since module 0.58.0 too, a batch created with `keepId` that names an id the actor holds by the time
- * it lands is refused whole, as Foundry refuses a document of an id its parent holds; and, under
- * dnd5e 6, its prompt to end a concentration noted in `prompts` (`{actor, name}`), once a batch, where
- * an effect created turned on Incapacitates or kills an actor holding a concentration turned on, as
- * dnd5e 6 whispers it to the actor's owners (D6 documents/active-effect.mjs:768-777 and :964-969,
- * documents/actor/actor.mjs:1205-1215); dnd5e 5 asks nothing.
+ * it lands is refused whole, as Foundry refuses a document of an id its parent holds; and dnd5e's
+ * prompt to end a concentration noted in `prompts` (`{actor, name}`), once a batch, where an effect
+ * created turned on Incapacitates or kills an actor holding a concentration turned on, as dnd5e 6
+ * whispers it to the actor's owners (D6 documents/active-effect.mjs:778-794 and :977-982,
+ * documents/actor/actor.mjs:1270-1280).
  * Since module 0.58.0 dnd5e's registry of dependents (effects-core.mjs's DependentsRegistry, as
  * `dnd5e.registry.dependents`), and an effect deleted from an actor deletes what depends on it, as
  * dnd5e's does on the active Gamemaster's client alone (D5 documents/active-effect.mjs:667-673
@@ -132,9 +132,9 @@ const TRANSFORMATION = {
         effects: new Set(['otherOrigin', 'origin', 'feat', 'spell', 'class', 'background']),
         keep: new Set(['bio', 'class', 'feats', 'hp', 'languages', 'mental', 'tempHP', 'type']),
         merge: new Set(['saves', 'skills']),
-        minimumAC: '(13 + @abilities.wis.mod) * sign(@subclasses.moon.levels)',
-        spellLists: new Set(['subclass:moon']),
-        tempFormula: 'max(@classes.druid.levels, @subclasses.moon.levels * 3)',
+        minimumAC: '(13 + @abilities.wis.mod) * sign(@subclasses.circle-moon.levels)',
+        spellLists: new Set(['subclass:circle-moon']),
+        tempFormula: 'max(@classes.druid.levels, @subclasses.circle-moon.levels * 3)',
       },
     },
     polymorph: {
@@ -177,8 +177,9 @@ export class TransformationSetting {
 /**
  * utils.mjs:434-444's simplifyBonus, for the formulas transformations use: numbers, `@` paths of the
  * roll data, + - * /, parentheses, `max`, `min` and `sign`. A path the roll data hasn't, as a druid's
- * `@subclasses.moon.levels` outside the Moon, counts as 0 [core, unverified: how core's Roll treats an
- * unmatched key, map §1.8]; anything else unreadable is 0, as simplifyBonus answers a parse error.
+ * `@subclasses.circle-moon.levels` outside the Moon, counts as 0 [core, unverified: how core's Roll
+ * treats an unmatched key, map §1.8]; anything else unreadable is 0, as simplifyBonus answers a parse
+ * error.
  */
 export function simplifyBonus(formula, data = {}) {
   const text = String(formula ?? '').trim()
@@ -211,38 +212,36 @@ const STATUSES = {
 const STATUS_EFFECTS = { dead: {}, sleeping: { statuses: ['incapacitated', 'unconscious'] }, concentrating: {} }
 
 /**
- * dnd5e.mjs:421-437 (6.0.5's :447-468): each status effect with its static id, `staticID("dnd5e<id>")`;
- * a list under dnd5e 5, an object by id under 6.
+ * dnd5e.mjs:421-437 (6.0.5's :447-468): each status effect with its static id, `staticID("dnd5e<id>")`,
+ * in an object by id.
  * @returns {object[]}
  */
 function statusEffects() {
-  const list = Array.isArray(CONFIG.statusEffects) ? CONFIG.statusEffects : Object.values(CONFIG.statusEffects ?? {})
-  return list
+  return Object.values(CONFIG.statusEffects ?? {})
 }
 
 /**
  * A status effect's data as core's `fromStatusEffect` makes it (v12-14): its static id, name and
- * image, its status and those it implies; under dnd5e 6 of type "condition".
+ * image, its status and those it implies; of dnd5e 6's type "condition".
  * @param {object} status   One of `statusEffects()`.
  * @returns {object}
  */
 function statusData(status) {
   return {
     _id: status._id, name: status.name, img: status.img, statuses: [status.id, ...(status.statuses ?? [])],
-    ...(sixth() ? { type: 'condition', system: { type: status.id } } : {}),
+    type: 'condition', system: { type: status.id },
   }
 }
 
 /**
  * The rider conditions dnd5e makes beside an effect created on an actor turned on: those its own
- * data names (`flags.dnd5e.riders.statuses` under dnd5e 5, `system.rider.statuses` under 6), and
- * since module 0.58.0 each of its statuses' own (D5 documents/active-effect.mjs:461-470, D6
+ * data names (`system.rider.statuses`), and since module 0.58.0 each of its statuses' own (D6
  * data/abstract/active-effect-data-model.mjs:149-157).
  * @param {PlainEffect} effect
  * @returns {string[]}
  */
 function ridersOf(effect) {
-  const named = (sixth() ? effect._source.system?.rider?.statuses : effect._source.flags?.dnd5e?.riders?.statuses) ?? []
+  const named = effect._source.system?.rider?.statuses ?? []
   const own = Array.from(effect.statuses ?? []).flatMap(id => statusEffects().find(each => each.id === id)?.riders ?? [])
   return Array.from(new Set([...named, ...own]))
 }
@@ -251,7 +250,7 @@ function ridersOf(effect) {
  * Put in place what dnd5e's transformation and the module's Wild Shape call on Foundry and dnd5e, as
  * far as each world hasn't: dish-core's clock, rest and tables; effects-core's fromUuidSync and
  * staticID; dnd5e's transformation config and TransformationSetting, sizes, creature types, movement
- * and senses, status effects (a list under dnd5e 5, an object under 6) and the abilities' types;
+ * and senses, status effects and the abilities' types;
  * dnd5e's default units and `utils.defaultUnits`, its metric settings off;
  * Actor.implementation; a canvas showing token-core's viewed scene; `game.packs`; since module 0.54.0
  * `game.folders`, where no world has made it; fromUuid and fromUuidSync for compendium documents;
@@ -288,7 +287,7 @@ export function installTransformCore() {
   const effects = Object.entries({ ...STATUS_EFFECTS, ...STATUSES }).map(([id, data]) => ({
     id, _id: dnd5e.utils.staticID(`dnd5e${id}`), name: id.charAt(0).toUpperCase() + id.slice(1), img: `systems/dnd5e/icons/svg/statuses/${id}.svg`, ...data,
   }))
-  CONFIG.statusEffects = sixth() ? Object.fromEntries(effects.map(effect => [effect.id, effect])) : effects
+  CONFIG.statusEffects = Object.fromEntries(effects.map(effect => [effect.id, effect]))
   CONFIG.specialStatusEffects = { CONCENTRATING: 'concentrating', ...(CONFIG.specialStatusEffects ?? {}) }
   dnd5e.dataModels ??= {}
   dnd5e.dataModels.settings = { ...(dnd5e.dataModels.settings ?? {}), TransformationSetting }
@@ -296,7 +295,7 @@ export function installTransformCore() {
   // Since module 0.58.0, dnd5e's registry of dependents (effects-core.mjs): no other harness installs one.
   dnd5e.registry.dependents ??= new DependentsRegistry()
   dnd5e.registry.spellLists = {
-    forType: id => ((id === 'subclass:moon') && port.faults.moonSpellList ? MOON_SPELLS : null),
+    forType: id => ((id === 'subclass:circle-moon') && port.faults.moonSpellList ? MOON_SPELLS : null),
   }
   foundry.utils.escapeHTML ??= value => String(value).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#x27;' })[ch])
   foundry.utils.randomID ??= () => Math.random().toString(36).slice(2, 18).padEnd(16, '0')
@@ -346,34 +345,25 @@ function viewedScene() {
 /* -------------------------------------------- */
 
 /**
- * The Transform activity, as transform-data.mjs keeps it: its profiles (movement, sizes and types
- * as Sets, each profile's levels `{min, max}`, null where it has none), its mode, "cr" by default,
- * and preset, and the settings prepareFinalData makes of the preset; the class whose levels decide
- * what a feature offers, `visibility.identifier`, where 5.3.3's migrateData
- * (transform-data.mjs:71-78) moves an old `transform.identifier` to. Since module 0.58.0 its use,
- * ported from 5.3.3's transform.mjs where the module meets it, with 6.0.5's differences under
- * `DND5E6=1`: `availableProfiles` (transform-data.mjs:61-64 [6.0.5 55-59, the effects of mode
- * "form"]) by `relevantLevel` (base-activity.mjs:209-213 [6.0.5 238-242]), and 6.0.5's
- * `currentProfile` (transform-data.mjs:67-72); `canTransform` (50-52 [51-54]);
- * `_prepareUsageConfig` (59-64 [61-66, the current profile first]), which dnd5e calls on the
- * activity before it's scaled to the level cast, so that the profile it takes is the first offered
- * at the spell's own level; `_requiresConfigurationDialog` (69-71 [71-75]), a choice of profiles,
- * over mixin.mjs's own, which isn't ported; `_finalizeMessageConfig` (76-81 [80-85]), the profile
- * flagged, async and awaiting the base's, though `use` doesn't await it (mixin.mjs:257 [6.0.5
- * 292]), with `_createUsageMessage` awaiting before it puts the message together, as dnd5e's awaits
- * the card's context (mixin.mjs:788 [6.0.5 776]), so that the flag is on the card;
- * `_usageChatButtons` (86-95 [90-100]), its Transform button in each release's shape;
- * `shouldHideChatButton` (100-103 [105-108]); and `_finalizeUsage` (108-118 [113-125]), the
- * creature's uuid flagged on the card, awaited as 6.0.5 awaits it (5.3.3 doesn't wait for the flag
- * to be written): for mode "" the profile's own, by Challenge Rating the compendium browser's
- * choice, which `queryActor` (127-140) notes in `port.browsers` and answers with none, as a browser
- * closed. 6.0.5's mode "form", which transforms the actor itself in `_triggerSubsequentActions`
- * (152-163), is the base class's no-op, as the module turns subsequent actions off. Since module
- * 0.59.0 the browser answers `port.browserPick`, a case's to set, and the card's Transform button's
- * own action is ported (`#transformActor`, 153-175 [6.0.5 186-206, its mode "form" not ported]),
- * run as dnd5e's card runs it (activity5e.mjs's `onChatAction`, `clickTransform` below): the
- * clicker's controlled tokens, else their character's on the scene (`getSceneTargets`), else that
- * character, transformed into the creature the card flags, else the browser's.
+ * The Transform activity, as 6.1.2's transform-data.mjs keeps it: its profiles (movement, sizes and
+ * types as Sets, each profile's levels `{min, max}`, null where it has none), its mode, "cr" by default,
+ * and preset, and the settings prepareFinalData makes of the preset; and the class whose levels decide
+ * what a feature offers, `visibility.identifier`. Since module 0.58.0 its use, ported from 6.1.2's
+ * transform.mjs where the module meets it: `availableProfiles` (transform-data.mjs:55-59, the effects of
+ * mode "form") by `relevantLevel` (base-activity.mjs:238-242), `currentProfile` (transform-data.mjs:67-72),
+ * `canTransform` (51-54) and `_prepareUsageConfig` (61-66), which dnd5e calls on the activity before it's
+ * scaled to the level cast, so that the profile it takes is the first offered at the spell's own level.
+ * Since module 0.65.0 the steps after that are dnd5e's own, lent below: the dialog a choice of profiles
+ * asks, the profile flagged on the card, the card's Transform button and who sees it, and the creature
+ * flagged on the card as the use ends, for mode "" the profile's own, by Challenge Rating the compendium
+ * browser's choice, which `queryActor` (137-150) notes in `port.browsers` and answers with
+ * `port.browserPick`, a case's to set: none, as a browser closed, until one does. Mode "form", which
+ * transforms the actor itself in `_triggerSubsequentActions` (155-166), is the base class's no-op, as the
+ * module turns subsequent actions off. The card's Transform button's own action is ported
+ * (`#transformActor`, 179-209, its mode "form" not), run as dnd5e's card runs it (`onChatAction`,
+ * `clickTransform` below): the clicker's controlled tokens, else their character's on the scene
+ * (`getSceneTargets`), else that character, transformed into the creature the card flags, else the
+ * browser's.
  */
 export class TransformActivity extends Activity {
   static type = 'transform'
@@ -386,6 +376,8 @@ export class TransformActivity extends Activity {
       cr: profile.cr ?? '', level: { min: profile.level?.min ?? null, max: profile.level?.max ?? null },
     }))
     this.transform = { customize: false, mode: 'cr', preset: '', ...deepClone(data.transform ?? {}) }
+    // Its effects, which mode "form" names its form by: each the item's own of that id, as `getEffect` finds it.
+    this.effects = (data.effects ?? []).map(({ _id }) => ({ _id, getEffect: () => item.effects?.get?.(_id) ?? null }))
     this.visibility = { identifier: data.visibility?.identifier ?? data.transform?.identifier ?? '' }
     this.settings = new TransformationSetting({ ...(TRANSFORMATION.presets[this.transform.preset]?.settings ?? {}), preset: this.transform.preset })
     port.settings.pop()
@@ -394,8 +386,7 @@ export class TransformActivity extends Activity {
   }
 
   /**
-   * base-activity.mjs:209-213 [6.0.5 238-242]: a leveled spell's level as cast, else its class's or
-   * character's.
+   * base-activity.mjs:238-242: a leveled spell's level as cast, else its class's or character's.
    */
   get relevantLevel() {
     const keyPath = ((this.item.type === 'spell') && (this.item.system.level > 0)) ? 'item.level'
@@ -403,29 +394,27 @@ export class TransformActivity extends Activity {
     return getProperty(this.getRollData(), keyPath) ?? 0
   }
 
-  /** transform-data.mjs:61-64 [6.0.5 55-59: mode "form" offers its effects] */
+  /** transform-data.mjs:55-59: mode "form" offers its effects. */
   get availableProfiles() {
-    if (sixth() && (this.transform.mode === 'form')) return this.applicableEffects
+    if (this.transform.mode === 'form') return this.applicableEffects
     const level = this.relevantLevel
     return this.profiles.filter(e => ((e.level.min ?? -Infinity) <= level) && (level <= (e.level.max ?? Infinity)))
   }
 
-  /**
-   * 6.0.5 transform-data.mjs:67-72: mode "form"'s form now; null for any other, and under 5.3.3.
-   */
+  /** transform-data.mjs:67-72: mode "form"'s form now; null for any other. */
   get currentProfile() {
-    if (!sixth() || (this.transform.mode !== 'form')) return null
+    if (this.transform.mode !== 'form') return null
     const active = this.actor?.effects?.find?.(e => e.system?.origin?.activity === this.relativeUUID)?.system.origin.profile
     return active ?? (this.transform.formless ? '' : null)
   }
 
-  /** transform.mjs:50-52 [6.0.5 51-54] */
+  /** transform.mjs:51-54 */
   get canTransform() {
-    if (sixth() && (this.transform.mode === 'form')) return this.actor?.isOwner === true
+    if (this.transform.mode === 'form') return this.actor?.isOwner === true
     return (game.user?.can?.('ACTOR_CREATE') === true) && (game.user.isGM || (game.settings.get('dnd5e', 'allowPolymorphing') === true))
   }
 
-  /** transform.mjs:59-64 [6.0.5 61-66] */
+  /** transform.mjs:61-66 */
   _prepareUsageConfig(config) {
     config = super._prepareUsageConfig(config)
     config.transform ??= {}
@@ -433,66 +422,8 @@ export class TransformActivity extends Activity {
     return config
   }
 
-  /** transform.mjs:69-71 [6.0.5 71-75]: mixin.mjs's own reasons aren't ported, only a choice of profiles. */
-  _requiresConfigurationDialog(config) {
-    const formless = sixth() && (this.transform.mode === 'form') && this.transform.formless
-    return (this.availableProfiles.length + (formless ? 1 : 0)) > 1
-  }
-
   /**
-   * transform.mjs:76-81 [6.0.5 80-85]: async, as dnd5e's, which `use` calls without awaiting it.
-   */
-  async _finalizeMessageConfig(usageConfig, messageConfig, results) {
-    await super._finalizeMessageConfig(usageConfig, messageConfig, results)
-    if (usageConfig.transform?.profile) setProperty(messageConfig.data, 'flags.dnd5e.transform.profile', usageConfig.transform.profile)
-  }
-
-  /**
-   * mixin.mjs:787-788 [6.0.5 769-776]: dnd5e awaits the card's context (under 6.0.5 its card data)
-   * before it puts the message together, so that what `_finalizeMessageConfig` sets after its await
-   * is on the card; activity5e.mjs's port puts it together at once, which no other kind's needs.
-   */
-  async _createUsageMessage(message) {
-    await null
-    return super._createUsageMessage(message)
-  }
-
-  /** transform.mjs:86-95 [6.0.5 90-100, mode "form"'s form named not ported] */
-  _usageChatButtons(message) {
-    if (!this.availableProfiles.length) return super._usageChatButtons(message)
-    const button = sixth()
-      ? { action: 'transformActor', icon: 'fa-solid fa-frog', label: { value: 'DND5E.TRANSFORM.Action.Transform' } }
-      : { label: game.i18n.localize('DND5E.TRANSFORM.Action.Transform'), icon: '<i class="fa-solid fa-frog" inert></i>', dataset: { action: 'transformActor' } }
-    return [button].concat(super._usageChatButtons(message))
-  }
-
-  /** transform.mjs:100-103 [6.0.5 105-108]: since module 0.61.0 any other button as the activity's. */
-  shouldHideChatButton(button, message) {
-    return ((button.action ?? button.dataset?.action) === 'transformActor') ? !this.canTransform : super.shouldHideChatButton(button, message)
-  }
-
-  /** The card as the summon activity's port draws it, in each release's shape, every button drawn. */
-  _usageCardContent(buttons) {
-    return SummonActivity.prototype._usageCardContent.call(this, buttons)
-  }
-
-  /** transform.mjs:108-118 [6.0.5 113-125: none for mode "form"] */
-  async _finalizeUsage(config, results) {
-    if (!(sixth() && (this.transform.mode === 'form'))) {
-      const profile = this.profiles.find(p => p._id === config.transform?.profile)
-      if (profile) {
-        const uuid = !this.transform.mode ? profile.uuid : await this.queryActor(profile)
-        if (uuid) {
-          if (typeof results.message?.setFlag === 'function') await results.message.setFlag('dnd5e', 'transform.uuid', uuid)
-          else if (results.message) setProperty(results.message, 'flags.dnd5e.transform.uuid', uuid)
-        }
-      }
-    }
-    await super._finalizeUsage(config, results)
-  }
-
-  /**
-   * transform.mjs:127-140: dnd5e's compendium browser, opened on the client that uses it, to pick a
+   * transform.mjs:137-150: dnd5e's compendium browser, opened on the client that uses it, to pick a
    * creature by Challenge Rating; noted, with the profile it was asked for and, since module 0.59.0,
    * the item's level its filter reads (`@item.level`, a spell's as it's cast), and closed with none.
    * @param {object} profile
@@ -504,7 +435,7 @@ export class TransformActivity extends Activity {
   }
 
   /**
-   * Since module 0.59.0, transform.mjs:153-175 [6.0.5 186-206]: the card's Transform, on the
+   * Since module 0.59.0, transform.mjs:179-209: the card's Transform, on the
    * activity as the card was cast. dnd5e's warnings are noted in activity5e.mjs's
    * `screen.notifications`.
    */
@@ -530,9 +461,11 @@ export class TransformActivity extends Activity {
     }
   }
 }
+// Its dialog's question, its card's profile and button, and the creature flagged on it are dnd5e's own steps.
+lend(activities5e.TransformActivity, TransformActivity, ['_requiresConfigurationDialog', '_finalizeMessageConfig', '_usageChatButtons', 'shouldHideChatButton', '_finalizeUsage'])
 
 /**
- * Since module 0.59.0, utils.mjs:659-664 [6.0.5 alike]: the clicker's controlled tokens with an
+ * Since module 0.59.0, utils.mjs's getSceneTargets: the clicker's controlled tokens with an
  * actor, else their character's tokens on the scene.
  * @returns {object[]}
  */
@@ -564,15 +497,13 @@ export function clickTransform(message, html, options = {}) {
  * (`transformActor`, 61-113): the workflow's, which midi-fake.mjs's `use` has made those it was
  * given (`targetsToUse`), or with none a warning noted (`screen.notifications`) and nothing
  * transformed; a creature already transformed reverted first; with no creature flagged, `queryActor`
- * asked again. Under dnd5e 5.3.3 the flag isn't yet written as Midi reads it (5.3.3's
- * `_finalizeUsage` doesn't await it), so Midi always asks again there; under 6.0.5 it reads it.
- * dnd5e 6's mode "form" is left to dnd5e, as Midi leaves it.
+ * asked again. Mode "form" is left to dnd5e, as Midi leaves it.
  */
 export class MidiTransformActivity extends MidiActivity(TransformActivity) {
   /** TransformActivity.ts:42-56 */
   async _finalizeUsage(config, results) {
     await super._finalizeUsage(config, results)
-    if (sixth() && (this.transform.mode === 'form')) return
+    if (this.transform.mode === 'form') return
     await this.transformActor(config, results)
   }
 
@@ -585,7 +516,7 @@ export class MidiTransformActivity extends MidiActivity(TransformActivity) {
     }
     const profile = this.profiles.find(p => p._id === config.transform?.profile) ?? this.profiles[0]
     if (!profile) return
-    const flagged = sixth() ? results.message?.flags?.dnd5e?.transform?.uuid : null
+    const flagged = results.message?.flags?.dnd5e?.transform?.uuid
     const uuid = !this.transform.mode ? profile.uuid : (flagged ?? await this.queryActor(profile))
     const source = uuid ? await fromUuid(uuid) : null
     if (!source) return
@@ -819,9 +750,9 @@ export class TActor extends Character {
       const saveProf = originalAbility?.proficient ? { ...originalAbility.saveProf } : proficiency(proficient)
       abilities[key] = {
         value, mod, proficient, max: given.max ?? null, merged: Boolean(originalAbility?.proficient),
-        check: { roll: { mode: 0, min: null, max: null } },
-        save: { roll: { mode: 0, min: null, max: null }, value: mod + (saveProf.hasProficiency ? saveProf.flat : 0) },
-        checkProf: proficiency(0), saveProf, bonuses: { check: '', save: '' },
+        check: { roll: { mode: 0, min: null, max: null, bonus: '' } },
+        save: { roll: { mode: 0, min: null, max: null, bonus: '' }, value: mod + (saveProf.hasProficiency ? saveProf.flat : 0) },
+        checkProf: proficiency(0), saveProf,
       }
     }
     const skills = {}
@@ -835,7 +766,7 @@ export class TActor extends Character {
       if (originalSkill && ((originalSkill.total ?? 0) > total)) total = originalSkill.total
       skills[key] = {
         ability, value, effectValue: value, proficient: value, prof: skillProf, mod, total, passive: 10 + total,
-        roll: { mode: 0, min: null, max: null }, bonuses: { check: '', passive: '' },
+        roll: { mode: 0, min: null, max: null, bonus: '' },
       }
     }
     const attributes = system.attributes ?? {}
@@ -862,11 +793,11 @@ export class TActor extends Character {
       attributes: {
         ...attributes, prof, hp, ac, movement,
         senses: { units: 'ft', special: '', ...(attributes.senses ?? {}), ranges: { ...(attributes.senses?.ranges ?? {}) } },
-        init: { ability: 'dex', mod: abilities.dex.mod, total: abilities.dex.mod, prof: { hasProficiency: false }, bonus: 0, roll: { mode: 0 } },
+        init: { ability: 'dex', mod: abilities.dex.mod, total: abilities.dex.mod, prof: { hasProficiency: false }, roll: { mode: 0, bonus: '' } },
         exhaustion: Number(attributes.exhaustion) || 0,
         inspiration: attributes.inspiration === true,
-        death: { success: Number(attributes.death?.success) || 0, failure: Number(attributes.death?.failure) || 0, roll: { mode: 0 }, bonuses: { save: '' } },
-        concentration: { ability: 'con', limit: 1, roll: { mode: 0, max: null, min: null }, bonuses: { save: '' } },
+        death: { success: Number(attributes.death?.success) || 0, failure: Number(attributes.death?.failure) || 0, roll: { mode: 0, bonus: '' } },
+        concentration: { ability: 'con', limit: 1, roll: { mode: 0, max: null, min: null, bonus: '' } },
       },
       details: {
         ...(system.details ?? {}), level,
@@ -881,9 +812,9 @@ export class TActor extends Character {
       spells: deepClone(system.spells ?? {}),
       scale: scaleOf(this),
       favorites: deepClone(system.favorites ?? []),
-      bonuses: {
-        abilities: { check: '', save: '', skill: '' }, mwak: { damage: '' }, rwak: { damage: '' }, msak: { damage: '' }, rsak: { damage: '' },
-        save: { damage: '' }, heal: { damage: '' }, other: { damage: '' }, spell: { dc: '' },
+      rolls: {
+        ability: { check: { bonus: '' }, save: { bonus: '' }, skill: { bonus: '' }, tool: { bonus: '' } }, attack: {},
+        damage: Object.fromEntries(['mwak', 'rwak', 'msak', 'rsak', 'save', 'heal', 'other'].map(kind => [kind, { bonus: '' }])),
       },
     }
     if (this.type === 'npc') this.system.details.cr = cr ?? null
@@ -986,21 +917,13 @@ export class TActor extends Character {
    * 0.58.0 a batch naming an id the actor holds by the time it lands refused whole, as Foundry
    * refuses to create a document of an id its parent holds [core, unverified: the error's words];
    * then createActiveEffect; and as dnd5e's, for each created active, its rider conditions, each
-   * unless it is there: `flags.dnd5e.riders.statuses` under dnd5e 5, `system.rider.statuses` under
-   * 6, and since module 0.58.0 a status's own riders, of each of its statuses (Unconscious's Prone,
-   * and so Sleeping's; D5 documents/active-effect.mjs:461-484, D6
-   * data/abstract/active-effect-data-model.mjs:149-170). dnd5e 5's `_onCreate` reads which the
-   * actor holds as the effect is made, but sends the rest only once it has awaited
-   * `fromStatusEffect` for each (D5 :155-158, :474-483, :608-611), so after `_onCreate` has given
-   * way to core: after the createActiveEffect hook, where core calls the hook straight after
-   * `_onCreate` without awaiting it, and before or after its creator goes on [core, unverified:
-   * both]. Here they are read and sent as the effect is made, before the hook, the soonest of
-   * these: the stub's hooks are awaited handler by handler, so after them would be later than
-   * dnd5e 5 sends them, past what each handler awaits; and no row rests on which, as the module
-   * puts no condition on from this hook and leaves a rider to dnd5e. Under 6 they are sent a turn
-   * later, unawaited, as before (D6 :768-783) [core, unverified: whether core awaits
-   * `_onCreateOperation` before a creation resolves]. A rider that can't be made is logged, as
-   * dnd5e's uncaught failure is in the console.
+   * unless it is there: `system.rider.statuses`, and since module 0.58.0 a status's own riders, of
+   * each of its statuses (Unconscious's Prone, and so Sleeping's; D6
+   * data/abstract/active-effect-data-model.mjs:149-170). They are sent a turn after the hook,
+   * unawaited (D6 documents/active-effect.mjs:778-794) [core, unverified: whether core awaits
+   * `_onCreateOperation` before a creation resolves]; no row rests on when, as the module puts no
+   * condition on from this hook and leaves a rider to dnd5e. A rider that can't be made is logged,
+   * as dnd5e's uncaught failure is in the console.
    * Faults: `refuseEffect`, `slowEffects` and `resetEffectStart`, as `port` says.
    */
   async createEmbeddedDocuments(type, list = [], options = {}) {
@@ -1020,11 +943,10 @@ export class TActor extends Character {
     })
     this.effects.push(...made)
     const asks = made.some(effect => effect.active && ['incapacitated', 'dead'].some(status => effect.statuses.has(status)))
-    if (sixth() && asks && this.effects.some(effect => effect.active && effect.statuses?.has?.('concentrating'))) port.prompts.push({ actor: this.id, name: this.name })
+    if (asks && this.effects.some(effect => effect.active && effect.statuses?.has?.('concentrating'))) port.prompts.push({ actor: this.id, name: this.name })
     const riding = made.filter(effect => effect.active).map(effect => ridersOf(effect))
-    if (!sixth()) for (const riders of riding) this.makeRiders(riders)
     for (const effect of made) await Hooks.callAll('createActiveEffect', effect, options, userId())
-    if (sixth()) for (const riders of riding) void turn().then(() => this.makeRiders(riders))
+    for (const riders of riding) void turn().then(() => this.makeRiders(riders))
     return made
   }
 
@@ -1296,11 +1218,18 @@ export class TActor extends Character {
         d.system.attributes.ac.flat = minimumAC
       }
 
-      const originEffectIds = new Set(deepClone(d.effects).filter(effect => !effect.origin || (effect.origin === this.uuid)).map(e => e._id))
+      // 6.1.2 documents/actor/actor.mjs, since 6.0: what an effect is from is told in its `system.origin` too.
+      const originEffectIds = new Set(deepClone(d.effects).filter(effect => {
+        const from = effect.system?.origin ?? {}
+        const hasOrigin = effect.origin || Object.values(from).some(Boolean)
+        return !hasOrigin || (effect.origin === this.uuid) || (from.actor === this.uuid)
+      }).map(e => e._id))
       d.effects = d.effects.filter(e => {
         if (settings.effects.has('all')) return true
         if (settings.keep.has('hp') && !settings.keep.has('class') && (e._id === dnd5e.utils.staticID('dnd5eTransformProf'))) return true
-        const origin = (e.origin?.startsWith('Actor') || e.origin?.startsWith('Item')) ? globalThis.fromUuidSync(e.origin) : {}
+        const from = e.system?.origin ?? {}
+        const originUuid = from.effect ?? from.behavior ?? from.activity ?? from.item ?? from.actor ?? e.origin
+        const origin = (originUuid?.startsWith('Actor') || originUuid?.startsWith('Item')) ? globalThis.fromUuidSync(originUuid) : {}
         const originIsSelf = origin?.parent?.uuid === this.uuid
         const isOriginEffect = originEffectIds.has(e._id)
         if (isOriginEffect) return settings.effects.has('origin')
@@ -1443,7 +1372,7 @@ function freshStart() {
 
 /**
  * An effect's data as `resetEffectStart` creates it: its `start` anew and, under dnd5e 6, `turnStart`
- * for one with a duration and no expiry (D6 documents/active-effect.mjs:754-762), which dnd5e 6 gives
+ * for one with a duration and no expiry (D6 documents/active-effect.mjs:767-772), which dnd5e 6 gives
  * only in a started fight and this in a fight or out of one.
  * @param {object} source   Changed in place.
  * @returns {object}
@@ -1451,15 +1380,14 @@ function freshStart() {
 function restarted(source) {
   source.start = freshStart()
   const { expiry, units, value } = source.duration ?? {}
-  if (sixth() && !expiry && Number.isFinite(value) && (units !== 'turns')) source.duration.expiry = 'turnStart'
+  if (!expiry && Number.isFinite(value) && (units !== 'turns')) source.duration.expiry = 'turnStart'
   return source
 }
 
 /**
  * dnd5e's deletion of what deleted effects kept up (D5 documents/active-effect.mjs:667-673, each
  * deleted effect's `getDependents()` deleted; D6 :836-866, in one batch), on the active Gamemaster's
- * client alone, since module 0.58.0: each still there deleted on its own, a failure let go, as
- * dnd5e's own promise is never awaited by what deleted the effect under dnd5e 5.
+ * client alone, since module 0.58.0: here each still there deleted on its own, a failure let go.
  * @param {object[]} deleted   The effects deleted.
  * @returns {Promise<void>}
  */
@@ -1510,7 +1438,8 @@ function normalised(source) {
   }
   system.attributes ??= {}
   system.attributes.hp = { value: 0, max: 0, temp: 0, tempmax: 0, ...(system.attributes.hp ?? {}) }
-  system.attributes.ac = { calc: 'default', ...(system.attributes.ac ?? {}) }
+  // dnd5e 6 stores no `calc` where none is chosen (data/actor/templates/attributes.mjs:42).
+  system.attributes.ac = { ...(system.attributes.ac ?? {}) }
   system.attributes.movement = { units: 'ft', ...(system.attributes.movement ?? {}) }
   system.attributes.exhaustion ??= 0
   system.attributes.inspiration ??= false
@@ -1556,7 +1485,7 @@ class ScaleValue {
 
 /** dnd5e's registry's Circle of the Moon spell list, as far as transformInto reads it: whose spells a Moon druid keeps. */
 const MOON_SPELLS = {
-  metadata: { identifier: 'moon', type: 'subclass' },
+  metadata: { identifier: 'circle-moon', type: 'subclass' },
   identifiers: new Set(['cure-wounds', 'moonbeam', 'starry-wisp', 'conjure-animals', 'fount-of-moonlight', 'mass-cure-wounds']),
 }
 
@@ -1956,7 +1885,7 @@ export function transformWorld({ owners = {} } = {}) {
     ],
   }))
   const rowan = make(character({
-    id: 'rowan', name: 'Rowan', owners: owners.rowan ?? ['bob'], level: 6, wis: 17, subclass: 'moon', hp: 45,
+    id: 'rowan', name: 'Rowan', owners: owners.rowan ?? ['bob'], level: 6, wis: 17, subclass: 'circle-moon', hp: 45,
     items: [spell('rowanMoonbeam000', 'Moonbeam', 2, true), spell('rowanShillelagh0', 'Shillelagh', 0), spell('rowanBless000000', 'Bless', 1, true)],
   }))
   const oak = make(character({ id: 'oak', name: 'Oak', owners: owners.oak ?? ['bob'], level: 8, hp: 59 }))

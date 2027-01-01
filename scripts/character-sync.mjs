@@ -19,7 +19,7 @@ import { campaignGroups, groupEntry, groupReader, groupsListing } from "./groups
 import { forgetBooks, journalOwnershipChanged, sendBooks } from "./journals.mjs";
 import { groupSheet } from "./sheet-group.mjs";
 import { characterSheet } from "./sheet.mjs";
-import { LAST_DONE } from "./sheet-rolls.mjs";
+import { saysLastDone } from "./sheet-rolls.mjs";
 import { formBlock, wildShapeBlock } from "./sheet-wild-shape.mjs";
 import { slimSheet } from "./sheet-slim.mjs";
 import { forgetSent, sendTexts, SheetTexts, takeUnsent } from "./sheet-texts.mjs";
@@ -368,7 +368,7 @@ export function registerCharacterHooks() {
   // A use that spends nothing, a rest that restores nothing or a card deleted changes nothing else.
   for ( const hook of ["createChatMessage", "deleteChatMessage"] ) {
     Hooks.on(hook, message => {
-      if ( LAST_DONE.includes(message.type) ) characterChanged(message.speakerActor);
+      if ( saysLastDone(message) ) characterChanged(message.speakerActor);
     });
   }
   Hooks.on("updateWorldTime", () => effectsRunningDown());

@@ -21,7 +21,7 @@ import {
 } from "./midi-prompts.mjs";
 import { findPrompt, outcomeOf } from "./prompts.mjs";
 import { MOST_LINKS } from "./sheet-links.mjs";
-import { atRollLevel, castSpellOf, checkOf, forwardTarget, shownActivity } from "./sheet-rolls.mjs";
+import { atRollLevel, castSpellOf, checkBonus, checkOf, forwardTarget, shownActivity } from "./sheet-rolls.mjs";
 import { castFrom } from "./sheet-spells.mjs";
 
 /**
@@ -149,8 +149,7 @@ export function errorText(err) {
  * command says which, `companion`, by its key, the command's `actorId`, so that the app places it
  * however Foundry names its speaker.
  * @param {object} command
- * @param {"request"|"use"|"outcome"} [key]   "request" for a roll, "use" for a use's card, and
- *                                            "outcome" for dnd5e 5.3's message of a death save's.
+ * @param {"request"|"use"} [key]   "request" for a roll, and "use" for a use's card.
  * @returns {object}
  */
 export function appFlags(command, key="request") {
@@ -198,7 +197,7 @@ export async function runRollCommand(command, campaign, { signal }={}) {
   if ( CHECK_TYPES[command.kind] && (typeof command.item === "string") ) {
     const checked = activityCheck(command, actor, anyAbility);
     if ( checked.refusal ) return failed(checked.refusal);
-    link = { dc: checked.dc, usingTool: null, tool: checked.tool };
+    link = { dc: checked.dc, usingTool: null, tool: checked.tool, bonus: checked.bonus };
     check = checked.check;
   }
   else if ( isTextHash(command.text) ) {
@@ -1468,6 +1467,7 @@ function activityCheck(command, actor, anyAbility=false) {
     check,
     // The DC the sheet sends, so that its outcome is the one the app shows: none for one it can't show.
     dc: offered.dc,
+    bonus: checkBonus(activity) || null,
     tool: own ? { bonus: owner.system.bonus, prof: owner.system.prof, item: owner } : null
   };
 }
@@ -1594,7 +1594,7 @@ async function makeRoll(command, actor, character=actor) {
     case "tool": return messageOf(await actor.rollToolCheck(config({ tool: key }), dialog, message));
     case "ability": return messageOf(await actor.rollAbilityCheck(config({ ability: key }), dialog, message));
     case "save": return messageOf(await actor.rollSavingThrow(config({ ability: key }), dialog, message));
-    case "death": return rollDeathSave(command, actor, config({}), message);
+    case "death": return messageOf(await actor.rollDeathSave(config({}), dialog, message));
     case "initiative": return rollInitiative(command, actor, { author, flags });
     case "hitDie": return rollHitDie(command, actor, message);
     case "formula": return rollFormula(command, actor, message);
@@ -1603,55 +1603,16 @@ async function makeRoll(command, actor, character=actor) {
 }
 
 /**
- * Roll a death saving throw through dnd5e, without its dialog, as the player's own. Under dnd5e
- * 5.3, a save that revives, steadies or kills the character posts what came of it as a message of
- * its own, without the roll's flags: one the Gamemaster made in the app has that message marked as
- * theirs too, before the app is told, under `outcome` rather than `request`, so that the roll is
- * still the message the command made; and since 0.32.0 so has one whose die the player typed in,
- * marked `typed`. dnd5e 6 writes what came of it on the roll's own card.
- * @param {object} command
- * @param {Actor} actor
- * @param {object} config    The roll's configuration, as for any roll.
- * @param {object} message   The roll's message, as for any roll.
- * @returns {Promise<ChatMessage|null>}   The roll's message.
- */
-async function rollDeathSave(command, actor, config, message) {
-  const dialog = { configure: false };
-  if ( (command.by !== "gm") && (command.typed !== true) ) return messageOf(await actor.rollDeathSave(config, dialog, message));
-  let marking = null;
-  const mark = (rolls, { message: outcome, subject }={}) => {
-    if ( (subject?.id !== actor.id) || (rolls?.[0]?.options?.[ROLL_TAG] !== command.id) ) return;
-    if ( !outcome || outcome.flags?.[MODULE_ID] ) return;
-    marking = outcome.update({ [`flags.${MODULE_ID}`]: appFlags(command, "outcome") }).catch(err => {
-      // The roll was made all the same, and its own card is marked.
-      console.error(`${MODULE_ID} | Could not mark ${actor.name}'s death save as the Gamemaster's`, err);
-    });
-  };
-  Hooks.on("dnd5e.postRollDeathSave", mark);
-  try {
-    const rolls = await actor.rollDeathSave(config, dialog, message);
-    await marking;
-    return messageOf(rolls);
-  } finally {
-    Hooks.off("dnd5e.postRollDeathSave", mark);
-  }
-}
-
-/**
  * Spend a hit die as dnd5e does, without its dialog, healing the character. dnd5e adds its own
- * roll to those it's given, so it's tagged on the process; and names the roll's kind in a way the
- * message's own flags would replace, so they name it.
+ * roll to those it's given, so it's tagged on the process.
  * @param {object} command
  * @param {Actor} actor
  * @param {object} message   The roll's message, as for any roll.
  * @returns {Promise<ChatMessage|null>}
  */
 async function rollHitDie(command, actor, message) {
-  const flags = { ...message.data.flags, dnd5e: { roll: { type: "hitDie" } } };
   return messageOf(await actor.rollHitDie(
-    { denomination: command.denomination, [ROLL_TAG]: command.id },
-    { configure: false },
-    { ...message, data: { ...message.data, flags } }
+    { denomination: command.denomination, [ROLL_TAG]: command.id }, { configure: false }, message
   ));
 }
 
@@ -1749,12 +1710,47 @@ async function spendHitDice(command, actor, campaign, signal, character=actor) {
 async function rollFormula(command, actor, message) {
   const { activity } = formulaActivity(command, actor);
   if ( !activity ) return null;
-  const flags = { ...message.data.flags, dnd5e: { targets: [] } };
   return messageOf(await activity.rollFormula(
     { [ROLL_TAG]: command.id },
     { configure: false },
-    { ...message, data: { ...message.data, flags } }
+    { ...message, data: { ...message.data, system: { targets: [] } } }
   ));
+}
+
+/**
+ * What a click on a card's own save button gives the save it rolls (D6 documents/activity/save.mjs:
+ * 120-137): the card in the save's own data, by which alone dnd5e counts who saved, for half damage,
+ * and shows the save on the card, with the card's item and activity; the activity's Save Bonus, with
+ * the numbers of whoever's it is; and as its speaker the token the card names, by which dnd5e counts
+ * it, whichever scene the Gamemaster has in view, and whatever shape the card was at, the druid's own
+ * or their form's: by the token's own name where the creature is the token's, one of two wolves told
+ * from the other, else by the actor's. Of a prompt, the card alone.
+ * @param {string} messageId
+ * @param {Actor} actor
+ * @returns {{roll: {parts?: string[], data?: object}, data: {system: object, speaker?: object}}}
+ */
+function onCard(messageId, actor) {
+  const card = game.messages.get(messageId);
+  let activity = null;
+  try {
+    activity = card?.getAssociatedActivity?.();
+  } catch {
+    // An item that can't be made again adds nothing, and the save counts for its card all the same.
+  }
+  const { BasicRoll } = CONFIG.Dice;
+  const bonus = activity?.save?.bonus;
+  const tokenOf = target => target?.token ? fromUuidSync(target.token, { strict: false }) : null;
+  const token = tokenOf(Array.from(card?.system?.targets ?? [])
+    .find(each => (each?.actor === actor.uuid) || (tokenOf(each)?.actor?.uuid === actor.uuid)));
+  return {
+    roll: bonus ? BasicRoll.constructParts({
+      activityBonus: BasicRoll.replaceFormulaData(bonus, activity.getRollData(), { missing: 0 })
+    }) : {},
+    data: {
+      ...(token && { speaker: ChatMessage.getSpeaker({ actor, token, alias: (actor.isToken ? token : actor).name }) }),
+      system: { ...activity?.messageSources, origin: messageId }
+    }
+  };
 }
 
 /**
@@ -1772,22 +1768,28 @@ async function rollFormula(command, actor, message) {
  */
 async function answerPrompt(command, actor, prompt, character=actor) {
   const author = authorFor(actor, character);
-  const flags = { [MODULE_ID]: appFlags(command), dnd5e: { originatingMessage: prompt.messageId } };
+  const flags = { [MODULE_ID]: appFlags(command) };
+  const { roll, data } = onCard(prompt.messageId, actor);
   const config = {
     ability: command.key,
     ...(Number.isFinite(prompt.dc) && { target: prompt.dc }),
-    rolls: [{ options: { [ROLL_TAG]: command.id } }]
+    rolls: [{ ...roll, options: { [ROLL_TAG]: command.id } }]
   };
   const dialog = { configure: false };
-  const message = { rollMode: PUBLIC, data: { author: author.id, flags } };
+  const message = { rollMode: PUBLIC, data: { author: author.id, ...data, flags } };
   const concentration = prompt.type === "concentration";
   const rolls = concentration
     ? await actor.rollConcentration(config, dialog, message)
     : await actor.rollSavingThrow(config, dialog, message);
   const made = Array.isArray(rolls) ? rolls : [rolls].filter(Boolean);
   const failed = made[0]?.isFailure === true;
-  if ( concentration && failed && (game.modules.get("midi-qol")?.active !== true) ) await actor.endConcentration();
-  return { message: messageOf(made), outcome: outcomeOf(prompt, made) };
+  const rolled = messageOf(made);
+  if ( concentration && failed && (game.modules.get("midi-qol")?.active !== true) ) {
+    const ended = await actor.endConcentration();
+    // dnd5e shows a failed check with a button to end concentration, until the check says it ended.
+    if ( ended?.length && rolled?.system?.canBreakConcentration ) await rolled.update({ "system.outcome": "broken" });
+  }
+  return { message: rolled, outcome: outcomeOf(prompt, made) };
 }
 
 /**
@@ -1933,7 +1935,7 @@ async function rollLinkedCheck(command, actor, link, check, character=actor) {
     ...((check.type === "skill") && { skill: check.key, ...(link.usingTool && { tool: link.usingTool }) }),
     ...((check.type === "tool") && { tool: check.key, ...tool }),
     ...((target !== null) && { target }),
-    rolls: [{ options: { [ROLL_TAG]: command.id } }]
+    rolls: [{ ...(link.bonus && { parts: [String(link.bonus)] }), options: { [ROLL_TAG]: command.id } }]
   };
   const dialog = { configure: false };
   const message = { rollMode: PUBLIC, data: { author: author.id, flags } };
@@ -1998,6 +2000,8 @@ async function rollInitiative(command, actor, { author, flags }) {
     messageMode: PUBLIC,
     messageOptions: { rollMode: PUBLIC, author: author.id, flags }
   };
+  // Before a fight dnd5e 6 rolls once for creatures alike: this one's roll is its player's own.
+  waiting.getInitiativeGroupingKey = () => waiting.id;
   try {
     if ( roller.isToken || (combat.id !== game.combat?.id) ) {
       if ( Hooks.call("dnd5e.preRollInitiative", roller, roller._cachedInitiativeRoll) === false ) return null;
@@ -2006,6 +2010,7 @@ async function rollInitiative(command, actor, { author, flags }) {
     }
     else await roller.rollInitiative({ createCombatants: false, initiativeOptions });
   } finally {
+    delete waiting.getInitiativeGroupingKey;
     // Left by a roll that failed part way, it would be the Gamemaster's next roll.
     if ( roller._cachedInitiativeRoll?.options?.[ROLL_TAG] === command.id ) delete roller._cachedInitiativeRoll;
   }
@@ -2094,18 +2099,31 @@ export function describeResult(command, message, actor, campaign, { rolls=messag
  * Mark a roll made from the app on its chat card, for everyone to see; one the Gamemaster made
  * there as the character, "GM"; and since 0.32.0 one whose dice the player typed in from their own,
  * with a keyboard, "Entered by hand". Since 0.38.0 a dish's card, with a bowl, "Magical Recipe Book
- * link": the app vouches for the link that sent it, not that the cookbook made it.
+ * link": the app vouches for the link that sent it, not that the cookbook made it. Since 0.65.0 a
+ * save or check is marked by its creature's name too, on the card it was rolled from, where dnd5e 6
+ * draws it as a row and hides its own message (D6 documents/chat-message.mjs:167-172).
  * @param {ChatMessage} message
  * @param {HTMLElement} html
  */
 export function markAppRoll(message, html) {
-  const flags = message.flags?.[MODULE_ID];
+  if ( !(html instanceof HTMLElement) ) return;
+  putMark(message, html.querySelector(".message-header .message-metadata") ?? html.querySelector(".message-header"));
+  for ( const row of html.querySelectorAll(".card-summary[data-message-id]") ) {
+    putMark(game.messages.get(row.dataset.messageId), row.querySelector(".pill.target") ?? row.firstElementChild);
+  }
+}
+
+/**
+ * Put a message's mark, where it has one, at the start of an element, once.
+ * @param {ChatMessage|undefined} message
+ * @param {Element|null} place
+ */
+function putMark(message, place) {
+  const flags = message?.flags?.[MODULE_ID];
   const gm = flags?.by === "gm";
   const typed = !gm && (flags?.typed === true);
   const dish = !gm && Boolean(flags?.dish);
-  if ( !(flags?.request || flags?.use || gm || dish) || !(html instanceof HTMLElement) ) return;
-  const header = html.querySelector(".message-header .message-metadata") ?? html.querySelector(".message-header");
-  if ( !header || header.querySelector(".sending-stone-badge") ) return;
+  if ( !(flags?.request || flags?.use || gm || dish) || !place || place.querySelector(".sending-stone-badge") ) return;
   const badge = document.createElement("span");
   badge.className = gm ? "sending-stone-badge sending-stone-gm"
     : (typed ? "sending-stone-badge sending-stone-typed" : (dish ? "sending-stone-badge sending-stone-dish-badge" : "sending-stone-badge"));
@@ -2121,5 +2139,5 @@ export function markAppRoll(message, html) {
     who.textContent = game.i18n.localize("SENDINGSTONE.Roll.GM");
     badge.append(who);
   }
-  header.prepend(badge);
+  place.prepend(badge);
 }

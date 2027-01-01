@@ -1,32 +1,31 @@
-// A character's companions (module 0.36.0, its contract §2, §4.1-§4.7, §5, §6.2-§6.7, §6.11-§6.12):
-// the creatures it summons, while their tokens are on the active scene, and the NPCs its player owns
-// in Foundry by name, listed in the hello and `companions.listed`, each sent in `companion.updated`
-// from its live actor, a token's synthetic actor for an unlinked token, to an app that reads them,
+// A character's companions (module 0.36.0, its contract §2, §4.1-§4.7, §5, §6.2-§6.7, §6.11-§6.12): the
+// creatures it summons, while their tokens are on the active scene, and the NPCs its player owns in
+// Foundry by name, listed in the hello and `companions.listed`, each sent in `companion.updated` from
+// its live actor, a token's synthetic actor for an unlinked token, to an app that reads them,
 // `features.companions`; commanded from the app with `of`, on that live actor, as its character's
 // player; in combat and chat to such an app alone; and kept right after their character in initiative
-// where the Gamemaster chose so. The real module; dnd5e 5.3.3's real dice classes, or 6.0.5's with
-// DND5E6=1; dnd5e's actors, items and activities ported (actor5e.mjs, activity5e.mjs); scenes,
-// tokens, synthetic actors and their hooks as v14 has them (token-core.mjs); with MIDI=1,
-// midi-fake.mjs's workflow; a stand-in Foundry core and app. Run with --import ./unref-timers.mjs
-// --import ./dnd5e-register.mjs, and SLIM_CHECK=1 (every full sheet posted, a companion's among
-// them, slims and expands back). Since module 0.45.0, two campaigns in one world: a character's
-// players by their own ids, never through `default`, else whom it's assigned to; and a public card
-// another campaign's alone kept from a campaign's chat. Since module 0.46.0, those players wherever a
-// campaign reads who plays a character. Since module 0.51.0, to an app that answers companions: 3,
-// companions on every scene, each saying whether it's away, and the hello's companionsEverywhere.
-// Since module 0.54.0, to an app that answers companions: 4, the Gamemaster's constant companions,
-// marked on Manage Campaigns, with a token or without, and the hello's companionsConstant.
+// where the Gamemaster chose so. The real module; dnd5e's real dice classes; dnd5e's actors, items and
+// activities ported (actor5e.mjs, activity5e.mjs); scenes, tokens, synthetic actors and their hooks as
+// v14 has them (token-core.mjs); with MIDI=1, midi-fake.mjs's workflow; a stand-in Foundry core and
+// app. Run with --import ./unref-timers.mjs --import ./dnd5e-register.mjs, and SLIM_CHECK=1 (every full
+// sheet posted, a companion's among them, slims and expands back). Since module 0.45.0, two campaigns
+// in one world: a character's players by their own ids, never through `default`, else whom it's
+// assigned to; and a public card another campaign's alone kept from a campaign's chat. Since module
+// 0.46.0, those players wherever a campaign reads who plays a character. Since module 0.51.0, to an app
+// that answers companions: 3, companions on every scene, each saying whether it's away, and the hello's
+// companionsEverywhere. Since module 0.54.0, to an app that answers companions: 4, the Gamemaster's
+// constant companions, marked on Manage Campaigns, with a token or without, and the hello's
+// companionsConstant.
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import { isDeepStrictEqual } from 'node:util'
 import { settings, user, users, actors } from './stub.mjs'
 import { click, document as page, drop, find, openSettings, save, view } from './settings-app.mjs'
-import { DND5E5, DND5E6 as DND5E6_ROOT } from './paths.mjs'
+import { methodOf } from './dnd5e-source.mjs'
+import { DND5E } from './paths.mjs'
 
 const MODULE = process.env.MODULE_DIR
 const MIDI = Boolean(process.env.MIDI)
-const DND5E6 = Boolean(process.env.DND5E6)
-const DND5E = DND5E6 ? `${DND5E6_ROOT}/module/dice` : `${DND5E5}/module/dice`
+const DICE = `${DND5E}/module/dice`
 let oks = 0
 const ok = message => { oks++; console.log('ok -', message) }
 
@@ -56,14 +55,13 @@ Date.now = () => realNow() + clock
 
 // ---- dnd5e ----
 const { messages } = await import('./dice-core.mjs')
-const { default: BasicDie } = await import(`${DND5E}/basic-die.mjs`)
-const { default: BasicRoll } = await import(`${DND5E}/basic-roll.mjs`)
-const { default: D20Die } = await import(`${DND5E}/d20-die.mjs`)
-const { default: D20Roll } = await import(`${DND5E}/d20-roll.mjs`)
-const { default: DamageRoll } = await import(`${DND5E}/damage-roll.mjs`)
+const { default: BasicDie } = await import(`${DICE}/basic-die.mjs`)
+const { default: BasicRoll } = await import(`${DICE}/basic-roll.mjs`)
+const { default: D20Die } = await import(`${DICE}/d20-die.mjs`)
+const { default: D20Roll } = await import(`${DICE}/d20-roll.mjs`)
+const { default: DamageRoll } = await import(`${DICE}/damage-roll.mjs`)
 Object.assign(CONFIG.Dice, { BasicDie, BasicRoll, D20Die, D20Roll, DamageRoll })
 CONFIG.Dice.terms.d = BasicDie
-if (DND5E6) game.system.version = '6.0.5'
 const TYPES = ['slashing', 'piercing', 'bludgeoning', 'fire', 'thunder', 'force']
 CONFIG.DND5E = {
   skills: { prc: { label: 'Perception', ability: 'wis' } },
@@ -88,31 +86,21 @@ settings.set('criticalDamageModifiers', false)
 settings.set('criticalDamageMaxDice', false)
 settings.set('attackRollVisibility', 'hideAC')
 settings.set('initiativeDexTiebreaker', true)
-globalThis._loc ??= (key, data) => (data ? game.i18n.format(key, data) : game.i18n.localize(key))
 
 const { Actor5e } = await import('./actor5e.mjs')
-const { AttackActivity, SaveActivity, DamageActivity, HealActivity, Item5e, equip, port } = await import('./activity5e.mjs')
+const { AttackActivity, SaveActivity, DamageActivity, HealActivity, Item5e, equip } = await import('./activity5e.mjs')
 const { midi, placeables, installMidi } = await import('./midi-fake.mjs')
 globalThis.dnd5e = {
   settings: { rulesVersion: 'modern' },
   dice: { DamageRoll },
   documents: { activity: { AttackActivity, SaveActivity, DamageActivity, HealActivity } },
-  registry: {
-    messages: {
-      get(id, type) {
-        return [...messages.values()].filter(m => (m.flags?.dnd5e?.originatingMessage === id) && (m.flags?.dnd5e?.roll?.type === type))
-      },
-    },
-  },
 }
-globalThis.Item = { implementation: class { constructor(data) { Object.assign(this, data); this.system ??= {} } } }
 // Foundry's escapeHTML (common/utils/helpers.mjs), as a description's roll names where it's from.
 foundry.utils.escapeHTML ??= value => String(value).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#x27;' })[ch])
 // Foundry drops a secret section where a description is enriched without secrets.
 foundry.applications.ux.TextEditor = { implementation: { async enrichHTML(html, options = {}) {
   return options.secrets ? html : String(html ?? '').replace(/<section class="secret"[^>]*>[\s\S]*?<\/section>/g, '')
 } } }
-port.targets = true
 
 const {
   activate, changeActor, changeBaseItem, changeDelta, combatOf, companionActor, createScene, createToken, faults, placeToken, scene, scenes,
@@ -896,16 +884,14 @@ const expanded = sheet => sheet
   assert.ok(secretClaws && (secretClaws !== claws), 'with its secrets, another text')
   const unsent = await linkSave(secretClaws, 0)
   assert.deepEqual([unsent.status, unsent.reason], ['failed', 'gone'], 'that text, never sent: gone')
-  if (!DND5E6) {
-    // A description's own roll, as command-texts.mjs makes it, under dnd5e 5.
-    const n = Number(/<span class="ss-roll[^>]*data-n="(\d+)"/.exec(texts[claws])?.[1])
-    const roll = text => send({ id: `link-${++ids}`, actorId: 'arena-spirit1', of: 'thorin', kind: 'textRoll', text, link: n, ...plain, dice: [{ faces: 4, results: [3] }] })
-    const rolled = await roll(claws)
-    assert.equal(rolled.status, 'done', JSON.stringify(rolled))
-    const gone = await roll(secretClaws)
-    assert.deepEqual([gone.status, gone.reason], ['failed', 'gone'], 'its roll in the text never sent: gone')
-  }
-  ok(`the Draconic Spirit's links, read as its descriptions were sent without secrets: its claws' save${DND5E6 ? '' : ' and roll'} made with of: thorin; the same text as it reads with its secrets, never sent, refused gone`)
+  // A description's own roll, as command-texts.mjs makes it.
+  const n = Number(/<span class="ss-roll[^>]*data-n="(\d+)"/.exec(texts[claws])?.[1])
+  const roll = text => send({ id: `link-${++ids}`, actorId: 'arena-spirit1', of: 'thorin', kind: 'textRoll', text, link: n, ...plain, dice: [{ faces: 4, results: [3] }] })
+  const rolled = await roll(claws)
+  assert.equal(rolled.status, 'done', JSON.stringify(rolled))
+  const gone = await roll(secretClaws)
+  assert.deepEqual([gone.status, gone.reason], ['failed', 'gone'], 'its roll in the text never sent: gone')
+  ok(`the Draconic Spirit's links, read as its descriptions were sent without secrets: its claws' save and roll made with of: thorin; the same text as it reads with its secrets, never sent, refused gone`)
 }
 
 /* -------------------------------------------- */
@@ -949,7 +935,7 @@ const madeBy = made => messageOf(made.id) ?? useCard(made.id)
   assert.equal(made.status, 'done', JSON.stringify(made))
   const card = useCard(made.id)
   assert.equal(card.speakerActor, brakka)
-  const targets = MIDI ? [...(midi.made.at(-1)?.targets ?? [])].map(t => t.document?.id ?? t.id) : (card.flags.dnd5e?.targets ?? []).map(t => t.uuid)
+  const targets = MIDI ? [...(midi.made.at(-1)?.targets ?? [])].map(t => t.document?.id ?? t.id) : (card.system.targets ?? []).map(t => t.actor)
   assert.deepEqual(targets, MIDI ? ['gob1'] : ['Actor.goblin'], 'the card names its target')
   ok("Brakka's roar, a save activity, is used, its card naming the goblin she aimed it at")
 }
@@ -980,10 +966,23 @@ const madeBy = made => messageOf(made.id) ?? useCard(made.id)
   ok("the second wolf's initiative sets the second wolf's combatant, never the first's, with the Gamemaster on the scene or another")
 }
 {
+  // Module 0.65.0: before the fight begins dnd5e 6 rolls once for creatures alike, and gives the second the first's.
+  const { round } = fight
+  fight.round = 0
+  await fight.setInitiative(fight.combatants.get('cb-wolf1'), 7)
+  const second = await send({ id: `init-${++ids}`, actorId: 'arena-wolf2', of: 'thorin', kind: 'initiative', combatId: 'fight', ...plain, dice: [{ faces: 20, results: [12] }] })
+  assert.deepEqual([second.status, second.rolls?.map(roll => roll.total)], ['done', [14]], JSON.stringify(second))
+  assert.deepEqual(['cb-wolf1', 'cb-wolf2'].map(id => fight.combatants.get(id).initiative), [7, 14])
+  assert.equal(Object.hasOwn(fight.combatants.get('cb-wolf2'), 'getInitiativeGroupingKey'), false, 'alike again for the Gamemaster')
+  for (const id of ['cb-wolf1', 'cb-wolf2']) await fight.setInitiative(fight.combatants.get(id), null)
+  fight.round = round
+  ok("two wolves alike each roll their own initiative before the fight begins, though dnd5e 6 gives the second the first's")
+}
+{
   const made = await send(use({ actorId: 'arena-wolf1', of: 'thorin', item: 'howl', activity: 'howl-use', self: true }))
   assert.equal(made.status, 'done', JSON.stringify(made))
   const card = useCard(made.id)
-  const targets = MIDI ? [...(midi.made.at(-1)?.targets ?? [])].map(t => t.document?.uuid ?? t.uuid) : (card.flags.dnd5e?.targets ?? []).map(t => t.uuid)
+  const targets = MIDI ? [...(midi.made.at(-1)?.targets ?? [])].map(t => t.document?.uuid ?? t.uuid) : (card.system.targets ?? []).map(t => t.actor)
   assert.deepEqual(targets, [MIDI ? wolf1.uuid : wolf1.actor.uuid], 'its own token')
   ok('Self, for a token\'s creature, is its own token')
 }
@@ -1480,18 +1479,15 @@ await resetFight()
   // A sheet is sent only where it changed: the Spirit's, as its descriptions' hashes did.
   await until(() => sentClaws().includes(anyClaws), "the Spirit's claws hashed as for an app that reads checks on any ability")
   await settle()
-  // Under dnd5e 6, no check activity is offered at all.
-  assert.deepEqual(witsOf()?.check, DND5E6 ? undefined : { checks: [{ type: 'check', ability: 'san' }], dc: 12, own: true }, `Brakka's Sanity check: ${JSON.stringify(witsOf())}`)
+  assert.deepEqual(witsOf()?.check, { checks: [{ type: 'check', ability: 'san' }], dc: 12, own: true }, `Brakka's Sanity check: ${JSON.stringify(witsOf())}`)
   assert.ok(!sentClaws().includes(sixClaws), "the Spirit's claws as for an older app no more")
   const linkSave = text => send({ id: `any-${++ids}`, actorId: 'arena-spirit1', of: 'thorin', kind: 'save', key: 'dex', ...plain, dice: [{ faces: 20, results: [11] }], text, link: 0 })
   const made = await linkSave(anyClaws)
   assert.equal(made.status, 'done', JSON.stringify(made))
   const gone = await linkSave(sixClaws)
   assert.deepEqual([gone.status, gone.reason], ['failed', 'gone'], 'as an older app is sent it: gone')
-  if (!DND5E6) {
-    const sanity = await send({ id: `any-${++ids}`, actorId: 'brakka', of: 'thorin', kind: 'ability', key: 'san', item: 'brakka-wits', activity: 'bw-check', ...plain, dice: [{ faces: 20, results: [11] }] })
-    assert.equal(sanity.status, 'done', JSON.stringify(sanity))
-  }
+  const sanity = await send({ id: `any-${++ids}`, actorId: 'brakka', of: 'thorin', kind: 'ability', key: 'san', item: 'brakka-wits', activity: 'bw-check', ...plain, dice: [{ faces: 20, results: [11] }] })
+  assert.equal(sanity.status, 'done', JSON.stringify(sanity))
   from = app.events.length
   app.features = { commands: true, companions: 1 }
   clock += 31_000
@@ -1504,7 +1500,7 @@ await resetFight()
   brakka.items.delete('brakka-wits')
   delete brakka.system.abilities.san
   delete CONFIG.DND5E.abilities.san
-  ok(`an app answering anyAbility 1 is sent every companion's sheet again, ${DND5E6 ? '' : "Brakka's check activity on Sanity with its check and rolled, of: thorin, and "}the Spirit's descriptions hashed for it, its claws' save made by that hash and gone by the other; dropped, sent again as before`)
+  ok(`an app answering anyAbility 1 is sent every companion's sheet again, Brakka's check activity on Sanity with its check and rolled, of: thorin, and the Spirit's descriptions hashed for it, its claws' save made by that hash and gone by the other; dropped, sent again as before`)
 }
 
 // Since module 0.56.0 (item 121): a companion's sheet marks, `capped`, each use Midi-QOL holds to
@@ -2169,10 +2165,10 @@ if (MIDI) {
     await game.settings.set('sending-stone', 'offCanvasTargets', true)
     const allowed = await bite()
     assert.equal(allowed.status, 'done', JSON.stringify(allowed))
-    assert.deepEqual([madeBy(allowed).flags.dnd5e.targets.map(t => t.name), flowOf()], [['Goblin'], []], 'its card names the goblin, Midi works on no one')
+    assert.deepEqual([madeBy(allowed).system.targets.map(t => t.name), flowOf()], [['Goblin'], []], 'its card names the goblin, Midi works on no one')
     const own = await howlAt()
     assert.equal(own.status, 'done', JSON.stringify(own))
-    assert.deepEqual([useCard(own.id).flags.dnd5e.targets.map(t => t.name), flowOf()], [['Wolf'], []], 'at itself: its card names it, Midi works on no one')
+    assert.deepEqual([useCard(own.id).system.targets.map(t => t.name), flowOf()], [['Wolf'], []], 'at itself: its card names it, Midi works on no one')
     midi.settings.requiresTargets = 'always'
     for (const made of [await bite(), await howlAt()]) assert.deepEqual([made.status, made.reason], ['failed', 'scene'], 'where Midi needs a target it can draw')
     // Since module 0.57.0, "in combat" as Midi reads it, on the arena's fight, the one up, which the
@@ -2739,19 +2735,19 @@ const placedAt = async (on, id, flags = BY_THORIN, system = {}, { name = 'Steel 
   try {
     const struck = await send(attack({ actorId: 'steelDef', of: 'thorin', item: 'forceRend', activity: 'rend-hit', target: null }), 'camp-k')
     done(struck, 'an attack at no one')
-    assert.deepEqual(madeBy(struck).flags.dnd5e.targets ?? [], [], 'its card names no one')
+    assert.deepEqual(madeBy(struck).system.targets ?? [], [], 'its card names no one')
     const spent = steelDef.items.get('repair').system.uses.spent
     const repaired = await send(use({ actorId: 'steelDef', of: 'thorin', item: 'repair', activity: 'repair-use' }), 'camp-k')
     done(repaired, 'Repair')
     assert.equal(steelDef.items.get('repair').system.uses.spent, spent + 1, "a use of the NPC's spent")
     const self = await send(use({ actorId: 'steelDef', of: 'thorin', item: 'repair', activity: 'repair-use', self: true }), 'camp-k')
     done(self, 'Repair at itself')
-    assert.deepEqual(useCard(self.id).flags.dnd5e.targets.map(t => t.name), ['Steel Defender'], 'its card names it')
+    assert.deepEqual(useCard(self.id).system.targets.map(t => t.name), ['Steel Defender'], 'its card names it')
     // K16: at the goblin picked from the fight, as Brakka, a linked NPC with no token, is.
     const atGoblin = await send(attack({ actorId: 'steelDef', of: 'thorin', item: 'forceRend', activity: 'rend-hit' }), 'camp-k')
     const brakkas = await send(attack({ actorId: 'brakka', of: 'thorin', item: 'greataxe', activity: 'cleave' }), 'camp-k')
     assert.deepEqual([atGoblin.status, atGoblin.reason], [brakkas.status, brakkas.reason], `as Brakka's: ${JSON.stringify([atGoblin, brakkas])}`)
-    if (atGoblin.status === 'done') assert.deepEqual(madeBy(atGoblin).flags.dnd5e.targets.map(t => t.name), ['Goblin'], 'made at the goblin')
+    if (atGoblin.status === 'done') assert.deepEqual(madeBy(atGoblin).system.targets.map(t => t.name), ['Goblin'], 'made at the goblin')
   } finally {
     if (MIDI) midi.settings.requiresTargets = required
   }
@@ -3752,11 +3748,9 @@ await saveKeep({ constantCompanions: [] })
 // The app's ROADMAP item 189: the NPC a constant companion is, found by dnd5e's own copy of it read
 // from its other end, where the copy is the one marked, or a copy of the NPC the marked one was
 // itself copied from. The copies are made by dnd5e's own `Actor5e.fetchExisting`, read from its
-// source under either release, so that what's read here is what it writes; core's clone and its
-// import from a compendium are stood in for, writing the `_stats` dnd5e gives, or the entry's uuid.
-const [fetchSource] = /^ {2}static async fetchExisting\(uuid, options=\{\}\) \{\n[\s\S]*?^ {2}\}$/m
-  .exec(readFileSync(`${DND5E6 ? DND5E6_ROOT : DND5E5}/module/documents/actor/actor.mjs`, 'utf8')) ?? []
-assert.ok(fetchSource, "dnd5e's Actor5e.fetchExisting, in its source")
+// source, so that what's read here is what it writes; core's clone and its import from a compendium
+// are stood in for, writing the `_stats` dnd5e gives, or the entry's uuid.
+const fetchSource = methodOf('documents/actor/actor.mjs', 'static async fetchExisting(uuid, options={})')
 const { deepClone, expandObject, mergeObject } = foundry.utils
 /** A compendium's NPC, unlinked. */
 const IRON = 'Compendium.world.homebrew.Actor.iron'
@@ -4794,5 +4788,5 @@ function cleared() {
   ok("K50b. to an app that answers companions: 1 or 3, no constant companion marked, the list goes again, once, as the item that summoned what stands is deleted, the entry's item name empty, and once more as it's made again, with its name")
 }
 
-console.log(`companions${MIDI ? ' (Midi)' : ''}${DND5E6 ? ' (dnd5e 6)' : ''}: done, ${oks} ok`)
+console.log(`companions${MIDI ? ' (Midi)' : ''} (dnd5e 6): done, ${oks} ok`)
 process.exit(0)

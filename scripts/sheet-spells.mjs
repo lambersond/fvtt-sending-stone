@@ -1,7 +1,7 @@
 import { enchantmentsOf } from "./sheet-enchant.mjs";
 import { usesOf } from "./sheet-features.mjs";
 import { rollsIfAny } from "./sheet-rolls.mjs";
-import { castCopy, finite, localize } from "./sheet-values.mjs";
+import { castCopy, finite, localize, shownItems } from "./sheet-values.mjs";
 
 /**
  * A character's spellcasting and spellbook, as dnd5e's Spells tab shows them: sections built the
@@ -70,7 +70,7 @@ export function spellbookOf(actor, texts) {
     levels.forEach(level => register(config.getSpellSlotKey(level), level, config));
   }
 
-  const spells = [...(actor.itemTypes?.spell ?? [])].sort((a, b) =>
+  const spells = shownItems(actor, actor.itemTypes?.spell).sort((a, b) =>
     ((a.system?.level ?? 0) - (b.system?.level ?? 0))
     || ((a.sort ?? 0) - (b.sort ?? 0))
     || a.name.localeCompare(b.name, game.i18n.lang));
@@ -83,8 +83,8 @@ export function spellbookOf(actor, texts) {
       : (spell.system?.level || 0);
     let key = config?.getSpellSlotKey?.(level) ?? method;
 
-    // Spells cast from items, such as a wand's: every one, whether dnd5e's sheet lists it or not,
-    // and whether the item can cast it now or not, but none of an item hidden or not identified.
+    // Spells cast from items, such as a wand's: every one no effect hides, though dnd5e's spellbook
+    // may not list it or its item can't cast it now; but none of an item hidden or not identified.
     if ( castCopy(spell) ) {
       if ( hiddenCopy(spell) ) continue;
       key = "item";

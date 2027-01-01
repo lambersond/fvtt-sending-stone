@@ -1620,19 +1620,18 @@ export function readLink(html, n) {
 }
 
 /**
- * Where a description comes from, by the name players know it by: its item, as an item not
- * identified yet is called; "Spell (Item)" for a spell an item casts, with the item, and the copy of
- * the spell dnd5e keeps for it; the effect; or the character, for their biography.
+ * Where a description comes from, by the name players know it by: its item's, as an item not
+ * identified yet is called; "Spell (Item)" for a spell an item casts; the effect's; or the
+ * character's, for their biography.
  * @param {Actor} actor
  * @param {{relativeTo?: Document}} source
- * @returns {{name: string, item?: Item, spell?: Item}}
+ * @returns {{name: string}}
  */
 export function originOf(actor, { relativeTo }) {
   if ( relativeTo?.documentName === "Item" ) {
     const cachedFor = relativeTo.getFlag?.("dnd5e", "cachedFor") ?? relativeTo.flags?.dnd5e?.cachedFor;
     const item = cachedFor ? relativeTo.system?.linkedActivity?.item : null;
-    if ( item ) return { name: `${relativeTo.name} (${item.name})`, item, spell: relativeTo };
-    return { name: relativeTo.name, item: relativeTo };
+    return { name: item ? `${relativeTo.name} (${item.name})` : relativeTo.name };
   }
   if ( relativeTo && (relativeTo.documentName !== "Actor") && relativeTo.name ) return { name: relativeTo.name };
   return { name: actor.name };

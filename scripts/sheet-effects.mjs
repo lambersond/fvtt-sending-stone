@@ -1,4 +1,5 @@
 import { MODULE_ID } from "./constants.mjs";
+import { originalOf, seatActor } from "./characters.mjs";
 import { finite, localize, localizeFirst } from "./sheet-values.mjs";
 
 /**
@@ -95,13 +96,17 @@ export function concentrationOf(actor, heldSpellOf) {
 }
 
 /**
- * What a character is concentrating on, as a prompt's label: the names of the items, or null.
- * @param {Actor} actor
+ * What a character is concentrating on, as a prompt's label: the names of the items, or null. In
+ * Wild Shape, since 0.65.0, the form's, as of a spell begun in it; else the character's own, as a
+ * form keeps their concentration but not the spell it's on.
+ * @param {Actor} actor   The character, or its form.
  * @returns {string|null}
  */
 export function concentratingOn(actor) {
-  const names = Array.from(actor.concentration?.items ?? [], item => item.name).filter(Boolean);
-  return names.length ? names.join(", ") : null;
+  const character = originalOf(actor) ?? actor;
+  const named = [seatActor(character), character]
+    .map(each => Array.from(each.concentration?.items ?? [], item => item.name).filter(Boolean));
+  return named.find(names => names.length)?.join(", ") ?? null;
 }
 
 /**
@@ -318,8 +323,10 @@ function sourceOf(effect) {
   } catch {
     return null;
   }
-  // An effect applied from another effect comes from what that effect is on.
+  // An effect applied from another effect comes from what that effect is on; and from an activity, as
+  // dnd5e 6 names it, from its item.
   if ( source?.documentName === "ActiveEffect" ) source = source.parent;
+  if ( source?.documentName === "Activity" ) source = source.item;
   return source?.name ?? null;
 }
 

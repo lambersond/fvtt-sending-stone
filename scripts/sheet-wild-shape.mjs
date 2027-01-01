@@ -161,7 +161,8 @@ function flooredAc(form, record, original, campaign) {
  * Which of a form's numbers are the creature's: its abilities whose scores dnd5e took from it (all
  * but a physical or mental one of a kind its transformation kept, Wild Shape keeping the mental ones;
  * one of neither type, as a world's own may be, always the creature's; none where it kept her whole
- * self, as Appearance does), and the saves and skills whose totals on the form are above her own.
+ * self, as Appearance does), and the saves and skills whose totals on the form are above her own, but
+ * for what a condition such as exhaustion takes off either's.
  * @param {Actor} form
  * @param {Actor} original
  * @returns {{abilities: string[], saves: string[], skills: string[]}}
@@ -181,9 +182,12 @@ function beastOf(form, original) {
     return finite(ability.save?.value) ?? finite(ability.save) ?? finite(ability.mod) ?? 0;
   };
   const total = (actor, key) => finite(actor.system?.skills?.[key]?.total) ?? 0;
+  // How much less conditions take off the form's numbers than off hers. Where it's more, dnd5e has
+  // raised a merged skill to hers already (D6 data/actor/templates/creature.mjs:310-316).
+  const spared = (finite(form.conditionRollReduction) ?? 0) - (finite(original.conditionRollReduction) ?? 0);
   return {
     abilities,
-    saves: Object.keys(form.system?.abilities ?? {}).filter(key => save(form, key) > save(original, key)),
-    skills: Object.keys(form.system?.skills ?? {}).filter(key => total(form, key) > total(original, key))
+    saves: Object.keys(form.system?.abilities ?? {}).filter(key => save(form, key) - spared > save(original, key)),
+    skills: Object.keys(form.system?.skills ?? {}).filter(key => total(form, key) - Math.max(spared, 0) > total(original, key))
   };
 }

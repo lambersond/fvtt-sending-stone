@@ -68,21 +68,36 @@ class Items extends Map {
   some(fn) { return this.contents.some(fn) }
 }
 
-/** A dnd5e actor that can concentrate: dnd5e 5.3.3's concentration, ported from its actor.mjs. */
+/**
+ * dnd5e's own bulk update of an actor (its documents/actor/actor.mjs), as a use writes what it changes:
+ * the actor's own by their paths, then the items made, gone and changed.
+ */
+export async function performBulkUpdate({ actor = {}, create = [], delete: gone = [], item = [] } = {}) {
+  if (Object.keys(actor).length) await this.update(foundry.utils.flattenObject(actor))
+  if (create.length) await this.createEmbeddedDocuments('Item', create)
+  if (gone.length) await this.deleteEmbeddedDocuments('Item', gone)
+  if (item.length) await this.updateEmbeddedDocuments('Item', item)
+}
+
+/** A dnd5e actor that can concentrate: dnd5e's concentration, ported from its actor.mjs. */
 export class Character extends Actor5e {
   constructor({ concentration = 'con', ...data }) {
     super(data)
     this.documentName = 'Actor'
     this.system.attributes.concentration = {
-      ability: concentration, limit: 1, roll: { mode: 0, max: null, min: null }, bonuses: { save: '' },
+      ability: concentration, limit: 1, roll: { mode: 0, max: null, min: null, bonus: '' },
     }
     this.effects = []
+    /** The rules its effects apply to rolls and damage, as dnd5e gathers them: none, unless a harness gives some. */
+    this.appliedRules = new Map()
     this.items = new Items()
     /** The concentration this actor ended, in order, by the item's name. */
     this.ended = []
   }
 
   get isOwner() { return true }
+
+  performBulkUpdate(changes) { return performBulkUpdate.call(this, changes) }
 
   /** actor.mjs:183-205: the items this actor concentrates on, as prepared, and the effects; none at limit 0. */
   get concentration() {
@@ -144,17 +159,7 @@ export class Character extends Actor5e {
 
   async challengeConcentration({ dc = 10, ability = null } = {}) {
     if (!this.concentration.effects.size) return null
-    const dataset = { action: 'concentration', dc }
-    if (ability in CONFIG.DND5E.abilities) dataset.ability = ability
-    return ChatMessage.implementation.create({
-      content: requestCardHtml([{
-        dataset: { ...dataset, type: 'concentration', visbility: 'all' },
-        buttonLabel: `DC ${dc} Concentration`, hiddenLabel: 'Concentration',
-      }]),
-      // Foundry stores the users whispered to by id.
-      whisper: game.users.filter(user => user.isGM || this.testUserPermission(user, 'OWNER')).map(user => user.id),
-      speaker: ChatMessage.implementation.getSpeaker({ actor: this }),
-    })
+    return concentrationPrompt(this, { dc, ability })
   }
 
   async rollConcentration(config = {}, dialog = {}, message = {}) {
@@ -167,7 +172,7 @@ export class Character extends Actor5e {
       maximum: conc.roll.max,
       minimum: conc.roll.min,
     }
-    if (conc.bonuses.save) parts.push(conc.bonuses.save)
+    if (conc.roll.bonus) parts.push(conc.roll.bonus)
     const rollConfig = foundry.utils.mergeObject({
       ability: (conc.ability in CONFIG.DND5E.abilities) ? conc.ability : CONFIG.DND5E.defaultAbilities.concentration,
       isConcentration: true,
@@ -178,7 +183,8 @@ export class Character extends Actor5e {
       CONFIG.Dice.D20Roll.mergeConfigs({ parts, data: {}, options }, config.rolls?.shift()),
     ].concat(config.rolls ?? [])
     const dialogConfig = foundry.utils.mergeObject({ options: { window: { title: 'Concentration' } } }, dialog)
-    const messageConfig = foundry.utils.deepClone(message)
+    // actor.mjs:1838-1841 of 6.1.2.
+    const messageConfig = foundry.utils.mergeObject({ data: { system: { type: 'concentration' } } }, message)
     const rolls = await this.rollSavingThrow(rollConfig, dialogConfig, messageConfig)
     if (!rolls?.length) return null
     Hooks.callAll('dnd5e.rollConcentration', rolls, { subject: this })
@@ -196,15 +202,20 @@ export class Character extends Actor5e {
  */
 export async function concentrationCardOf(actor, { dc = 10, ability = null } = {}) {
   if (!actor.concentration?.effects?.size) return null
-  const dataset = { action: 'concentration', dc }
-  if (ability in CONFIG.DND5E.abilities) dataset.ability = ability
+  return concentrationPrompt(actor, { dc, ability })
+}
+
+/**
+ * actor.mjs:1249-1262 of 6.1.2: a typed prompt, not a card of HTML.
+ */
+function concentrationPrompt(actor, { dc, ability }) {
+  const button = { dc, format: 'short', type: 'concentration', visibility: 'all' }
+  if (ability in CONFIG.DND5E.abilities) button.ability = ability
   return ChatMessage.implementation.create({
-    content: requestCardHtml([{
-      dataset: { ...dataset, type: 'concentration', visbility: 'all' },
-      buttonLabel: `DC ${dc} Concentration`, hiddenLabel: 'Concentration',
-    }]),
-    whisper: game.users.filter(user => user.isGM || actor.testUserPermission(user, 'OWNER')).map(user => user.id),
     speaker: ChatMessage.implementation.getSpeaker({ actor }),
+    system: { broadcast: false, buttons: [button] },
+    type: 'prompt',
+    whisper: game.users.filter(user => user.isGM || actor.testUserPermission(user, 'OWNER')).map(user => user.id),
   })
 }
 
@@ -215,7 +226,7 @@ export async function concentrationCardOf(actor, { dc = 10, ability = null } = {
  */
 export function withConcentrationChecks(actor, { ability = 'con' } = {}) {
   const give = each => {
-    each.system.attributes.concentration = { ability, limit: 1, roll: { mode: 0, max: null, min: null }, bonuses: { save: '' } }
+    each.system.attributes.concentration = { ability, limit: 1, roll: { mode: 0, max: null, min: null, bonus: '' } }
     Object.defineProperty(each, 'isOwner', { configurable: true, value: true })
     each.rollConcentration = Character.prototype.rollConcentration
     return each
@@ -248,59 +259,32 @@ export const requestCardHtml = buttons => `<div class="chat-card request-card">
  * others given, as Midi-QOL's workflow card has its own.
  */
 export async function saveCard({ by, item, dc, abilities = ['dex'], targets = [], whisper = [], author = 'gm', flags = {} }) {
-  const buttons = abilities.map(ability => ({
-    dataset: { dc, ability, action: 'rollSave', visibility: 'all' },
-    label: `<span class="visible-dc">DC ${dc} ${ability.toUpperCase()}</span>
-          <span class="hidden-dc">${ability.toUpperCase()} Saving Throw</span>`,
-  })).concat([{ dataset: { action: 'rollDamage' }, label: 'Damage' }])
+  // A save activity's card as 6.1.2 posts it (save.mjs:50-80, mixin.mjs:777-820).
   return ChatMessage.create({
-    author,
-    content: `<div class="chat-card activation-card">
-    <section class="card-header description collapsible">
-        <header class="summary">
-            <img class="gold-icon" src="${item.img}" alt="${item.name}">
-            <div class="name-stacked border"><span class="title">${item.name}</span></div>
-        </header>
-    </section>
-    <div class="card-buttons">
-        ${buttons.map(({ dataset, label }) => `<button type="button" ${attributes(dataset)}>
-            <i class="fa-solid fa-shield-heart" inert></i> <span>${label}</span>
-        </button>`).join('\n        ')}
-    </div>
-</div>`,
-    speaker: ChatMessage.getSpeaker({ actor: by }),
-    whisper,
-    flags: {
-      dnd5e: {
-        messageType: 'usage',
-        activity: { type: 'save', id: 'save', uuid: `${item.uuid}.Activity.save` },
-        item: { type: 'spell', id: item.id, uuid: item.uuid },
-        targets: targets.map(target => ({ name: target.name, img: target.img, uuid: target.uuid, ac: 15 })),
-      },
-      ...flags,
+    author, type: 'usage', speaker: ChatMessage.getSpeaker({ actor: by }), whisper, title: item.name,
+    system: {
+      activity: { type: 'save', id: 'save', name: 'Save', img: null, uuid: `${item.uuid}.Activity.save` },
+      item: { type: 'spell', id: item.id, name: item.name, img: item.img, uuid: item.uuid },
+      // Each target as TargetsField.getDescriptors has it, a token's own creature with its token.
+      targets: targets.map(target => ({ name: target.token?.name ?? target.name, img: target.img, actor: target.uuid, ac: 15, token: target.token?.uuid ?? null })),
+      buttons: abilities.map(ability => ({
+        action: 'rollSave', canGroup: true, dataset: { dc, ability }, icon: 'fa-solid fa-shield-heart', visibility: 'all',
+        label: { hidden: `${ability.toUpperCase()} Saving Throw`, value: `DC ${dc} ${ability.toUpperCase()}` },
+      })).concat([{ action: 'rollDamage', icon: 'fa-solid fa-burst', label: { short: 'Damage', value: 'Damage' } }]),
     },
+    flags: { ...flags },
   })
 }
 
-/**
- * A request the Gamemaster posts from an enricher, as dnd5e's handlePostRequest makes it; with
- * hideDC, from a link whose author hid its DC, which keeps it on its buttons, marked so, and labels
- * them without it either way.
- */
-export async function requestCard({ type = 'save', abilities = [], dc, hideDC = false, whisper = [], author = 'gm' }) {
-  const hidden = hideDC ? { hideDC: 'true' } : {}
-  const buttons = (type === 'save')
-    ? abilities.map(ability => ({ type, ability, dc, ...hidden, format: 'long' }))
-    : [{ type, ...(abilities[0] && { ability: abilities[0] }), dc, ...hidden, format: 'short' }]
+/** A request the Gamemaster posts from an enricher, as dnd5e's handlePostRequest makes it (enrichers.mjs:1778-1814). */
+export async function requestCard({ type = 'save', abilities = [], dc, whisper = [], author = 'gm' }) {
   return ChatMessage.create({
-    author,
-    content: requestCardHtml(buttons.map(dataset => ({
-      dataset: { ...dataset, action: 'rollRequest', visibility: 'all' },
-      buttonLabel: `${hideDC ? '' : `DC ${dc} `}${dataset.ability ?? 'Concentration'}`, hiddenLabel: dataset.ability ?? 'Concentration',
-    }))),
-    flavor: 'Roll Request',
-    speaker: { actor: null, alias: game.users.get(author).name },
-    whisper,
+    author, type: 'prompt', flavor: 'Roll Request', speaker: { actor: null, alias: game.users.get(author).name }, whisper,
+    system: {
+      broadcast: true,
+      buttons: (type === 'save') ? abilities.map(ability => ({ type, ability, dc, format: 'long', visibility: 'all' }))
+        : [{ type, ...(abilities[0] && { ability: abilities[0] }), dc, format: 'short', visibility: 'all' }],
+    },
   })
 }
 

@@ -1,22 +1,22 @@
 // A critical hit's damage made for a player from the app, or planned for one, as dnd5e makes it,
-// whatever Midi-QOL's rules for critical hits say (module 0.32.0, its contract §2.5, §3.7, §3.10, C1-C12;
-// and the x2 bug's report): each die term's count doubled, never Midi's `mx2`; dnd5e's own settings, an item's
-// extra dice and critical damage still applied; a die more made from the roll's terms as they were
-// without its critical, so it never doubles what was doubled; and the Gamemaster's own rolls in
-// Foundry left to Midi's rule. The real module; dnd5e 5.3.3's real dice classes, or 6.0.5's with
-// DND5E6=1; dnd5e's items and attack activities ported (activity5e.mjs); with MIDI=1, midi-fake.mjs's
-// workflow and Midi's rules for critical hits from midi-critical.mjs, the Gamemaster's rule
-// `doubleDice` and the players' `default`, as the bug's world has them; a stand-in Foundry core and
-// app; and a made-up description's damage link (texts-hooks.mjs). Since module 0.33.0 (C13-C16,
-// and the 0.33.0 decisions) only a critical hit's dice are doubled for the app, never a number, whatever
-// dnd5e's Critical Damage Modifiers, Midi-QOL's rules or the roll's own options say: a flat bonus,
-// two numbers, a number in parentheses, which dnd5e 6 copies with a group's dice, a die with
-// modifiers beside a number, typed dice, a description's, the Gamemaster's as the character, more
-// dice, another die, versatile and every plan of one; Foundry's parentheses stood in for by
-// crit-parentheticals.mjs. Since fix-033crit also a function of dice and a number, which dnd5e 6
-// copies whole, Foundry's functions stood in for by withFunctions below; critical damage after a
-// group; a group's sign; a group within a group; and Powerful Critical's most for a group's extra
-// dice. Run with --import ./unref-timers.mjs --import ./dnd5e-register.mjs.
+// whatever Midi-QOL's rules for critical hits say (module 0.32.0, its contract §2.5, §3.7, §3.10,
+// C1-C12; and the x2 bug's report): each die term's count doubled, never Midi's `mx2`; dnd5e's own
+// settings, an item's extra dice and critical damage still applied; a die more made from the roll's
+// terms as they were without its critical, so it never doubles what was doubled; and the Gamemaster's
+// own rolls in Foundry left to Midi's rule. The real module; dnd5e's real dice classes; dnd5e's items
+// and attack activities ported (activity5e.mjs); with MIDI=1, midi-fake.mjs's workflow and Midi's rules
+// for critical hits from midi-critical.mjs, the Gamemaster's rule `doubleDice` and the players'
+// `default`, as the bug's world has them; a stand-in Foundry core and app; and a made-up description's
+// damage link (texts-hooks.mjs). Since module 0.33.0 (C13-C16, and the 0.33.0 decisions) only a
+// critical hit's dice are doubled for the app, never a number, whatever dnd5e's Critical Damage
+// Modifiers, Midi-QOL's rules or the roll's own options say: a flat bonus, two numbers, a number in
+// parentheses, which dnd5e 6 copies with a group's dice, a die with modifiers beside a number, typed
+// dice, a description's, the Gamemaster's as the character, more dice, another die, versatile and every
+// plan of one; Foundry's parentheses stood in for by crit-parentheticals.mjs. Since fix-033crit also a
+// function of dice and a number, which dnd5e 6 copies whole, Foundry's functions stood in for by
+// withFunctions below; critical damage after a group; a group's sign; a group within a group; and
+// Powerful Critical's most for a group's extra dice. Run with --import ./unref-timers.mjs --import
+// ./dnd5e-register.mjs.
 import assert from 'node:assert/strict'
 import { register } from 'node:module'
 import { settings, user, users, actors } from './stub.mjs'
@@ -25,10 +25,8 @@ register('./texts-hooks.mjs', import.meta.url)
 
 const MODULE = process.env.MODULE_DIR
 const MIDI = Boolean(process.env.MIDI)
-const DND5E6 = Boolean(process.env.DND5E6)
-import { DND5E5, DND5E6 as DND5E6_ROOT } from './paths.mjs'
-const DND5E = DND5E6 ? `${DND5E6_ROOT}/module/dice` : `${DND5E5}/module/dice`
-const V = (v5, v6) => (DND5E6 ? v6 : v5)
+import { DND5E } from './paths.mjs'
+const DICE = `${DND5E}/module/dice`
 let oks = 0
 const ok = message => { oks++; console.log('ok -', message) }
 
@@ -54,11 +52,11 @@ const { messages } = await import('./dice-core.mjs')
 // Foundry's parentheses, before dnd5e's dice take the class as they load (module 0.33.0).
 const { installParentheticals } = await import('./crit-parentheticals.mjs')
 installParentheticals()
-const { default: BasicDie } = await import(`${DND5E}/basic-die.mjs`)
-const { default: BasicRoll } = await import(`${DND5E}/basic-roll.mjs`)
-const { default: D20Die } = await import(`${DND5E}/d20-die.mjs`)
-const { default: D20Roll } = await import(`${DND5E}/d20-roll.mjs`)
-const { default: DamageRoll } = await import(`${DND5E}/damage-roll.mjs`)
+const { default: BasicDie } = await import(`${DICE}/basic-die.mjs`)
+const { default: BasicRoll } = await import(`${DICE}/basic-roll.mjs`)
+const { default: D20Die } = await import(`${DICE}/d20-die.mjs`)
+const { default: D20Roll } = await import(`${DICE}/d20-roll.mjs`)
+const { default: DamageRoll } = await import(`${DICE}/damage-roll.mjs`)
 Object.assign(CONFIG.Dice, { BasicDie, BasicRoll, D20Die, D20Roll, DamageRoll })
 CONFIG.Dice.terms.d = BasicDie
 CONFIG.DND5E = {
@@ -85,17 +83,7 @@ globalThis.dnd5e = {
   settings: { rulesVersion: 'modern' },
   dice: { DamageRoll },
   documents: { activity: { AttackActivity } },
-  registry: {
-    messages: {
-      get(id, type) {
-        return [...messages.values()].filter(m => (m.flags?.dnd5e?.originatingMessage === id) && (m.flags?.dnd5e?.roll?.type === type))
-      },
-    },
-  },
 }
-globalThis.Item = { implementation: class { constructor(data) { Object.assign(this, data); this.system ??= {} } } }
-// dnd5e 6's localize, as its dnd5e.mjs puts it on globalThis.
-globalThis._loc ??= (key, data) => (data ? game.i18n.format(key, data) : game.i18n.localize(key))
 foundry.utils.escapeHTML = value => String(value).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#x27;' })[ch])
 
 // ---- The world ----
@@ -220,7 +208,7 @@ assert.deepEqual([diceStatus.ready, diceStatus.attacks], [true, true], diceStatu
 // never planned as one of the damage's own (fix-032 1; before it, under dnd5e 6 `modifiers` was false,
 // 'a die more was planned of damage with none of its own', and with it every damage change in the app).
 assert.equal(diceStatus.modifiers, true, diceStatus.modifiersError)
-ok(`the self-tests pass${MIDI ? " under Midi-QOL's rule for the Gamemaster, doubleDice" : ''}, the modifiers' too${DND5E6 ? ', under dnd5e 6 as under 5.3' : ''}`)
+ok(`the self-tests pass${MIDI ? " under Midi-QOL's rule for the Gamemaster, doubleDice" : ''}, the modifiers' too`)
 
 /** An app's critical hit's damage, as the module builds it to plan or preview one. */
 const built = (formula, critical = {}, isCritical = true) => damageRollsFor({
@@ -273,10 +261,10 @@ ok("C5: a description's damage as a critical hit's, 1d6 + 4, is 2d6 + 4")
 // ---- C6: dnd5e's settings, an item's extra dice and critical damage ----
 // Since module 0.33.0 Critical Damage Modifiers doubles no number of the app's (before, 2d6 + 8).
 await withSettings({ criticalDamageModifiers: true }, () => assert.equal(built('1d6 + 4').formula, '2d6 + 4'))
-await withSettings({ criticalDamageMaxDice: true }, () => assert.equal(built('1d6 + 4').formula, V('1d6 + 4 + 6', '1d6 + 6 + 4')))
+await withSettings({ criticalDamageMaxDice: true }, () => assert.equal(built('1d6 + 4').formula, '1d6 + 6 + 4'))
 assert.equal(built('1d6 + 4', { bonusDice: 1 }).formula, '3d6 + 4')
 assert.equal(built('1d6 + 4', { bonusDamage: '1d4' }).formula, '2d6 + 4 + 1d4')
-ok(`C6: dnd5e's settings apply but for its numbers: Critical Damage Modifiers on, still 2d6 + 4 (module 0.33.0); Powerful critical ${V('1d6 + 4 + 6', '1d6 + 6 + 4')}; an extra die 3d6 + 4; critical damage 2d6 + 4 + 1d4`)
+ok(`C6: dnd5e's settings apply but for its numbers: Critical Damage Modifiers on, still 2d6 + 4 (module 0.33.0); Powerful critical 1d6 + 6 + 4; an extra die 3d6 + 4; critical damage 2d6 + 4 + 1d4`)
 
 // A critical hit's critical damage is planned `added`, as PROTOCOL's attack `damage` says, never as
 // one of the damage's own dice; so damage whose only die is its critical damage's has none to change,
@@ -290,7 +278,7 @@ const marks = what => {
   assert.deepEqual(plannedDice(configured).dice, [{ faces: 6, number: 2 }, { faces: 4, number: 1, added: true }], `${what}, configured twice`)
 }
 marks('the first rule')
-ok(`C6: a critical hit's critical damage, 1d4, is planned added beside its 2d6${DND5E6 ? ', under dnd5e 6 too, which leaves it unmarked' : ''}, configured once or twice; damage of 3 with critical damage of 1d6 has no die of its own for a die more`)
+ok(`C6: a critical hit's critical damage, 1d4, is planned added beside its 2d6, under dnd5e 6 too, which leaves it unmarked, configured once or twice; damage of 3 with critical damage of 1d6 has no die of its own for a die more`)
 
 // ---- C7: a die more ----
 const more = async (formula, critical, expected, changes = {}) => withSettings(changes, () => {
@@ -299,20 +287,20 @@ const more = async (formula, critical, expected, changes = {}) => withSettings(c
   assert.equal(roll.formula, expected, `${formula} ${JSON.stringify({ critical, changes })}`)
   // As the app plans it: two more of the first die for each die more, as the world's rule says.
   const planned = modifiedDice(plannedDamage({ rolls: [{ parts: [formula], data: {}, options: { type: 'slashing', critical } }], isCritical: true }), { extra: 1 })
-  const count = dice => dice.reduce((all, { faces, number }) => ({ ...all, [faces]: (all[faces] ?? 0) + number }), {})
-  // dnd5e 6 copies a modified die for a critical hit where 5.3.3 doubles it, so the two read
-  // `2d6r<=2 + 2d6r<=2` and plan [3d6, 1d6]: as many d6 alike, which is what the module takes.
-  if (DND5E6 && /r<=/.test(formula)) assert.deepEqual(count(diceOf(roll)), count(planned), formula)
-  else assert.deepEqual(diceOf(roll), planned.map(({ faces, number }) => ({ faces, number })), formula)
+  assert.deepEqual(diceOf(roll), planned.map(({ faces, number }) => ({ faces, number })), formula)
 })
 await more('1d6 + 4', {}, '4d6 + 4')
 // Since module 0.33.0 its number never doubled (before, 4d6 + 8).
 await more('1d6 + 4', {}, '4d6 + 4', { criticalDamageModifiers: true })
-await more('1d6 + 4', {}, V('2d6 + 4 + 12', '2d6 + 12 + 4'), { criticalDamageMaxDice: true })
+await more('1d6 + 4', {}, '2d6 + 12 + 4', { criticalDamageMaxDice: true })
 await more('1d6 + 4', { bonusDice: 1 }, '5d6 + 4')
 await more('1d6 + 4', { bonusDamage: '1d4' }, '4d6 + 4 + 1d4')
-await more('1d6r<=2 + 4', {}, V('4d6r<=2 + 4', '2d6r<=2 + 2d6r<=2 + 4'))
-ok(`C7: a die more of a critical hit is dnd5e's critical of one die more: 4d6 + 4; 4d6 + 4 under Critical Damage Modifiers too (module 0.33.0); ${V('2d6 + 4 + 12', '2d6 + 12 + 4')}; 5d6 + 4; 4d6 + 4 + 1d4; ${V('4d6r<=2 + 4', '2d6r<=2 + 2d6r<=2 + 4')}; never what was doubled doubled again; the dice the app plans those the roll throws`)
+await more('1d6r<=2 + 4', {}, '4d6r<=2 + 4')
+// Since module 0.65.0: and a die that may explode only so often, in all, as Sorcerous Burst's.
+assert.equal(built('1d8x3=8').formula, '2d8x3=8')
+// But one that keeps or drops some of its dice stays two: the best two of three, twice, aren't the best two of six.
+assert.deepEqual([built('3d6kh2').formula, built('2d6dl1').formula], ['3d6kh2 + 3d6kh2', '2d6dl1 + 2d6dl1'])
+ok(`C7: a die more of a critical hit is dnd5e's critical of one die more: 4d6 + 4; 4d6 + 4 under Critical Damage Modifiers too (module 0.33.0); 2d6 + 12 + 4; 5d6 + 4; 4d6 + 4 + 1d4; 4d6r<=2 + 4; never what was doubled doubled again; the dice the app plans those the roll throws`)
 
 // ---- C8: configured twice ----
 const twice = built('1d6 + 4', { bonusDamage: '1d4' })
@@ -346,18 +334,18 @@ if (MIDI) {
     assert.deepEqual([diceStatus.ready, diceStatus.attacks, diceStatus.modifiers], [true, true, true], `${rule}: ${diceStatus.modifiersError ?? diceStatus.attacksError ?? diceStatus.error}`)
   }
   midiCritical.gm = 'doubleDice'
-  ok(`C10: under each of Midi's rules for the Gamemaster, default, doubleDice, maxAll, maxCrit, maxCritRoll, maxDamage and bestOfTwo, the self-tests pass, the modifiers' too, and a critical hit's critical damage is planned added${DND5E6 ? ', under dnd5e 6 too' : ''}`)
+  ok(`C10: under each of Midi's rules for the Gamemaster, default, doubleDice, maxAll, maxCrit, maxCritRoll, maxDamage and bestOfTwo, the self-tests pass, the modifiers' too, and a critical hit's critical damage is planned added`)
 } else {
   // ---- C11: no Midi ----
   assert.deepEqual([built('1d6 + 4').formula, built('1d8 + 1d6 + 3').formula, built('1d6 + 4', { bonusDice: 1 }).formula], ['2d6 + 4', '2d8 + 2d6 + 3', '3d6 + 4'])
-  ok(`C11: without Midi-QOL, every first build is dnd5e's, as before; and a critical hit's die more is right on dnd5e ${V('5.3.3, as it was', '6.0.5, where it was 2d6 + 4 before')}`)
+  ok(`C11: without Midi-QOL, every first build is dnd5e's, as before; and a critical hit's die more is right, where it was 2d6 + 4 before`)
 }
 
 // ---- C12: a die more, no critical hit ----
 const plain = built('1d6 + 4', {}, false)
 reshapeDamage(plain, { extra: 1 })
 assert.deepEqual([plain.formula, diceOf(plain)], ['2d6 + 4', [{ faces: 6, number: 2 }]])
-ok(`C12: a die more of damage that isn't a critical hit's says so in its formula, 2d6 + 4${DND5E6 ? ", where dnd5e 6 left it 1d6 + 4" : ''}`)
+ok(`C12: a die more of damage that isn't a critical hit's says so in its formula, 2d6 + 4, where dnd5e 6 left it 1d6 + 4`)
 
 // The app's rolls as dnd5e makes them: a critical hit's damage rolled with the player's dice, all of
 // them taken, its total theirs and its numbers'; damage may be changed in the app under dnd5e 6 too.
@@ -366,7 +354,7 @@ ok(`C12: a die more of damage that isn't a critical hit's says so in its formula
   const taken = await damage(rolled.id, [{ faces: 6, results: [6, 6, 1, 2] }], { modifiers: { extra: 1 } })
   assert.equal(taken.status, 'done', JSON.stringify(taken))
   assert.deepEqual([taken.rolls[0].formula, taken.rolls[0].total], ['4d6 + 4', 19])
-  ok(`a critical hit's damage with a die more takes the player's four d6, 4d6 + 4, coming to their 15 and the 4${DND5E6 ? ', under dnd5e 6 too' : ''}`)
+  ok(`a critical hit's damage with a die more takes the player's four d6, 4d6 + 4, coming to their 15 and the 4, under dnd5e 6 too`)
 }
 
 // ---- Module 0.33.0: a critical hit's dice doubled, never its numbers ----
@@ -393,13 +381,13 @@ const NUMBERS = [
   ['1d8 + 4 + 1', {}, '2d8 + 4 + 1'],
   ['5', {}, '5'],
   ['1d6 - 1', {}, '2d6 - 1'],
-  // A die with modifiers beside a number: doubled, or under dnd5e 6 copied, never the number.
-  ['1d6r1 + 3', {}, V('2d6r1 + 3', '1d6r1 + 1d6r1 + 3')],
-  // A group in parentheses with a number: dnd5e 5.3 leaves it as it is; dnd5e 6 copies its dice,
-  // its number left out of the copy (before, `(1d6 + 2) + (1d6 + 2) + 4`).
-  ['(1d6 + 2) + 4', {}, V('(1d6 + 2) + 4', '(1d6 + 2) + (1d6) + 4')],
-  ['(2 + 1d6) - 1', {}, V('(2 + 1d6) - 1', '(2 + 1d6) + (1d6) - 1')],
-  ['1d8 - (1d4 + 1)', {}, V('2d8 - (1d4 + 1)', '2d8 - (1d4 + 1) - (1d4)')],
+  // A die with modifiers beside a number: doubled, never the number.
+  ['1d6r1 + 3', {}, '2d6r1 + 3'],
+  // A group in parentheses with a number: dnd5e copies its dice, its number left out of the copy
+  // (before, `(1d6 + 2) + (1d6 + 2) + 4`).
+  ['(1d6 + 2) + 4', {}, '(1d6 + 2) + (1d6) + 4'],
+  ['(2 + 1d6) - 1', {}, '(2 + 1d6) + (1d6) - 1'],
+  ['1d8 - (1d4 + 1)', {}, '2d8 - (1d4 + 1) - (1d4)'],
   // A number in parentheses, never a die's.
   ['1d6 + (2)', {}, '2d6 + (2)'],
   // The roll's own options asking for numbers doubled, as an activity's or another module's may.
@@ -409,24 +397,24 @@ const NUMBERS = [
   ['1d6 + 4', { bonusDamage: '1d4 + 2' }, '2d6 + 4 + 1d4 + 2'],
   // Critical damage after a group or a number in parentheses: added as it is, never taken for a
   // group's copy, its dice alone, or Powerful Critical's most (fix-033crit 2; a number, a group).
-  ['1d6 + (1d4 + 1)', { bonusDamage: '2' }, V('2d6 + (1d4 + 1) + 2', '2d6 + (1d4 + 1) + (1d4) + 2')],
-  ['1d6 + (1d4 + 1)', { bonusDamage: '(1d4 + 2)' }, V('2d6 + (1d4 + 1) + (1d4 + 2)', '2d6 + (1d4 + 1) + (1d4) + (1d4 + 2)')],
+  ['1d6 + (1d4 + 1)', { bonusDamage: '2' }, '2d6 + (1d4 + 1) + (1d4) + 2'],
+  ['1d6 + (1d4 + 1)', { bonusDamage: '(1d4 + 2)' }, '2d6 + (1d4 + 1) + (1d4) + (1d4 + 2)'],
   ['1d6 + (2)', { bonusDamage: '3' }, '2d6 + (2) + 3'],
   // A group whose die is taken away: dnd5e 6's copy takes it away too, its sign kept (fix-033crit 4).
-  ['(2 - 1d4) + 1d6', {}, V('(2 - 1d4) + 2d6', '(2 - 1d4) + (- 1d4) + 2d6')],
+  ['(2 - 1d4) + 1d6', {}, '(2 - 1d4) + (- 1d4) + 2d6'],
 ]
 // Under Powerful Critical: the most its dice could roll, never a number's (dnd5e 6 adds a group's
 // most of the whole of it, `(1d6 + 2) + 8`, and a number's in parentheses, `(2) + 2`); a group's
 // for its extra dice too, as dnd5e 6 multiplies it, an item's extra dice and a multiplier of 3
 // (fix-033crit 3). [formula, its critical options, as the app's critical hit makes it]
 const POWERFUL = [
-  ['1d6 + 4', {}, V('1d6 + 4 + 6', '1d6 + 6 + 4')],
-  ['1d8 + 4 + 1', {}, V('1d8 + 4 + 1 + 8', '1d8 + 8 + 4 + 1')],
-  ['(1d6 + 2) + 4', {}, V('(1d6 + 2) + 4', '(1d6 + 2) + 6 + 4')],
-  ['1d6 + (2)', {}, V('1d6 + (2) + 6', '1d6 + 6 + (2)')],
-  ['(1d6 + 2) + 4', { bonusDice: 1 }, V('(1d6 + 2) + 4', '(1d6 + 2) + 12 + 4')],
-  ['(1d8 + 1) + 3', { bonusDice: 2 }, V('(1d8 + 1) + 3', '(1d8 + 1) + 24 + 3')],
-  ['(1d6 + 2) + 4', { multiplier: 3 }, V('(1d6 + 2) + 4', '(1d6 + 2) + 12 + 4')],
+  ['1d6 + 4', {}, '1d6 + 6 + 4'],
+  ['1d8 + 4 + 1', {}, '1d8 + 8 + 4 + 1'],
+  ['(1d6 + 2) + 4', {}, '(1d6 + 2) + 6 + 4'],
+  ['1d6 + (2)', {}, '1d6 + 6 + (2)'],
+  ['(1d6 + 2) + 4', { bonusDice: 1 }, '(1d6 + 2) + 12 + 4'],
+  ['(1d8 + 1) + 3', { bonusDice: 2 }, '(1d8 + 1) + 24 + 3'],
+  ['(1d6 + 2) + 4', { multiplier: 3 }, '(1d6 + 2) + 12 + 4'],
 ]
 // An app's critical hit's damage made of terms, as Foundry parses a formula this stand-in can't:
 // built as the module builds one to plan, its terms put in place, and configured as a critical hit's.
@@ -504,19 +492,19 @@ const withFunctions = test => {
 // Foundry parses it to, under withFunctions. [formula, its critical options, as the app's critical
 // hit makes it]
 const FUNCTIONS = [
-  ['1d8 + max(1d6 + 4, 1d4)', {}, V('2d8 + max(1d6 + 4, 1d4)', '2d8 + max(2d6 + 4, 2d4)')],
-  ['max(1d6 + 4, 1d4) + 1d8', { bonusDice: 1 }, V('max(1d6 + 4, 1d4) + 2d8', 'max(3d6 + 4, 3d4) + 2d8')],
-  ['1d8 + max(1d6 + (1d4 + 1), 2)', {}, V('2d8 + max(1d6 + (1d4 + 1), 2)', '2d8 + max(2d6 + (2d4 + 1), 2)')],
-  ['1d8 + (max(1d6 + 4, 1d4) + 1)', {}, V('2d8 + (max(1d6 + 4, 1d4) + 1)', '2d8 + (max(1d6 + 4, 1d4) + 1) + (max(1d6, 1d4))')],
-  ['2 * max(1d6 + 4, 1d4)', { multiplier: 3 }, V('2 * max(1d6 + 4, 1d4)', '2 * (max(3d6 + 4, 3d4))')],
+  ['1d8 + max(1d6 + 4, 1d4)', {}, '2d8 + max(2d6 + 4, 2d4)'],
+  ['max(1d6 + 4, 1d4) + 1d8', { bonusDice: 1 }, 'max(3d6 + 4, 3d4) + 2d8'],
+  ['1d8 + max(1d6 + (1d4 + 1), 2)', {}, '2d8 + max(2d6 + (2d4 + 1), 2)'],
+  ['1d8 + (max(1d6 + 4, 1d4) + 1)', {}, '2d8 + (max(1d6 + 4, 1d4) + 1) + (max(1d6, 1d4))'],
+  ['2 * max(1d6 + 4, 1d4)', { multiplier: 3 }, '2 * (max(3d6 + 4, 3d4))'],
 ]
 // Under Powerful Critical, the most of its dice alone, never its number's: the 2 of max(…, 2) says
 // what it does, and is kept (before, under dnd5e 6, the whole function's, `+ 10`, `+ 11`, `+ 20`).
 const POWERFUL_FUNCTIONS = [
-  ['1d8 + max(1d6 + 4, 1d4)', {}, V('1d8 + max(1d6 + 4, 1d4) + 8', '1d8 + 8 + max(1d6 + 4, 1d4) + 6')],
-  ['1d8 + max(1d6 + (1d4 + 1), 2)', {}, V('1d8 + max(1d6 + (1d4 + 1), 2) + 8', '1d8 + 8 + max(1d6 + (1d4 + 1), 2) + 10')],
-  ['1d8 + (max(1d6 + 4, 1d4) + 1)', {}, V('1d8 + (max(1d6 + 4, 1d4) + 1) + 8', '1d8 + 8 + (max(1d6 + 4, 1d4) + 1) + 6')],
-  ['max(1d6 + 4, 1d4) + 1d8', { bonusDice: 1 }, V('max(1d6 + 4, 1d4) + 1d8 + 8', 'max(1d6 + 4, 1d4) + 12 + 1d8 + 8')],
+  ['1d8 + max(1d6 + 4, 1d4)', {}, '1d8 + 8 + max(1d6 + 4, 1d4) + 6'],
+  ['1d8 + max(1d6 + (1d4 + 1), 2)', {}, '1d8 + 8 + max(1d6 + (1d4 + 1), 2) + 10'],
+  ['1d8 + (max(1d6 + 4, 1d4) + 1)', {}, '1d8 + 8 + (max(1d6 + 4, 1d4) + 1) + 6'],
+  ['max(1d6 + 4, 1d4) + 1d8', { bonusDice: 1 }, 'max(1d6 + 4, 1d4) + 12 + 1d8 + 8'],
 ]
 // A formula's terms as Foundry parses it: this stand-in's, with a number bound by * before them.
 const termsOf = formula => {
@@ -534,13 +522,13 @@ await eachWorld(async world => {
   // Configured as dnd5e's process gives it, its `critical.multiplyNumeric` filled in from the setting.
   const [process] = damageRollsFor({ critical: { multiplyNumeric: true }, rolls: [{ parts: ['1d6 + 4'], data: {}, options: {} }], isCritical: true })
   assert.equal(process.formula, '2d6 + 4', world)
-  assert.equal(boundGroup(), V('2 * (1d6 + 1)', '2 * ((1d6 + 1) + (1d6))'), world)
+  assert.equal(boundGroup(), '2 * ((1d6 + 1) + (1d6))', world)
   // A group within a group, which dnd5e 6 copies with the outer one: the copy its dice alone at each
   // depth (fix-033crit 4; crit-parentheticals.mjs reads one, so made of terms).
   {
     const { OperatorTerm, ParentheticalTerm } = foundry.dice.terms
     const nested = [...new Roll('1d8').terms, new OperatorTerm({ operator: '+' }), new ParentheticalTerm({ term: '1d6 + (1d4 + 1)' })]
-    assert.equal(madeOf(nested), V('2d8 + (1d6 + (1d4 + 1))', '2d8 + (1d6 + (1d4 + 1)) + (1d6 + (1d4))'), `${world}: a group within a group`)
+    assert.equal(madeOf(nested), '2d8 + (1d6 + (1d4 + 1)) + (1d6 + (1d4))', `${world}: a group within a group`)
   }
   withFunctions(() => {
     const [, , fn] = termsOf('1d8 + max(1d6 + 4, 1d4)')
@@ -565,11 +553,11 @@ await eachWorld(async world => {
         assert.equal(madeOf(termsOf(formula), critical), expected, `${world}, Powerful Critical: ${formula} ${JSON.stringify(critical)}`)
       }
     })
-    assert.deepEqual(criticalRule(), { perDie: 1, multiplyNumeric: false, powerfulCritical: true, altered: false, bonusDice: V('rolled', null) }, world)
+    assert.deepEqual(criticalRule(), { perDie: 1, multiplyNumeric: false, powerfulCritical: true, altered: false, bonusDice: null }, world)
   })
 })
 const listed = cases => cases.map(([f, c, e]) => `${f}${Object.keys(c).length ? ` ${JSON.stringify(c)}` : ''} as ${e}`).join('; ')
-ok(`C13: under Critical Damage Modifiers off and on${MIDI ? ", and each of Midi's rules for the Gamemaster" : ''}, every plan of an app's critical hit doubles its dice alone: ${listed(NUMBERS)}; ${V('2 * (1d6 + 1)', '2 * ((1d6 + 1) + (1d6))')} bound by *; a group within a group as ${V('2d8 + (1d6 + (1d4 + 1))', '2d8 + (1d6 + (1d4 + 1)) + (1d6 + (1d4))')}; functions ${listed(FUNCTIONS)}; a die more, another die, both; Powerful Critical ${listed(POWERFUL)}, and of functions ${listed(POWERFUL_FUNCTIONS)}; and the sheet's rule says multiplyNumeric false${DND5E6 ? ', under dnd5e 6' : ''}`)
+ok(`C13: under Critical Damage Modifiers off and on${MIDI ? ", and each of Midi's rules for the Gamemaster" : ''}, every plan of an app's critical hit doubles its dice alone: ${listed(NUMBERS)}; 2 * ((1d6 + 1) + (1d6)) bound by *; a group within a group as 2d8 + (1d6 + (1d4 + 1)) + (1d6 + (1d4)); functions ${listed(FUNCTIONS)}; a die more, another die, both; Powerful Critical ${listed(POWERFUL)}, and of functions ${listed(POWERFUL_FUNCTIONS)}; and the sheet's rule says multiplyNumeric false, under dnd5e 6`)
 
 // ---- C14: the app's rolls, its numbers its own ----
 const d6 = (...results) => ({ faces: 6, results })
@@ -594,7 +582,7 @@ await eachWorld(async world => {
     assert.deepEqual(await rolled({ item: 'axe', activity: 'axe-swing', attackMode: 'twoHanded' }, [{ faces: 10, results: [9, 10] }]),
       ['2d10 + 4 + 1', '2d10 + 4 + 1', 24], `${where}: versatile, with a flat bonus`)
     await withSettings({ criticalDamageMaxDice: true }, async () => {
-      assert.deepEqual(await rolled({}, [d6(3)]), [V('1d6 + 4 + 6', '1d6 + 6 + 4'), V('1d6 + 4 + 6', '1d6 + 6 + 4'), 13], `${where}: Powerful Critical`)
+      assert.deepEqual(await rolled({}, [d6(3)]), ['1d6 + 6 + 4', '1d6 + 6 + 4', 13], `${where}: Powerful Critical`)
     })
     assert.doesNotMatch(JSON.stringify(app.events.slice(-12)), MIDI_TEXT, where)
   }
@@ -603,14 +591,14 @@ await eachWorld(async world => {
   for (const [link, dice, expected] of [
     [0, [d6(3, 5)], ['2d6 + 4', 12]],
     [1, [d6(3, 5)], ['2d6 + 4 + 2', 14]],
-    [2, V([d6(3, 5)], [d6(3), d6(5)]), [V('2d6r1 + 3', '1d6r1 + 1d6r1 + 3'), 11]],
+    [2, [d6(3, 5)], ['2d6r1 + 3', 11]],
   ]) {
     const made = await textDamage(dice, { link, critical: true })
     assert.equal(made.status, 'done', `${world}: ${JSON.stringify(made)}`)
     assert.deepEqual([made.rolls[0].formula, made.rolls[0].total], expected, `${world}: description ${link}`)
   }
 })
-ok(`C14: under Critical Damage Modifiers off and on${MIDI ? ", and each of Midi's rules for the Gamemaster, on dnd5e's path and Midi's workflow" : ''}, the app's critical hits double their dice alone: an attack's 1d6 + 4 previewed and rolled as 2d6 + 4, 12, typed or the Gamemaster's as the character too; a die more 4d6 + 4, another die 2d8 + 4, at its highest 16; versatile 2d10 + 4 + 1, 24; Powerful Critical ${V('1d6 + 4 + 6', '1d6 + 6 + 4')}, 13; a description's 2d6 + 4, 2d6 + 4 + 2 and ${V('2d6r1 + 3', '1d6r1 + 1d6r1 + 3')}`)
+ok(`C14: under Critical Damage Modifiers off and on${MIDI ? ", and each of Midi's rules for the Gamemaster, on dnd5e's path and Midi's workflow" : ''}, the app's critical hits double their dice alone: an attack's 1d6 + 4 previewed and rolled as 2d6 + 4, 12, typed or the Gamemaster's as the character too; a die more 4d6 + 4, another die 2d8 + 4, at its highest 16; versatile 2d10 + 4 + 1, 24; Powerful Critical 1d6 + 6 + 4, 13; a description's 2d6 + 4, 2d6 + 4 + 2 and 1d6r1 + 1d6r1 + 3`)
 
 // ---- C15: the Gamemaster's own rolls keep dnd5e's and Midi's rules ----
 {
@@ -636,5 +624,5 @@ ok(`C14: under Critical Damage Modifiers off and on${MIDI ? ", and each of Midi'
   ok("C16: an app's critical hit says multiplyNumeric false in its own options, so configured again, even asked to double its numbers, cloned or made again of its data, it's still 2d6 + 4")
 }
 
-console.log(`crit-rules${MIDI ? ' (Midi)' : ''}${DND5E6 ? ' (dnd5e 6)' : ''}: done, ${oks} ok`)
+console.log(`crit-rules${MIDI ? ' (Midi)' : ''} (dnd5e 6): done, ${oks} ok`)
 process.exit(0)

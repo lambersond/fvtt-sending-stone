@@ -357,8 +357,8 @@ export const MOST_FAVORITE_ORDER = 400;
 /**
  * What a player can have done here from the app with a dish they cooked in the Magical Recipe Book,
  * since module 0.38.0: a card the Gamemasters and the campaign's players see, from which only
- * Gamemasters choose who ate it. Offered under dnd5e 5 where the campaign's Gamemaster turns dishes
- * on: it throws no dice.
+ * Gamemasters choose who ate it. Offered where the campaign's Gamemaster turns dishes on: it throws
+ * no dice.
  * @type {readonly string[]}
  */
 export const DISH_KINDS = Object.freeze(["dish"]);

@@ -8,25 +8,24 @@
 // temporary hit points and Circle of the Moon's armor class floor; returning (`revert`) and what comes
 // back, as sums, of what she spent and gained in form, and since 0.49.0 the effects others put on the
 // form kept on her and those taken off it taken off her (11e; with MIDI=1, a caster's concentration
-// under Midi-QOL's own hook as each ending deletes the form); a party's Long Rest while shaped; changing
-// while shaped; the endings (time, 0 hit points, Incapacitated) on the bridge alone;
-// transformations made in Foundry, the deletion safety net and a player's leftover form; the
-// refusals, the queue; the seat while shaped (case 10: rolls, attacks, initiative, End Turn, chat,
-// prompts, charges, the cook, concentration and combats follow the form, for the character's seat,
-// and favorites, effects, moves and removals wait); Manage Campaigns and the settings row; since
-// 0.54.0 known forms from anywhere, another compendium or a world actor, by Foundry's own gates
-// (15b, under both releases); since 0.59.0 a form's chat cards of her own items pointed at her own
-// copy as the form goes, their buttons and the app's Damage working after the return (11g, in all
-// three runs); and with DND5E6=1, dnd5e 6.0.5's condition effects and a token's `level`. The real
-// module and its language file; dnd5e 5.3.3's real dice classes for the self-test; a stand-in
-// Foundry core and app; dnd5e's transformation ported in transform5e.mjs, with dnd5e 5.3.3's own
-// Beasts. MIDI=1 adds the Midi-QOL stand-ins, midi-fake.mjs's workflow with
-// midi-saves.mjs's saves, and with them case 10's Midi save and concentration card asked of a form,
-// the seat's (round 0.40.0 §4.2). Timers of a second or more run a hundred times faster; since module
-// 0.60.0 a case may hold the bridge's settle after a form's deletion until what it waits on has
-// happened, as it happens within the settle's two seconds at the table (`holdSettle`, item 94), and
-// since module 0.60.0 (item 155) a deletion by hand waits for the ending the sweep notes.
-// Run with SLIM_CHECK=1 and --import ./unref-timers.mjs --import ./dnd5e-register.mjs.
+// under Midi-QOL's own hook as each ending deletes the form); a party's Long Rest while shaped;
+// changing while shaped; the endings (time, 0 hit points, Incapacitated) on the bridge alone;
+// transformations made in Foundry, the deletion safety net and a player's leftover form; the refusals,
+// the queue; the seat while shaped (case 10: rolls, attacks, initiative, End Turn, chat, prompts,
+// charges, the cook, concentration and combats follow the form, for the character's seat, and
+// favorites, effects, moves and removals wait); Manage Campaigns and the settings row; since 0.54.0
+// known forms from anywhere, another compendium or a world actor, by Foundry's own gates (15b); since
+// 0.59.0 a form's chat cards of her own items pointed at her own copy as the form goes, their buttons
+// and the app's Damage working after the return (11g); and
+// dnd5e's condition effects and a token's `level`. The real module and its language file; dnd5e's real
+// dice classes for the self-test; a stand-in Foundry core and app; dnd5e's transformation ported in
+// transform5e.mjs, with dnd5e 5.3.3's own Beasts. MIDI=1 adds the Midi-QOL stand-ins, midi-fake.mjs's
+// workflow with midi-saves.mjs's saves, and with them case 10's Midi save and concentration card asked
+// of a form, the seat's (round 0.40.0 §4.2). Timers of a second or more run a hundred times faster;
+// since module 0.60.0 a case may hold the bridge's settle after a form's deletion until what it waits
+// on has happened, as it happens within the settle's two seconds at the table (`holdSettle`, item 94),
+// and since module 0.60.0 (item 155) a deletion by hand waits for the ending the sweep notes. Run with
+// SLIM_CHECK=1 and --import ./unref-timers.mjs --import ./dnd5e-register.mjs.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { JSDOM } from 'jsdom'
@@ -34,10 +33,9 @@ import { settings, user, users, actors } from './stub.mjs'
 import { find, openSettings, save, settingRow, tick, view, warningsOf } from './settings-app.mjs'
 
 const MODULE = process.env.MODULE_DIR
-const DND5E6 = Boolean(process.env.DND5E6)
 const MIDI = Boolean(process.env.MIDI)
-import { DND5E5 } from './paths.mjs'
-const DICE = `${DND5E5}/module/dice`
+import { DND5E } from './paths.mjs'
+const DICE = `${DND5E}/module/dice`
 const ok = message => console.log('ok -', message)
 
 // ---- Foundry ----
@@ -93,7 +91,6 @@ foundry.utils.debounce = (fn, ms) => {
 const { window } = new JSDOM('', { pretendToBeVisual: true })
 Object.assign(globalThis, { document: window.document, HTMLElement: window.HTMLElement })
 game.documentTypes = { Actor: ['character', 'npc', 'group'], Item: ['weapon', 'equipment', 'consumable', 'feat', 'spell', 'class', 'subclass'] }
-if (DND5E6) game.system.version = '6.0.5'
 
 const { messages } = await import('./dice-core.mjs')
 const { default: BasicDie } = await import(`${DICE}/basic-die.mjs`)
@@ -151,7 +148,7 @@ const forest = withTokenBatches(scene('forest', { name: 'The Forest' }))
 tokenFaults.canvasScene = 'forest'
 const tokenOf = (on, base, id) => {
   const token = placeToken(on, base, { id, actorLink: true })
-  Object.assign(token, { bar1: { attribute: 'attributes.hp' }, displayBars: 40, disposition: 1, rotation: 0, elevation: 0, flags: {}, ...(DND5E6 && { level: 2 }) })
+  Object.assign(token, { bar1: { attribute: 'attributes.hp' }, displayBars: 40, disposition: 1, rotation: 0, elevation: 0, flags: {}, level: 2 })
   return token
 }
 const elowenHall = tokenOf(hall, elowen, 'elowenHallToken0')
@@ -309,15 +306,14 @@ assert.deepEqual(helloOf().features.wildShape, OFF, '"off" before "system"')
 game.system.id = 'dnd5e'
 await campaignAs({ wildShape: true })
 assert.deepEqual(helloOf().features.wildShape, ON)
-ok(`the hello's features.wildShape, last, after effects: off with the switch off, a campaign saved without it among them; "system" with it on under another system, "off" before it; on under dnd5e ${DND5E6 ? '6.0.5' : '5.3.3'}; a saved switch sends the hello again; never among the rolls' or a companion's kinds`)
+ok(`the hello's features.wildShape, last, after effects: off with the switch off, a campaign saved without it among them; "system" with it on under another system, "off" before it; on under dnd5e; a saved switch sends the hello again; never among the rolls' or a companion's kinds`)
 
 /**
- * Round 0.42.1 §U.7.1 case 10, under dnd5e 5.3.3 (11c) and 6.0.5 (18): one of her spell slots spent
- * from the app, for an app that takes Wild Shape, is refused while she's shaped, neither her own pool
- * nor the form's changed and nothing posted; once she's back, it's spent from her own. While she's
- * shaped, a count gone stale and a pool she lacks are refused "shaped" as well, since §U.3.2 checks
- * the form before the pool and its count ("slot", "changed"). The campaign, her Wild Shape's uses,
- * hit points and slots are left as they were.
+ * Round 0.42.1 §U.7.1 case 10 (11c): one of her spell slots spent from the app, for an app that takes
+ * Wild Shape, is refused while she's shaped, neither her own pool nor the form's changed and nothing
+ * posted; once she's back, it's spent from her own. While she's shaped, a count gone stale and a pool
+ * she lacks are refused "shaped" as well, since §U.3.2 checks the form before the pool and its count
+ * ("slot", "changed"). The campaign, her Wild Shape's uses, hit points and slots are left as they were.
  * @param {string} formId   The known form she takes.
  */
 async function slotWhileShaped(formId) {
@@ -348,14 +344,13 @@ async function slotWhileShaped(formId) {
 }
 
 /**
- * Round 0.42.1 §P.6.1, under dnd5e 5.3.3 (11d) and 6.0.5 (18), after 0.42.1's spell slot: one of her
- * spells prepared from the app is refused while she's shaped, neither her spell nor a copy her form
- * holds changed and nothing posted; once she's back, her own is prepared. While she's shaped, a spell
- * she lacks, her quarterstaff and a spell she doesn't prepare are refused "shaped" as well, since
- * §P.2.2 checks the form before the spell ("gone") and whether it prepares ("prepare"). Her Moonbeam is
- * made one she prepares, unprepared, for the case: `method` "spell" and `canPrepare` as dnd5e's getter
- * gives it, then put back as it was. The campaign, her Wild Shape's uses and hit points are left as
- * they were.
+ * Round 0.42.1 §P.6.1 (11d), after 0.42.1's spell slot: one of her spells prepared from the app is
+ * refused while she's shaped, neither her spell nor a copy her form holds changed and nothing posted;
+ * once she's back, her own is prepared. While she's shaped, a spell she lacks, her quarterstaff and a
+ * spell she doesn't prepare are refused "shaped" as well, since §P.2.2 checks the form before the spell
+ * ("gone") and whether it prepares ("prepare"). Her Moonbeam is made one she prepares, unprepared, for
+ * the case: `method` "spell" and `canPrepare` as dnd5e's getter gives it, then put back as it was. The
+ * campaign, her Wild Shape's uses and hit points are left as they were.
  * @param {string} formId   The known form she takes.
  */
 async function prepareWhileShaped(formId) {
@@ -391,13 +386,13 @@ async function prepareWhileShaped(formId) {
 }
 
 /**
- * Module 0.44.0 (the v0.44 plan's item 4), under dnd5e 5.3.3 (13b) and 6.0.5 (18): hit points set from
- * the app while she's shaped, for an app that takes Wild Shape and hit points, are set on her form, the
- * sheet she's sent, her own actor untouched until the return carries them back; one from a number the
- * form no longer has is refused "changed"; and the form set to 0 ends her Wild Shape at 0 hit points,
- * with its line, once the setting is done, never before its result; held after its write, the form at
- * 0, it isn't ended until the setting is done, by her queue alone. She starts at her maximum, and her
- * Wild Shape's uses and hit points are put back as they were.
+ * Module 0.44.0 (the v0.44 plan's item 4, 13b): hit points set from the app while she's shaped, for an
+ * app that takes Wild Shape and hit points, are set on her form, the sheet she's sent, her own actor
+ * untouched until the return carries them back; one from a number the form no longer has is refused
+ * "changed"; and the form set to 0 ends her Wild Shape at 0 hit points, with its line, once the setting
+ * is done, never before its result; held after its write, the form at 0, it isn't ended until the
+ * setting is done, by her queue alone. She starts at her maximum, and her Wild Shape's uses and hit
+ * points are put back as they were.
  * @param {string} formId   The known form she takes.
  */
 async function hitPointsWhileShaped(formId) {
@@ -479,7 +474,7 @@ async function gainedOn(form, tag, fields = {}) {
   const { PlainEffect, concentrateOn } = await import('./effects-core.mjs')
   const conc = concentrateOn(rowan, new PlainEffect(rowan, {
     _id: `rowanConc${tag}`.padEnd(16, '0'), name: 'Concentrating: Shield of Faith', origin: 'Actor.rowan.Item.rowanBless000000', disabled: false,
-    duration: { value: 10, units: 'minutes', expiry: null, seconds: 600, remaining: 600 }, ...(DND5E6 && { type: 'condition' }),
+    duration: { value: 10, units: 'minutes', expiry: null, seconds: 600, remaining: 600 }, type: 'condition',
   }))
   const data = {
     _id: `sofOnForm${tag}`.padEnd(16, '0'), name: 'Shield of Faith', img: 'icons/magic/defensive/shield-barrier-glowing-triangle-blue.webp', disabled: false,
@@ -532,18 +527,18 @@ async function sentInHook(returning, { updates = false } = {}) {
 }
 
 /**
- * Module 0.49.0 (item 29): effects carried back from Wild Shape. Those others put on the form are
- * kept on her, with their ids, time left and tie to the caster's concentration; those of hers taken
- * off the form, or run out on it, are taken off her; never a status effect's own or the form's own
- * doing, but since module 0.58.0 a concentration begun in form on a spell of hers, and what it keeps
- * up (11f); one bad effect never costs the rest, be it one that can't
- * be made or one that can't be read; a return refused leaves nothing of them on her, and one that
- * fails never leaves her marked as ending; dnd5e's rider conditions never come back with a copy; on
- * a return made in Foundry their creation is sent from inside dnd5e's own hook (`sentInHook`), and
- * the bridge's sweep after it is never run on a character deleted meanwhile; and, with
- * DND5E6=1, dnd5e 6's `system.origin`; with MIDI=1, a caster's concentration under Midi-QOL's own
- * hook as each kind of ending deletes the form. Her Wild Shape's uses, hit points, effects, Rowan's
- * concentrations, the pack's Wolf, the faults and the status effects are left as they were.
+ * Module 0.49.0 (item 29): effects carried back from Wild Shape. Those others put on the form are kept
+ * on her, with their ids, time left and tie to the caster's concentration; those of hers taken off the
+ * form, or run out on it, are taken off her; never a status effect's own or the form's own doing, but
+ * since module 0.58.0 a concentration begun in form on a spell of hers, and what it keeps up (11f); one
+ * bad effect never costs the rest, be it one that can't be made or one that can't be read; a return
+ * refused leaves nothing of them on her, and one that fails never leaves her marked as ending; dnd5e's
+ * rider conditions never come back with a copy; on a return made in Foundry their creation is sent from
+ * inside dnd5e's own hook (`sentInHook`), and the bridge's sweep after it is never run on a character
+ * deleted meanwhile; and dnd5e's `system.origin`; with MIDI=1, a caster's concentration under
+ * Midi-QOL's own hook as each kind of ending deletes the form. Her Wild Shape's uses, hit points,
+ * effects, Rowan's concentrations, the pack's Wolf, the faults and the status effects are left as they
+ * were.
  * @param {string} formId   The known form she takes, the Wolf.
  */
 async function effectsCarriedBack(formId) {
@@ -787,7 +782,7 @@ async function effectsCarriedBack(formId) {
 
     // 5. dnd5e's own: Encumbered and Exhaustion are never deleted from her; exhaustion is counted.
     put(elowen, { _id: ENCUMBERED, name: 'Encumbered', statuses: ['encumbered'] })
-    put(elowen, { _id: EXHAUSTION, name: 'Exhaustion', statuses: ['exhaustion'], ...(DND5E6 && { type: 'condition' }) })
+    put(elowen, { _id: EXHAUSTION, name: 'Exhaustion', statuses: ['exhaustion'], type: 'condition' })
     await elowen.update({ 'system.attributes.exhaustion': 1 })
     wolf = await shapeAs()
     assert.ok(wolf.effects.get(ENCUMBERED) && wolf.effects.get(EXHAUSTION) && (wolf.system.attributes.exhaustion === 1), 'both on the form, exhaustion 1')
@@ -800,6 +795,46 @@ async function effectsCarriedBack(formId) {
     assert.deepEqual([count(ENCUMBERED), count(EXHAUSTION), elowen.system.attributes.exhaustion, elowenWrites(mark), errors], [1, 1, 0, [], []],
       "her Encumbered, deleted on the form as dnd5e does a wolf's, still hers; exhaustion cured in form 0 by the sum, its effect not deleted by the module; nothing logged")
     await clear(ENCUMBERED, EXHAUSTION)
+
+    // 5a. Since module 0.65.0, on a druid who keeps her exhaustion as dnd5e 6 does, twice: the level is
+    // the condition's (D6 data/actor/templates/attributes.mjs:454-456), a number stored beside it follows
+    // (D6 documents/actor/actor.mjs:3485-3561, :3688-3693; data/active-effect/condition.mjs:139-164), and
+    // a right click on the condition changes the first alone. Both are the same once she's back, so that
+    // the next long rest, which writes the level less one (D6 documents/actor/actor.mjs:2424-2428), takes
+    // one off.
+    class KeptTwice {
+      name = 'Elowen'
+      items = new Map()
+      effects = new Map()
+      constructor(level, stored) { this.stored = stored; if (level) this.effects.set(EXHAUSTION, { id: EXHAUSTION, level, statuses: new Set(['exhaustion']) }) }
+      get level() { return this.effects.get(EXHAUSTION)?.level ?? 0 }
+      get system() { return { attributes: { exhaustion: this.level, death: {}, inspiration: false } } }
+      get _source() { return { system: { attributes: { exhaustion: this.stored } } } }
+      async update({ 'system.attributes.exhaustion': number }) {
+        if ((number === undefined) || (number === this.stored)) return
+        const by = number - this.level
+        this.stored = number
+        if (by) await this.toggleStatusEffect('exhaustion', { levels: by })
+      }
+      async toggleStatusEffect(id, { levels = 1 } = {}) {
+        const level = Math.min(6, this.level + levels)
+        const [had, mine] = [this.level > 0, this.effects.get(EXHAUSTION) ?? { id: EXHAUSTION, statuses: new Set(['exhaustion']) }]
+        if (level > 0) this.effects.set(EXHAUSTION, Object.assign(mine, { level }))
+        else this.effects.delete(EXHAUSTION)
+        if (!had && (level > 0) && !this.stored) await this.update({ 'system.attributes.exhaustion': 1 })
+        else if (had && (level <= 0)) await this.update({ 'system.attributes.exhaustion': 0 })
+      }
+    }
+    const tiredness = exhaustion => ({ exhaustion, items: {}, hd: {}, death: {}, inspiration: false, effects: [], expired: [], conditions: [], changed: [], gained: [] })
+    for (const [what, level, stored, after, want] of [
+      ['none, two gained in the form', 0, 0, 2, 2], ['two, one taken off by a click, one gained in it', 1, 2, 2, 2],
+      ['two, one cured in it', 2, 2, 1, 1], ['one, cured in it', 1, 1, 0, 0], ['five, one gained in it', 5, 5, 6, 6],
+      ['one, one gained in it', 1, 1, 2, 2], ['one, one more by a click, one gained in it', 2, 1, 3, 3], ['one, one more by a click, one cured in it', 2, 1, 1, 1],
+    ]) {
+      const druid = new KeptTwice(level, stored)
+      await carryBack({ baseline: tiredness(level), form: tiredness(after) }, druid)
+      assert.deepEqual([druid.level, druid.stored], [want, want], `exhaustion after a form, the level and the number stored: ${what}`)
+    }
 
     // 5b. Since module 0.58.0 (item 78, the owner's Q1 B), the status effects that are no condition and
     // that a Gamemaster puts on from the token's menu (D5 config.mjs:3806-3880): Dodging, Ethereal,
@@ -1131,7 +1166,7 @@ async function effectsCarriedBack(formId) {
     const VENOM = 'venomOnWolf00000'
     wolf = await shapeAs()
     await onForm(wolf, { _id: VENOM, name: 'Giant Spider Venom', origin: 'Actor.hiddenOgre000000.Item.ogreVenom0000000',
-      ...(DND5E6 ? { system: { rider: { statuses: ['poisoned'] } } } : { flags: { dnd5e: { riders: { statuses: ['poisoned'] } } } }) })
+      system: { rider: { statuses: ['poisoned'] } } })
     await until(() => wolf.effects.get(POISONED), 'the rider, Poisoned, on the form')
     await wolf.toggleStatusEffect('poisoned', { active: false })
     await back()
@@ -1149,7 +1184,7 @@ async function effectsCarriedBack(formId) {
     port.faults.resetEffectStart = false
     assert.deepEqual([hers(sof11.id).toObject().start, hers(sof11.id).toObject().duration], [sof11.data.start, sof11.data.duration], "its start and duration the form's")
     assert.deepEqual(elowenWrites(mark).map(write => [write.op, Object.keys(write.data[0]).sort()]),
-      [['create', keys11], ['update', ['_id', 'disabled']], ['update', DND5E6 ? ['_id', 'duration', 'start'] : ['_id', 'start']]], 'three writes, the third its time put right')
+      [['create', keys11], ['update', ['_id', 'disabled']], ['update', ['_id', 'duration', 'start']]], 'three writes, the third its time put right')
     await sof11.gone()
 
     // 12. With core's other reading of a deleted actor's effects, and no Midi-QOL hook: carried and tied.
@@ -1213,7 +1248,7 @@ async function effectsCarriedBack(formId) {
     ok('0.49.0, effects carried back: four put on the Wolf by others (one tied to Rowan\'s concentration, a potion\'s with its item used up, one made on the form\'s own sheet, one with no origin and turned off) are on her after the return with their ids, each as the form had it, the sheet-made one with her as its origin, in two writes before dnd5e deletes the form (created turned off with their ids kept, then the three that were on turned on), Shield of Faith hers to turn off or delete on her sheet before the result and the sheet-made one the Gamemaster\'s; a second return and a second pass of the carry-back write nothing; it leaves her when Rowan ends his concentration; never carried: one run out (marked so, or found so once its duration is brought up to date), the form\'s own item\'s, its copy of her Lucky\'s, a relative origin, a bare id to depend on a concentration not hers, a concentration on the form\'s own item, of any origin, Bloodied, and the creature\'s own, which the record\'s formEffects names, while Blinded gained in form is one effect, and since 0.58.0 a concentration begun in form on her Moonbeam and what depends on it, by its origin, its dependentOn alone or a bare id, are on her, tied to hers, and go when she ends it; one tied to an unlinked creature\'s concentration that is gone is not carried, and one whose tie can\'t be read is, and stays; taken off: one deleted on the form and one run out on it are deleted from her, one still on it not written; one of hers deleted from her own actor meanwhile and still on the form is not put back; one taken off that can\'t be deleted from her is logged by name and the next deleted all the same, the return going on; one of hers that had already run out before she shaped, which the record\'s expired names, is left as it was; a condition and a concentration of hers that have only run out on the form are left, taken off only where gone; her Encumbered and her Exhaustion effect are never deleted, her exhaustion 0 by the sum; since 0.58.0 the status effects kept as conditions are put on her and taken off her as conditions are, her Hiding taken off the form taken off her and Marked put on the form on her, while Flying put on the form is not, and Sleeping put on the form ends Wild Shape and she comes back Sleeping, Incapacitated and Unconscious, and Prone, made by dnd5e; the 2024 Sleep spell\'s effect put on the form ends it too and is on her after, tied to its caster\'s concentration; her concentration and what it kept up on herself, both taken off in form, end once with no second delete; one effect that can\'t be made, which was on, is logged by name and the other three kept, no update naming it, the rest of the return going on; one ended again as it was made, with its caster\'s concentration, is named by neither the turning-on nor the time put right, and nothing is logged of it; one on the form that can\'t be read, its duration throwing as it is brought up to date, is left out and logged by name, once, the other kept, on the app\'s return and for a form deleted by hand, whose spending is carried back and ending noted all the same, and one of hers whose time can\'t be read on the form is taken as not run out and stays hers; a return whose reading of the form itself throws fails, and the next is made, she not left marked as ending; a return refused, and one that throws (logged), each leave nothing of it on her, and the next carries it once; where one put on her for a refused return can\'t be taken off again it is logged by name and the other taken off, and where it is gone again already nothing more is written or logged; where one of three could not be made and the return is then refused, the two made one by one are taken off again in one delete; a rider condition cured in form does not come back with its effect; where creating or enabling starts an effect\'s time afresh, a third write puts its start and duration right; with a deleted actor\'s effects each told of, carried and tied all the same; on a return made in Foundry with the canvas not ready and a use spent in form, her copy\'s creation is sent from inside dnd5e\'s own hook, ahead of the use\'s write and of the form\'s deletion, and carried; once the deletion by a return made in Foundry has settled, her copy whose caster\'s concentration has gone by then is swept off her in one delete, and nothing is written where she has been deleted from the world by then too')
 
     // 13. dnd5e 6.0.5: the origin in `system.origin`.
-    if (DND5E6) {
+    {
       wolf = await shapeAs()
       const conc6 = concentrateOn(rowan, put(rowan, { _id: 'rowanConc6000000', name: 'Concentrating: Shield of Faith', type: 'condition', origin: ROWAN_BLESS }))
       const SIX = {
@@ -1241,7 +1276,7 @@ async function effectsCarriedBack(formId) {
       await rowan.endConcentration(conc6)
       assert.equal(count('sofSixOnWolf0000'), 0, "gone when Rowan's concentration ends")
       await clear('noOriginOnWolf00', 'sheetSixOnWolf00', 'charmSixOnWolf00')
-      ok('0.49.0, dnd5e 6.0.5: an effect whose origin is in system.origin (the caster\'s activity and concentration) is carried as it was, hers to turn off or delete, and ends with that concentration; one with no origin at all is carried, the Gamemaster\'s; one whose system.origin.actor is the form is carried with her as its origin; a spell\'s type "condition" effect with an id of its own is carried; one whose system.origin.item is on the form, one with a relative system.origin.activity, and one whose system.origin.effect is an effect on the form, are not')
+      ok('0.49.0: an effect whose origin is in system.origin (the caster\'s activity and concentration) is carried as it was, hers to turn off or delete, and ends with that concentration; one with no origin at all is carried, the Gamemaster\'s; one whose system.origin.actor is the form is carried with her as its origin; a spell\'s type "condition" effect with an id of its own is carried; one whose system.origin.item is on the form, one with a relative system.origin.activity, and one whose system.origin.effect is an effect on the form, are not')
     }
 
 
@@ -1277,11 +1312,9 @@ async function effectsCarriedBack(formId) {
         origin: itemUuid, description: `<p>You are concentrating on Moonbeam.</p><hr><p>@Embed[${itemUuid} inline]</p>`,
         start: { time: game.time.worldTime - 12, combat: null, combatant: null, initiative: null, round: null, turn: null }, duration: minutes(10, 588),
         flags: { dnd5e: { activity: { type: 'save', id: 'moonbeamSave0000', uuid: activityUuid }, item: { type: 'spell', id: MOONBEAM, uuid: itemUuid }, spellLevel: 2 } },
-        ...(DND5E6 && { system: { type: 'concentrating' } }), ...data,
+        system: { type: 'concentrating' }, ...data,
       }
-      const applied = fields => (DND5E6
-        ? { ...fields, flags: { dnd5e: { dependentOn: concUuid } }, system: { origin: { effect: concUuid, activity: activityUuid } } }
-        : { ...fields, origin: concUuid, flags: { dnd5e: { dependentOn: concUuid } } })
+      const applied = fields => ({ ...fields, flags: { dnd5e: { dependentOn: concUuid } }, system: { origin: { effect: concUuid, activity: activityUuid } } })
       const [selfId, glowId] = [id('begunSelf'), id('begunGlow')]
       await onForm(form, conc, applied({ _id: selfId, name: 'Moonlit', duration: minutes(10, 588) }))
       await rowan.createEmbeddedDocuments('ActiveEffect', [{ disabled: false, ...applied({ _id: glowId, name: 'Moonbeam (Glow)', duration: minutes(10, 588) }) }], { keepId: true })
@@ -1304,8 +1337,8 @@ async function effectsCarriedBack(formId) {
       assert.deepEqual(characterSheet(elowen).concentration.effects.find(each => each.id === b.concId), { id: b.concId, name: 'Moonbeam', item: MOONBEAM }, `${how}: on her sheet as a concentration on Moonbeam`)
       const self = hers(b.selfId)?.toObject()
       const glow = b.glow()?.toObject()
-      const tiedSo = DND5E6 ? (each => [each?.flags?.dnd5e?.dependentOn, each?.system?.origin?.effect, each?.system?.origin?.activity]) : (each => [each?.flags?.dnd5e?.dependentOn, each?.origin])
-      const want = DND5E6 ? [herUuid(b.concId), herUuid(b.concId), HER_ACTIVITY] : [herUuid(b.concId), herUuid(b.concId)]
+      const tiedSo = each => [each?.flags?.dnd5e?.dependentOn, each?.system?.origin?.effect, each?.system?.origin?.activity]
+      const want = [herUuid(b.concId), herUuid(b.concId), HER_ACTIVITY]
       assert.deepEqual([tiedSo(self), tiedSo(glow)], [want, want], `${how}: her copy of the effect on herself, and Rowan's Glow, tied to her copy`)
     }
     /** Ending her copy ends what it keeps up, on her and on Rowan. */
@@ -1359,7 +1392,7 @@ async function effectsCarriedBack(formId) {
       'a change': async () => { assert.equal((await made(transform(bearId))).result.status, 'done') },
     }
 
-    // 11f. What she began in form (module 0.58.0, items 76, 77 and 78), in all three runs.
+    // 11f. What she began in form (module 0.58.0, items 76, 77 and 78), in both runs.
     {
       // Row 1, 76a: every ending moves it to her.
       let tag11f = 0
@@ -1379,6 +1412,18 @@ async function effectsCarriedBack(formId) {
         await endsAll(b, how)
         await b.gone()
       }
+      // Since module 0.65.0, one begun under dnd5e 5 in a world moved while she is in form: dnd5e 6's
+      // migration has put its origin in `system.origin`.
+      {
+        const wolf = await shapeAs()
+        const moved = { origin: null, system: { type: 'concentrating', origin: { item: `${wolf.uuid}.Item.${MOONBEAM}` } } }
+        const b = await begunOn(wolf, 'moved', { data: moved })
+        await back()
+        const mine = hers(b.concId)
+        assert.deepEqual([mine?._source.origin, mine?._source.system.origin.item, mine?.origin], [null, HER_MOONBEAM, HER_MOONBEAM], 'moved from dnd5e 5 in form: from her own Moonbeam')
+        await endsAll(b, 'moved from dnd5e 5 in form')
+        await b.gone()
+      }
       await elowen.items.get(LUCKY_ID).update({ 'system.uses.spent': luckyWas })
       ok("0.58.0, item 76: a concentration of hers begun on the Wolf, on her Moonbeam, comes back on her with its id, its time left, and its origin, dnd5e's item and activity and description naming her own Moonbeam, on her sheet as a concentration on Moonbeam; the effect it put on the Wolf comes back tied to her copy, and Rowan's Glow is tied to her copy; ending hers ends both; on the app's return, time, the Gamemaster's sidebar return, that return with the canvas not ready and a use spent in form, her player's own return and the bridge's deletion of the leftover (nothing written of the Glow from her player's client), a deletion by hand, and a change (on the Black Bear too, as hers going in)")
 
@@ -1395,11 +1440,11 @@ async function effectsCarriedBack(formId) {
       for (const [how, end] of Object.entries(endings2)) {
         const hp = elowen.system.attributes.hp.value
         await elowen.createEmbeddedDocuments('ActiveEffect', [{
-          _id: HER_OWN, name: 'Concentrating: Barkskin', statuses: ['concentrating'], duration: minutes(60), ...(DND5E6 && { system: { type: 'concentrating' } }),
+          _id: HER_OWN, name: 'Concentrating: Barkskin', statuses: ['concentrating'], duration: minutes(60), system: { type: 'concentrating' },
         }], { keepId: true })
         await rowan.createEmbeddedDocuments('ActiveEffect', [{
           _id: BLESS, name: 'Bless', disabled: false, duration: minutes(1),
-          ...(DND5E6 ? { system: { origin: { effect: herUuid(HER_OWN) } } } : { origin: herUuid(HER_OWN) }), flags: { dnd5e: { dependentOn: herUuid(HER_OWN) } },
+          system: { origin: { effect: herUuid(HER_OWN) } }, flags: { dnd5e: { dependentOn: herUuid(HER_OWN) } },
         }], { keepId: true })
         const wolf = await shapeAs()
         assert.ok(wolf.effects.get(HER_OWN), `${how}: her own concentration carried onto the Wolf`)
@@ -1455,6 +1500,28 @@ async function effectsCarriedBack(formId) {
       }
       ok("0.58.0, items 76 and 78: the Wolf put to Sleep, or knocked Unconscious, from the token's menu while it concentrates on Moonbeam begun as a beast, the form's concentration ended first: she comes back Sleeping, or Unconscious, and Prone, each once, Prone made by dnd5e's rider as the status is put on her and never by the module beside it; her tokens hers again, the chat line posted, nothing logged")
 
+      // Module 0.65.0 (item 134): in a fight dnd5e's own Auto-Apply Downed knocks the Wolf Unconscious
+      // at 0 hit points, and marks that condition as its own, to take it off above 0. She comes back
+      // with the mark on hers, so that healed she wakes; one put on by hand has none, and stays.
+      for (const downed of [true, false]) {
+        const hp = elowen.system.attributes.hp.value
+        const wolf = await shapeAs()
+        errors.length = 0
+        if (downed) {
+          await wolf.createEmbeddedDocuments('ActiveEffect', [{
+            _id: staticID('unconscious'), name: 'Unconscious', statuses: ['unconscious', 'incapacitated'], flags: { dnd5e: { autoDowned: true } },
+            type: 'condition', system: { type: 'unconscious' },
+          }], { keepId: true })
+        } else await wolf.toggleStatusEffect('unconscious', { active: true })
+        if (game.actors.get(wolf.id)) await wolf.update({ 'system.attributes.hp.value': 0 }).catch(() => null)
+        await until(() => !game.actors.get(wolf.id), 'Unconscious ends the Wolf')
+        await settle(160)
+        assert.deepEqual([count(staticID('unconscious')), hers(staticID('unconscious'))?.getFlag('dnd5e', 'autoDowned') ?? null, errors], [1, downed || null, []], downed ? "dnd5e's own" : 'put on by hand')
+        for (const id of [staticID('unconscious'), PRONE11F, staticID('incapacitated')]) while (hers(id)) await hers(id).delete()
+        await elowen.update({ 'system.attributes.hp.value': hp })
+      }
+      ok("0.65.0, item 134: a druid whose beast dnd5e itself knocked Unconscious comes back Unconscious with dnd5e's own mark on it, by which dnd5e wakes her as she's healed; one put on by hand has none")
+
       // Row 2c: what can't be put on or taken off at the return never stops the rest of it. Blinded
       // refused as it is put on her: logged by its name, Poisoned after it put on all the same. A
       // condition made meanwhile by another write that lands first, as dnd5e's rider could: nothing
@@ -1493,7 +1560,7 @@ async function effectsCarriedBack(formId) {
         const HER_OWN_2C = 'herBarkskinConc2'
         await elowen.toggleStatusEffect('poisoned', { active: true })
         await elowen.createEmbeddedDocuments('ActiveEffect', [{
-          _id: HER_OWN_2C, name: 'Concentrating: Barkskin', statuses: ['concentrating'], duration: minutes(60), ...(DND5E6 && { system: { type: 'concentrating' } }),
+          _id: HER_OWN_2C, name: 'Concentrating: Barkskin', statuses: ['concentrating'], duration: minutes(60), system: { type: 'concentrating' },
         }], { keepId: true })
         const wolf = await shapeAs()
         await wolf.effects.get(POISONED).delete()
@@ -1572,7 +1639,7 @@ async function effectsCarriedBack(formId) {
         const it5 = await made(revert())
         assert.deepEqual([refusal(it5), formOf()?.id, count(b.concId), count(b.selfId)], [['failed', 'cancelled', null], wolf.id, 0, 0], `${fault}: still the Wolf, her copies taken off`)
         const glow = b.glow()?.toObject()
-        assert.deepEqual([Boolean(glow), glow?.flags.dnd5e.dependentOn, DND5E6 ? glow?.system.origin.effect : glow?.origin], [true, b.concUuid, b.concUuid], `${fault}: the Glow tied to the Wolf's copy again, still on Rowan`)
+        assert.deepEqual([Boolean(glow), glow?.flags.dnd5e.dependentOn, glow?.system.origin.effect], [true, b.concUuid, b.concUuid], `${fault}: the Glow tied to the Wolf's copy again, still on Rowan`)
         errors.length = 0
         await back()
         await settle(120)
@@ -1640,11 +1707,11 @@ async function effectsCarriedBack(formId) {
         const BLESS = 'blessOnRowan0009'
         const concentrating = async () => {
           await elowen.createEmbeddedDocuments('ActiveEffect', [{
-            _id: HER_OWN, name: 'Concentrating: Barkskin', statuses: ['concentrating'], duration: minutes(60), ...(DND5E6 && { system: { type: 'concentrating' } }),
+            _id: HER_OWN, name: 'Concentrating: Barkskin', statuses: ['concentrating'], duration: minutes(60), system: { type: 'concentrating' },
           }], { keepId: true })
           await rowan.createEmbeddedDocuments('ActiveEffect', [{
             _id: BLESS, name: 'Bless', disabled: false, duration: minutes(1),
-            ...(DND5E6 ? { system: { origin: { effect: herUuid(HER_OWN) } } } : { origin: herUuid(HER_OWN) }), flags: { dnd5e: { dependentOn: herUuid(HER_OWN) } },
+            system: { origin: { effect: herUuid(HER_OWN) } }, flags: { dnd5e: { dependentOn: herUuid(HER_OWN) } },
           }], { keepId: true })
           const wolf = await shapeAs()
           assert.ok(wolf.effects.get(HER_OWN), 'her concentration carried onto the Wolf')
@@ -1844,18 +1911,18 @@ async function effectsCarriedBack(formId) {
       {
         const ROWAN_OWN = `rowanOwn${++tag11f}`.padEnd(16, '0')
         await rowan.createEmbeddedDocuments('ActiveEffect', [{
-          _id: ROWAN_OWN, name: 'Concentrating: Bless', statuses: ['concentrating'], duration: minutes(1), ...(DND5E6 && { system: { type: 'concentrating' } }),
+          _id: ROWAN_OWN, name: 'Concentrating: Bless', statuses: ['concentrating'], duration: minutes(1), system: { type: 'concentrating' },
         }], { keepId: true })
         const rowansOwn = rowan.effects.get(ROWAN_OWN).uuid
         const wolf = await shapeAs()
         const b = await begunOn(wolf, `n${tag11f}`)
-        await b.glow().update({ 'flags.dnd5e.dependentOn': rowansOwn, ...(DND5E6 ? { 'system.origin.effect': rowansOwn } : { origin: rowansOwn }) })
+        await b.glow().update({ 'flags.dnd5e.dependentOn': rowansOwn, 'system.origin.effect': rowansOwn })
         assert.ok(wolf.effects.get(b.concId).getDependents().includes(b.glow()), "the Glow still listed under the Wolf's copy")
         const mark = fxWrites.length
         await back()
         await settle(120)
         const glow = b.glow()?.toObject()
-        assert.deepEqual([count(b.concId), glow?.flags.dnd5e.dependentOn, DND5E6 ? glow?.system.origin.effect : glow?.origin, fxWrites.slice(mark).filter(write => write.id === b.glowId)],
+        assert.deepEqual([count(b.concId), glow?.flags.dnd5e.dependentOn, glow?.system.origin.effect, fxWrites.slice(mark).filter(write => write.id === b.glowId)],
           [1, rowansOwn, rowansOwn, []], "tied since to Rowan's own: left tied to it, nothing written of it")
         await elowen.endConcentration(b.concId)
         assert.ok(b.glow(), "her copy ended: Rowan's Glow stays")
@@ -1949,7 +2016,7 @@ async function effectsCarriedBack(formId) {
         // 77e: as Midi-QOL re-points a copied dependent to the form's copy of its concentration (its
         // Hooks.ts:360-366), her effect tied to her concentration is changed on the Wolf: it comes back
         // tied to her own, and ends with it.
-        await own({ _id: CONC, name: 'Concentrating: Barkskin', statuses: ['concentrating'], ...(DND5E6 && { system: { type: 'concentrating' } }) })
+        await own({ _id: CONC, name: 'Concentrating: Barkskin', statuses: ['concentrating'], system: { type: 'concentrating' } })
         await own({ _id: SELF, name: 'Barkskin', flags: { dnd5e: { dependentOn: herUuid(CONC) } } })
         wolf = await shapeAs()
         await wolf.effects.get(SELF).update({ 'flags.dnd5e.dependentOn': wolf.effects.get(CONC).uuid })
@@ -2026,7 +2093,7 @@ async function effectsCarriedBack(formId) {
       ok("0.58.0, item 77: one of her own effects the Wolf carried comes back as the Wolf left it: applied again with a new time and flags, turned off, a change edited; one changed on her own actor meanwhile is left as it is, and one the Wolf's making started afresh noted nowhere, nothing written; one re-pointed on the Wolf to the Wolf's copy of her concentration comes back tied to her own and ends with it; along a chain, the Black Bear's record keeps what the Wolf's noted; one whose write throws is logged by its name and the rest written; one changed and then taken off the Wolf, or run out on it, is taken off her, never written first; one turned off and on again on the Wolf is left as it is, nothing written; and neither the module's own write on the Wolf nor a change to a status effect's own there is noted")
     }
 
-    // 11g. A spell's card from Wild Shape (module 0.59.0, item 133), in all three runs: as a form is
+    // 11g. A spell's card from Wild Shape (module 0.59.0, item 133), in both runs: as a form is
     // deleted, the bridge points its chat cards of her own items at her own copy. Her Moonbeam is
     // given a save activity with its damage here alone, taking no concentration of its own (11f's
     // rows begin hers), and the app is sent the item's name, found as dnd5e finds it, as on every
@@ -2066,37 +2133,34 @@ async function effectsCarriedBack(formId) {
       } })
       /**
        * A card of an item, by an actor, as dnd5e makes one: a use's, or with `rolledFrom` a damage roll
-       * from that use's card; dnd5e 5.3.3's flags, or under DND5E6=1 6.0.5's `system` alone (D6
-       * mixin.mjs:171-182, :776, :884), its `concentration` the one given; spoken by the token given,
-       * or by the actor alone, as a use from the app while the Gamemaster views another scene is, or
-       * by the `speaker` given whole; with `usage`, the app's use's (`flags["sending-stone"].usage`).
+       * from that use's card; dnd5e's `system` alone (mixin.mjs:171-182, :776, :884 of 6.0.5), its
+       * `concentration` the one given; spoken by the token given, or by the actor alone, as a use from
+       * the app while the Gamemaster views another scene is, or by the `speaker` given whole; with
+       * `usage`, the app's use's (`flags["sending-stone"].usage`).
        */
       const cardOf = async (by, itemUuid, { token = null, concentration = null, rolledFrom = null, kind = 'save', activity = ACT, type = 'spell', speaker: given = null, usage = null } = {}) => {
         const item = { type, id: itemUuid.split('.').at(-1), uuid: itemUuid }
         const act = { type: kind, id: activity, uuid: `${itemUuid}.Activity.${activity}` }
         const speaker = given ?? { actor: by.id, ...(token && { token: token.id, scene: token.parent.id }), alias: by.name }
-        const data = DND5E6
-          ? (rolledFrom ? { type: 'damage', system: { item, activity: act, origin: rolledFrom.id } } : { type: 'usage', system: { item, activity: act, concentration, scaling: 0, effects: [] } })
-          : { type: rolledFrom ? 'base' : 'usage', flags: { dnd5e: rolledFrom ? { messageType: 'roll', roll: { type: 'damage' }, item, activity: act, originatingMessage: rolledFrom.id } : { messageType: 'usage', item, activity: act, targets: [] } } }
+        const data = rolledFrom ? { type: 'damage', system: { item, activity: act, origin: rolledFrom.id } } : { type: 'usage', system: { item, activity: act, concentration, scaling: 0, effects: [] } }
         if (usage) data.flags = { ...data.flags, 'sending-stone': { usage } }
         return readsSpeaker(await ChatMessage.create({ speaker, ...data }))
       }
-      /** dnd5e's item and activity uuids on a card, where its release keeps them; `otherHalf`, where the other release would. */
-      const flagsOf = message => [message.flags?.dnd5e?.item?.uuid, message.flags?.dnd5e?.activity?.uuid]
-      const refsOf = message => (DND5E6 ? [message.system?.item?.uuid, message.system?.activity?.uuid] : flagsOf(message))
-      const otherHalf = message => (DND5E6 ? flagsOf(message) : [message.system?.item?.uuid, message.system?.activity?.uuid])
+      /** dnd5e's item and activity uuids on a card; and in the flags dnd5e 5 kept them in, which nothing writes. */
+      const refsOf = message => [message.system?.item?.uuid, message.system?.activity?.uuid]
+      const flagged = message => [message.flags?.dnd5e?.item?.uuid, message.flags?.dnd5e?.activity?.uuid]
       const asStored = message => JSON.stringify([message.speaker, message.flags, message.system])
       const updatedOf = (from, message) => sent('chat.message.updated').filter(e => (app.events.indexOf(e) >= from) && (e.data.message.id === message.id)).at(-1)?.data.message
       /**
-       * dnd5e's lookup of a card's item and activity (5.3.3 documents/chat-message.mjs:960-964 and
-       * :987-994; 6.0.5 :690-699 and :719-728), `system`'s uuid first under DND5E6=1: the item by
-       * fromUuidSync, its activity by the id that ends the activity's uuid, with no other way to it, as
-       * these cards store no item data. Not the stand-in's getAssociatedActivity, which finds hers by id
-       * on the speaker's actor whatever the uuid says.
+       * dnd5e's lookup of a card's item and activity (its documents/chat-message.mjs's
+       * getAssociatedItem and getAssociatedActivity), by `system`'s uuids: the item by fromUuidSync, its
+       * activity by the id that ends the activity's uuid, with no other way to it, as these cards store
+       * no item data. Not the stand-in's getAssociatedActivity, which finds hers by id on the speaker's
+       * actor whatever the uuid says.
        */
       const asDnd5eFinds = message => {
-        const itemUuid = (DND5E6 ? message.system?.item?.uuid : undefined) ?? message.flags?.dnd5e?.item?.uuid
-        const activityUuid = (DND5E6 ? message.system?.activity?.uuid : undefined) ?? message.flags?.dnd5e?.activity?.uuid
+        const itemUuid = message.system?.item?.uuid
+        const activityUuid = message.system?.activity?.uuid
         const item = fromUuidSync(itemUuid, { strict: false }) ?? null
         return { item, activity: item?.system.activities.get(String(activityUuid).split('.').at(-1)) ?? null }
       }
@@ -2124,11 +2188,11 @@ async function effectsCarriedBack(formId) {
           await settle(160)
           if (how === 'a change') await back()
           assert.deepEqual([byToken, bare, rolled].map(refsOf), Array(3).fill([HER_MOONBEAM, HER_ACTIVITY]), `${how}: both cards and the damage roll name her own Moonbeam and its activity`)
-          assert.deepEqual([byToken, bare, rolled].map(otherHalf), Array(3).fill([undefined, undefined]), `${how}: no uuid written where its release keeps none, ${DND5E6 ? "dnd5e 5's flags" : 'a system'}`)
+          assert.deepEqual([byToken, bare, rolled].map(flagged), Array(3).fill([undefined, undefined]), `${how}: no uuid written into dnd5e 5's flags`)
           assert.deepEqual([byToken.speaker, bare.speaker, rolled.speaker],
             [{ actor: 'elowen', token: elowenHall.id, scene: 'hall', alias: wolf.name }, { actor: 'elowen', alias: wolf.name }, { actor: 'elowen', alias: wolf.name }],
             `${how}: their speaker's actor hers, its alias and token kept`)
-          assert.deepEqual([bare.system?.concentration ?? null, Boolean(hers(b.concId))], [DND5E6 ? b.concId : null, true], `${how}: the concentration a card names, by its id, hers`)
+          assert.deepEqual([bare.system?.concentration ?? null, Boolean(hers(b.concId))], [b.concId, true], `${how}: the concentration a card names, by its id, hers`)
           assert.deepEqual([bite, rowans].map(asStored), left, `${how}: the Wolf's Bite's card and Rowan's untouched`)
           assert.deepEqual(messageWrites.batches.slice(mark), [{ user: 'gm', ids: [byToken.id, bare.id, rolled.id] }], `${how}: in one write, from the bridge`)
           for (const card of [byToken, bare]) {
@@ -2144,11 +2208,7 @@ async function effectsCarriedBack(formId) {
         await elowen.items.get(LUCKY_ID).update({ 'system.uses.spent': luckyWas })
         // Row 1, what isn't the form's, on the app's return: a card of the Wolf's copy of her Moonbeam
         // spoken by Rowan, and one by an alias alone, keep their speaker; a use's card whose usage.actor
-        // names Rowan keeps it, where the Wolf's is made hers; each one's uuids hers. Under dnd5e 5.3.3,
-        // a usage card whose system.item and system.activity are dnd5e's getters (5.3.3
-        // usage-message-data.mjs:48-50, :68-70), here once the Wolf is gone the item rebuilt on her from
-        // the data a card stores where its use deleted the item, as its getAssociatedItem gives it
-        // (chat-message.mjs:987-994): pointed by its flags all the same.
+        // names Rowan keeps it, where the Wolf's is made hers; each one's uuids hers.
         {
           const wolf = await shapeAs()
           const byRowan = await cardOf(rowan, formMoonbeam(wolf))
@@ -2156,18 +2216,11 @@ async function effectsCarriedBack(formId) {
           const rowansUse = await cardOf(wolf, formMoonbeam(wolf), { usage: { actor: rowan.uuid, path: 'dnd5e' } })
           const wolfsUse = await cardOf(wolf, formMoonbeam(wolf), { usage: { actor: wolf.uuid, path: 'dnd5e' } })
           const spoken = [byRowan, byAlias].map(card => foundry.utils.deepClone(card.speaker))
-          const rebuilt = DND5E6 ? null : await cardOf(wolf, formMoonbeam(wolf), { token: elowenHall })
-          const live = () => Boolean(game.actors.get(wolf.id))
-          if (rebuilt) Object.defineProperty(rebuilt, 'system', { configurable: true, value: {
-            get item() { return { uuid: live() ? formMoonbeam(wolf) : HER_MOONBEAM } },
-            get activity() { return { uuid: live() ? `${formMoonbeam(wolf)}.Activity.${ACT}` : HER_ACTIVITY } },
-          } })
           await back()
           await settle(160)
           assert.deepEqual([byRowan, byAlias, rowansUse, wolfsUse].map(refsOf), Array(4).fill([HER_MOONBEAM, HER_ACTIVITY]), 'what isn\'t the form\'s: each card names her own Moonbeam and its activity')
           assert.deepEqual([byRowan, byAlias].map(card => card.speaker), spoken, 'one spoken by Rowan, and one by an alias alone, keep their speaker')
           assert.deepEqual([rowansUse, wolfsUse].map(card => card.flags['sending-stone'].usage.actor), [rowan.uuid, elowen.uuid], "a use's naming Rowan keeps its usage.actor, the Wolf's made hers")
-          if (rebuilt) assert.deepEqual([...flagsOf(rebuilt), rebuilt.speaker.actor], [HER_MOONBEAM, HER_ACTIVITY, 'elowen'], "dnd5e 5.3.3's card whose system.item is dnd5e's getter, naming an item rebuilt on her: pointed by its flags")
         }
         // Row 1, a Wild Shape with no hours: Fern's, a 2014 druid's, made in Foundry, whose form's record
         // has `hours` null (no 2024 rules): its card of her own Moonbeam pointed at hers as it goes.
@@ -2184,7 +2237,7 @@ async function effectsCarriedBack(formId) {
         } finally {
           fern.items.delete(MOONBEAM)
         }
-        ok(`0.59.0, item 133: as the Wolf goes, its cards of her own Moonbeam${DND5E6 ? " (dnd5e 6.0.5's system)" : ''}, one spoken by its token and one with no token, and a damage roll from one, name her own Moonbeam and its activity, no uuid written where its release keeps none, their speaker's actor hers, alias and token kept, in one write from the bridge, sent to the app updated as Moonbeam and hers; the one with no token hers with the Wolf forgotten; the Bite's card and Rowan's untouched; on the app's return, time, the Gamemaster's sidebar return, that return with the canvas not ready, her player's own return, a deletion by hand and a change; one of the Wolf's copy spoken by Rowan or by an alias alone keeps its speaker, and a use's naming Rowan its usage.actor, their uuids hers${DND5E6 ? '' : "; dnd5e 5.3.3's card whose system.item is dnd5e's getter, naming an item rebuilt on her, pointed by its flags"}; and Fern's 2014 Wild Shape, with no hours, has its card pointed at hers too`)
+        ok(`0.59.0, item 133: as the Wolf goes, its cards of her own Moonbeam, one spoken by its token and one with no token, and a damage roll from one, name her own Moonbeam and its activity, no uuid written where its release keeps none, their speaker's actor hers, alias and token kept, in one write from the bridge, sent to the app updated as Moonbeam and hers; the one with no token hers with the Wolf forgotten; the Bite's card and Rowan's untouched; on the app's return, time, the Gamemaster's sidebar return, that return with the canvas not ready, her player's own return, a deletion by hand and a change; one of the Wolf's copy spoken by Rowan or by an alias alone keeps its speaker, and a use's naming Rowan its usage.actor, their uuids hers; and Fern's 2014 Wild Shape, with no hours, has its card pointed at hers too`)
 
         // Row 2: its buttons as dnd5e finds them: none where the write is stopped, as module 0.58.0
         // leaves it; hers once written, its Save hers and its Damage rolled from hers.
@@ -2210,27 +2263,27 @@ async function effectsCarriedBack(formId) {
           const mark = messages.size
           await found.activity.rollDamage({}, { configure: false }, { data: { flags: { dnd5e: { originatingMessage: pointed.id } } } })
           const roll = messages.contents.at(-1)
-          assert.deepEqual([messages.size - mark, roll.speaker.actor, roll.flags.dnd5e.item.uuid, roll.rolls[0]?.formula], [1, 'elowen', HER_MOONBEAM, '2d10'], 'its Damage rolled from hers, spoken by her')
+          assert.deepEqual([messages.size - mark, roll.speaker.actor, roll.system.item.uuid, roll.rolls[0]?.formula], [1, 'elowen', HER_MOONBEAM, '2d10'], 'its Damage rolled from hers, spoken by her')
         }
         ok("0.59.0, item 133: as dnd5e finds a card's item and activity, by their uuids: none where the bridge's write is stopped, as module 0.58.0 leaves it; written, her own Moonbeam's, its Save her ability and DC, its Damage rolled from hers")
 
         // Row 3: the app's Damage of its use as the Wolf, after the app's return: rolled from her
         // Moonbeam; under Midi-QOL refused "unknown" as before, its workflow the form's, while dnd5e's
-        // uuids are hers. The stand-in's use card carries dnd5e 5.3.3's flags under both releases.
+        // uuids are hers.
         {
           const wolf = withMoonbeam(await shapeAs())
           const used = await use()
           assert.equal(used.result.status, 'done', JSON.stringify(used.result))
           const card = messages.get(used.result.messageId)
-          assert.deepEqual([card.flags['sending-stone'].usage.actor, card.flags['sending-stone'].usage.path, card.flags.dnd5e.item.uuid], [wolf.uuid, MIDI ? 'midi' : 'dnd5e', formMoonbeam(wolf)], "the use's card, the Wolf's")
+          assert.deepEqual([card.flags['sending-stone'].usage.actor, card.flags['sending-stone'].usage.path, card.system.item.uuid], [wolf.uuid, MIDI ? 'midi' : 'dnd5e', formMoonbeam(wolf)], "the use's card, the Wolf's")
           await back()
           await settle(160)
-          assert.deepEqual([card.flags['sending-stone'].usage.actor, ...flagsOf(card), card.speaker.actor],
+          assert.deepEqual([card.flags['sending-stone'].usage.actor, ...refsOf(card), card.speaker.actor],
             [MIDI ? wolf.uuid : elowen.uuid, HER_MOONBEAM, HER_ACTIVITY, 'elowen'], MIDI ? "under Midi-QOL its usage.actor the form's, as its workflow was, dnd5e's uuids hers" : 'its usage.actor, dnd5e\'s uuids and its speaker hers')
           const rolled = await damage(used)
           if (MIDI) assert.deepEqual(refusal(rolled), unknown, 'under Midi-QOL the Damage refused "unknown", as before')
           else {
-            assert.deepEqual([rolled.result.status, rolledOf(rolled)?.speaker.actor, rolledOf(rolled)?.flags.dnd5e.item.uuid, rolledOf(rolled)?.flags.dnd5e.originatingMessage],
+            assert.deepEqual([rolled.result.status, rolledOf(rolled)?.speaker.actor, rolledOf(rolled)?.system.item.uuid, rolledOf(rolled)?.system?.origin?.id],
               ['done', 'elowen', HER_MOONBEAM, card.id], `the Damage rolled from her own Moonbeam on its card: ${JSON.stringify(rolled.result)}`)
           }
         }
@@ -2290,12 +2343,12 @@ async function effectsCarriedBack(formId) {
           const card = messages.get(used.result.messageId)
           assert.equal((await made(transform(bearId))).result.status, 'done')
           await settle(160)
-          assert.deepEqual([game.actors.get(wolf.id), formOf()?.name, flagsOf(card), card.speaker.actor], [undefined, 'Elowen (Black Bear)', [HER_MOONBEAM, HER_ACTIVITY], 'elowen'], "a change: the Wolf's card hers as the Wolf goes")
+          assert.deepEqual([game.actors.get(wolf.id), formOf()?.name, refsOf(card), card.speaker.actor], [undefined, 'Elowen (Black Bear)', [HER_MOONBEAM, HER_ACTIVITY], 'elowen'], "a change: the Wolf's card hers as the Wolf goes")
           assert.deepEqual(refusal(await damage(used)), unknown, "while she is the Black Bear, the Wolf's use's Damage refused \"unknown\", the command the Bear's")
           await back()
           await settle(160)
           const rolled = await damage(used)
-          assert.deepEqual(MIDI ? refusal(rolled) : [rolled.result.status, rolledOf(rolled)?.flags.dnd5e.item.uuid], MIDI ? unknown : ['done', HER_MOONBEAM],
+          assert.deepEqual(MIDI ? refusal(rolled) : [rolled.result.status, rolledOf(rolled)?.system.item.uuid], MIDI ? unknown : ['done', HER_MOONBEAM],
             MIDI ? 'after the return, under Midi-QOL, refused still' : 'after the return, rolled from her own Moonbeam')
         }
         ok(`0.59.0, item 133: along a chain, the Black Bear made in Foundry from the Wolf, each form's card pointed at her as dnd5e deletes it; after the app's change from the Wolf into the Black Bear, the Wolf's card hers as the Wolf goes, the Damage of its use refused "unknown" while she is the Bear and ${MIDI ? 'under Midi-QOL refused still after the return' : 'rolled from her own Moonbeam after the return'}`)
@@ -2362,6 +2415,8 @@ async function effectsCarriedBack(formId) {
       })
       port.faults.cascadeEffects = true
       try {
+        // She hasn't learned it yet: put on her as this file does before.
+        if (!profilesOf().some(profile => profile.name === 'Black Bear')) await shapeItem().update({ [`system.activities.${ACTIVITY}.profiles`]: [...profilesOf(), { _id: 'blackBearAdded00', name: 'Black Bear', uuid: uuidOf('Black Bear') }] })
         const bearId = profilesOf().find(profile => profile.name === 'Black Bear')?._id
         assert.ok(bearId, 'she knows the Black Bear')
         const endings = {
@@ -2496,7 +2551,7 @@ async function effectsCarriedBack(formId) {
  * physical kept, as a transformation of the Gamemaster's may keep them, the mental ones, Honor and
  * Luck the creature's; and with her whole self kept, as Appearance keeps it, none. dnd5e's
  * configuration of both is put back after.
- * Under dnd5e 6.0.5 in section 18, which ends that run; under 5.3.3 with the Wolf's sheet, case 7.
+ * Run with the Wolf's sheet, case 7, and again in section 18.
  */
 function untypedAbilityCase() {
   const shape = formOf()
@@ -2521,9 +2576,36 @@ function untypedAbilityCase() {
 }
 
 /**
- * Module 0.54.0 (item 60), case 15b, under dnd5e 5.3.3 (after 15) and 6.0.5 (after 18): known forms
- * from anywhere, H0 to Hz. Elowen is herself, a Wolf of the 2024 Actors among her known forms; the
- * world is left as it was found.
+ * Since 0.65.0, over the live form: a level of exhaustion on the form alone, or on her alone, moves no
+ * mark. dnd5e 6 takes 2 a level off each one's own saves and skills, by its conditionRollReduction, and
+ * leaves no merged skill of a form's below hers (D6 templates/common.mjs:364, creature.mjs:307-316).
+ */
+function exhaustionMarksCase() {
+  const shape = formOf()
+  const less = (of, levels, raised = total => total) => Object.create(of, {
+    conditionRollReduction: { value: -2 * levels },
+    system: { value: { ...of.system,
+      abilities: Object.fromEntries(Object.entries(of.system.abilities).map(([key, ability]) => [key, { ...ability, save: { value: ability.save.value - (2 * levels) } }])),
+      skills: Object.fromEntries(Object.entries(of.system.skills).map(([key, skill]) => [key, { ...skill, total: raised(skill.total - (2 * levels), key) }])),
+    } },
+  })
+  const marks = (form, hers) => {
+    const her = less(elowen, hers)
+    const { saves, skills } = formBlock(less(shape, form, (total, key) => Math.max(total, her.system.skills[key].total)), her, getCampaigns()[0]).beast
+    return { saves, skills }
+  }
+  const rested = marks(0, 0)
+  assert.ok(rested.saves.length && (rested.saves.length < 6) && rested.skills.length && (rested.skills.length < Object.keys(elowen.system.skills).length), 'some the Wolf\'s, some hers')
+  assert.deepEqual(marks(1, 1), rested, 'both a level')
+  assert.deepEqual(marks(0, 1), rested, 'hers alone, as after it\'s cured in form')
+  const above = key => shape.system.skills[key].total - 4 > elowen.system.skills[key].total
+  assert.deepEqual(marks(2, 0), { saves: rested.saves, skills: rested.skills.filter(above) }, 'two on the form alone: a skill dnd5e then raises to hers is hers')
+  ok("since module 0.65.0, exhaustion on the form alone or on her alone marks none of her saves or skills as the creature's, nor the creature's as hers, but a skill dnd5e raises to hers")
+}
+
+/**
+ * Module 0.54.0 (item 60), case 15b, after 15: known forms from anywhere, H0 to Hz. Elowen is herself,
+ * a Wolf of the 2024 Actors among her known forms; the world is left as it was found.
  * @returns {Promise<void>}
  */
 async function formsFromAnywhere() {
@@ -2954,51 +3036,6 @@ async function formsFromAnywhere() {
   ok(`known forms from anywhere (0.54.0; ${[...fromAnywhere].join(', ')}): to an app that says wildShape 1, by name alone with no why and refused "form"; at 2, sent again with no hello, and nothing sent for the same answer again; at 3 as at 2; each with why not, the form's own reasons first ("source" a token's actor, an item, or an item of a world actor or of a compendium's or in one, "gone" a world actor or compendium not there or a compendium of Items, "owner" no player or one not her Owner, an assigned player with no level on her or only her Observer, or beside another assigned her who is Owner through her default, "permission" one may not observe it, Limited or a hidden compendium, never telling an entry missing from it, "transformation", then "create", one player without Create New Actors of his own beside one with it), each usable listed with its numbers, a world actor's read as it stands and never through fromUuid, a compendium's loaded once, an entry gone found false; Allow Transformation and the compendiums' configuration watched by createSetting and updateSetting, a world actor's creation, change and deletion, for a druid who knows only forms from anywhere else too, and whatever the campaign's switch; a permission that can't be read not held, her Wild Shape kept; a change into the world's Grey Wolf as into a Beast of the compendiums, its record, use, line and tokens, a return never refused once unusable; a deleted one "gone", an entry gone refused "gone", the rules' "form" (CR, a world folder named Summons); the Moon's floor from a world beast's own armor class, at 2 or 3 where his players may observe it, never at 1 or with no player; back at 1 as before`)
 }
 
-if (DND5E6) {
-  /* ------------------------------------------ */
-  /*  18. dnd5e 6.0.5                           */
-  /* ------------------------------------------ */
-  {
-    const learned = await made(learn(uuidOf('Wolf')))
-    assert.equal(learned.result.status, 'done')
-    const wolf6Id = profilesOf()[0]._id
-    const tokenMark6 = port.tokenWrites.length
-    const changed6 = await made(transform(wolf6Id))
-    const wolf6 = formOf()
-    assert.deepEqual([changed6.result.status, wolf6?.name, elowenHall.actorId, elowenForest.actorId], ['done', 'Elowen (Wolf)', wolf6.id, wolf6.id], 'transformed, both tokens switched')
-    assert.ok(port.tokenWrites.slice(tokenMark6).every(each => each.updates.every(update => update.level === 2)), "each token's level kept in the switch")
-    assert.deepEqual([elowenHall.level, elowenForest.level], [2, 2])
-    untypedAbilityCase()
-    await wolf6.toggleStatusEffect('prone', { active: true })
-    const prone6 = wolf6.effects.find(effect => effect.statuses.has('prone'))
-    assert.equal(prone6.type, 'condition', "dnd5e 6's Prone, a condition effect")
-    // While she is the Wolf, the Hall's token, on the scene not viewed, moved to another level and hidden.
-    assert.ok(!('level' in elowenHall.flags.dnd5e.previousTokenData) && !('hidden' in elowenHall.flags.dnd5e.previousTokenData), "where it stands not kept at the change, as dnd5e 6's")
-    // Module 0.47.0: her favorites put in order while she is the Wolf, "shaped" under dnd5e 6.0.5 too.
-    const { withFavorites } = await import('./favorites-core.mjs')
-    withFavorites(elowen, { favorites: [{ type: 'item', id: '.Item.elowenStaff00000', sort: 1 }] })
-    const staffOnly = [{ type: 'item', id: 'elowenStaff00000' }]
-    const ordered6 = await made({ id: `seat-${++ids}`, actorId: 'elowen', kind: 'favorite', favorite: { op: 'order', order: staffOnly, was: staffOnly }, mode: 0, explicit: false, extras: [], dice: [] })
-    assert.deepEqual([refusal(ordered6), elowen.system.favorites.map(f => f.sort)], [['failed', 'shaped', null], [1]], 'her favorites put in order: "shaped", nothing written')
-    Object.assign(elowenHall, { level: 3, hidden: true })
-    const reverted6 = await made(revert())
-    assert.deepEqual([reverted6.result.status, formOf(), elowenHall.actorId, elowenForest.actorId], ['done', undefined, 'elowen', 'elowen'], 'returned, her tokens hers')
-    assert.deepEqual([elowenHall.level, elowenHall.hidden, elowenForest.level], [3, true, 2], 'each level kept as it is now, the Hall\'s hidden still')
-    const prones = elowen.effects.filter(effect => effect.statuses.has('prone'))
-    assert.deepEqual([prones.length, prones[0]?.type, prones[0]?.id], [1, 'condition', dnd5e.utils.staticID('dnd5eprone')], 'the type "condition" Prone carried back, one effect')
-    assert.deepEqual(lastSheet().form, undefined)
-  }
-  ok('dnd5e 6.0.5: transform and return as cases 7 and 11, each token keeping its level, and on the return the level and visibility it has then; a type "condition" Prone gained in form carried back as one condition effect; since 0.47.0 her favorites put in order while shaped "shaped"')
-  await slotWhileShaped(profilesOf()[0]._id)
-  ok('dnd5e 6.0.5, since 0.42.1: a spell slot spent from the app while she is shaped "shaped", from a count gone stale or of a pool she lacks too, her pool and the form\'s unchanged, nothing posted; once she is back, spent from her own')
-  await prepareWhileShaped(profilesOf()[0]._id)
-  ok('dnd5e 6.0.5, since 0.42.1: one of her spells prepared from the app while she is shaped "shaped", as are a spell she lacks, her quarterstaff and a spell she doesn\'t prepare, her spell and any copy of the form\'s unchanged, nothing posted; once she is back, her own prepared')
-  await hitPointsWhileShaped(profilesOf()[0]._id)
-  ok('dnd5e 6.0.5, since 0.44.0: hit points set from the app while she is shaped set on her form, her own untouched until the return carries them back, a stale one "changed"; set to 0, her Wild Shape ends at 0 hit points, with its line, once the setting is told; held after its write at 0, not ended until it is done, her queue keeping it back')
-  await effectsCarriedBack(profilesOf()[0]._id)
-  await formsFromAnywhere()
-  process.exit(0)
-}
 
 
 /* -------------------------------------------- */
@@ -3286,7 +3323,7 @@ const call = port.transforms.at(-1)
 assert.deepEqual([call.host, call.source], ['elowen', uuidOf('Wolf')])
 assert.deepEqual(call.settings, {
   effects: ['otherOrigin', 'origin', 'feat', 'spell', 'class', 'background'], keep: ['bio', 'class', 'feats', 'hp', 'languages', 'mental', 'tempHP', 'type'],
-  merge: ['saves', 'skills'], other: [], minimumAC: '0', preset: 'wildshape', spellLists: ['subclass:moon'], tempFormula: '5', transformTokens: false,
+  merge: ['saves', 'skills'], other: [], minimumAC: '0', preset: 'wildshape', spellLists: ['subclass:circle-moon'], tempFormula: '5', transformTokens: false,
 }, "dnd5e's Wild Shape preset, the module's numbers, no token switch of dnd5e's")
 assert.deepEqual(call.options, { renderSheet: false, sendingStone: { request: it.command.id, profile: wolfId } })
 const record = recordOf(wolf)
@@ -3335,6 +3372,7 @@ assert.deepEqual(shaped.sheet.form, {
 })
 assert.deepEqual(shaped.sheet.form.beast.abilities, ['str', 'dex', 'con'])
 untypedAbilityCase()
+exhaustionMarksCase()
 assert.ok(shaped.sheet.form.beast.skills.includes('ste'), 'Stealth the Wolf\'s, above hers')
 assert.equal(shaped.sheet.wildShape.uses.value, 1, 'her Wild Shape on the form\'s sheet, one use left')
 const rows = shaped.sheet.effects.flatMap(section => section.effects)
@@ -3362,8 +3400,7 @@ ok('transform into the Wolf: one use spent on her own Wild Shape (2 → 1) befor
 
 // Since 0.52.0 (item 65): a form's check activity on Sanity is sent with its check to an app that
 // reads checks on any ability the game has, as a heartbeat's answer says, and never to one before
-// it; as is one of Rowan's own, unshaped, to an app that takes Wild Shape. This run is dnd5e 5's:
-// under dnd5e 6 the harness ends at case 18, and no check activity is offered there.
+// it; as is one of Rowan's own, unshaped, to an app that takes Wild Shape.
 {
   const { Item5e } = await import('./activity5e.mjs')
   CONFIG.DND5E.abilities.san = { label: 'Sanity', abbreviation: 'san' }
@@ -4483,13 +4520,15 @@ ok("queue: a transform waits behind the same character's held roll, by its actor
   assert.deepEqual([it.result.status, it.result.rolls[0].total, speakerOf(it.result)], ['done', 10 + wolf.system.abilities.str.save.value, wolf.id], 'a Strength save, rolled on the form')
   // Module 0.42.0 (its contract §8.2.11): Bless on the form, adding its d4 to the form's saves, is
   // listed on her seat's sheet, the form's; and a save she types in, made on the form, takes it.
-  if (!DND5E6) {
+  {
     const formBless = new PlainEffect(wolf, {
       _id: 'formBlessed00000', name: 'Blessed', origin: 'Actor.rowan.Item.rowanBless000000',
-      system: { changes: [{ key: 'system.bonuses.abilities.save', type: 'add', value: '1d4', phase: 'initial' }] },
+      system: { changes: [{ key: 'system.rolls.ability.save.bonus', type: 'add', value: '1d4', phase: 'initial' }] },
     })
     wolf.effects.push(formBless)
-    wolf.system.bonuses.abilities.save = '1d4'
+    const rolls = wolf.system.rolls.ability.save
+    const before = rolls.bonus
+    rolls.bonus = '1d4'
     await Hooks.callAll('createActiveEffect', formBless, {}, 'gm')
     await until(() => lastSheet()?.effectDice?.some(each => each.effect === formBless.id), "her seat's sheet with the form's Bless")
     assert.deepEqual(lastSheet().effectDice, [{ name: 'Bless', effect: formBless.id, faces: 4, count: 1, sign: 1, on: ['save', 'death', 'concentration'] }])
@@ -4498,7 +4537,7 @@ ok("queue: a transform waits behind the same character's held roll, by its actor
     assert.deepEqual([it.result.status, blessedSave?.dice.filter(die => die.faces === 4).map(die => die.results.map(r => r.result)), it.result.rolls[0].total],
       ['done', [[3]], 10 + wolf.system.abilities.str.save.value + 3], "a typed save on the form takes Bless's d4")
     wolf.effects.splice(wolf.effects.indexOf(formBless), 1)
-    wolf.system.bonuses.abilities.save = ''
+    rolls.bonus = before
     await Hooks.callAll('deleteActiveEffect', formBless, {}, 'gm')
     await settle(60)
   }
@@ -4549,7 +4588,7 @@ ok("queue: a transform waits behind the same character's held roll, by its actor
   assert.deepEqual([prompt.id, prompt.actorId, prompt.messageId], [`${netCard.id}-elowen`, 'elowen', netCard.id], 'asked of Elowen, by her id')
   it = await made(roll({ kind: 'save', key: 'str', prompt: prompt.id }, 9))
   assert.deepEqual([it.result.status, it.result.reason, it.result.error], ['done', null, null], 'answered from her seat')
-  assert.deepEqual([it.result.rolls[0].total, speakerOf(it.result), messages.get(it.result.messageId).flags.dnd5e.originatingMessage],
+  assert.deepEqual([it.result.rolls[0].total, speakerOf(it.result), messages.get(it.result.messageId).system?.origin?.id],
     [9 + wolf.system.abilities.str.save.value, wolf.id, netCard.id], 'the save rolled on the form, from the card')
   await until(() => closed(prompt.id), 'the prompt closed')
   assert.deepEqual(closed(prompt.id), { id: prompt.id, reason: 'answered' })
@@ -4652,10 +4691,18 @@ ok("queue: a transform waits behind the same character's held roll, by its actor
     const heldCard = await wolf.challengeConcentration({ dc: 10 })
     await until(() => opened().length > asked, 'the prompt of the held concentration card')
     const heldPrompt = opened().at(-1)
-    assert.equal(heldPrompt.id, `${heldCard.id}-elowen`)
+    // Her own spell's name, as the form keeps the concentration and not the spell.
+    assert.deepEqual([heldPrompt.id, heldPrompt.label], [`${heldCard.id}-elowen`, 'Moonbeam'])
     await elowen.effects.get(HELD).delete()
     await settle(60)
     assert.equal(closed(heldPrompt.id), undefined, 'her own copy ended, the form still concentrating: still open')
+    // Since 0.65.0 a spell begun in the form, which holds it as a Moon druid's does, is named too.
+    wolf.items.set('elowenMoonbeam00', elowen.items.get('elowenMoonbeam00'))
+    asked = opened().length
+    await wolf.challengeConcentration({ dc: 10 })
+    await until(() => opened().length > asked, 'the prompt of the concentration the form alone holds')
+    assert.equal(opened().at(-1).label, 'Moonbeam')
+    wolf.items.delete('elowenMoonbeam00')
     await wolf.effects.get(HELD).delete()
     await until(() => closed(heldPrompt.id), "the prompt closed as the form's concentration ends")
     assert.deepEqual(closed(heldPrompt.id), { id: heldPrompt.id, reason: 'gone' }, "the form's concentration ended in Foundry: gone")
@@ -4701,6 +4748,22 @@ ok("queue: a transform waits behind the same character's held roll, by its actor
   it = await made(roll({ kind: 'save', key: 'str', prompt: prompt.id }, 9))
   assert.deepEqual([prompt.id, it.result.status, it.result.rolls[0].total, speakerOf(it.result)], [`${netAgain.id}-elowen`, 'done', 9 + wolf.system.abilities.str.save.value, wolf.id],
     'answered from her seat and rolled on the form, for an app that takes no Wild Shape too')
+  // A card names the token it's at, in a scene the bridge isn't viewing, by which dnd5e counts who saved: asked of herself and
+  // answered as the Wolf, whom the card doesn't name, or asked of the Wolf and answered as herself once it's gone (below), the
+  // save is spoken by that token. (Midi names each save's speaker itself, a linked actor's without its token.)
+  const netAt = actor => saveCard({ by: thorin, item: net, dc: 13, abilities: ['str'], targets: [{ name: actor.name, img: actor.img, uuid: actor.uuid, token: elowenHall }] })
+  const counted = result => {
+    const { speaker, system } = messages.get(result.messageId) ?? {}
+    return [result.status, result.reason, result.rolls?.[0]?.total, speaker?.actor, speaker?.token, system?.origin?.id]
+  }
+  const hall1 = MIDI ? undefined : elowenHall.id
+  const netAsHerself = await netAt(elowen)
+  await settle(60)
+  it = await made(roll({ kind: 'save', key: 'str', prompt: `${netAsHerself.id}-elowen` }, 9))
+  assert.deepEqual(counted(it.result), ['done', null, 9 + wolf.system.abilities.str.save.value, wolf.id, hall1, netAsHerself.id],
+    'asked of herself, answered as the Wolf')
+  const netAsWolf = await netAt(wolf)
+  await settle(60)
   midiSettings.autoCheckSaves = checkSaves
   app.features.delete('camp-a')
   await hello()
@@ -4755,6 +4818,11 @@ ok("queue: a transform waits behind the same character's held roll, by its actor
     'the fight never ended for the campaign')
   await hello()
   assert.equal(helloOf().combats.find(each => each.id === 'den')?.combatants[0].character, 'elowen', "still the campaign's, her combatant hers")
+  midiSettings.autoCheckSaves = 'none'
+  it = await made(roll({ kind: 'save', key: 'str', prompt: `${netAsWolf.id}-elowen` }, 9))
+  midiSettings.autoCheckSaves = checkSaves
+  assert.deepEqual(counted(it.result), ['done', null, 9 + elowen.system.abilities.str.save.value, 'elowen', hall1, netAsWolf.id],
+    'asked of the Wolf, answered as herself')
   game.combats.delete('den')
   const endedOfFight = id => app.events.slice(combatFrom).filter(e => (e.type === 'combat.ended') && (e.campaign?.id === 'camp-a') && (e.data.combat.id === id))
   assert.deepEqual([endedOfFight('lair'), endedOfFight('nest')], [[], []], "the fights whose combatant's token names the deleted form, or that has none, never ended")
@@ -4792,13 +4860,40 @@ ok("queue: a transform waits behind the same character's held roll, by its actor
   await settle(120)
   assert.deepEqual(app.events.slice(caveFrom).filter(e => (e.type === 'combat.ended') && (e.data.combat.id === 'cave')), [], 'the form deleted by hand: its fight never ended')
   game.combats.delete('cave')
+  // A concentration check asked of her in one shape is answered in the other: of herself through her token, then as the Wolf,
+  // whose copy of the concentration is newer than the card; and of the Wolf by a card that names no token, as where the
+  // bridge's canvas doesn't show her, then as herself.
+  if (!MIDI) {
+    await reset()
+    concentrateOn(elowen, new PlainEffect(elowen, {
+      _id: 'bothConcTen00000', name: 'Concentrating: Moonbeam', origin: 'Actor.elowen.Item.elowenMoonbeam00',
+      flags: { dnd5e: { item: { id: 'elowenMoonbeam00', type: 'spell', uuid: 'Actor.elowen.Item.elowenMoonbeam00' } } },
+    }))
+    const checked = async (actor, speaker) => {
+      asked = opened().length
+      foundryLike(await actor.challengeConcentration({ dc: 10 }), speaker)
+      await until(() => opened().length > asked, 'the prompt of a concentration card')
+      return opened().at(-1)
+    }
+    const answered = async ({ id, abilities }) => {
+      const { result } = await made(roll({ kind: 'save', key: abilities[0], prompt: id }, 15))
+      return [result.status, result.reason, speakerOf(result)]
+    }
+    const asHerself = await checked(elowen, { token: elowenForest })
+    assert.equal((await made(transform(wolfId))).result.status, 'done')
+    const shaped = formOf()
+    assert.deepEqual(await answered(asHerself), ['done', null, shaped.id], 'a concentration check asked of herself, answered as the Wolf')
+    const asWolf = await checked(shaped, { tokenless: true })
+    assert.equal((await made(revert())).result.status, 'done')
+    assert.deepEqual(await answered(asWolf), ['done', null, 'elowen'], 'a concentration check asked of the Wolf, answered as herself')
+  }
   // As it was: her hit points and uses, the campaign's switches, chat and the fight.
   await reset()
   await campaignAs({ rolls: false, attacks: false, prompts: false, transfers: false, effects: false, dishes: false })
   for (const key of ['chatEvents', 'chatScope', 'combatEvents']) settings.delete(key)
   game.combat = null
 }
-ok(`the seat while shaped: a skill and a save rolled on the form, its card hers under Connected${DND5E6 ? '' : "; since 0.42.0 Bless on the form listed on her seat's sheet, the form's, its d4 taken by a save typed on the form"}; the Bite on the form's item; initiative its combatant's; End Turn on its turn done; a familiar her form summoned hers; a dnd5e save card at the form asked of Elowen (<card>-elowen), answered from her seat, the save the form's, closed and gone from the open list; the form's concentration card answered the same${MIDI ? "; Midi-QOL's save asked of the form reaches the app as Elowen's, is answered, and rolled on the form" : ''}; a favorite, since 0.47.0 her favorites put in order, an effect, a move to and from her and a removal "shaped"; End concentration ends both copies and what they kept up; charges and an activity's use spent on the form's copies, her sheet first; a dish's card spoken by Elowen, her id the cook's; to an app that takes no Wild Shape, a skill on her own actor, End concentration on both copies, a spend on her own item, her initiative the form's combatant's and a card's save at the form rolled on it; Heroic Inspiration used on the form's copy${MIDI ? '' : "; the form's concentration ended in Foundry closes its card's prompt, her own copy alone leaves it open; a card through her token answered by the form stays answered after the return"}; a fight with only the Wolf's combatant stays the campaign's through the 0 hit points ending, the combatant hers, as do fights whose combatant's token names the deleted form or that has none, that combatant with no token hers with her hit points and its turn hers to end, and one whose form is deleted by hand; the form's card with no token stays hers after the return, updated and deleted`)
+ok(`the seat while shaped: a skill and a save rolled on the form, its card hers under Connected; since 0.42.0 Bless on the form listed on her seat's sheet, the form's, its d4 taken by a save typed on the form; the Bite on the form's item; initiative its combatant's; End Turn on its turn done; a familiar her form summoned hers; a dnd5e save card at the form asked of Elowen (<card>-elowen), answered from her seat, the save the form's, closed and gone from the open list; the form's concentration card answered the same${MIDI ? "; Midi-QOL's save asked of the form reaches the app as Elowen's, is answered, and rolled on the form" : ''}; a favorite, since 0.47.0 her favorites put in order, an effect, a move to and from her and a removal "shaped"; End concentration ends both copies and what they kept up; charges and an activity's use spent on the form's copies, her sheet first; a dish's card spoken by Elowen, her id the cook's; to an app that takes no Wild Shape, a skill on her own actor, End concentration on both copies, a spend on her own item, her initiative the form's combatant's and a card's save at the form rolled on it; since 0.65.0 a card's save asked in one shape and answered in the other, on the shape she has, spoken by the token the card names; Heroic Inspiration used on the form's copy${MIDI ? '' : "; the form's concentration ended in Foundry closes its card's prompt, her own copy alone leaves it open; a card through her token answered by the form stays answered after the return; since 0.65.0 a concentration check asked in one shape is answered in the other"}; a fight with only the Wolf's combatant stays the campaign's through the 0 hit points ending, the combatant hers, as do fights whose combatant's token names the deleted form or that has none, that combatant with no token hers with her hit points and its turn hers to end, and one whose form is deleted by hand; the form's card with no token stays hers after the return, updated and deleted`)
 
 /* -------------------------------------------- */
 /*  17. Manage Campaigns and the settings row   */
@@ -5234,4 +5329,38 @@ if (MIDI) {
   ok('without Midi-QOL: a change and a return in a fight as before')
 }
 
+/* ------------------------------------------ */
+/*  18. A token's level, a condition effect   */
+/* ------------------------------------------ */
+{
+  const learned = await made(learn(uuidOf('Wolf')))
+  assert.equal(learned.result.status, 'done')
+  const wolf6Id = profilesOf()[0]._id
+  const tokenMark6 = port.tokenWrites.length
+  const changed6 = await made(transform(wolf6Id))
+  const wolf6 = formOf()
+  assert.deepEqual([changed6.result.status, wolf6?.name, elowenHall.actorId, elowenForest.actorId], ['done', 'Elowen (Wolf)', wolf6.id, wolf6.id], 'transformed, both tokens switched')
+  assert.ok(port.tokenWrites.slice(tokenMark6).every(each => each.updates.every(update => update.level === 2)), "each token's level kept in the switch")
+  assert.deepEqual([elowenHall.level, elowenForest.level], [2, 2])
+  untypedAbilityCase()
+  await wolf6.toggleStatusEffect('prone', { active: true })
+  const prone6 = wolf6.effects.find(effect => effect.statuses.has('prone'))
+  assert.equal(prone6.type, 'condition', "dnd5e 6's Prone, a condition effect")
+  // While she is the Wolf, the Hall's token, on the scene not viewed, moved to another level and hidden.
+  assert.ok(!('level' in elowenHall.flags.dnd5e.previousTokenData) && !('hidden' in elowenHall.flags.dnd5e.previousTokenData), "where it stands not kept at the change, as dnd5e 6's")
+  // Module 0.47.0: her favorites put in order while she is the Wolf, "shaped" under dnd5e 6.0.5 too.
+  const { withFavorites } = await import('./favorites-core.mjs')
+  withFavorites(elowen, { favorites: [{ type: 'item', id: '.Item.elowenStaff00000', sort: 1 }] })
+  const staffOnly = [{ type: 'item', id: 'elowenStaff00000' }]
+  const ordered6 = await made({ id: `seat-${++ids}`, actorId: 'elowen', kind: 'favorite', favorite: { op: 'order', order: staffOnly, was: staffOnly }, mode: 0, explicit: false, extras: [], dice: [] })
+  assert.deepEqual([refusal(ordered6), elowen.system.favorites.map(f => f.sort)], [['failed', 'shaped', null], [1]], 'her favorites put in order: "shaped", nothing written')
+  Object.assign(elowenHall, { level: 3, hidden: true })
+  const reverted6 = await made(revert())
+  assert.deepEqual([reverted6.result.status, formOf(), elowenHall.actorId, elowenForest.actorId], ['done', undefined, 'elowen', 'elowen'], 'returned, her tokens hers')
+  assert.deepEqual([elowenHall.level, elowenHall.hidden, elowenForest.level], [3, true, 2], 'each level kept as it is now, the Hall\'s hidden still')
+  const prones = elowen.effects.filter(effect => effect.statuses.has('prone'))
+  assert.deepEqual([prones.length, prones[0]?.type, prones[0]?.id], [1, 'condition', dnd5e.utils.staticID('dnd5eprone')], 'the type "condition" Prone carried back, one effect')
+  assert.deepEqual(lastSheet().form, undefined)
+}
+ok('transform and return as cases 7 and 11, each token keeping its level, and on the return the level and visibility it has then; a type "condition" Prone gained in form carried back as one condition effect; since 0.47.0 her favorites put in order while shaped "shaped"')
 process.exit(0)

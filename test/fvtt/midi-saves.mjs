@@ -288,9 +288,10 @@ const saves = {
     this.failedSaves = new Set(this.hitTargets)
     this.saves = new Set()
     if (!this.saveActivity) return this.WorkflowState_AllRollsComplete
+    if (this.stopsAtSaves()) return null
     if (settings.autoCheckSaves !== 'none') {
       await this.callMidiHooks('midi-qol.preCheckSaves')
-      if (this.aborted) return this.WorkflowState_Abort
+      if (this.aborted) return this.abort()
       const hook = Hooks.on('renderChatMessageHTML', this.processSaveRoll.bind(this))
       try {
         const saveDisplay = ((this.activity.saveDisplay ?? 'default') === 'default') ? settings.autoCheckSaves : this.activity.saveDisplay
@@ -302,7 +303,7 @@ const saves = {
         Hooks.off('renderChatMessageHTML', hook)
       }
       await this.callMidiHooks('midi-qol.postCheckSaves')
-      if (this.aborted) return this.WorkflowState_Abort
+      if (this.aborted) return this.abort()
     }
     return this.WorkflowState_AllRollsComplete
   },
@@ -596,7 +597,7 @@ const saves = {
     if (!this.saveRequests) return true
     const requestId = message?.speaker?.token
     if (!requestId) return true
-    if (!this.saveRequests[requestId] || (message.flags?.dnd5e?.messageType !== 'roll')) return true
+    if (!this.saveRequests[requestId] || ((message.flags?.dnd5e?.messageType !== 'roll') && !['save', 'check'].includes(message.type))) return true
     clearTimeout(this.saveTimeouts[requestId])
     const handler = this.saveRequests[requestId]
     delete this.saveRequests[requestId]
@@ -649,7 +650,7 @@ function doRollAbility(rollType) {
       }
       const workflow = options.workflowId ? MidiQOL.Workflow.getWorkflow(options.workflowId) : null
       const card = workflow?.chatCard?.id
-      if (card) foundry.utils.setProperty(message, 'data.flags.dnd5e.originatingMessage', card)
+      if (card) foundry.utils.setProperty(message, 'data.system.origin', card)
       foundry.utils.setProperty(message, 'data.flags.midi-qol.rollMidiOptions', true)
     }
     message.data ??= {}

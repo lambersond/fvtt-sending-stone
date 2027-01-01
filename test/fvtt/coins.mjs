@@ -1,25 +1,23 @@
 // Coins added to a character and taken away (module 0.49.0): the rule of paying in coins
 // (coin-change.mjs) on its own, by worked cases and many random ones, in whole numbers, at dnd5e's
-// rates, at a world's own that don't divide one another or that floating point doesn't divide
-// exactly, and with a coin worth the same as another; the hello's `features.coins` and each coin's
-// rate in a sheet; fetching for coins alone; the `coins` command's check, who it's made for, what
-// it writes, its line, its sheet and its result; what the campaign's setting off does, and its
-// switch, for the Gamemaster's changes too; a coin with no rate; dnd5e 6's fraction of a coin;
-// coins waiting in the line of moves, and for their own character's rolls; and the campaign read
-// again as a change's turn comes. On a copy of sends.mjs's stand-ins, with dnd5e's rates: the real
-// module and its language file, dnd5e 5.3.3's real dice classes for its self-test, a stand-in
-// Foundry core and app; the actors' coins as stored and as prepared, 5.3.3's or with DND5E6=1
-// 6.0.5's, whose coins may be fractional. Run with SLIM_CHECK=1 and --import ./unref-timers.mjs
-// --import ./dnd5e-register.mjs.
+// rates, at a world's own that don't divide one another or that floating point doesn't divide exactly,
+// and with a coin worth the same as another; the hello's `features.coins` and each coin's rate in a
+// sheet; fetching for coins alone; the `coins` command's check, who it's made for, what it writes, its
+// line, its sheet and its result; what the campaign's setting off does, and its switch, for the
+// Gamemaster's changes too; a coin with no rate; dnd5e 6's fraction of a coin; coins waiting in the
+// line of moves, and for their own character's rolls; and the campaign read again as a change's turn
+// comes. On a copy of sends.mjs's stand-ins, with dnd5e's rates: the real module and its language file,
+// dnd5e's real dice classes for its self-test, a stand-in Foundry core and app; the actors' coins as
+// stored and as prepared, which may be fractional. Run with SLIM_CHECK=1 and --import
+// ./unref-timers.mjs --import ./dnd5e-register.mjs.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { settings, user, users, actors } from './stub.mjs'
 
 const MODULE = process.env.MODULE_DIR
-const DND5E6 = Boolean(process.env.DND5E6)
-import { DND5E5, DND5E6 as DND5E6_ROOT } from './paths.mjs'
-const D = DND5E6 ? `${DND5E6_ROOT}/module` : `${DND5E5}/module`
-const DICE = `${DND5E5}/module/dice`
+import { itemWithContents } from './dnd5e-source.mjs'
+import { DND5E } from './paths.mjs'
+const DICE = `${DND5E}/module/dice`
 const ok = message => console.log('ok -', message)
 let oks = 0
 const okay = message => { oks++; ok(message) }
@@ -45,7 +43,6 @@ const wait = ms => new Promise(resolve => realSetTimeout(resolve, ms))
 globalThis.document ??= { hidden: false }
 CONST.DOCUMENT_OWNERSHIP_LEVELS = { INHERIT: -1, NONE: 0, LIMITED: 1, OBSERVER: 2, OWNER: 3 }
 game.documentTypes = { Actor: ['character', 'npc', 'vehicle', 'group', 'encounter'], Item: ['weapon', 'equipment', 'consumable', 'tool', 'loot', 'container', 'feat'] }
-if (DND5E6) game.system.version = '6.0.5'
 
 const { messages } = await import('./dice-core.mjs')
 const { default: BasicDie } = await import(`${DICE}/basic-die.mjs`)
@@ -195,12 +192,7 @@ class HarnessItem {
 globalThis.Item = HarnessItem
 
 /** dnd5e's Item5e, as far as moving uses it: its own createWithContents, read from its source. */
-const PhysicalItemTemplate = { MAX_DEPTH: 5 }
-const itemSource = readFileSync(`${D}/documents/item.mjs`, 'utf8').split('\n')
-const [first, last] = DND5E6 ? [1303, 1335] : [1278, 1310]
-const method = itemSource.slice(first - 1, last).join('\n')
-assert.match(method, /^\s*static async createWithContents\(items, \{ container, keepId=false, transformAll, transformFirst \}=\{\}\) \{/)
-const Item5e = new Function('Item', 'PhysicalItemTemplate', `return class Item5e extends Item {\n${method}\n}`)(HarnessItem, PhysicalItemTemplate)
+const Item5e = itemWithContents(HarnessItem)
 CONFIG.Item = { documentClass: Item5e }
 const copiedBy = []
 const createWithContents = Item5e.createWithContents
@@ -233,7 +225,7 @@ function embed(actor, items = []) {
   delete actor.coins
   actor.prepareCurrency = function () {
     // dnd5e 6 rounds a coin down for the sheet, its source keeping the fraction (D6 data/shared/currency.mjs:43-47).
-    this.system.currency = Object.fromEntries(Object.entries(this._source.system.currency).map(([key, value]) => [key, DND5E6 ? Math.floor(value) : value]))
+    this.system.currency = Object.fromEntries(Object.entries(this._source.system.currency).map(([key, value]) => [key, Math.floor(value)]))
   }
   actor.prepareCurrency()
   actor.update = async function (changes) {
@@ -344,7 +336,7 @@ const grumble = character('grumble', 'Grumble', [], { npc: { max: 2, spent: 0, d
 const stranger = character('stranger', 'Stranger', ['eve'], { coins: { gp: 5 } })
 const ash = character('ash', 'Ash', ['eve'])
 // The Company's coins: dnd5e 6 keeps a fraction of a coin, its sheet showing it rounded down.
-const COMPANY_GP = DND5E6 ? 103.5 : 103
+const COMPANY_GP = 103.5
 const companyStock = () => [
   itemData('Rope', 'loot', { quantity: 2 }, { id: 'rope000000000001' }),
   potion(3, { id: 'potc000000000001' }),
@@ -1001,8 +993,7 @@ okay("a world's own coin worth the same as gold pays for gold the character is s
 /*  A fraction of a coin                        */
 /* -------------------------------------------- */
 
-// dnd5e 6 stores a fraction of a coin and shows the coin rounded down; under 5.3.3 a fraction shown is
-// no whole coin either.
+// dnd5e 6 stores a fraction of a coin and shows the coin rounded down.
 stock(thorin, [], { gp: 10.5 })
 assert.deepEqual(heldCoins(thorin), { pp: 0, gp: 10, ep: 0, sp: 0, cp: 0 }, 'whole coins alone')
 at = writes.length
@@ -1025,7 +1016,7 @@ assert.deepEqual(refusal(await changed('thorin', 'remove', { gp: 5 })), ['failed
 thorin.system.currency.gp = -3
 assert.equal(heldCoins(thorin).gp, 0, 'never below none')
 thorin.prepareCurrency()
-okay(`a fraction of a coin${DND5E6 ? ', as dnd5e 6 stores one,' : ''} stays: 10.5 gp less 10 leaves 0.5, written from what is stored; 10.5 gp and 1 pp less 11 gp leaves 9.5 gp; half a platinum is never broken; a coin the sheet shows more of than is stored counts as what is stored, and never below none`)
+okay(`a fraction of a coin, as dnd5e 6 stores one, stays: 10.5 gp less 10 leaves 0.5, written from what is stored; 10.5 gp and 1 pp less 11 gp leaves 9.5 gp; half a platinum is never broken; a coin the sheet shows more of than is stored counts as what is stored, and never below none`)
 
 // A fraction stays as it's written. Floating point alone makes 0.6999999999999993 of 10.7 less 10,
 // which dnd5e 6 shows as 0.69 in a world that shows two decimals of a coin (its `roundCurrency`
@@ -1290,5 +1281,5 @@ thorin.name = 'Thorin'
 okay("a character's name is escaped in both lines")
 
 // ---- END ----
-console.log(`coins${DND5E6 ? ' (dnd5e 6)' : ''}: done, ${oks} ok`)
+console.log(`coins (dnd5e 6): done, ${oks} ok`)
 process.exit(0)

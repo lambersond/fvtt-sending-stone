@@ -1,22 +1,21 @@
-// Check and forward activities from the app (module 0.21.0): what the sheet says of a character's
-// check activities and forwards, using them from the app, and rolling a check activity's checks as
-// its card's button does. The real module, dnd5e 5.3.3's real dice classes (D20Roll, DamageRoll and
-// their dice), dnd5e's activities ported (activity5e.mjs, with check.mjs, check-data.mjs,
-// forward.mjs and forward-data.mjs), its actor (actor5e.mjs), a stand-in Foundry core and app.
-// MIDI=1 puts a stand-in Midi-QOL workflow in the world (midi-fake.mjs). Run with
-// --import ./unref-timers.mjs --import ./dnd5e-register.mjs, and LIBWRAPPER=1 or OMIT_ROOT=1 as
-// uses.mjs takes them. The items are dnd5e's own, from packs/_source: classes24 Fast Hands,
-// equipment24 Thieves' Tools, Manacles, Rope of Entanglement and Hat of Many Spells, the 2014 Pipes of
-// the Sewers, spells24 Maze, the 2014 Silent Image, Disguise Self, Minor Illusion and Entangle (in
-// its pack's order, its check first by sort); spells granted with uses of their own, as
-// spell-config.mjs:84-123 gives them a forward; and Perrin's Bless and Krusk's Divine Smite, from
-// actors24's premades, with the forwards dnd5e gave them, each spending the spell's use.
+// Check and forward activities from the app (module 0.21.0): what the sheet says of a character's check
+// activities and forwards, using them from the app, and rolling a check activity's checks as its card's
+// button does. The real module, dnd5e's real dice classes (D20Roll, DamageRoll and their dice), dnd5e's
+// activities ported (activity5e.mjs, with check.mjs, check-data.mjs, forward.mjs and forward-data.mjs),
+// its actor (actor5e.mjs), a stand-in Foundry core and app. MIDI=1 puts a stand-in Midi-QOL workflow in
+// the world (midi-fake.mjs). Run with --import ./unref-timers.mjs --import ./dnd5e-register.mjs, and
+// LIBWRAPPER=1 or OMIT_ROOT=1 as uses.mjs takes them. The items are dnd5e's own, from packs/_source:
+// classes24 Fast Hands, equipment24 Thieves' Tools, Manacles, Rope of Entanglement and Hat of Many
+// Spells, the 2014 Pipes of the Sewers, spells24 Maze, the 2014 Silent Image, Disguise Self, Minor
+// Illusion and Entangle (in its pack's order, its check first by sort); spells granted with uses of
+// their own, as spell-config.mjs:84-123 gives them a forward; and Perrin's Bless and Krusk's Divine
+// Smite, from actors24's premades, with the forwards dnd5e gave them, each spending the spell's use.
 import assert from 'node:assert/strict'
 import { combat, combatant, settings, user, actors } from './stub.mjs'
 
 const MODULE = process.env.MODULE_DIR
-import { DND5E5 } from './paths.mjs'
-const DND5E = `${DND5E5}/module/dice`
+import { DND5E, DND5E_VERSION } from './paths.mjs'
+const DICE = `${DND5E}/module/dice`
 const MIDI = !!process.env.MIDI
 const ok = message => console.log('ok -', message)
 
@@ -43,11 +42,11 @@ globalThis.document = { hidden: false }
 const { core, messages } = await import('./dice-core.mjs')
 if (process.env.OMIT_ROOT) core.omitRoot = true
 
-const { default: BasicDie } = await import(`${DND5E}/basic-die.mjs`)
-const { default: BasicRoll } = await import(`${DND5E}/basic-roll.mjs`)
-const { default: D20Die } = await import(`${DND5E}/d20-die.mjs`)
-const { default: D20Roll } = await import(`${DND5E}/d20-roll.mjs`)
-const { default: DamageRoll } = await import(`${DND5E}/damage-roll.mjs`)
+const { default: BasicDie } = await import(`${DICE}/basic-die.mjs`)
+const { default: BasicRoll } = await import(`${DICE}/basic-roll.mjs`)
+const { default: D20Die } = await import(`${DICE}/d20-die.mjs`)
+const { default: D20Roll } = await import(`${DICE}/d20-roll.mjs`)
+const { default: DamageRoll } = await import(`${DICE}/damage-roll.mjs`)
 Object.assign(CONFIG.Dice, { BasicDie, BasicRoll, D20Die, D20Roll, DamageRoll })
 CONFIG.Dice.terms.d = BasicDie
 const TYPES = ['slashing', 'piercing', 'bludgeoning', 'radiant', 'acid', 'cold', 'fire', 'lightning', 'poison', 'thunder', 'force', 'psychic', 'necrotic']
@@ -73,7 +72,7 @@ CONFIG.DND5E = {
   limitedUsePeriods: { lr: { label: 'Long Rest' } },
 }
 // Since module 0.55.0: the word dnd5e's spell-config advancement puts in a free casting's name, as
-// dnd5e's en.json gives it under both releases.
+// dnd5e's en.json gives it.
 game.i18n.translations['DND5E.ADVANCEMENT.SPELLCONFIG.FreeCasting'] = 'Free Casting'
 settings.set('messageMode', 'public')
 settings.set('criticalDamageModifiers', false)
@@ -89,15 +88,7 @@ if (!ACTIVITIES.enchant) activityTypes.enchant ??= class extends Activity { stat
 globalThis.dnd5e = {
   settings: { rulesVersion: 'modern' },
   documents: { activity: { AttackActivity, SaveActivity, DamageActivity, HealActivity } },
-  registry: {
-    messages: {
-      get(id, type) {
-        return [...messages.values()].filter(m => (m.flags?.dnd5e?.originatingMessage === id) && (m.flags?.dnd5e?.roll?.type === type))
-      },
-    },
-  },
 }
-globalThis.Item = { implementation: class { constructor(data) { Object.assign(this, data); this.system ??= {} } } }
 
 if (process.env.LIBWRAPPER) {
   globalThis.libWrapper = {
@@ -488,7 +479,7 @@ const hellos = () => app.events.filter(e => e.type === 'bridge.hello')
 assert.equal(hellos().at(-1).data.features.rolls.activityChecks, true)
 // Since 0.52.0: and that checks on any ability are sent to an app that reads them.
 assert.equal(hellos().at(-1).data.features.rolls.anyAbility, true)
-ok('the hello says a check activity\'s checks may be rolled for it under dnd5e 5, and on any ability to an app that reads them')
+ok('the hello says a check activity\'s checks may be rolled for it, and on any ability to an app that reads them')
 
 // ---- The sheet: check activities ----
 const entryOf = (actor, itemId, activityId) => {
@@ -580,11 +571,11 @@ assert.deepEqual(edge(rook, 'helm').check, { checks: [{ type: 'check', ability: 
 assert.deepEqual([edge(rook, 'gem').activity, edge(rook, 'gem').check], [null, undefined], 'an unidentified item')
 assert.deepEqual([edge(rook, 'hat').activity, edge(rook, 'hat').check], [null, undefined], 'a check that scales')
 assert.deepEqual(edge(rook, 'vault').check, { checks: [{ type: 'skill', ability: 'str', key: 'ath' }], dc: null, own: true }, 'a DC above 99 isn\'t shown')
-game.system.version = '6.0.5'
-assert.deepEqual([entryOf(rook, 'hands', 'slt-check').activity, entryOf(rook, 'hands', 'slt-check').check], [null, undefined], 'dnd5e 6')
-assert.equal(tablingSheet(() => rollsOf(rook.items.get('sanity')), { anyAbility: true }).check, undefined, 'dnd5e 6, to an app that reads any ability')
-game.system.version = '5.3.0'
-ok('no check where the app can\'t roll one; no use for an unidentified item, a check that scales, or under dnd5e 6')
+game.system.version = '7.0.0'
+assert.deepEqual([entryOf(rook, 'hands', 'slt-check').activity, entryOf(rook, 'hands', 'slt-check').check], [null, undefined], 'dnd5e 7')
+assert.equal(tablingSheet(() => rollsOf(rook.items.get('sanity')), { anyAbility: true }).check, undefined, 'dnd5e 7, to an app that reads any ability')
+game.system.version = DND5E_VERSION
+ok('no check where the app can\'t roll one; no use for an unidentified item, a check that scales, or under dnd5e 7, not tried yet')
 
 // ---- The sheet: forwards ----
 const bless = entryOf(zanna, 'bless', '2QtNAQPwdzdUtbif')
@@ -667,6 +658,8 @@ assert.deepEqual(favoritesOf(zanna).map(favorite => [favorite.id, favorite.forwa
 ok('a favorite check activity carries its checks, and a favorite forward what it spends, one the list leaves out as a repeat too')
 
 // ---- Using check activities ----
+/** What a card's buttons of an action ask for. */
+const buttonsOf = (card, action) => card.system.buttons.filter(button => button.action === action).map(button => ({ ...button.dataset }))
 const bindBefore = messages.size
 await refused(use('rook', 'manacles', 'bind', { targets: [target('cb-gob'), target('cb-hob')] }), 'target', 'two targets')
 assert.equal(usesOf(rook, 'manacles'), 1)
@@ -675,17 +668,16 @@ assert.equal(bind.status, 'done', JSON.stringify(bind))
 assert.deepEqual([bind.use, bind.damage, bind.rolls], [{ type: 'check' }, null, []])
 assert.equal(usesOf(rook, 'manacles'), 0)
 const bindCard = useCard(bind.id)
-const buttons = [...new DOMParser().parseFromString(bindCard.content, 'text/html').querySelectorAll('button[data-action="rollCheck"]')]
-assert.deepEqual(buttons.map(button => ({ ...button.dataset })), [{ ability: 'dex', action: 'rollCheck', visibility: 'all', dc: '13', skill: 'slt' }])
+assert.deepEqual(buttonsOf(bindCard, 'rollCheck'), [{ ability: 'dex', dc: 13, skill: 'slt' }])
 assert.equal(messages.size, bindBefore + 1, 'the card alone')
 await refused(use('rook', 'manacles', 'bind', { targets: [target('cb-gob')] }), 'consume', 'no use left')
 const chat = serializeMessage(bindCard, getCampaigns()[0])
-assert.deepEqual([chat.ask, chat.dnd5e.activity.type, chat.text], [null, 'check', 'DEX (Sleight of Hand) check'], 'a use card, not an ask')
+assert.deepEqual([chat.ask, chat.dnd5e.activity.type, chat.text], [null, 'check', ''], 'a use card, not an ask, its words the app\'s own')
 const handsChecked = midi.rolledChecks.length
 const sleight = await use('rook', 'hands', 'slt-check')
 assert.equal(sleight.status, 'done', JSON.stringify(sleight))
 assert.deepEqual(sleight.use, { type: 'check' })
-assert.ok(useCard(sleight.id).content.includes('data-action="rollCheck"'))
+assert.equal(buttonsOf(useCard(sleight.id), 'rollCheck').length, 1)
 // With Midi-QOL, a feature's check at no one is its card alone: no target rolls it.
 assert.equal(midi.rolledChecks.length, handsChecked, 'no check rolled for Fast Hands')
 nothingAsked()
@@ -713,11 +705,11 @@ const spell1 = slots(zanna).spell1
 const seen = await use('zanna', 'silent', 'silent-check', { targets: [target('cb-gob')], slot: 'spell1' })
 assert.equal(seen.status, 'done', JSON.stringify(seen))
 assert.equal(slots(zanna).spell1, spell1)
-assert.deepEqual([useCard(seen.id).system?.scaling, useCard(seen.id).system?.spellLevel], [undefined, 1])
+assert.deepEqual([useCard(seen.id).system.scaling, useCard(seen.id).system.level], [0, 1])
 const seenHigher = await use('zanna', 'silent', 'silent-check', { targets: [target('cb-gob')], slot: 'spell3' })
 assert.equal(seenHigher.status, 'done', JSON.stringify(seenHigher))
 assert.deepEqual([slots(zanna).spell1, slots(zanna).spell3], [spell1, 2])
-assert.deepEqual([useCard(seenHigher.id).system?.scaling, useCard(seenHigher.id).system?.spellLevel], [2, 3])
+assert.deepEqual([useCard(seenHigher.id).system.scaling, useCard(seenHigher.id).system.level], [2, 3])
 await refused(use('zanna', 'silent', 'silent-check', { targets: [target('cb-gob')], slot: 'spell5' }), 'slot', 'a level the dialog doesn\'t offer')
 ok('Silent Image\'s check, at the 1st-level slot an app sent while none is left, and at the 3rd: used at that level, spending none; at none offered, refused')
 
@@ -741,7 +733,7 @@ assert.deepEqual(concentrating(zanna), ['entangle-cast'])
 // A homebrew spell's check activated as it's cast spends a slot, as dnd5e's dialog has it.
 const probed = await use('zanna', 'probe', 'probe-check', { targets: [target('cb-gob')] })
 assert.equal(probed.status, 'done', JSON.stringify(probed))
-assert.deepEqual([slots(zanna).spell2, useCard(probed.id).system?.scaling], [plantsBefore.slots.spell2 - 2, undefined])
+assert.deepEqual([slots(zanna).spell2, useCard(probed.id).system.scaling], [plantsBefore.slots.spell2 - 2, 0])
 // A spell led by its check with no activation of its own, having no other, is cast by it: dnd5e
 // spends its slot.
 const riddled = await use('zanna', 'solo', 'solo-check', { targets: [target('cb-gob')] })
@@ -764,13 +756,12 @@ if (MIDI) {
 } else {
   const picked = await use('rook', 'tools', 'pick')
   assert.equal(picked.status, 'done', JSON.stringify(picked))
-  const pickButtons = [...new DOMParser().parseFromString(useCard(picked.id).content, 'text/html').querySelectorAll('button')]
-  assert.deepEqual(pickButtons.map(button => ({ ...button.dataset })), [{ ability: 'dex', action: 'rollCheck', visibility: 'all', dc: '15', tool: 'thief' }])
+  assert.deepEqual(buttonsOf(useCard(picked.id), 'rollCheck'), [{ ability: 'dex', dc: 15, tool: 'thief' }])
   ok('a tool\'s check: its card\'s button checks its own tool')
 }
-game.system.version = '6.0.5'
-await refused(use('rook', 'hands', 'slt-check'), 'activity', 'dnd5e 6')
-game.system.version = '5.3.0'
+game.system.version = '7.0.0'
+await refused(use('rook', 'hands', 'slt-check'), 'activity', 'dnd5e 7')
+game.system.version = DND5E_VERSION
 nothingAsked()
 
 // ---- Using forwards ----
@@ -783,8 +774,8 @@ assert.deepEqual(blessed.use, { type: 'utility' })
 assert.deepEqual([slots(zanna).spell1, usesOf(zanna, 'bless')], [0, 0])
 const blessCard = useCard(blessed.id)
 assert.equal(blessCard.system.cause, '.Item.bless.Activity.2QtNAQPwdzdUtbif')
-assert.equal(blessCard.system.scaling, undefined)
-assert.equal(blessCard.flags.dnd5e.activity.id, 'dnd5eactivity000', 'the card is Bless\'s own')
+assert.equal(blessCard.system.scaling, 0)
+assert.equal(blessCard.system.activity.id, 'dnd5eactivity000', 'the card is Bless\'s own')
 if (MIDI) {
   // Midi's workflow is Bless's, used with the forward as its cause, as dnd5e's forward has it used.
   assert.equal(workflowOf(blessed.id)?.activity.id, 'dnd5eactivity000')
@@ -801,7 +792,7 @@ for (const slot of ['spell3', 'pact', 'spell1']) {
   refill(zanna, 'bless')
   const old = await use('zanna', 'bless', '2QtNAQPwdzdUtbif', { slot })
   assert.equal(old.status, 'done', `${slot}: ${JSON.stringify(old)}`)
-  assert.deepEqual([slots(zanna).spell1, slots(zanna).spell3, usesOf(zanna, 'bless'), useCard(old.id).system.scaling], [0, 2, 0, undefined], slot)
+  assert.deepEqual([slots(zanna).spell1, slots(zanna).spell3, usesOf(zanna, 'bless'), useCard(old.id).system.scaling], [0, 2, 0, 0], slot)
 }
 nothingAsked()
 ok('Bless\'s free casting: no slot, though none is left, its use spent, as cast for it; at its own level, whatever slot an older app sends; then nothing left')
@@ -813,7 +804,7 @@ zanna.concentration.effects.clear()
 const relayed = await use('zanna', 'bless', 'hV0VpciDU83310XO', { targets: ['cb-gob', 'cb-hob'].map(target) })
 assert.equal(relayed.status, 'done', JSON.stringify(relayed))
 assert.deepEqual([relayed.use, slots(zanna).spell1, usesOf(zanna, 'bless')], [{ type: 'utility' }, 0, 0])
-assert.deepEqual([useCard(relayed.id).system.cause, useCard(relayed.id).flags.dnd5e.activity.id], ['.Item.bless.Activity.hV0VpciDU83310XO', 'dnd5eactivity000'])
+assert.deepEqual([useCard(relayed.id).system.cause, useCard(relayed.id).system.activity.id], ['.Item.bless.Activity.hV0VpciDU83310XO', 'dnd5eactivity000'])
 if (MIDI) {
   assert.deepEqual([workflowOf(relayed.id)?.activity.id, midi.usages.at(-1).usage.cause, midi.usages.at(-1).usage.consume],
     ['dnd5eactivity000', { activity: '.Item.bless.Activity.hV0VpciDU83310XO' }, { resources: false, spellSlot: false }])
@@ -839,7 +830,7 @@ assert.equal(struck.status, 'done', JSON.stringify(struck))
 assert.equal(usesOf(zanna, 'bolt'), 0)
 assert.deepEqual([struck.rolls[0].total, struck.attack.outcome], [25, 'hit'])
 if (!MIDI) assert.deepEqual(faces(rollMessage(struck.id).rolls[0]), [[15]])
-assert.equal(useCard(struck.id).flags.dnd5e.activity.id, 'bolt-shot')
+assert.equal(useCard(struck.id).system.activity.id, 'bolt-shot')
 const radiant = await damage('zanna', struck.id, diceFor(struck.damage, 3))
 assert.equal(radiant.status, 'done', JSON.stringify(radiant))
 assert.equal(radiant.rolls[0].total, 12)
@@ -859,7 +850,7 @@ ok(`Hellish Rebuke's free casting at the goblin, its damage after${MIDI ? ', the
 const smote = await use('zanna', 'smite', 'lqXTpzQQmzAndrCr', { targets: [target('cb-gob')] })
 assert.equal(smote.status, 'done', JSON.stringify(smote))
 assert.deepEqual([smote.use, smote.damage.rolls[0].dice, usesOf(zanna, 'smite')], [{ type: 'damage' }, [{ faces: 8, number: 3 }], 0])
-assert.deepEqual([useCard(smote.id).flags.dnd5e.activity.id, useCard(smote.id).system.cause], ['dnd5eactivity000', '.Item.smite.Activity.lqXTpzQQmzAndrCr'])
+assert.deepEqual([useCard(smote.id).system.activity.id, useCard(smote.id).system.cause], ['dnd5eactivity000', '.Item.smite.Activity.lqXTpzQQmzAndrCr'])
 const radiance = await damage('zanna', smote.id, diceFor(smote.damage, 4))
 assert.equal(radiance.status, 'done', JSON.stringify(radiance))
 assert.equal(radiance.rolls[0].total, 12)
@@ -951,15 +942,51 @@ for (const [label, fields] of [
   const made = await refused(send({ id: `req-${++ids}`, actorId: 'rook', mode: 0, explicit: false, extras: [], dice: [{ faces: 20, results: [12] }], ...fields }), 'invalid', label)
   assert.equal(made.error, 'item', label)
 }
-game.system.version = '6.0.5'
-await refused(roll('rook', 'skill', 'slt', { item: 'hands', activity: 'slt-check' }), 'activity', 'dnd5e 6')
+game.system.version = '7.0.0'
+await refused(roll('rook', 'skill', 'slt', { item: 'hands', activity: 'slt-check' }), 'activity', 'dnd5e 7')
 await game.settings.set('sending-stone', 'campaigns', campaigns.map(c => ({ ...c })))
-await until(() => hellos().at(-1).data.features.rolls.activityChecks === false, 'a hello under dnd5e 6')
-game.system.version = '5.3.0'
+await until(() => hellos().at(-1).data.features.rolls.activityChecks === false, 'a hello under dnd5e 7')
+game.system.version = DND5E_VERSION
 nothingAsked()
+// Since module 0.65.0: a check's own bonus, as dnd5e 6 has one, rolled with the check and told where it's a number;
+// one that rolls dice isn't rolled here; nor is a check dnd5e keeps to the Gamemaster.
+{
+  const { check } = rook.items.get('hands').system.activities.get('slt-check')
+  const told = () => entryOf(rook, 'hands', 'slt-check').check
+  check.bonus = '2'
+  assert.deepEqual(told(), { checks: [{ type: 'skill', ability: 'dex', key: 'slt', bonus: 2 }], dc: null, own: true })
+  const helped = await roll('rook', 'skill', 'slt', { item: 'hands', activity: 'slt-check' })
+  assert.deepEqual([helped.status, helped.rolls[0]?.total], ['done', 19], '12 + 5 + 2')
+  check.bonus = '1d4'
+  assert.equal(told(), undefined)
+  check.bonus = ''
+  check.visible = false
+  assert.equal(told(), undefined)
+  await refused(roll('rook', 'skill', 'slt', { item: 'hands', activity: 'slt-check' }), 'activity', 'kept to the Gamemaster')
+  delete check.visible
+  delete check.bonus
+  ok("since module 0.65.0: a check activity's own bonus is rolled with its check; one that rolls dice, or a check dnd5e keeps to the Gamemaster, isn't offered")
+}
+// Made with the character's own spellcasting ability, which dnd5e 6 leaves written "spellcasting" on the activity:
+// by the sheet, Zanna's Intelligence, as is @mod in its bonus, as dnd5e's button reads it (check.mjs:110-114).
+{
+  const Item5e = zanna.items.get('maze').constructor
+  zanna.items.set('attune', new Item5e(zanna, { id: 'attune', name: 'Attunement', type: 'feat', system: {}, activities: [
+    check('attune-check', 'Attune', { associated: [], ability: 'spellcasting', dc: { calculation: '', formula: '12' } })] }))
+  const { check: own } = zanna.items.get('attune').system.activities.get('attune-check')
+  assert.equal(own.ability, 'spellcasting', 'as dnd5e keeps it')
+  const told = () => entryOf(zanna, 'attune', 'attune-check').check
+  assert.deepEqual(told(), { checks: [{ type: 'check', ability: 'int' }], dc: 12, own: true })
+  own.bonus = '@mod'
+  assert.deepEqual(told(), { checks: [{ type: 'check', ability: 'int', bonus: 5 }], dc: 12, own: true })
+  const made = await roll('zanna', 'ability', 'int', { item: 'attune', activity: 'attune-check' })
+  assert.deepEqual([made.status, made.rolls[0]?.total, made.outcome], ['done', 22, 'success'], '12 + 5 + 5')
+  zanna.items.delete('attune')
+  ok("since module 0.65.0: a check with the caster's own ability is offered and rolled with it, and @mod in its bonus is that ability's modifier")
+}
 const opened = await roll('rook', 'skill', 'slt', { item: 'locked', activity: 'open-check', dice: [{ faces: 20, results: [7] }] })
 assert.deepEqual([opened.status, opened.rolls[0]?.total, opened.outcome], ['done', 12, 'success'], 'the one beside them that\'s to be used')
-ok('refuses another\'s check, one not offered, one not to be used, a check activity that isn\'t one made here, an item not the character\'s, and anything malformed; the hello under dnd5e 6 says no')
+ok('refuses another\'s check, one not offered, one not to be used, a check activity that isn\'t one made here, an item not the character\'s, and anything malformed; the hello under dnd5e 7 says no')
 
 // ---- Since 0.52.0: a check activity on any ability, to an app that reads them ----
 {

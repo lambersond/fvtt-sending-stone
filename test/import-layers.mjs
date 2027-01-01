@@ -86,8 +86,10 @@ const LAYERS = [
       'campaigns.mjs',
       'dice-plan.mjs',
       'midi-economy.mjs',
+      'midi-card.mjs',              // imports nothing: what Midi-QOL's card and its workflow say, read from The game up
       'issue-links.mjs',
       'dnd5e-generation.mjs',
+      'dnd5e-release.mjs',
       'bridge-role.mjs',            // which client sends, asked from far below bridge.mjs
       'command-checks.mjs',         // imports only constants.mjs; journals.mjs, below the commands, asks it
       'check-abilities.mjs',        // imports nothing: which abilities checks are sent on, read from Sheets up
@@ -115,6 +117,7 @@ const LAYERS = [
       'combat-data.mjs',
       'campaign-combats.mjs',
       'dish-effects.mjs',           // what a dish does to the characters it is served to
+      'exhaustion.mjs',             // imports nothing: how a character's exhaustion is set, a dish's levels and a form's
       'coin-change.mjs',            // imports nothing: the rule of paying in coins, which the coins' commands read
     ],
   },

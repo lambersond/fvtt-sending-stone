@@ -1,37 +1,34 @@
-// The links in characters' descriptions, acted on from the app: asking the table for a saving throw
-// or check on dnd5e's roll request card, a saving throw or check rolled against a description's DC,
-// and a description's damage, healing and own roll, with the player's dice, its damage as a critical
-// hit's and changed in the app, as the world's rules and the sheet's say; and how chat describes an
-// ask.
-// The real module; dnd5e 5.3.3's real dice classes (D20Roll, DamageRoll, BasicRoll and their dice)
-// and simplifyRollFormula, which its damage links' formulas are written with; its activities' damage
-// configurations, ported as far as these use them, as its own classes make them; dnd5e's
-// concentration (dnd5e-cards.mjs); dnd5e's createRollLabel, ported from its enrichers.mjs;
-// its roll-request-card.hbs, rendered by Handlebars with its dnd5e-dataset helper, ported from its
-// utils.mjs; its English strings, read from its lang/en.json; jsdom's HTML parser; and a stand-in
-// app. Links come from made-up descriptions, by hash, for their exact shapes: command-links.mjs's
-// findLink is wrapped by texts-hooks.mjs to answer those, and passes any other hash to the real
-// one; and from real ones on Thorin's sheet, in dnd5e 5.3.3's enriched markup, through the module's
-// own normaliser and findLink: his biography, an item's, the copy of a spell an item casts, and an
-// effect's. MIDI=1 adds Midi-QOL: its settings, its dnd5e.preRollDamage hook (Hooks.ts:917-927), its
-// concentration hook (as prompts.mjs has it), a Gamemaster's Midi damage roll left open, with
-// the dnd5e.rollDamage hook it waits on (MidiActivityMixin.ts:1070-1074), and its rules for a
-// critical hit's damage, ported from its configureDamage (patching.ts:1306-1505), and its
-// activities' getDamageConfig, which sets aside the attack mode outside a workflow
-// (MidiActivityMixin.ts:1288-1290).
-// Run with --import ./unref-timers.mjs --import ./dnd5e-register.mjs.
+// The links in characters' descriptions, acted on from the app: asking the table for a saving throw or
+// check on dnd5e's roll request card, a saving throw or check rolled against a description's DC, and a
+// description's damage, healing and own roll, with the player's dice, its damage as a critical hit's
+// and changed in the app, as the world's rules and the sheet's say; and how chat describes an ask. The
+// real module; dnd5e's real dice classes (D20Roll, DamageRoll, BasicRoll and their dice) and
+// simplifyRollFormula, which its damage links' formulas are written with; its activities' damage
+// configurations, ported as far as these use them, as its own classes make them; dnd5e's concentration
+// (dnd5e-cards.mjs); dnd5e's createRollLabel, ported from its enrichers.mjs; its roll-request-card.hbs,
+// rendered by Handlebars with its dnd5e-dataset helper, ported from its utils.mjs; its English strings,
+// read from its lang/en.json; jsdom's HTML parser; and a stand-in app. Links come from made-up
+// descriptions, by hash, for their exact shapes: command-links.mjs's findLink is wrapped by
+// texts-hooks.mjs to answer those, and passes any other hash to the real one; and from real ones on
+// Thorin's sheet, in dnd5e 5.3.3's enriched markup, through the module's own normaliser and findLink:
+// his biography, an item's, the copy of a spell an item casts, and an effect's. MIDI=1 adds Midi-QOL:
+// its settings, its dnd5e.preRollDamage hook (Hooks.ts:917-927), its concentration hook (as prompts.mjs
+// has it), a Gamemaster's Midi damage roll left open, with the dnd5e.rollDamage hook it waits on
+// (MidiActivityMixin.ts:1070-1074), and its rules for a critical hit's damage, ported from its
+// configureDamage (patching.ts:1306-1505), and its activities' getDamageConfig, which sets aside the
+// attack mode outside a workflow (MidiActivityMixin.ts:1288-1290). Run with --import ./unref-timers.mjs
+// --import ./dnd5e-register.mjs.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { createRequire, register } from 'node:module'
+import { register } from 'node:module'
 import { settings, user, users, actors } from './stub.mjs'
 
 register('./texts-hooks.mjs', import.meta.url)
 
 const MODULE = process.env.MODULE_DIR
 const MIDI = Boolean(process.env.MIDI)
-import { DND5E5 } from './paths.mjs'
-const DND5E_ROOT = DND5E5
-const DND5E = `${DND5E_ROOT}/module/dice`
+import { DND5E, DND5E_VERSION } from './paths.mjs'
+const DICE = `${DND5E}/module/dice`
 const ok = message => console.log('ok -', message)
 
 // Foundry's hooks: callAll and call run their handlers at once, as Foundry's do; once runs once.
@@ -61,12 +58,12 @@ Date.now = () => realNow() + skew
 const wait = ms => { skew += ms }
 
 const { core, messages } = await import('./dice-core.mjs')
-const { default: BasicDie } = await import(`${DND5E}/basic-die.mjs`)
-const { default: BasicRoll } = await import(`${DND5E}/basic-roll.mjs`)
-const { default: D20Die } = await import(`${DND5E}/d20-die.mjs`)
-const { default: D20Roll } = await import(`${DND5E}/d20-roll.mjs`)
-const { default: DamageRoll } = await import(`${DND5E}/damage-roll.mjs`)
-const { default: simplifyRollFormula } = await import(`${DND5E}/simplify-roll-formula.mjs`)
+const { default: BasicDie } = await import(`${DICE}/basic-die.mjs`)
+const { default: BasicRoll } = await import(`${DICE}/basic-roll.mjs`)
+const { default: D20Die } = await import(`${DICE}/d20-die.mjs`)
+const { default: D20Roll } = await import(`${DICE}/d20-roll.mjs`)
+const { default: DamageRoll } = await import(`${DICE}/damage-roll.mjs`)
+const { default: simplifyRollFormula } = await import(`${DICE}/simplify-roll-formula.mjs`)
 Object.assign(CONFIG.Dice, { BasicDie, BasicRoll, D20Die, D20Roll, DamageRoll })
 CONFIG.Dice.terms.d = BasicDie
 const ABILITIES = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' }
@@ -88,7 +85,7 @@ CONFIG.DND5E = {
 }
 
 // ---- dnd5e's English, its roll labels and its request card ----
-const english = JSON.parse(readFileSync(`${DND5E_ROOT}/lang/en.json`, 'utf8'))
+const english = JSON.parse(readFileSync(`${DND5E}/lang/en.json`, 'utf8'))
 /** A string of dnd5e's en.json, whose keys are partly nested and partly dotted, as Foundry finds it. */
 function translation(object, parts) {
   if (!parts.length) return object
@@ -111,89 +108,15 @@ game.i18n.has = key => typeof translation(english, key.split('.')) === 'string'
 // Foundry's escapeHTML (common/utils/helpers.mjs).
 foundry.utils.escapeHTML = value => String(value).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#x27;' })[ch])
 
-// dnd5e 5.3.3's createRollLabel, ported from module/enrichers.mjs:1446-1501; a tool's name is its
-// base item's, from the compendium's index; and Trait.keyLabel, which names a tool the same way, or
-// a kind of vehicle by its label.
+// dnd5e's own words for a button that asks for a roll. A tool's name is its base item's, from the
+// compendium's index; and Trait.keyLabel names a tool the same way, or a kind of vehicle by its label.
+const { createRollLabel } = await import(`${DND5E}/module/enrichers.mjs`)
+Object.assign(CONFIG.DND5E.enrichmentLookup, { abilities: CONFIG.DND5E.abilities, skills: CONFIG.DND5E.skills })
+const equipment = { metadata: { id: 'dnd5e.equipment24' }, index: new Map([[THIEVES_TOOLS.split('.').at(-1), { name: "Thieves' Tools" }]]) }
+foundry.utils.parseUuid = uuid => ({ collection: equipment, documentId: uuid.split('.').at(-1) })
 const Trait = {
   getBaseItem: id => ((id === THIEVES_TOOLS) ? { name: "Thieves' Tools" } : null),
   keyLabel: (key, { trait } = {}) => ((trait === 'tool') ? ({ thief: "Thieves' Tools", water: 'Water Vehicle' })[key] : undefined) ?? key,
-}
-function createRollLabel(config) {
-  const { label: ability, abbreviation } = CONFIG.DND5E.abilities[config.ability] ?? {}
-  const skill = CONFIG.DND5E.skills[config.skill]?.label
-  const toolUUID = CONFIG.DND5E.enrichmentLookup.tools[config.tool]
-  const tool = toolUUID?.id ? Trait.getBaseItem(toolUUID.id, { indexOnly: true })?.name : toolUUID?.label ?? null
-  const longSuffix = config.format === 'long' ? 'Long' : 'Short'
-  const showDC = config.dc && !config.hideDC
-
-  let label
-  switch (config.type) {
-    case 'check':
-    case 'skill':
-    case 'tool':
-      if (ability && (skill || tool)) {
-        label = game.i18n.format('EDITOR.DND5E.Inline.SpecificCheck', { ability, type: skill ?? tool })
-      } else {
-        label = ability
-      }
-      if (config.passive) {
-        label = game.i18n.format(
-          `EDITOR.DND5E.Inline.${showDC ? 'DC' : ''}Passive${longSuffix}`, { dc: config.dc, check: label },
-        )
-      } else {
-        if (showDC) label = game.i18n.format('EDITOR.DND5E.Inline.DC', { dc: config.dc, check: label })
-        label = game.i18n.format(`EDITOR.DND5E.Inline.Check${longSuffix}`, { check: label })
-      }
-      break
-    case 'concentration':
-    case 'save':
-      if (config.type === 'save') label = ability
-      else label = `${game.i18n.localize('DND5E.Concentration')} ${ability ? `(${abbreviation})` : ''}`
-      if (showDC) label = game.i18n.format('EDITOR.DND5E.Inline.DC', { dc: config.dc, check: label })
-      label = game.i18n.format(`EDITOR.DND5E.Inline.Save${longSuffix}`, { save: label })
-      break
-    default:
-      return ''
-  }
-
-  if (config.icon) {
-    switch (config.type) {
-      case 'check':
-      case 'skill':
-        label = `<i class="dnd5e-icon" data-src="systems/dnd5e/icons/svg/ability-score-improvement.svg"></i>${label}`
-        break
-      case 'tool':
-        label = `<i class="fas fa-hammer"></i>${label}`
-        break
-      case 'concentration':
-      case 'save':
-        label = `<i class="fas fa-shield-heart"></i>${label}`
-        break
-    }
-  }
-
-  return label
-}
-
-// Handlebars, with dnd5e's dnd5e-dataset helper (module/utils.mjs:920-934), rendering dnd5e's own
-// templates as Foundry's renderTemplate does.
-const Handlebars = createRequire(import.meta.url)('handlebars')
-Handlebars.registerHelper('dnd5e-dataset', (object, options) => {
-  const entries = []
-  for (let [key, value] of Object.entries(object ?? {})) {
-    if (value === undefined) continue
-    key = key.replace(/[A-Z]+(?![a-z])|[A-Z]/g, (a, b) => (b ? '-' : '') + a.toLowerCase())
-    entries.push(`data-${key}="${Handlebars.escapeExpression(value)}"`)
-  }
-  return new Handlebars.SafeString(entries.join(' '))
-})
-const rendered = []
-foundry.applications.handlebars = {
-  async renderTemplate(path, data) {
-    rendered.push(path)
-    const file = String(path).replace(/^systems\/dnd5e\//, `${DND5E_ROOT}/`)
-    return Handlebars.compile(readFileSync(file, 'utf8'))(data)
-  },
 }
 globalThis.dnd5e = { settings: { rulesVersion: 'modern' }, enrichers: { createRollLabel }, documents: { Trait } }
 
@@ -457,7 +380,7 @@ class Activity5e {
       const roll = { data: { abilities: { str: { mod: 4 } }, mod: 4 }, parts: [formula], options: { type: types[0], types: [...types] } }
       // The character's damage bonus for its kind of action, on its first part, as Reduce's - 1d4
       // (base-activity.mjs:773-777).
-      const bonus = (index === 0) ? foundry.utils.getProperty(this.item.actor ?? {}, `system.bonuses.${this.getActionType(rollConfig.attackMode)}.damage`) : null
+      const bonus = (index === 0) ? foundry.utils.getProperty(this.item.actor ?? {}, `system.rolls.damage.${this.getActionType(rollConfig.attackMode)}.bonus`) : null
       if (bonus && !/^0+$/.test(bonus)) roll.parts.push(bonus)
       const dice = thorin.flags.dnd5e.meleeCriticalDamageDice ?? 0
       if ((index === 0) && this.melee && (this.getActionType(rollConfig.attackMode) === 'mwak') && (parseInt(dice) !== 0)) {
@@ -568,13 +491,13 @@ const vexBlade = item(vex, 'blade', 'Frost Brand', 'weapon')
 const fixtures = new Map()
 globalThis.textFixtures = fixtures
 let hashes = 0
-/** A description on a character's sheet, with links to act on: its hash. */
-function description(actor, origin, links) {
+/** A description on a character's sheet, an item's or their own, with links to act on: its hash. */
+function description(actor, { name, item }, links) {
   const hash = (0xe00000 + ++hashes).toString(16).padStart(14, '0')
   fixtures.set(hash, (who, n) => {
     if (who.id !== actor.id) return { refusal: 'gone' }
     const link = links[n]
-    return link ? { source: { html: '', relativeTo: origin.item ?? actor }, origin, link } : { refusal: 'link' }
+    return link ? { source: { html: '', relativeTo: item ?? actor }, origin: { name }, link } : { refusal: 'link' }
   })
   return hash
 }
@@ -616,8 +539,8 @@ const flameText = description(thorin, flameOrigin, [
   damage([{ formula: '1d8 + 3', types: ['fire'] }]),
   damage([{ formula: '3', types: ['fire'] }, { formula: '1d6', types: ['cold'] }]),
 ])
-// The copy of a spell an item casts, as findLink finds it: the item, and the spell's copy.
-const wispText = description(thorin, { name: 'Starry Wisp (Worn Bardic Eternal Flame)', item: flame, spell: wisp }, [
+// A spell an item casts, named with the item.
+const wispText = description(thorin, { name: 'Starry Wisp (Worn Bardic Eternal Flame)', item: wisp }, [
   damage([{ formula: '1d8', types: ['radiant'] }]),
 ])
 const biography = description(thorin, { name: 'Thorin' }, [save(['con'], 14), roll('1d6')])
@@ -734,20 +657,15 @@ let before = opened().length
 let made = await ask(flameText, 0)
 assert.deepEqual(made.result, { id: made.command.id, status: 'done', reason: null, error: null, messageId: made.message.id, visible: true, rolls: [] })
 let card = made.message
-assert.equal(rendered.at(-1), 'systems/dnd5e/templates/chat/roll-request-card.hbs')
+assert.deepEqual([card.type, card.system.broadcast, card.content], ['prompt', true, ''], "dnd5e's own request of the table")
 assert.equal(card.author.id, 'alice')
 assert.deepEqual(card.speaker, { actor: 'thorin', alias: 'Thorin' })
 assert.deepEqual(card.whisper, [])
 assert.equal(card.flavor, 'Roll Request: Worn Bardic Eternal Flame')
-assert.deepEqual(card.flags, {
-  'sending-stone': { request: made.command.id, ask: { actorId: 'thorin', text: flameText, link: 0 } },
-  dnd5e: { item: { id: 'flame', uuid: 'Actor.thorin.Item.flame', type: 'equipment' } },
-})
-assert.match(card.content, /<button data-type="save" data-ability="dex" data-dc="15" data-format="long" data-action="rollRequest" data-visibility="all">/)
-let buttons = [...parse(card.content).querySelectorAll('.request-card .card-buttons button')]
-assert.deepEqual(buttons.map(b => [b.querySelector('.visible-dc').innerHTML, b.querySelector('.hidden-dc').innerHTML]), [
-  ['<i class="fas fa-shield-heart"></i>DC 15 Dexterity saving throw', '<i class="fas fa-shield-heart"></i>Dexterity saving throw'],
-])
+assert.deepEqual([card.flags['sending-stone'], card.flags.dnd5e], [{ request: made.command.id, ask: { actorId: 'thorin', text: flameText, link: 0 } }, undefined])
+/** What a card asks for, a button each, as dnd5e keeps them. */
+const buttonsOf = message => message.system.buttons.map(button => Object.fromEntries(Object.entries(button).filter(([, value]) => (value ?? null) !== null)))
+assert.deepEqual(buttonsOf(card), [{ type: 'save', ability: 'dex', dc: 15, format: 'long', visibility: 'all' }])
 assert.equal(opened().length, before)
 let chat = chatted(card.id)
 assert.deepEqual(chat.ask, { type: 'save', abilities: ['dex'], dc: 15, label: 'Worn Bardic Eternal Flame' })
@@ -758,42 +676,31 @@ ok("asks the table on dnd5e's own roll request card, as the player, from their c
 wait(11_000)
 made = await ask(flameText, 1)
 card = made.message
-buttons = [...parse(card.content).querySelectorAll('button')]
-assert.deepEqual(buttons.map(b => ({ ...b.dataset })), ['str', 'dex'].map(ability => ({
-  type: 'save', ability, dc: '20', format: 'long', action: 'rollRequest', visibility: 'all',
-})))
-assert.deepEqual(buttons.map(b => b.querySelector('.visible-dc').textContent), ['DC 20 Strength saving throw', 'DC 20 Dexterity saving throw'])
+assert.deepEqual(buttonsOf(card), ['str', 'dex'].map(ability => ({ type: 'save', ability, dc: 20, format: 'long', visibility: 'all' })))
 assert.deepEqual(chatted(card.id).ask, { type: 'save', abilities: ['str', 'dex'], dc: 20, label: 'Worn Bardic Eternal Flame' })
-assert.equal(chatted(card.id).text, 'DC 20 Strength saving throw DC 20 Dexterity saving throw')
+assert.equal(chatted(card.id).text, 'DC 20 Strength saving throw\nDC 20 Dexterity saving throw')
 
 wait(11_000)
 made = await ask(flameText, 2)
 card = made.message
-buttons = [...parse(card.content).querySelectorAll('button')]
-assert.deepEqual(buttons.map(b => ({ ...b.dataset })), [{ type: 'concentration', dc: '10', format: 'short', action: 'rollRequest', visibility: 'all' }])
-assert.deepEqual(buttons.map(b => [b.querySelector('.visible-dc').textContent, b.querySelector('.hidden-dc').textContent]), [['DC 10 Concentration ', 'Concentration ']])
+assert.deepEqual(buttonsOf(card), [{ type: 'concentration', dc: 10, format: 'short', visibility: 'all' }])
 assert.deepEqual(chatted(card.id).ask, { type: 'concentration', abilities: [], dc: 10, label: 'Worn Bardic Eternal Flame' })
 
 wait(11_000)
 made = await ask(flameText, 6)
-buttons = [...parse(made.message.content).querySelectorAll('button')]
-assert.deepEqual(buttons.map(b => ({ ...b.dataset })), [{ type: 'save', ability: 'dex', format: 'long', action: 'rollRequest', visibility: 'all' }])
+assert.deepEqual(buttonsOf(made.message), [{ type: 'save', ability: 'dex', format: 'long', visibility: 'all' }])
 assert.deepEqual(chatted(made.message.id).ask, { type: 'save', abilities: ['dex'], label: 'Worn Bardic Eternal Flame' })
 assert.equal(opened().length, before)
-// One whose author hid its DC: on its button, marked so, for rolls from the card to be judged by,
-// and labelled without it either way, as dnd5e's request has it; the app's chat isn't told it.
+// One whose author hid its DC: asked without it, as dnd5e's request keeps no word that it's hidden.
 wait(11_000)
 made = await ask(flameText, 13)
-buttons = [...parse(made.message.content).querySelectorAll('button')]
-assert.deepEqual(buttons.map(b => ({ ...b.dataset })), [{ type: 'save', ability: 'dex', dc: '18', hideDc: 'true', format: 'long', action: 'rollRequest', visibility: 'all' }])
-assert.deepEqual(buttons.map(b => [b.querySelector('.visible-dc').textContent, b.querySelector('.hidden-dc').textContent]), [['Dexterity saving throw', 'Dexterity saving throw']])
+assert.deepEqual(buttonsOf(made.message), [{ type: 'save', ability: 'dex', format: 'long', visibility: 'all' }])
 assert.deepEqual([chatted(made.message.id).ask, chatted(made.message.id).text], [{ type: 'save', abilities: ['dex'], label: 'Worn Bardic Eternal Flame' }, 'Dexterity saving throw'])
 ok("a card for a choice of abilities has a button for each; concentration's, one with no DC and one whose DC its author hid are as dnd5e's request makes them")
 
 wait(11_000)
 made = await ask(spoofed, 0)
 assert.equal(made.message.flavor, 'Roll Request: &lt;b&gt;Fire &amp; Ice&lt;/b&gt;')
-assert.deepEqual(made.message.flags.dnd5e, { item: { id: 'wisp', uuid: 'Actor.thorin.Item.wisp', type: 'spell' } })
 assert.equal(chatted(made.message.id).ask.label, '<b>Fire & Ice</b>')
 wait(11_000)
 made = await ask(biography, 0)
@@ -830,24 +737,16 @@ ok("the app's chat has an ask's DC, and its text one label, as dnd5e's Challenge
 // ---- Asking the table for a check ----
 // As dnd5e's request for a choice of checks makes its buttons (enrichers.mjs:
 // createCheckRequestButtons, createRequestButton): one for each check, its kind, ability, skill or
-// tool, DC and the short format, with the tool a skill is checked using; labelled by createRollLabel.
-const ICON_CHECK = '<i class="dnd5e-icon" data-src="systems/dnd5e/icons/svg/ability-score-improvement.svg"></i>'
-const ICON_TOOL = '<i class="fas fa-hammer"></i>'
-const labelsOf = card => [...parse(card.content).querySelectorAll('button')].map(b => [b.querySelector('.visible-dc').innerHTML, b.querySelector('.hidden-dc').innerHTML])
-const datasetsOf = card => [...parse(card.content).querySelectorAll('button')].map(b => ({ ...b.dataset }))
-const REQUEST = { action: 'rollRequest', visibility: 'all' }
+// tool, DC and the short format, with the tool a skill is checked using.
+const REQUEST = { format: 'short', visibility: 'all' }
 before = opened().length
 wait(31_000)
 made = await ask(flameText, 14)
 assert.equal(made.result.status, 'done', JSON.stringify(made.result))
 assert.deepEqual(made.result, { id: made.command.id, status: 'done', reason: null, error: null, messageId: made.message.id, visible: true, rolls: [] })
-assert.match(made.message.content, /<button data-type="skill" data-ability="str" data-skill="ath" data-dc="15" data-format="short" data-action="rollRequest" data-visibility="all">/)
-assert.deepEqual(labelsOf(made.message), [[`${ICON_CHECK}DC 15 Strength (Athletics)`, `${ICON_CHECK}Strength (Athletics)`]])
+assert.deepEqual(buttonsOf(made.message), [{ type: 'skill', ability: 'str', skill: 'ath', dc: 15, ...REQUEST }])
 assert.deepEqual([made.message.author.id, made.message.speaker, made.message.whisper, made.message.flavor], ['alice', { actor: 'thorin', alias: 'Thorin' }, [], 'Roll Request: Worn Bardic Eternal Flame'])
-assert.deepEqual(made.message.flags, {
-  'sending-stone': { request: made.command.id, ask: { actorId: 'thorin', text: flameText, link: 14 } },
-  dnd5e: { item: { id: 'flame', uuid: 'Actor.thorin.Item.flame', type: 'equipment' } },
-})
+assert.deepEqual(made.message.flags['sending-stone'], { request: made.command.id, ask: { actorId: 'thorin', text: flameText, link: 14 } })
 chat = chatted(made.message.id)
 assert.deepEqual([chat.ask, chat.text], [{ type: 'check', checks: [{ type: 'skill', ability: 'str', skill: 'ath' }], dc: 15, label: 'Worn Bardic Eternal Flame' }, 'DC 15 Strength (Athletics)'])
 // As often as a save: once every ten seconds a character, and the same link once every thirty.
@@ -857,46 +756,40 @@ assert.deepEqual(refused(await ask(flameText, 14)), ['failed', 'busy', null])
 // A choice of ability checks, with no DC.
 wait(31_000)
 made = await ask(flameText, 15)
-assert.deepEqual(datasetsOf(made.message), [{ type: 'check', ability: 'int', format: 'short', ...REQUEST }, { type: 'check', ability: 'wis', format: 'short', ...REQUEST }])
-assert.deepEqual(labelsOf(made.message), [[`${ICON_CHECK}Intelligence`, `${ICON_CHECK}Intelligence`], [`${ICON_CHECK}Wisdom`, `${ICON_CHECK}Wisdom`]])
+assert.deepEqual(buttonsOf(made.message), [{ type: 'check', ability: 'int', ...REQUEST }, { type: 'check', ability: 'wis', ...REQUEST }])
 chat = chatted(made.message.id)
-assert.deepEqual([chat.ask, chat.text], [{ type: 'check', checks: [{ type: 'check', ability: 'int' }, { type: 'check', ability: 'wis' }], label: 'Worn Bardic Eternal Flame' }, 'Intelligence Wisdom'])
+assert.deepEqual([chat.ask, chat.text], [{ type: 'check', checks: [{ type: 'check', ability: 'int' }, { type: 'check', ability: 'wis' }], label: 'Worn Bardic Eternal Flame' }, 'Intelligence\nWisdom'])
 // A choice of skills, each with its own ability.
 wait(31_000)
 made = await ask(flameText, 16)
-assert.deepEqual(datasetsOf(made.message), [
-  { type: 'skill', ability: 'str', skill: 'ath', dc: '12', format: 'short', ...REQUEST }, { type: 'skill', ability: 'dex', skill: 'acr', dc: '12', format: 'short', ...REQUEST },
+assert.deepEqual(buttonsOf(made.message), [
+  { type: 'skill', ability: 'str', skill: 'ath', dc: 12, ...REQUEST }, { type: 'skill', ability: 'dex', skill: 'acr', dc: 12, ...REQUEST },
 ])
-assert.equal(chatted(made.message.id).text, 'DC 12 Strength (Athletics) DC 12 Dexterity (Acrobatics)')
+assert.equal(chatted(made.message.id).text, 'DC 12 Strength (Athletics)\nDC 12 Dexterity (Acrobatics)')
 assert.deepEqual(chatted(made.message.id).ask.checks, [{ type: 'skill', ability: 'str', skill: 'ath' }, { type: 'skill', ability: 'dex', skill: 'acr' }])
 // A tool, named by its base item; and a kind of vehicle, by its label.
 wait(31_000)
 made = await ask(flameText, 17)
-assert.deepEqual(datasetsOf(made.message), [{ type: 'tool', ability: 'dex', tool: 'thief', dc: '15', format: 'short', ...REQUEST }])
-assert.deepEqual(labelsOf(made.message), [[`${ICON_TOOL}DC 15 Dexterity (Thieves' Tools)`, `${ICON_TOOL}Dexterity (Thieves' Tools)`]])
+assert.deepEqual(buttonsOf(made.message), [{ type: 'tool', ability: 'dex', tool: 'thief', dc: 15, ...REQUEST }])
 assert.deepEqual(chatted(made.message.id).ask, { type: 'check', checks: [{ type: 'tool', ability: 'dex', tool: 'thief', name: "Thieves' Tools" }], dc: 15, label: 'Worn Bardic Eternal Flame' })
 wait(31_000)
 made = await ask(flameText, 21)
-assert.deepEqual(datasetsOf(made.message), [{ type: 'tool', ability: 'int', tool: 'water', dc: '10', format: 'short', ...REQUEST }])
-assert.deepEqual(labelsOf(made.message)[0][0], `${ICON_TOOL}DC 10 Intelligence (Water Vehicle)`)
+assert.deepEqual(buttonsOf(made.message), [{ type: 'tool', ability: 'int', tool: 'water', dc: 10, ...REQUEST }])
 assert.deepEqual(chatted(made.message.id).ask.checks, [{ type: 'tool', ability: 'int', tool: 'water', name: 'Water Vehicle' }])
 // Sleight of Hand checked using Thieves' Tools, under the 2024 rules: the tool on its button.
 wait(31_000)
 made = await ask(flameText, 18)
-assert.deepEqual(datasetsOf(made.message), [{ type: 'skill', ability: 'dex', skill: 'slt', usingTool: 'thief', format: 'short', ...REQUEST }])
-assert.deepEqual(labelsOf(made.message), [[`${ICON_CHECK}Dexterity (Sleight of Hand)`, `${ICON_CHECK}Dexterity (Sleight of Hand)`]])
+assert.deepEqual(buttonsOf(made.message), [{ type: 'skill', ability: 'dex', skill: 'slt', usingTool: 'thief', ...REQUEST }])
 assert.deepEqual(chatted(made.message.id).ask.checks, [{ type: 'skill', ability: 'dex', skill: 'slt' }])
-// One whose author hid its DC: on its button, marked so, labelled without it either way, and not
-// in the app's chat.
+// One whose author hid its DC: asked without it, and none in the app's chat.
 wait(31_000)
 made = await ask(flameText, 19)
-assert.deepEqual(datasetsOf(made.message), [{ type: 'skill', ability: 'str', skill: 'ath', dc: '18', hideDc: 'true', format: 'short', ...REQUEST }])
-assert.deepEqual(labelsOf(made.message), [[`${ICON_CHECK}Strength (Athletics)`, `${ICON_CHECK}Strength (Athletics)`]])
+assert.deepEqual(buttonsOf(made.message), [{ type: 'skill', ability: 'str', skill: 'ath', ...REQUEST }])
 assert.deepEqual([chatted(made.message.id).ask, chatted(made.message.id).text], [{ type: 'check', checks: [{ type: 'skill', ability: 'str', skill: 'ath' }], label: 'Worn Bardic Eternal Flame' }, 'Strength (Athletics)'])
 // An ability, a skill and a tool, side by side.
 wait(31_000)
 made = await ask(flameText, 23)
-assert.deepEqual(datasetsOf(made.message).map(d => [d.type, d.ability, d.skill ?? d.tool ?? null, d.dc]), [['check', 'str', null, '13'], ['skill', 'str', 'ath', '13'], ['tool', 'dex', 'thief', '13']])
+assert.deepEqual(buttonsOf(made.message).map(d => [d.type, d.ability, d.skill ?? d.tool ?? null, d.dc]), [['check', 'str', null, 13], ['skill', 'str', 'ath', 13], ['tool', 'dex', 'thief', 13]])
 assert.deepEqual(chatted(made.message.id).ask.checks, [{ type: 'check', ability: 'str' }, { type: 'skill', ability: 'str', skill: 'ath' }, { type: 'tool', ability: 'dex', tool: 'thief', name: "Thieves' Tools" }])
 // Posted as the Gamemaster, for Pip: its DC hidden from players, as dnd5e hides a Gamemaster's.
 wait(31_000)
@@ -948,10 +841,9 @@ made = await ask(flameText, 0)
 assert.equal(made.result.status, 'done', 'none of those counted')
 ok("refuses a save in a secret section, a link that isn't a save, another character's description, one no longer on the sheet, and what isn't a link")
 
-// Under dnd5e 6, whose damage, healing and requests are messages of kinds of their own, a card for
-// a description's damage would have no tray to apply it from: none of a description's links is
+// Under a dnd5e not tried yet, whose cards could be of other kinds, none of a description's links is
 // offered or acted on.
-game.system.version = '6.0.5'
+game.system.version = '7.0.0'
 const { announce } = await import(`${MODULE}/scripts/bridge.mjs`)
 announce({ campaignId: 'camp-a' })
 await settle()
@@ -963,14 +855,14 @@ assert.deepEqual(refused(await ask(flameText, 14)), ['failed', 'off', null])
 assert.deepEqual(refused(await textDamage(flameText, 3, [{ faces: 6, results: [3, 5] }])), ['failed', 'off', null])
 assert.deepEqual(refused(await textRoll(flameText, 4, [{ faces: 4, results: [3] }])), ['failed', 'off', null])
 assert.equal(messages.size, posted)
-// A check rolled for a link is a check, rolled under dnd5e 6 as a save for a link is.
+// A check rolled for a link is a check, rolled there as a save for a link is.
 made = await send({ kind: 'skill', key: 'ath', mode: 0, explicit: false, extras: [], dice: [{ faces: 20, results: [10] }], text: flameText, link: 14 })
 assert.deepEqual([made.result.status, made.roll.total, made.roll.options.target, made.result.outcome], ['done', 17, 15, 'success'])
-game.system.version = '5.3.0'
+game.system.version = DND5E_VERSION
 announce({ campaignId: 'camp-a' })
 await settle()
 assert.deepEqual(textKinds('Ashlands'), TEXT_KINDS)
-ok("under dnd5e 6 the table is neither offered nor asked, and a description's damage and rolls neither offered nor rolled; its checks are rolled")
+ok("under dnd5e 7, not tried yet, the table is neither offered nor asked, and a description's damage and rolls neither offered nor rolled; its checks are rolled")
 
 // Where the self-test found that damage doesn't take the player's dice, a description's damage is
 // neither offered nor rolled, though its campaign's players may attack.
@@ -1017,7 +909,7 @@ made = await rollSave('dex', flameText, 0, [14])
 assert.equal(made.result.status, 'done', JSON.stringify(made.result))
 assert.deepEqual([made.roll.total, made.roll.options.target, made.result.outcome], [15, 15, 'success'])
 assert.deepEqual(faces(made.roll), [[14]])
-assert.equal(made.message.flags.dnd5e.roll.type, 'save')
+assert.equal(made.message.type, 'save')
 assert.equal(made.message.author.id, 'alice')
 assert.deepEqual(made.message.flags['sending-stone'], { request: made.command.id })
 made = await rollSave('dex', flameText, 0, [3])
@@ -1091,7 +983,7 @@ const rollCheck = (kind, key, text, link, dice, fields = {}, campaignId) => send
 made = await rollCheck('skill', 'ath', flameText, 14, [10])
 assert.equal(made.result.status, 'done', JSON.stringify(made.result))
 assert.deepEqual([made.roll.total, made.roll.options.target, made.result.outcome, faces(made.roll)], [17, 15, 'success', [[10]]])
-assert.deepEqual(made.message.flags.dnd5e.roll, { skillId: 'ath', type: 'skill' })
+assert.deepEqual([made.message.type, made.message.system.skill], ['check', 'ath'])
 assert.equal(made.message.author.id, 'alice')
 assert.deepEqual(made.message.flags['sending-stone'], { request: made.command.id })
 assert.deepEqual(made.result.rolls.map(r => r.total), [17])
@@ -1108,19 +1000,19 @@ assert.deepEqual([made.result.status, made.roll.total, made.roll.data.abilityId,
 // Ability checks, with no DC: no outcome.
 made = await rollCheck('ability', 'wis', flameText, 15, [10])
 assert.deepEqual([made.result.status, made.roll.total, made.roll.options.target, made.result.outcome], ['done', 12, undefined, null])
-assert.deepEqual(made.message.flags.dnd5e.roll, { ability: 'wis', type: 'ability' })
+assert.deepEqual([made.message.type, made.message.system.ability, made.message.system.skill], ['check', 'wis', null])
 made = await rollCheck('ability', 'str', flameText, 23, [9])
 assert.deepEqual([made.roll.total, made.roll.options.target, made.result.outcome], [13, 13, 'success'])
 // A tool: Thorin's own Thieves' Tools, +1 and proficiency; Vex has none, and rolls Dexterity +3.
 made = await rollCheck('tool', 'thief', flameText, 17, [11])
 assert.deepEqual([made.result.status, made.roll.total, made.result.outcome], ['done', 15, 'success'])
-assert.deepEqual(made.message.flags.dnd5e.roll, { toolId: 'thief', type: 'tool' })
+assert.deepEqual([made.message.type, made.message.system.tool], ['check', 'thief'])
 made = await rollCheck('tool', 'thief', vexText, 4, [10], { actorId: 'vex' })
 assert.deepEqual([made.result.status, made.roll.total, made.roll.options.target, made.result.outcome], ['done', 13, 13, 'success'])
 // A kind of vehicle, with the ability the link names: no proficiency, Intelligence +0.
 made = await rollCheck('tool', 'water', flameText, 21, [9])
 assert.deepEqual([made.result.status, made.roll.total, made.result.outcome], ['done', 9, 'failure'])
-assert.deepEqual(made.message.flags.dnd5e.roll, { toolId: 'water', type: 'tool' })
+assert.deepEqual([made.message.type, made.message.system.tool], ['check', 'water'])
 // Sleight of Hand using Thieves' Tools, both Thorin's: dnd5e gives advantage, and Foundry rolls the
 // second d20; the player's is the first.
 made = await rollCheck('skill', 'slt', flameText, 18, [12])
@@ -1191,10 +1083,8 @@ assert.equal(made.message.author.id, 'alice')
 assert.deepEqual(made.message.speaker, { actor: 'thorin', alias: 'Thorin' })
 assert.deepEqual(made.message.whisper, [])
 assert.equal(made.message.flavor, 'Worn Bardic Eternal Flame - Damage Roll')
-assert.deepEqual(made.message.flags, {
-  dnd5e: { messageType: 'roll', roll: { type: 'damage' }, targets: [], item: { id: 'flame', uuid: 'Actor.thorin.Item.flame', type: 'equipment' } },
-  'sending-stone': { request: made.command.id },
-})
+assert.deepEqual([made.message.type, made.message.system.targets, made.message.system.item, made.message.flags['sending-stone'], made.message.flags.dnd5e],
+  ['damage', [], null, { request: made.command.id }, undefined], 'of no item: dnd5e would head it with the item in place of its flavor')
 assert.ok(made.roll instanceof DamageRoll)
 assert.deepEqual([faces(made.roll), made.roll.total, made.roll.options.type, made.roll.isCritical], [[[3, 5]], 8, 'fire', false])
 assert.deepEqual(made.result.rolls.map(r => [r.formula, r.total, r.damageType]), [['2d6', 8, 'fire']])
@@ -1205,15 +1095,15 @@ if (MIDI) {
   Hooks.off('dnd5e.rollDamage', pending)
 }
 chat = chatted(made.message.id)
-assert.deepEqual([chat.dnd5e.roll, chat.dnd5e.item.id, chat.ask, chat.rolls[0].damageType], [{ type: 'damage' }, 'flame', null, 'fire'])
-ok(`rolls a description's damage with the player's dice, without a dialog, as the player, naming the item, at no target${MIDI ? "; Midi's damage roll waiting for its hook keeps it" : ''}; and fires no damage hook`)
+assert.deepEqual([chat.dnd5e.roll, chat.dnd5e.item, chat.ask, chat.rolls[0].damageType], [{ type: 'damage' }, null, null, 'fire'])
+ok(`rolls a description's damage with the player's dice, without a dialog, as the player, at no target${MIDI ? "; Midi's damage roll waiting for its hook keeps it" : ''}; and fires no damage hook`)
 
 // dnd5e heads a roll's card with its item in place of its flavor: a spell an item casts names no
 // item, so that its card keeps the flavor naming both.
 made = await textDamage(wispText, 0, [{ faces: 8, results: [6] }])
 assert.equal(made.result.status, 'done', JSON.stringify(made.result))
 assert.equal(made.message.flavor, 'Starry Wisp (Worn Bardic Eternal Flame) - Damage Roll')
-assert.deepEqual(made.message.flags.dnd5e, { messageType: 'roll', roll: { type: 'damage' }, targets: [] })
+assert.deepEqual([made.message.type, made.message.system.targets], ['damage', []])
 made = await textDamage(spoofed, 1, [{ faces: 4, results: [2] }])
 assert.equal(made.message.flavor, '&lt;b&gt;Fire &amp; Ice&lt;/b&gt; - Damage Roll')
 made = await textDamage(biography, 1, [{ faces: 6, results: [2] }])
@@ -1233,7 +1123,7 @@ ok("rolls each part as the kind the player chose of those it offers, else as dnd
 made = await textDamage(flameText, 8, [{ faces: 4, results: [1, 4] }])
 assert.equal(made.result.status, 'done', JSON.stringify(made.result))
 assert.equal(made.message.flavor, 'Worn Bardic Eternal Flame - Healing Roll')
-assert.deepEqual([made.message.flags.dnd5e.roll, made.roll.total, made.roll.options.type], [{ type: 'healing' }, 7, 'healing'])
+assert.deepEqual([made.message.type, made.roll.total, made.roll.options.type], ['healing', 7, 'healing'])
 made = await textDamage(flameText, 9, [])
 assert.deepEqual([made.result.status, made.roll.total], ['done', 5])
 ok('rolls healing as healing, and damage with no dice')
@@ -1285,7 +1175,7 @@ made = await textDamage(flameText, 3, [d6(1, 2, 3, 4)], { critical: true })
 assert.equal(made.result.status, 'done', JSON.stringify(made.result))
 assert.deepEqual([faces(made.roll), made.roll.formula, made.roll.total, made.roll.isCritical, made.roll.options.type], [[[1, 2, 3, 4]], '4d6', 10, true, 'fire'])
 assert.deepEqual(made.result.rolls.map(r => [r.formula, r.total, r.critical, r.damageType]), [['4d6', 10, true, 'fire']])
-assert.deepEqual([made.message.flavor, made.message.flags.dnd5e.roll, made.message.author.id], ['Worn Bardic Eternal Flame - Damage Roll', { type: 'damage' }, 'alice'])
+assert.deepEqual([made.message.flavor, made.message.type, made.message.author.id], ['Worn Bardic Eternal Flame - Damage Roll', 'damage', 'alice'])
 assert.equal(chatted(made.message.id).rolls[0].critical, true)
 // Each part a critical hit's, as the kind chosen.
 made = await textDamage(flameText, 7, [d6(4, 5), { faces: 4, results: [2, 3] }], { critical: true, types: ['cold'] })
@@ -1311,7 +1201,7 @@ await Hooks.callAll('updateSetting', { key: 'dnd5e.rulesVersion' })
 await new Promise(resolve => realSetTimeout(resolve, 300))
 assert.equal(app.events.slice(before).filter(e => e.type === 'character.updated').length, 0)
 assert.equal(await changeSetting('dnd5e.criticalDamageMaxDice', true), 1)
-assert.deepEqual(sheetSent().critical, { perDie: 1, multiplyNumeric: false, powerfulCritical: true, altered: false, bonusDice: 'rolled' })
+assert.deepEqual(sheetSent().critical, { perDie: 1, multiplyNumeric: false, powerfulCritical: true, altered: false, bonusDice: null })
 await modifiersHold()
 made = await textDamage(flameText, 3, [d6(3, 4)], { critical: true })
 assert.deepEqual([made.result.status, faces(made.roll), made.roll.total, made.roll.isCritical], ['done', [[3, 4]], 3 + 4 + 12, true])
@@ -1321,10 +1211,10 @@ assert.deepEqual(refused(await textDamage(flameText, 3, [d6(1, 2, 3, 4)], { crit
 // Both of dnd5e's settings: its dice once, and the most its dice could roll, its numbers still not
 // doubled (module 0.33.0; before, 5 + 6 + 8).
 assert.equal(await changeSetting('dnd5e.criticalDamageModifiers', true), 0)
-assert.deepEqual(sheetSent().critical, { perDie: 1, multiplyNumeric: false, powerfulCritical: true, altered: false, bonusDice: 'rolled' })
+assert.deepEqual(sheetSent().critical, { perDie: 1, multiplyNumeric: false, powerfulCritical: true, altered: false, bonusDice: null })
 await modifiersHold()
 made = await textDamage(flameText, 25, [{ faces: 8, results: [5] }], { critical: true })
-assert.deepEqual([made.result.status, made.roll.formula, made.roll.total], ['done', '1d8 + 3 + 8', 5 + 3 + 8])
+assert.deepEqual([made.result.status, made.roll.formula, made.roll.total], ['done', '1d8 + 8 + 3', 5 + 8 + 3])
 assert.equal(await changeSetting('dnd5e.criticalDamageModifiers', false), 0)
 assert.equal(await changeSetting('dnd5e.criticalDamageMaxDice', false), 1)
 assert.deepEqual(sheetSent().critical, DOUBLED)
@@ -1497,10 +1387,8 @@ made = await textRoll(flameText, 4, [{ faces: 4, results: [3] }])
 assert.equal(made.result.status, 'done', JSON.stringify(made.result))
 assert.deepEqual([made.roll.constructor.name, faces(made.roll), made.roll.total], ['BasicRoll', [[3]], 5])
 assert.equal(made.message.flavor, 'Worn Bardic Eternal Flame')
-assert.deepEqual(made.message.flags, {
-  dnd5e: { messageType: 'roll', roll: { type: 'generic' }, targets: [], item: { id: 'flame', uuid: 'Actor.thorin.Item.flame', type: 'equipment' } },
-  'sending-stone': { request: made.command.id },
-})
+assert.deepEqual([made.message.type, made.message.system.targets, made.message.system.item, made.message.flags['sending-stone'], made.message.flags.dnd5e],
+  ['generic', [], null, { request: made.command.id }, undefined])
 assert.equal(made.message.author.id, 'alice')
 // Module 0.32.0: one whose die the player typed in from their own, its message marked so, the die
 // used the same; `typed` anything but true, nothing marked and nothing refused.
@@ -1526,7 +1414,7 @@ assert.deepEqual(refused(await textRoll(flameText, 4, [{ faces: 4, results: [3] 
 assert.deepEqual(refused(await textRoll(flameText, 4, [{ faces: 4, results: [3] }], { actorId: 'stranger' })), ['failed', 'unknown', null])
 // The app may send a description's roll without saying how it's rolled: it's rolled as it is.
 made = await send({ kind: 'textRoll', text: biography, link: 1, dice: [{ faces: 6, results: [6] }] })
-assert.deepEqual([made.result.status, made.roll.total, made.message.flavor, made.message.flags.dnd5e.item], ['done', 6, 'Thorin', undefined])
+assert.deepEqual([made.result.status, made.roll.total, made.message.flavor, made.message.system.item], ['done', 6, 'Thorin', null])
 ok("rolls a description's own roll with the player's dice, naming where it's from, wherever players roll from the app, one they typed in marked `typed` (0.32.0); and refuses dice that aren't its own, or that a module made unreachable, and a character not in the campaign")
 
 // ---- Dice with modifiers (module 0.22.0) ----
@@ -1574,15 +1462,15 @@ wait(31_000)
 made = await ask(bioHash, bioSave)
 assert.equal(made.result.status, 'done', JSON.stringify(made.result))
 assert.deepEqual([made.message.flavor, made.message.flags.dnd5e, made.message.author.id], ['Roll Request: Thorin', undefined, 'alice'])
-assert.deepEqual([...parse(made.message.content).querySelectorAll('button')].map(b => ({ ...b.dataset })), [
-  { type: 'save', ability: 'dex', dc: '15', format: 'long', action: 'rollRequest', visibility: 'all' },
+assert.deepEqual(buttonsOf(made.message), [
+  { type: 'save', ability: 'dex', dc: 15, format: 'long', visibility: 'all' },
 ])
 assert.deepEqual(chatted(made.message.id).ask, { type: 'save', abilities: ['dex'], dc: 15, label: 'Thorin' })
 made = await rollSave('dex', bioHash, bioSave, [14])
 assert.deepEqual([made.result.status, made.roll.options.target, made.result.outcome], ['done', 15, 'success'])
 made = await textDamage(bioHash, bioDamage, [{ faces: 6, results: [3, 4] }])
 assert.equal(made.result.status, 'done', JSON.stringify(made.result))
-assert.deepEqual([made.message.flavor, made.roll.total, made.roll.options.type, made.message.flags.dnd5e.item], ['Thorin - Damage Roll', 7, 'fire', undefined])
+assert.deepEqual([made.message.flavor, made.roll.total, made.roll.options.type, made.message.system.item], ['Thorin - Damage Roll', 7, 'fire', null])
 wait(31_000)
 assert.deepEqual(refused(await ask(bioHash, bioSecret)), ['failed', 'secret', null])
 made = await rollSave('wis', bioHash, bioSecret, [10])
@@ -1610,43 +1498,39 @@ assert.deepEqual(linksIn(rodHash), [
 assert.ok(!sentText(rodHash).includes('16'), "a DC its author hid isn't sent")
 assert.deepEqual(linksIn(wispHash), [[0, 'ss-save roll', 'dex', '13'], [1, 'ss-damage roll', '1d8', undefined], [2, 'ss-roll roll', '1d4', undefined]])
 assert.deepEqual(linksIn(blessedHash), [[0, 'ss-roll roll', '1d4', undefined], [1, 'ss-save roll', 'wis', '12']])
-const rodFlag = { id: 'rod', uuid: 'Actor.thorin.Item.rod', type: 'equipment' }
-const torchFlag = { id: 'torch', uuid: 'Actor.thorin.Item.torch', type: 'equipment' }
 
-// An item's: named for it, with it for dnd5e to head its cards with.
+// An item's: named for it in the flavor alone, which dnd5e would leave out of a card that names an item.
 wait(31_000)
 made = await ask(rodHash, 0)
 assert.equal(made.result.status, 'done', JSON.stringify(made.result))
-assert.deepEqual([made.message.flavor, made.message.flags.dnd5e], ['Roll Request: Wand of Frost', { item: rodFlag }])
+assert.deepEqual([made.message.type, made.message.flavor], ['prompt', 'Roll Request: Wand of Frost'])
 assert.deepEqual(chatted(made.message.id).ask, { type: 'save', abilities: ['dex'], dc: 14, label: 'Wand of Frost' })
 made = await textDamage(rodHash, 1, [{ faces: 6, results: [2, 3] }])
 assert.equal(made.result.status, 'done', JSON.stringify(made.result))
-assert.deepEqual([made.message.flavor, made.message.flags.dnd5e.item, made.roll.total, made.roll.options.type], ['Wand of Frost - Damage Roll', rodFlag, 5, 'cold'])
-// Its save whose DC its author hid: asked with the DC on its button, shown no one, and rolled
-// against it.
+assert.deepEqual([made.message.flavor, made.message.system.item, made.roll.total, made.roll.options.type], ['Wand of Frost - Damage Roll', null, 5, 'cold'])
+// Its save whose DC its author hid: asked without it, and rolled against it.
 wait(31_000)
 made = await ask(rodHash, 2)
 assert.equal(made.result.status, 'done', JSON.stringify(made.result))
-assert.deepEqual([...parse(made.message.content).querySelectorAll('button')].map(b => ({ ...b.dataset })), [
-  { type: 'save', ability: 'wis', dc: '16', hideDc: 'true', format: 'long', action: 'rollRequest', visibility: 'all' },
+assert.deepEqual(buttonsOf(made.message), [
+  { type: 'save', ability: 'wis', format: 'long', visibility: 'all' },
 ])
 assert.deepEqual([chatted(made.message.id).ask, chatted(made.message.id).text], [{ type: 'save', abilities: ['wis'], label: 'Wand of Frost' }, 'Wisdom saving throw'])
 made = await rollSave('wis', rodHash, 2, [13])
 assert.deepEqual([made.result.status, made.roll.total, made.roll.options.target, made.result.outcome], ['done', 15, 16, 'failure'])
 // Its checks: dnd5e's skill link, asked and rolled against its DC; its tool link, whose DC its
-// author hid, asked with the DC on its button, shown no one, and rolled against it; and one in plain
-// words.
+// author hid, asked without it and rolled against it; and one in plain words.
 wait(31_000)
 made = await ask(rodHash, 3)
 assert.equal(made.result.status, 'done', JSON.stringify(made.result))
-assert.deepEqual(datasetsOf(made.message), [{ type: 'skill', ability: 'str', skill: 'ath', dc: '13', format: 'short', ...REQUEST }])
-assert.deepEqual([made.message.flavor, made.message.flags.dnd5e], ['Roll Request: Wand of Frost', { item: rodFlag }])
+assert.deepEqual(buttonsOf(made.message), [{ type: 'skill', ability: 'str', skill: 'ath', dc: 13, ...REQUEST }])
+assert.deepEqual([made.message.type, made.message.flavor], ['prompt', 'Roll Request: Wand of Frost'])
 assert.deepEqual(chatted(made.message.id).ask, { type: 'check', checks: [{ type: 'skill', ability: 'str', skill: 'ath' }], dc: 13, label: 'Wand of Frost' })
 made = await rollCheck('skill', 'ath', rodHash, 3, [6])
 assert.deepEqual([made.result.status, made.roll.total, made.roll.options.target, made.result.outcome], ['done', 13, 13, 'success'])
 wait(31_000)
 made = await ask(rodHash, 4)
-assert.deepEqual(datasetsOf(made.message), [{ type: 'tool', ability: 'dex', tool: 'thief', dc: '16', hideDc: 'true', format: 'short', ...REQUEST }])
+assert.deepEqual(buttonsOf(made.message), [{ type: 'tool', ability: 'dex', tool: 'thief', ...REQUEST }])
 assert.deepEqual([chatted(made.message.id).ask, chatted(made.message.id).text], [{ type: 'check', checks: [{ type: 'tool', ability: 'dex', tool: 'thief', name: "Thieves' Tools" }], label: 'Wand of Frost' }, "Dexterity (Thieves' Tools)"])
 made = await rollCheck('tool', 'thief', rodHash, 4, [11])
 assert.deepEqual([made.result.status, made.roll.total, made.roll.options.target, made.result.outcome], ['done', 15, 16, 'failure'])
@@ -1659,18 +1543,16 @@ assert.deepEqual([made.result.status, made.roll.total, made.roll.options.target,
 wait(31_000)
 made = await ask(wispHash, 0)
 assert.equal(made.result.status, 'done', JSON.stringify(made.result))
-assert.deepEqual([made.message.flavor, made.message.flags.dnd5e], ['Roll Request: Starry Wisp (Everburning Torch)', { item: torchFlag }])
+assert.deepEqual([made.message.type, made.message.flavor], ['prompt', 'Roll Request: Starry Wisp (Everburning Torch)'])
 made = await textDamage(wispHash, 1, [{ faces: 8, results: [6] }])
 assert.equal(made.result.status, 'done', JSON.stringify(made.result))
-assert.deepEqual([made.message.flavor, made.message.flags.dnd5e, made.roll.total], [
-  'Starry Wisp (Everburning Torch) - Damage Roll', { messageType: 'roll', roll: { type: 'damage' }, targets: [] }, 6,
-])
+assert.deepEqual([made.message.flavor, made.message.type, made.message.system.targets, made.roll.total], ['Starry Wisp (Everburning Torch) - Damage Roll', 'damage', [], 6])
 made = await textRoll(wispHash, 2, [{ faces: 4, results: [2] }])
-assert.deepEqual([made.result.status, made.message.flavor, made.message.flags.dnd5e.item, made.roll.total], ['done', 'Starry Wisp (Everburning Torch)', undefined, 2])
+assert.deepEqual([made.result.status, made.message.flavor, made.message.system.item, made.roll.total], ['done', 'Starry Wisp (Everburning Torch)', null, 2])
 
 // An effect's: named for it, with no item.
 made = await textRoll(blessedHash, 0, [{ faces: 4, results: [4] }])
-assert.deepEqual([made.result.status, made.message.flavor, made.message.flags.dnd5e.item, made.roll.total], ['done', 'Blessed', undefined, 4])
+assert.deepEqual([made.result.status, made.message.flavor, made.message.system.item, made.roll.total], ['done', 'Blessed', null, 4])
 wait(31_000)
 made = await ask(blessedHash, 1)
 assert.deepEqual([made.result.status, made.message.flavor, made.message.flags.dnd5e], ['done', 'Roll Request: Blessed', undefined])
@@ -1897,8 +1779,8 @@ ok("what a critical hit adds that the app can't be sent, critical damage of a di
 ownItem('blight', 'equipment', 'Blighted Rod', `<p>It deals ${DAMAGE_LINK('3 - 1d4 + 2d6', 'fire', 'Fire')} damage.</p>`)
 activityItem('fist', 'Unarmed Strike', '<p>It deals [[/damage]] damage.</p>',
   it => [damageActivity(it, 'punch', 'attack', [['1 + @mod', 'slashing']], { melee: true })])
-thorin.system.bonuses.mwak = { damage: '- 1d4' }
-await Hooks.callAll('updateActor', thorin, { system: { bonuses: { mwak: { damage: '- 1d4' } } } })
+thorin.system.rolls.damage.mwak = { bonus: '- 1d4' }
+await Hooks.callAll('updateActor', thorin, { system: { rolls: { damage: { mwak: { bonus: '- 1d4' } } } } })
 await new Promise(resolve => realSetTimeout(resolve, 300))
 const blightHash = itemHash('blight')
 assert.deepEqual(spansIn(blightHash), [{ n: '0', formulas: '3 - 1d4 + 2d6', types: 'fire' }])
@@ -1937,10 +1819,10 @@ if (MIDI) {
   assert.equal(damageRollsFor({ rolls: [{ parts: ['- 1d4 + 4'], data: {}, options: {} }], isCritical: true })[0].formula, '- 2d4 + 4')
   midiCritical.gm = 'default'
 }
-delete thorin.system.bonuses.mwak
+delete thorin.system.rolls.damage.mwak
 thorin.items.delete('blight')
 thorin.items.delete('fist')
-await Hooks.callAll('updateActor', thorin, { system: { bonuses: { '-=mwak': null } } })
+await Hooks.callAll('updateActor', thorin, { system: { rolls: { damage: { '-=mwak': null } } } })
 await new Promise(resolve => realSetTimeout(resolve, 300))
 assert.equal(itemHash('javelin'), javelinHash)
 // A description's damage this world can't plan for a player to throw, as a d3's, is no link at

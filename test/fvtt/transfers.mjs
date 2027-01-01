@@ -1,24 +1,22 @@
 // Moving items and coins from the app (module 0.31.0, its contract §2-§4, §4.10): the hello's
-// `features.transfers`, the fetching it needs, apart from the rolls; the `transfer` command's
-// checks, who may move what, items whole and in part, stacking, containers and their contents, coins
+// `features.transfers`, the fetching it needs, apart from the rolls; the `transfer` command's checks,
+// who may move what, items whole and in part, stacking, containers and their contents, coins
 // (fractional under dnd5e 6), what's written in which order and what a failure leaves, the line in
 // chat, the sheets ahead of the result, and two moves at once; Manage Campaigns' switch and the
-// settings report's rows. The real module and its language file, dnd5e 5.3.3's real dice classes
-// for its self-test, a stand-in Foundry core and app; the actors' items as Foundry's embedded
-// documents, firing its hooks, with dnd5e's own createWithContents read from its source, 5.3.3's or
-// with DND5E6=1 6.0.5's, whose coins may be fractional. Timers of a second or more run a hundred
-// times faster, so the 60 s watchdog fires in 600 ms. Run with SLIM_CHECK=1 and
-// --import ./unref-timers.mjs --import ./dnd5e-register.mjs.
+// settings report's rows. The real module and its language file, dnd5e's real dice classes for its
+// self-test, a stand-in Foundry core and app; the actors' items as Foundry's embedded documents, firing
+// its hooks, with dnd5e's own createWithContents read from its source, and coins that may be
+// fractional. Timers of a second or more run a hundred times faster, so the 60 s watchdog fires in 600
+// ms. Run with SLIM_CHECK=1 and --import ./unref-timers.mjs --import ./dnd5e-register.mjs.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { settings, user, users, actors } from './stub.mjs'
 import { click, find, openSettings, save, settingRow, tick, view, warningsOf } from './settings-app.mjs'
 
 const MODULE = process.env.MODULE_DIR
-const DND5E6 = Boolean(process.env.DND5E6)
-import { DND5E5, DND5E6 as DND5E6_ROOT } from './paths.mjs'
-const D = DND5E6 ? `${DND5E6_ROOT}/module` : `${DND5E5}/module`
-const DICE = `${DND5E5}/module/dice`
+import { itemWithContents } from './dnd5e-source.mjs'
+import { DND5E } from './paths.mjs'
+const DICE = `${DND5E}/module/dice`
 const ok = message => console.log('ok -', message)
 let oks = 0
 const okay = message => { oks++; ok(message) }
@@ -44,7 +42,6 @@ const wait = ms => new Promise(resolve => realSetTimeout(resolve, ms))
 globalThis.document ??= { hidden: false }
 CONST.DOCUMENT_OWNERSHIP_LEVELS = { INHERIT: -1, NONE: 0, LIMITED: 1, OBSERVER: 2, OWNER: 3 }
 game.documentTypes = { Actor: ['character', 'npc', 'vehicle', 'group', 'encounter'], Item: ['weapon', 'equipment', 'consumable', 'tool', 'loot', 'container', 'feat'] }
-if (DND5E6) game.system.version = '6.0.5'
 
 const { messages } = await import('./dice-core.mjs')
 const { default: BasicDie } = await import(`${DICE}/basic-die.mjs`)
@@ -192,12 +189,7 @@ class HarnessItem {
 globalThis.Item = HarnessItem
 
 /** dnd5e's Item5e, as far as moving uses it: its own createWithContents, read from its source. */
-const PhysicalItemTemplate = { MAX_DEPTH: 5 }
-const itemSource = readFileSync(`${D}/documents/item.mjs`, 'utf8').split('\n')
-const [first, last] = DND5E6 ? [1303, 1335] : [1278, 1310]
-const method = itemSource.slice(first - 1, last).join('\n')
-assert.match(method, /^\s*static async createWithContents\(items, \{ container, keepId=false, transformAll, transformFirst \}=\{\}\) \{/)
-const Item5e = new Function('Item', 'PhysicalItemTemplate', `return class Item5e extends Item {\n${method}\n}`)(HarnessItem, PhysicalItemTemplate)
+const Item5e = itemWithContents(HarnessItem)
 CONFIG.Item = { documentClass: Item5e }
 const copiedBy = []
 const createWithContents = Item5e.createWithContents
@@ -230,7 +222,7 @@ function embed(actor, items = []) {
   delete actor.coins
   actor.prepareCurrency = function () {
     // dnd5e 6 rounds a coin down for the sheet, its source keeping the fraction (D6 data/shared/currency.mjs:43-47).
-    this.system.currency = Object.fromEntries(Object.entries(this._source.system.currency).map(([key, value]) => [key, DND5E6 ? Math.floor(value) : value]))
+    this.system.currency = Object.fromEntries(Object.entries(this._source.system.currency).map(([key, value]) => [key, Math.floor(value)]))
   }
   actor.prepareCurrency()
   actor.update = async function (changes) {
@@ -334,7 +326,7 @@ const ghost = character('ghost', 'Ghost', [])
 const stranger = character('stranger', 'Stranger', ['eve'])
 const party = group('party', 'The Iron Company', {
   members: [thorin, vex], ownership: { alice: 3, bob: 2, cara: 2, dave: 3 },
-  coins: { gp: DND5E6 ? 120.5 : 120, sp: 7 },
+  coins: { gp: 120.5, sp: 7 },
 })
 const silent = group('silent', 'The Silent Order', { members: [vex] })
 const hall = group('hall', 'Open Hall', { ownership: { default: 3 } })
@@ -826,7 +818,13 @@ stock(party, [
   itemData('Deep Gem', 'loot', { container: 'box0000000000006' }, { id: 'dgem000000000001' }),
   itemData('Shallow Gem', 'loot', { container: 'box0000000000005' }, { id: 'sgem000000000001' }),
 ], { gp: 120 })
-stock(thorin, [itemData('Second Wind', 'feat', {}, { id: 'feat000000000001' })])
+stock(thorin, [
+  itemData('Second Wind', 'feat', {}, { id: 'feat000000000001' }),
+  itemData('Veiled Gem', 'loot', {}, { id: 'vgem000000000001' }),
+  itemData('Veiled Bag', 'container', {}, { id: 'vbag000000000001' }),
+  itemData('Bagged Gem', 'loot', { container: 'vbag000000000001' }, { id: 'vgem000000000002' }),
+])
+thorin.hiddenItems = new Set(['vgem000000000001', 'vbag000000000001'])
 unchanged = writes.length
 for (const [actorId, transfer, fields, why] of [
   ['thorin', T('party', 'thorin', { items: [{ id: 'none000000000001', quantity: 1 }] }), {}, 'an item not there'],
@@ -837,11 +835,14 @@ for (const [actorId, transfer, fields, why] of [
   ['thorin', T('party', 'thorin', { items: [{ id: 'hgem000000000002', quantity: 1 }] }), { by: 'gm' }, 'in a pouch in a container that hides its contents, the Gamemaster'],
   ['thorin', T('party', 'thorin', { items: [{ id: 'dgem000000000001', quantity: 1 }] }), {}, 'below five containers'],
   ['thorin', T('party', 'thorin', { items: [{ id: 'dgem000000000001', quantity: 1 }] }), { by: 'gm' }, 'below five containers, the Gamemaster'],
+  ['thorin', T('thorin', 'party', { items: [{ id: 'vgem000000000001', quantity: 1 }] }), {}, 'an item an effect hides'],
+  ['thorin', T('thorin', 'party', { items: [{ id: 'vgem000000000002', quantity: 1 }] }), {}, 'in a container an effect hides'],
 ]) assert.deepEqual(refusal(await sent(actorId, transfer, fields)), ['failed', 'gone', null], why)
 assert.equal(writes.length, unchanged, 'nothing written')
+delete thorin.hiddenItems
 made = await takeThorin([{ id: 'sgem000000000001', quantity: 1 }])
 assert.equal(made.result.status, 'done', 'in five containers: listed')
-okay("refuses as `gone` an item the giver hasn't, one that isn't in an inventory, and one the app's sheet can't list: in a container that hides what it holds, at any depth, or below five containers, for the Gamemaster as for players")
+okay("refuses as `gone` an item the giver hasn't, one that isn't in an inventory, and one the app's sheet can't list: in a container that hides what it holds, at any depth, or below five containers, for the Gamemaster as for players, or one an effect hides, or in a container it hides")
 
 stock(party, [
   itemData('Rope', 'loot', { quantity: 2 }, { id: 'rope000000000004' }),
@@ -890,7 +891,7 @@ assert.equal(deletes.length, 1, 'one call')
 assert.deepEqual([...deletes[0][2]].sort(), ['gemm000000000002', 'pack000000000002', 'pouc000000000001', 'rope000000000005'])
 assert.deepEqual(holds(party), [['Torch', 1, null]])
 assert.deepEqual(writes.slice(at).find(([what]) => what === 'create')[3], { keepId: true }, 'the ids createWithContents gave kept')
-okay(`a whole container with two levels of contents arrives with new ids, each in its new container, the top at null (dnd5e ${DND5E6 ? '6.0.5' : '5.3.3'}'s createWithContents); the giver loses it and all it holds in one deleteEmbeddedDocuments`)
+okay(`a whole container with two levels of contents arrives with new ids, each in its new container, the top at null (dnd5e's createWithContents); the giver loses it and all it holds in one deleteEmbeddedDocuments`)
 
 stock(party, [...chain(8)])
 unchanged = writes.length
@@ -912,13 +913,11 @@ assert.deepEqual(refusal(await takeCoins({ gp: 41 })), ['failed', 'short', null]
 party.prepareCurrency()
 party._source.system.currency.gp = 30
 assert.deepEqual(refusal(await takeCoins({ gp: 31 })), ['failed', 'short', null], 'more than stored, though shown')
-stock(party, [], { gp: DND5E6 ? 10.5 : 10 })
+stock(party, [], { gp: 10.5 })
 made = await takeCoins({ gp: 10 })
-assert.deepEqual([made.result.status, coinsOf(party).gp], ['done', DND5E6 ? 0.5 : 0])
-if (DND5E6) {
-  stock(party, [], { gp: 10.5 })
-  assert.deepEqual(refusal(await takeCoins({ gp: 11 })), ['failed', 'short', null], 'dnd5e 6: 10.5 shows as 10')
-}
+assert.deepEqual([made.result.status, coinsOf(party).gp], ['done', 0.5])
+stock(party, [], { gp: 10.5 })
+assert.deepEqual(refusal(await takeCoins({ gp: 11 })), ['failed', 'short', null], 'dnd5e 6: 10.5 shows as 10')
 stock(party, [], { gp: 120, sp: 7, ep: 5 })
 stock(thorin, [], { gp: 15 })
 delete thorin._source.system.currency.ep
@@ -949,7 +948,7 @@ assert.deepEqual([made.result.status, writes.slice(at).filter(([what]) => what =
   ['updateActor', 'thorin', { 'system.currency.gp': 7.56 }],
 ]], '10.7 gp less 7 leaves 3.7, and 0.56 gp and 7 is 7.56')
 assert.deepEqual([coinsOf(party).gp, coinsOf(thorin).gp], [3.7, 7.56])
-okay(`coins: one update of each actor, of the coins moved alone, the giver's first, each from what it stores, so a coin the receiver lacks starts at none${DND5E6 ? ' and dnd5e 6\'s 10.5 gp less 10 leaves 0.5' : ''}; short where the sheet shows fewer, or fewer are stored; a fraction${DND5E6 ? ', as dnd5e 6 stores one,' : ''} stays as it's written, 10.7 gp less 7 leaving 3.7 and 0.56 and 7 making 7.56, never what floating point alone makes`)
+okay(`coins: one update of each actor, of the coins moved alone, the giver's first, each from what it stores, so a coin the receiver lacks starts at none and 10.5 gp less 10 leaves 0.5; short where the sheet shows fewer, or fewer are stored; a fraction, as dnd5e 6 stores one, stays as it's written, 10.7 gp less 7 leaving 3.7 and 0.56 and 7 making 7.56, never what floating point alone makes`)
 
 /* -------------------------------------------- */
 /*  Failure                                     */
@@ -1340,10 +1339,10 @@ await win.close()
 game.system.id = 'dnd5e'
 okay("Manage Campaigns' Player actions tab has \"Players move items and coins\", not greyed by the rolls; ticked and unticked it shows the window changed or not, and saves; a new campaign's is off; a note where the app has commands but takes no moves, and under another system")
 
-// Changed on purpose (round 0.38.0 §D8.3): the dish switch's notes, as the moves' above. Under dnd5e 6,
-// or another system, that dishes need dnd5e 5; with the switch on, where the app has commands but takes
-// no dishes, as one before 0.38.0, that it doesn't take them yet; neither once it does.
-const NEEDS_5 = 'Dishes need dnd5e 5.x for now.'
+// Changed on purpose (round 0.38.0 §D8.3): the dish switch's notes, as the moves' above. Under another
+// system, that dishes need dnd5e 6; with the switch on, where the app has commands but takes no dishes, as
+// one before 0.38.0, that it doesn't take them yet; neither once it does.
+const NEEDS_6 = 'Dishes need D&D Fifth Edition 6 for now.'
 const NOT_YET = "Your Sending Stone doesn't take dishes yet."
 const dishNotes = async () => {
   const opened = await openSettings()
@@ -1352,8 +1351,8 @@ const dishNotes = async () => {
   await opened.close()
   return found
 }
-const underSystem = DND5E6 ? [NEEDS_5] : []
-assert.deepEqual(await dishNotes(), underSystem, `the switch off: ${DND5E6 ? 'dnd5e 6' : 'no note'}`)
+const underSystem = []
+assert.deepEqual(await dishNotes(), underSystem, `the switch off: dnd5e 6`)
 campaignAs({ dishes: true })
 assert.deepEqual(await dishNotes(), [...underSystem, NOT_YET], 'the switch on, an app with commands that takes no dishes')
 app.features = { commands: true, transfers: 1, groups: 1, dishes: 1 }
@@ -1361,13 +1360,13 @@ announce({ campaignId: 'camp-a' })
 await settle()
 assert.deepEqual(await dishNotes(), underSystem, 'an app that takes dishes')
 game.system.id = 'pf2e'
-assert.deepEqual(await dishNotes(), [NEEDS_5], 'another system')
+assert.deepEqual(await dishNotes(), [NEEDS_6], 'another system')
 game.system.id = 'dnd5e'
 app.features = { commands: true, transfers: 1, groups: 1 }
 announce({ campaignId: 'camp-a' })
 await settle()
 campaignAs()
-okay(`Manage Campaigns' Dishes from the Magical Recipe Book notes: ${DND5E6 ? 'under dnd5e 6.0.5, that dishes need dnd5e 5' : 'none under dnd5e 5'}; under another system, that they need dnd5e 5; with the switch on, where the app has commands but takes no dishes, that it doesn't yet, and not once it does`)
+okay(`Manage Campaigns' Dishes from the Magical Recipe Book notes: under another system, that they need dnd5e 6; with the switch on, where the app has commands but takes no dishes, that it doesn't yet, and not once it does`)
 
 /* -------------------------------------------- */
 /*  The settings report                         */
@@ -1384,12 +1383,12 @@ const rowsOf = (settings, id) => settings.sections.find(section => section.id ==
 assert.deepEqual(rowsOf(report(), 'campaign').map(row => row.id), ['rolls', 'attacks', 'prompts', 'manualDice', 'transfers', 'dishes', 'effects', 'wildShape', 'hitPoints', 'coins', 'coinChange', 'companionInitiative', 'health', 'healthHitPoints', 'groups'])
 assert.deepEqual(rowsOf(report(), 'campaign').find(row => row.id === 'dishes'), { id: 'dishes', label: 'Dishes from the Magical Recipe Book', value: false, text: 'Off' })
 assert.deepEqual(rowsOf(report(), 'campaign').find(row => row.id === 'effects'), { id: 'effects', label: 'Allow Players to disable & remove their own active effects', value: false, text: 'Off' })
-// Changed on purpose (round 0.38.0 §D8.3): on, it says why it does nothing under dnd5e 6 or another system.
+// Changed on purpose (round 0.38.0 §D8.3): on, it says why it does nothing under another system.
 campaignAs({ dishes: true })
 assert.deepEqual(rowsOf(report(), 'campaign').find(row => row.id === 'dishes'),
-  { id: 'dishes', label: 'Dishes from the Magical Recipe Book', value: true, text: 'On', ...(DND5E6 && { note: 'Dishes need dnd5e 5.x for now.' }) })
+  { id: 'dishes', label: 'Dishes from the Magical Recipe Book', value: true, text: 'On' })
 game.system.id = 'pf2e'
-assert.equal(rowsOf(report(), 'campaign').find(row => row.id === 'dishes').note, 'Dishes need dnd5e 5.x for now.')
+assert.equal(rowsOf(report(), 'campaign').find(row => row.id === 'dishes').note, NEEDS_6)
 game.system.id = 'dnd5e'
 campaignAs()
 assert.deepEqual(rowsOf(report(), 'campaign').find(row => row.id === 'transfers'), { id: 'transfers', label: 'Players move items and coins', value: true, text: 'On' })
@@ -1406,8 +1405,8 @@ assert.deepEqual(rowsOf(report(), 'sending-stone')[2], { id: 'chatResults', labe
 settings.set('chatResults', 'sometimes')
 assert.equal(rowsOf(report(), 'sending-stone')[2].value, 'foundry', 'any other value follows Foundry')
 settings.delete('chatResults')
-okay("the settings report has the campaign's `transfers` after `manualDice`, On or Off, with a note under another system, and its `dishes` after them, with a note under dnd5e 6 or another system; and the world's `chatResults` after `chatScope`, Follow or Always")
+okay("the settings report has the campaign's `transfers` after `manualDice`, On or Off, with a note under another system, and its `dishes` after them, with a note under another system; and the world's `chatResults` after `chatScope`, Follow or Always")
 
 // ---- END ----
-console.log(`transfers${DND5E6 ? ' (dnd5e 6)' : ''}: done, ${oks} ok`)
+console.log(`transfers (dnd5e 6): done, ${oks} ok`)
 process.exit(0)

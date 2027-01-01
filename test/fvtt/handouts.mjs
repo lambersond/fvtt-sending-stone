@@ -1,26 +1,24 @@
 // A character's coins handed out to the characters picked (module 0.49.0), and since 0.51.0 to the
 // campaign's parties among them: the hello's `features.transfers.handOut`, `.change` and
-// `.handOutParties`; the `transfer` command's `each`, its check and who may make it; the total paid
-// as coins taken away are, exactly and with other coins, and what the campaign's setting off does;
-// the writes and their order, and what a failure leaves; the whispers, one to each character given
-// coins that has a player and one to the Gamemasters, both of the two at this table, none for
-// everyone, but since 0.51.0 a party's line, and who the app is told may read each; the sheets
-// ahead of the result; a fraction of a coin the giver or one given stores, and a coin a sheet shows
-// more of than is stored; hand-outs and rolls, and since 0.51.0 a party's moves, waiting for one
-// another, and the campaign read again as a hand-out's turn comes. On a copy of sends.mjs's
-// stand-ins, with dnd5e's rates: the real module and its language file, dnd5e 5.3.3's real dice
-// classes for its self-test, a stand-in Foundry core and app; 5.3.3's coins or with DND5E6=1
-// 6.0.5's, which may be fractional and are shown rounded down. Run with SLIM_CHECK=1 and --import
-// ./unref-timers.mjs --import ./dnd5e-register.mjs.
+// `.handOutParties`; the `transfer` command's `each`, its check and who may make it; the total paid as
+// coins taken away are, exactly and with other coins, and what the campaign's setting off does; the
+// writes and their order, and what a failure leaves; the whispers, one to each character given coins
+// that has a player and one to the Gamemasters, both of the two at this table, none for everyone, but
+// since 0.51.0 a party's line, and who the app is told may read each; the sheets ahead of the result; a
+// fraction of a coin the giver or one given stores, and a coin a sheet shows more of than is stored;
+// hand-outs and rolls, and since 0.51.0 a party's moves, waiting for one another, and the campaign read
+// again as a hand-out's turn comes. On a copy of sends.mjs's stand-ins, with dnd5e's rates: the real
+// module and its language file, dnd5e's real dice classes for its self-test, a stand-in Foundry core
+// and app; dnd5e's coins, which may be fractional and are shown rounded down. Run with SLIM_CHECK=1 and
+// --import ./unref-timers.mjs --import ./dnd5e-register.mjs.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { settings, user, users, actors, message as fakeMessage } from './stub.mjs'
 
 const MODULE = process.env.MODULE_DIR
-const DND5E6 = Boolean(process.env.DND5E6)
-import { DND5E5, DND5E6 as DND5E6_ROOT } from './paths.mjs'
-const D = DND5E6 ? `${DND5E6_ROOT}/module` : `${DND5E5}/module`
-const DICE = `${DND5E5}/module/dice`
+import { itemWithContents } from './dnd5e-source.mjs'
+import { DND5E } from './paths.mjs'
+const DICE = `${DND5E}/module/dice`
 const ok = message => console.log('ok -', message)
 let oks = 0
 const okay = message => { oks++; ok(message) }
@@ -46,7 +44,6 @@ const wait = ms => new Promise(resolve => realSetTimeout(resolve, ms))
 globalThis.document ??= { hidden: false }
 CONST.DOCUMENT_OWNERSHIP_LEVELS = { INHERIT: -1, NONE: 0, LIMITED: 1, OBSERVER: 2, OWNER: 3 }
 game.documentTypes = { Actor: ['character', 'npc', 'vehicle', 'group', 'encounter'], Item: ['weapon', 'equipment', 'consumable', 'tool', 'loot', 'container', 'feat'] }
-if (DND5E6) game.system.version = '6.0.5'
 
 const { messages } = await import('./dice-core.mjs')
 const { default: BasicDie } = await import(`${DICE}/basic-die.mjs`)
@@ -196,12 +193,7 @@ class HarnessItem {
 globalThis.Item = HarnessItem
 
 /** dnd5e's Item5e, as far as moving uses it: its own createWithContents, read from its source. */
-const PhysicalItemTemplate = { MAX_DEPTH: 5 }
-const itemSource = readFileSync(`${D}/documents/item.mjs`, 'utf8').split('\n')
-const [first, last] = DND5E6 ? [1303, 1335] : [1278, 1310]
-const method = itemSource.slice(first - 1, last).join('\n')
-assert.match(method, /^\s*static async createWithContents\(items, \{ container, keepId=false, transformAll, transformFirst \}=\{\}\) \{/)
-const Item5e = new Function('Item', 'PhysicalItemTemplate', `return class Item5e extends Item {\n${method}\n}`)(HarnessItem, PhysicalItemTemplate)
+const Item5e = itemWithContents(HarnessItem)
 CONFIG.Item = { documentClass: Item5e }
 const copiedBy = []
 const createWithContents = Item5e.createWithContents
@@ -234,7 +226,7 @@ function embed(actor, items = []) {
   delete actor.coins
   actor.prepareCurrency = function () {
     // dnd5e 6 rounds a coin down for the sheet, its source keeping the fraction (D6 data/shared/currency.mjs:43-47).
-    this.system.currency = Object.fromEntries(Object.entries(this._source.system.currency).map(([key, value]) => [key, DND5E6 ? Math.floor(value) : value]))
+    this.system.currency = Object.fromEntries(Object.entries(this._source.system.currency).map(([key, value]) => [key, Math.floor(value)]))
   }
   actor.prepareCurrency()
   actor.update = async function (changes) {
@@ -351,7 +343,7 @@ const grumble = character('grumble', 'Grumble', [], { npc: { max: 2, spent: 0, d
 const stranger = character('stranger', 'Stranger', ['eve'], { coins: { gp: 5 } })
 const ash = character('ash', 'Ash', ['eve'])
 // The Company's coins: dnd5e 6 keeps a fraction of a coin, its sheet showing it rounded down.
-const COMPANY_GP = DND5E6 ? 103.5 : 103
+const COMPANY_GP = 103.5
 const companyStock = () => [
   itemData('Rope', 'loot', { quantity: 2 }, { id: 'rope000000000001' }),
   potion(3, { id: 'potc000000000001' }),
@@ -697,7 +689,7 @@ assert.deepEqual(writes.slice(at), [
   ['updateActor', 'thorin', { 'system.currency.gp': 34 }],
   ['updateActor', 'party', { 'system.currency.gp': COMPANY_GP + 2 }],
   ['updateActor', 'vex', { 'system.currency.gp': 14 }], ['updateActor', 'bram', { 'system.currency.gp': 2 }],
-], `the giver's first, then the party's and each character's in the order named${DND5E6 ? ", the party's half a gold kept" : ''}`)
+], `the giver's first, then the party's and each character's in the order named, the party's half a gold kept`)
 said = saidBy(made)
 assert.deepEqual(said.map(told), [
   ['Gives 2 gp to The Iron Company', [], 'thorin', 'alice'],
@@ -712,7 +704,7 @@ assert.deepEqual(made.result, {
   transfer: { from: 'thorin', to: null, items: [], currency: { gp: 2 }, each: ['party', 'vex', 'bram'], used: null },
 })
 assert.deepEqual(sheetsIn(made), [['character.updated', 'thorin'], ['group.updated', 'party'], ['character.updated', 'vex'], ['character.updated', 'bram']], "the giver's, then each one's given, the party's as a group")
-okay(`Thorin hands out 2 gp each to the Company, Vex and Bram: 6 gp taken from him, then 2 added to the Company${DND5E6 ? ' (105.5, its half a gold kept)' : ''}, Vex and Bram in the order named; "Gives 2 gp to The Iron Company" for everyone, as Thorin, by Alice, in its place, then each character whispered theirs, and the Gamemasters "Thorin handed out 2 gp each to The Iron Company, Vex, and Bram: 6 gp in all"; the sheets in order, the Company's as a group; the result's \`each\` names the Company too, its message the Gamemasters'`)
+okay(`Thorin hands out 2 gp each to the Company, Vex and Bram: 6 gp taken from him, then 2 added to the Company (105.5, its half a gold kept), Vex and Bram in the order named; "Gives 2 gp to The Iron Company" for everyone, as Thorin, by Alice, in its place, then each character whispered theirs, and the Gamemasters "Thorin handed out 2 gp each to The Iron Company, Vex, and Bram: 6 gp in all"; the sheets in order, the Company's as a group; the result's \`each\` names the Company too, its message the Gamemasters'`)
 
 // A party alone: its line and nothing else, which the result's message is.
 restock()
@@ -865,8 +857,7 @@ okay('a total worth more than the giver holds is `short`, with nothing written, 
 
 const refusing = test => { faults.refuse = test }
 // dnd5e 6 stores a fraction of a coin and shows the coin rounded down: a hand-out is written from what
-// each actor stores, so the giver's fraction and those of the ones given stay. Under 5.3.3 the
-// stand-in shows what it stores, so these writes are the same from either.
+// each actor stores, so the giver's fraction and those of the ones given stay.
 restock()
 stock(thorin, [], { pp: 700.5, gp: 20.5 })
 stock(vex, [], { gp: 12.5 })
@@ -915,7 +906,7 @@ unchanged = writes.length
 lines = messages.size
 made = await handed('thorin', ['vex', 'bram'], { gp: 2 })
 assert.deepEqual([refusal(made), writes.length, messages.size, purse(thorin)], [['failed', 'short', null], unchanged, lines, { pp: 0.5, gp: 3 }], 'half a platinum is never broken')
-okay(`a fraction of a coin${DND5E6 ? ', as dnd5e 6 stores one,' : ''} stays in a hand-out: 700.5 pp and 20.5 gp, 200 pp and 50 gp each to three, leaves 87.5 pp and 0.5 gp, and Vex's 12.5 gp becomes 62.5, each written from what is stored; what is put back after a write refused is added to what the giver then stores, 487.5 pp and 100.5 gp; a fraction stays as it is written, 40.7 gp less 20 leaving 20.7; half a platinum is never broken for a hand-out, which is \`short\``)
+okay(`a fraction of a coin, as dnd5e 6 stores one, stays in a hand-out: 700.5 pp and 20.5 gp, 200 pp and 50 gp each to three, leaves 87.5 pp and 0.5 gp, and Vex's 12.5 gp becomes 62.5, each written from what is stored; what is put back after a write refused is added to what the giver then stores, 487.5 pp and 100.5 gp; a fraction stays as it is written, 40.7 gp less 20 leaving 20.7; half a platinum is never broken for a hand-out, which is \`short\``)
 
 // A coin a sheet shows more of than its actor stores, as an effect may add to it, under either
 // release: no more than is stored is handed out, and every write is from what is stored, the giver's,
@@ -1328,5 +1319,5 @@ vex.name = 'Vex'
 okay('every name is escaped in the whispers, the Gamemasters\' message and, since 0.51.0, a party\'s line')
 
 // ---- END ----
-console.log(`handouts${DND5E6 ? ' (dnd5e 6)' : ''}: done, ${oks} ok`)
+console.log(`handouts (dnd5e 6): done, ${oks} ok`)
 process.exit(0)

@@ -33,14 +33,14 @@ import { COST_BEGUN, COST_CHECK, CRITICAL_AS_DND5E, DAMAGE_FACES, DIE_FACES, MOD
  * follows took its player's value: never after a die Foundry's computer threw. That file registers
  * itself here (`registerLaterDice`), so that this one never imports it. And since 0.44.0 the dice
  * costs dnd5e rolls for the module's own check of what a use would spend, which it throws away, are
- * Foundry's computer dice, never asked of anyone (`costCheck`), under dnd5e 5 or 6, as are those of
+ * Foundry's computer dice, never asked of anyone (`costCheck`), as are those of
  * Midi-QOL's own check of a use the module hands it (`checkedUntilSpent`), and, since 0.49.0, of
  * its check of a reaction it looks for, where it looks as its line for dnd5e 5 does
- * (`isReactionLookup`), and, under dnd5e 5, of Midi's check of a typed roll's run's other activity,
- * and, since 0.53.0, of Midi's check of any use where it spends without its dialog and of any other
- * activity it pairs with an attack (`isMidiSpendingCheck`): told by dnd5e's consumption targets'
- * `resolveCost`, which is passed the use's configuration, and which tells later-dice.mjs of each dice
- * cost a run spends.
+ * (`isReactionLookup`), and of Midi's check of a typed roll's run's other activity, and, since
+ * 0.53.0, of Midi's check of any use where it spends without its dialog and of any other activity it
+ * pairs with an attack (`isMidiSpendingCheck`): told by dnd5e's consumption targets' `resolveCost`,
+ * which is passed the use's configuration, and which tells later-dice.mjs of each dice cost a run
+ * spends.
  *
  * Since 0.64.0, a number of dice or a size written as a sum in brackets, as a homebrew spell's
  * `(@item.level)d6`, which Foundry works out only as the die is thrown, is worked out before the
@@ -1681,10 +1681,10 @@ function criticalAsDnd5e(wrapped, ...args) {
  * its numbers with it: its copies are left out here, and its own dice thrown as many more times
  * within it as dnd5e throws a die, its count multiplied and the item's extra dice added on the
  * first term, `floor((2d6 + 4) / 2)`; and its Powerful Critical's most is of its dice alone too,
- * `floor((1d6) / 2)`'s. Within a group dnd5e 6 wraps a term and its copies in, where `*`, `/` or `%`
- * binds it, the same. dnd5e 5.3 copies nothing, and adds Powerful Critical's most for its dice
- * alone, marked, so its terms come out as they are, as do any but a group's or a function's copies
- * and most.
+ * `floor((1d6) / 2)`'s. A die whose modifiers act on each die alone is thrown as many more times in
+ * place of its copies too, since module 0.65.0, `4d6min3` for `2d6min3 + 2d6min3`, so that a player's
+ * changes are of every one. Within a group dnd5e 6 wraps a term and its copies in, where `*`, `/` or
+ * `%` binds it, the same. Any other term comes out as it is.
  * @param {RollTerm[]} terms         As dnd5e configured them, without the critical damage added after.
  * @param {Set<RollTerm>} own        The terms as they were before, each still there, in order.
  * @param {object} data              The roll's data.
@@ -1704,7 +1704,7 @@ function numbersOnce(terms, own, data, critical = {}) {
       continue;
     }
     if ( own.has(term) ) {
-      source = ((term instanceof DiceTerm) || (term instanceof NumericTerm)) ? null : term;
+      source = (((term instanceof DiceTerm) && !eachAlone(term)) || (term instanceof NumericTerm)) ? null : term;
       kept.push(term);
       continue;
     }
@@ -1723,19 +1723,20 @@ function numbersOnce(terms, own, data, critical = {}) {
       else kept.pop();
       continue;
     }
-    // A function's copy, and the operator before it, left out; the function, at its first copy, made
-    // again with its dice thrown as dnd5e throws a die.
-    if ( follows && (term instanceof FunctionTerm) && (source instanceof FunctionTerm) ) {
+    // A die's or a function's copy, and the operator before it, left out; the die or the function, at its
+    // first copy, made again with its dice thrown as dnd5e throws a die with no modifiers.
+    if ( follows && [DiceTerm, FunctionTerm].some(kind => (term instanceof kind) && (source instanceof kind)) ) {
       kept.pop();
       if ( kept.at(-1) === source ) {
+        const times = critical.multiplier ?? 2;
         const extra = (critical.bonusDice && (source === first)) ? critical.bonusDice : 0;
-        kept[kept.length - 1] = functionTimes(source, data, critical.multiplier ?? 2, extra);
+        kept[kept.length - 1] = (source instanceof DiceTerm) ? copyTerm(source).alter(times, extra)
+          : functionTimes(source, data, times, extra);
       }
       continue;
     }
-    // Powerful Critical's most for it, as dnd5e 6 adds it; dnd5e 5.3 adds its own, a die's alone, at
-    // the end, marked.
-    if ( follows && (term instanceof NumericTerm) && !term.options?.criticalFlatBonus ) {
+    // Powerful Critical's most for it.
+    if ( follows && (term instanceof NumericTerm) ) {
       if ( source.isDeterministic ) kept.pop();
       else {
         const alone = (source instanceof ParentheticalTerm) ? (diceAlone(source, data) ?? source)
@@ -1754,6 +1755,17 @@ function numbersOnce(terms, own, data, critical = {}) {
     kept.push(term);
   }
   return kept;
+}
+
+/**
+ * Has a die modifiers, none of which keeps or drops some of its dice, as `r<=2`, `x` and `min3`: one
+ * that says how many of them may be thrown again, as Sorcerous Burst's `x3=8`, says it of them all.
+ * @param {DiceTerm} term
+ * @returns {boolean}
+ */
+function eachAlone(term) {
+  return (term.modifiers.length > 0)
+    && term.modifiers.every(modifier => /^(?:(?:rr?|xo?)\d*(?:[<>=]+\d+)?|(?:min|max)\d+)$/i.test(modifier));
 }
 
 /**

@@ -4,8 +4,12 @@ A Foundry VTT **v14** module that sends what happens at the table to the Sending
 listener that speaks its [protocol](PROTOCOL.md). Chat messages and combat tracker changes are
 posted as JSON, campaign by campaign, so players can follow their game as it happens.
 
-It is built for D&D Fifth Edition (dnd5e 5.3.x): roll messages carry the kind of roll, advantage,
-and the item, activity and targets involved. Chat and combat events work under any system.
+It is built for D&D Fifth Edition (dnd5e) 6.1 and later: roll messages carry the kind of roll,
+advantage, and the item, activity and targets involved. By Foundry's own pages, it can't be turned
+on in a world with an older dnd5e or another game system; loaded with an older dnd5e all the same,
+it sends nothing, and tells the Gamemaster so. Sending Stone 0.64.0 is the last version for dnd5e 5,
+and for other game systems. See [Installation](#installation) and
+[Moving a world to dnd5e 6](#moving-a-world-to-dnd5e-6).
 
 It also works the other way, for a campaign whose Gamemaster lets it: checks, saving throws,
 initiative, death saving throws, hit dice, features' own dice, such as a d4 of luck, and any dice
@@ -267,16 +271,16 @@ could still let a player have one marked while the roll is being made.
   effects applied to the character in Foundry are found: a Bless the table narrates is added with
   Modify Roll. The die they type is the die kept: Foundry rerolls none of it, a Halfling's 1 or a
   Great Weapon Fighter's 1 or 2, as they rerolled at the table; a die the game throws itself still
-  rerolls. An explosion is still Foundry's, but since 0.44.0, under dnd5e 5, the player is asked
-  for the die it throws too (below). Since 0.42.1, the 2024 Bardic Inspiration a bard gave the
+  rerolls. An explosion is still Foundry's, but since 0.44.0 the player is asked for the die it
+  throws too (below). Since 0.42.1, the 2024 Bardic Inspiration a bard gave the
   character is offered beside Done, left out until the player adds it once the Gamemaster says the
   roll fails; once the roll is made, the app removes Inspired where the campaign lets players
   remove their own effects, and otherwise says to ask the Gamemaster. Inspired is applied from the
   bard's card by the Gamemaster (a player can't apply it to another player's character). The 2014
   one is added with Modify Roll. Midi-QOL's optional bonuses are still offered on the Gamemaster's
   screen.
-- **The dice the game rolls later, since 0.44.0, under dnd5e 5.** A player typing in their dice is
-  asked for the dice their item rolls after the roll they sent too: the 2d6 cold that Midi-QOL rolls
+- **The dice the game rolls later, since 0.44.0.** A player typing in their dice is asked for the
+  dice their item rolls after the roll they sent too: the 2d6 cold that Midi-QOL rolls
   with dnd5e's own Ice Knife's 1d10, another activity's damage Midi rolls once saves are checked,
   the dice a use spends (a cost of `1d4` charges), a Midi bonus damage macro's formula, such as
   Sneak Attack's, and a die of theirs Foundry throws again, an explosion or a reroll they didn't
@@ -294,28 +298,25 @@ could still let a player have one marked while the roll is being made.
   rolls later: the saves a spell asks come as prompts. A roll of yours may be asked wrongly only
   where a macro or module of yours makes it with the very item the player is rolling, with no
   click, while their roll is being made, or builds it just as Midi builds a bonus damage, in the
-  instant before Midi rolls one; PROTOCOL.md names both.
-  Not yet under dnd5e 6, whose campaigns' hellos say so. See
-  [PROTOCOL.md](PROTOCOL.md#dice-the-game-rolls-later). And under dnd5e 5 or 6, the module's own
-  check of what a use from the app would spend, which it throws away, rolls a dice cost with
-  Foundry's computer dice, never your Manual Dice; so do Midi-QOL's own check of it as Midi's use
-  begins, its check of the cost of a player's typed run's other activity, under dnd5e 5, and the
+  instant before Midi rolls one; [PROTOCOL.md](PROTOCOL.md#dice-the-game-rolls-later) names both.
+  The module's own check of what a use from the app would spend, which it throws away, rolls a dice
+  cost with Foundry's computer dice, never your Manual Dice; so do Midi-QOL's own check of it as
+  Midi's use begins, its check of the cost of a player's typed run's other activity, and the
   module's dice self-test as it starts. Since 0.49.0 so do the checks Midi-QOL makes as it looks for
   reactions: as a creature is attacked, hit, missed, damaged or healed, or makes a save, Midi works
   out what each of its reactions would spend and keeps only whether it could be paid. A dice cost
   rolled for that in your Foundry is Foundry's computer dice, never your Manual Dice, whether the
-  attack came from the app or you made it in Foundry. Under dnd5e 6 that holds where Midi-QOL's
-  line for it looks for reactions as its line for dnd5e 5 does; where it doesn't, those checks are
-  rolled as Midi rolls them. The cost the use spends is rolled as ever: your own dice settings, or
-  a typing player's dice. A reaction that's taken still rolls its cost with the dice settings of
-  whoever takes it. Since 0.53.0 Midi's check of a use you make in Foundry yourself is Foundry's
-  computer dice too, where Midi spends what it uses without its dialog (its setting for what your
-  uses consume, or the item's own, says so), a reaction you take among them; and so is its check of
-  the activity it pairs with an attack, as Frost Brand's Rime, in your own attacks, from Midi's card
-  button for it, which always checks first, and in an attack from the app whose player doesn't type
-  their dice, or any attack from the app under dnd5e 6. The cost itself is asked once, of your dice
-  settings. Where Midi shows its dialog first, as by default, it makes no check. A player's use in
-  their own Foundry is rolled as Midi rolls it.
+  attack came from the app or you made it in Foundry. That holds where Midi-QOL looks for reactions
+  as its last version for dnd5e 5 did; where it doesn't, those checks are rolled as Midi rolls them.
+  The cost the use spends is rolled as ever: your own dice settings, or a typing player's dice. A
+  reaction that's taken still rolls its cost with the dice settings of whoever takes it. Since
+  0.53.0 Midi's check of a use you make in Foundry yourself is Foundry's computer dice too, where
+  Midi spends what it uses without its dialog (its setting for what your uses consume, or the item's
+  own, says so), a reaction you take among them; and so is its check of the activity it pairs with
+  an attack, as Frost Brand's Rime, in your own attacks, from Midi's card button for it, which
+  always checks first, and in an attack from the app whose player doesn't type their dice. The cost
+  itself is asked once, of your dice settings. Where Midi shows its dialog first, as by default, it
+  makes no check. A player's use in their own Foundry is rolled as Midi rolls it.
 - **What the player is told.** The app shows each roll's total in the game, unless the roll was
   made blind, as Midi-QOL can make a player's check: then only that it was made.
 - **Hit dice** heal the character as dnd5e's rest dialog does: the die and their Constitution
@@ -374,19 +375,20 @@ offers a choice, as Chromatic Orb does. The item is used as in Foundry, spending
 uses or spell slot; an attack is made with the d20s they rolled, at their target; and the damage or
 healing is rolled on the same use, critical hit's dice included. Since 0.64.0 damage or healing that
 anyone already rolled from that use's card in Foundry isn't rolled again from the app. A critical
-hit's damage from the app follows dnd5e's Powerful Critical, under Midi-QOL too: Midi-QOL's "Choose
-critical damage" options apply to your own rolls in Foundry only. Since module 0.33.0 only its dice
-are doubled, never a number, so a shortsword's `1d6 + 4` is `2d6 + 4`, whatever dnd5e's Critical
-Damage Modifiers says: 0.32.0 doubled its numbers too under that setting, `2d6 + 8`. The app shows
-whether an attack hit only where the game shows players.
+hit's damage from the app follows dnd5e's Powerful Critical (its *Maximize Dice*), under Midi-QOL
+too: Midi-QOL's "Choose critical damage" options apply to your own rolls in Foundry only. Since
+module 0.33.0 only its dice are doubled, never a number, so a shortsword's `1d6 + 4` is `2d6 + 4`,
+whatever dnd5e's Critical Damage Modifiers (its *Multiply Modifiers*) says: 0.32.0 doubled its
+numbers too under that setting, `2d6 + 8`. The app shows whether an attack hit only where the game
+shows players.
 
 - **Without Midi-QOL**, dnd5e's own cards are posted, as the character's player: the use's card,
   naming the targets, the attack and the damage, linked to it. You roll the targets' saving throws
   and apply the damage, healing and effects from the cards, as usual. Self-only features, such as
-  Second Wind, name their user. Since 0.61.0, under dnd5e 6, the card, its attack and its damage
-  name the player's targets in dnd5e 6's own list of them too, not your targets of the moment. Since
-  0.64.0 the attack names its card in dnd5e 6's own way too, so that Damage pressed there rolls a
-  critical hit's dice.
+  Second Wind, name their user. The card, its attack and its damage name the player's targets, not
+  your targets of the moment, and the attack names its card, so that Damage pressed there rolls a
+  critical hit's dice. Since 0.65.0 the attack is made with the ability the player's sheet shows,
+  whatever ability the item was last used with in Foundry.
 - **At themselves.** A use whose range is Self that still names a creature, such as a potion or
   Wild Shape, lets the player pick themselves, Self, among its targets, first for healing and the
   like. It's then made at their token in the combat, or else at their token on the scene you're
@@ -469,8 +471,8 @@ whether an attack hit only where the game shows players.
   level, such as the 2014 Sleep's, is at the level it was last used at, `5d8 + 2d8` with a 2nd-level
   slot, until the character uses anything else or rests, or the use's chat card is deleted; and a
   number of dice written as a sum, such as the 2024 Mirror Image's one for each image left, is
-  worked out, so that the app can roll it. Under dnd5e 6 so is such a number in an attack's or a
-  use's damage, as in the 2024 True Strike's, which then takes its player's dice.
+  worked out, so that the app can roll it. So is such a number in an attack's or a use's damage, as
+  in the 2024 True Strike's, which then takes its player's dice.
 - **Midi-QOL's names, since 0.55.0.** Midi-QOL's own names for an activity's kind, such as
   "Midi Attack", aren't sent where an activity has no name of its own: players see dnd5e's, and a
   free casting that dnd5e named from Midi's word reads as dnd5e names it without Midi, as a
@@ -501,13 +503,15 @@ whether an attack hit only where the game shows players.
   with no activation of their own, such as the 2014 Entangle's Escape Plants, are listed after how
   it's cast, even where dnd5e lists them first; the 2014 Silent Image's and Disguise Self's checks
   to see through them, and Entangle's, spend no slot, not being the spell cast, though they're used
-  at the level the player picks, as in Foundry. One whose DC scales with the level it's used at,
-  and every check activity under dnd5e 6 for now, are left to Foundry (since 0.61.0 a spell's is
-  used as it is, from an app that reads that: Finished in Foundry, below); with Midi-QOL, the
-  targets' checks are Midi's, rolled as Midi rolls them, and one Midi would have its user make at
-  themselves, as a tool's, is refused in the app, Midi rolling it with Foundry's dice. Since 0.52.0
-  one on any ability your game has, such as Sanity, is offered to an app that reads them; to an
-  older app, one with a check on any but dnd5e's six is left to Foundry whole.
+  at the level the player picks, as in Foundry. Since 0.65.0 a bonus the activity itself gives its
+  checks is added too; one that throws dice, or a check whose button isn't *Visible to All*, is
+  rolled from the card alone. One whose DC scales with the level it's used at is left to Foundry
+  (since 0.61.0 a spell's is used as it is, from an app that reads that: Finished in Foundry,
+  below); with Midi-QOL, the targets' checks are Midi's, rolled as Midi rolls them, and one Midi
+  would have its user make at themselves, as a tool's, is refused in the app, Midi rolling it with
+  Foundry's dice. Since 0.52.0 one on any ability your game has, such as Sanity, is offered to an
+  app that reads them; to an older app, one with a check on any but dnd5e's six is left to Foundry
+  whole.
 - **Free castings.** A spell granted with uses of its own, such as Fey Touched's Misty Step, has
   dnd5e's free casting, a forward, which the app lists beneath it: cast from the app, it spends the
   use, never a slot, at the spell's own level, or a warlock's at their pact slots' level, as dnd5e
@@ -573,27 +577,27 @@ whether an attack hit only where the game shows players.
   transformation naming the one creature it offers at the level it's cast at. You place the
   creature by hand, or press Transform on the card. A transformation by Challenge Rating or into one
   of several creatures, as dnd5e would ask which, isn't used as it is, nor is any where Midi-QOL
-  makes the uses (its Replace dnd5e activities on, as by default), as Midi transforms its targets as
-  it's used. Since 0.59.0 an app that reads transformations with a choice casts those, and one
-  offering several creatures only at a higher level too (below). From an older app those stay yours
-  to use in Foundry, as under dnd5e 6 one into one of its user's own forms does, and one offering
-  several only at a higher level is used as it is. A spell's transformation used as it is at a level
-  where it offers anything but one creature is refused, with nothing spent; a summoning dnd5e offers
-  no creature at its own level stays yours too. Since 0.61.0, to an app that reads it, any spell's
-  activity the app doesn't use itself, of any kind, dnd5e's or another module's, such as a check
-  under dnd5e 6 or an enchantment the app doesn't offer, and a free casting of one or an item's Cast
-  activity of a spell that leads with one, such as a wand's, is used from the app as it is too,
-  nothing chosen: dnd5e takes the first profile or enchantment it offers, and a transformation into
-  one of several creatures turns into the first. Its card keeps Place Measured Template, for you to
-  finish it with. A forward to a Cast activity, or one whose level may be chosen, and a free casting
-  of a check that isn't the spell cast are still left to Foundry, above. Attacks and Midi-QOL's own
-  transformations by Challenge Rating stay as they were. And since 0.61.0 one used as it is, from
-  any app that sends them, is used at the targets the player picked, or themselves, named on its
-  card, as any use is. Since 0.62.0, where Midi-QOL makes the uses, its own transformation, used as
-  it is, is refused at no one only where Midi transforms only its targets, not, under dnd5e 6, one
-  into one of its user's own forms, which dnd5e puts on its user; one on its user alone is cast at
-  their character's token; and to an app that reads it, such a one says so, for the app to ask for a
-  target before it's sent.
+  makes the uses, as Midi transforms its targets as it's used. Since 0.59.0 an app that reads
+  transformations with a choice casts those, and one offering several creatures only at a higher
+  level too (below). From an older app those stay yours to use in Foundry, and one offering several
+  only at a higher level is used as it is. A feature or an item that turns its user into one of
+  dnd5e 6's own forms, which are effects on the user, is always yours to use in Foundry. A spell's
+  transformation used as it is at a level where it offers anything but one creature is refused, with
+  nothing spent; a summoning dnd5e offers no creature at its own level stays yours too. Since
+  0.61.0, to an app that reads it, any spell's activity the app doesn't use itself, of any kind,
+  dnd5e's or another module's, such as a teleport or an enchantment the app doesn't offer, and a
+  free casting of one or an item's Cast activity of a spell that leads with one, such as a wand's,
+  is used from the app as it is too, nothing chosen: dnd5e takes the first profile or enchantment it
+  offers, and a transformation into one of several creatures turns into the first. Its card keeps
+  Place Measured Template, for you to finish it with. A forward to a Cast activity, or one whose
+  level may be chosen, and a free casting of a check that isn't the spell cast are still left to
+  Foundry, above. Attacks and Midi-QOL's own transformations by Challenge Rating stay as they were.
+  And since 0.61.0 one used as it is, from any app that sends them, is used at the targets the
+  player picked, or themselves, named on its card, as any use is. Since 0.62.0, where Midi-QOL makes
+  the uses, its own transformation, used as it is, is refused at no one only where Midi transforms
+  only its targets, not one into one of its user's own forms, which dnd5e puts on its user; one on
+  its user alone is cast at their character's token; and to an app that reads it, such a one says
+  so, for the app to ask for a target before it's sent.
 - **Transformations.** Since 0.59.0, to an app that reads them, a transformation with a choice is
   cast from the app: one by Challenge Rating, such as Polymorph, or one into one of several
   creatures at a level it's cast at, and where Midi-QOL makes the uses, its own, into one creature
@@ -636,12 +640,13 @@ whether an attack hit only where the game shows players.
   slot or the item's uses, the ammunition fired, a thrown weapon. Spent, it counts as the cast:
   concentration begins, and under Midi-QOL's Enforce settings a used Bonus Action or reaction
   refuses it, in a fight (the encounter you have up, or since 0.53.0 one you don't that has begun
-  and is its scene's chosen one), and it marks one used. Foundry's damage card names the level, the
-  mode and the ammunition, and what was spent, or "nothing spent". Since 0.61.0 a held spell's later
-  part, such as the 2024 Conjure Animals' save's damage while its creatures fight, is rolled at the
-  level the spell was cast at, whatever slot the player names, spending no slot and beginning no
-  concentration, as its use is. Since 0.63.0 the damage or healing may be a number alone, with no
-  dice to roll, such as the temporary hit points the 2024 Heroism gives each turn.
+  and is its scene's chosen one), and it marks one used. The app tells its player what was spent, or
+  "nothing spent"; dnd5e's damage card here shows neither that nor the level, the mode or the
+  ammunition. Since 0.61.0 a held spell's later part, such as the 2024 Conjure Animals' save's
+  damage while its creatures fight, is rolled at the level the spell was cast at, whatever slot the
+  player names, spending no slot and beginning no concentration, as its use is. Since 0.63.0 the
+  damage or healing may be a number alone, with no dice to roll, such as the temporary hit points
+  the 2024 Heroism gives each turn.
 - **Nothing asks you, where it can be helped.** An enchantment's profile and item are chosen in the
   app, so dnd5e's usage dialog never opens. Area attacks Midi targets itself around their user,
   placing a summoned creature, transforming (but Wild Shape from the app where the campaign allows
@@ -770,7 +775,7 @@ Since 0.49.0 a player can add coins to their own character in the app, or take t
 you say "you're paid 5 gp" or "that costs 5 gp": **Add or remove**, on the Inventory tab's
 Currency row, then how many of each coin. **Allow Players to add and take away coins from the app**,
 on the campaign's Player actions tab, is **on by default**, for campaigns saved before 0.49.0 too,
-apart from players' rolls and moves, under D&D Fifth Edition 5 and 6; untick it to keep coins yours.
+apart from players' rolls and moves, under D&D Fifth Edition; untick it to keep coins yours.
 You can do the same from a character's page in the app's Gamemaster view. The switch counts for your
 changes from the app too; in Foundry the sheet is yours as ever. A party's coins and a companion's
 aren't changed this way.
@@ -854,32 +859,32 @@ Players who cook in the Magical Recipe Book can send the dishes they eat there t
 default. A player makes a link code on their character's page in the app and pastes it into the
 cookbook; each dish they eat there then reaches you as a chat card the campaign's players see too,
 whose buttons only Gamemasters have, whether or not players' rolls are made here, and waits for a
-Gamemaster to be connected. The card says what
-the dish does, who cooked it and through whose link it came. **Apply…** (or **Who ate it…** for a
-standard dish, which has no effect) asks you who ate it, the sender ticked; **Set aside** says nobody
-did. Since 0.46.0 the dialog names beside each character its players: those who own it by name,
-else the player it's assigned to, never every player who reaches it through All Players. Each
-character you tick gets one effect holding what the dish does, for 24 hours of game time: one dish
-at a time, a new dish replacing the last, the same dish never twice. Its dice were rolled
-once, in the cookbook, so everyone who eats it gets the same, and the card says what was rolled.
-What the module can't apply by itself, the card lists, for you to apply by hand. A dish that raises
-maximum hit points heals by as much, and a long rest wakes the character at the raised maximum; a
-dish's exhaustion is added once and stays until rests remove it. The player's page in the app shows
-what became of each dish. Tested with dnd5e 5.3.3; off under dnd5e 6 for now.
+Gamemaster to be connected. The card says what the dish does, who cooked it and through whose link
+it came. **Apply…** (or **Who ate it…** for a standard dish, which has no effect) asks you who ate
+it, the sender ticked; **Set aside** says nobody did. Since 0.46.0 the dialog names beside each
+character its players: those who own it by name, else the player it's assigned to, never every
+player who reaches it through All Players. Each character you tick gets one effect holding what the
+dish does, for 24 hours of game time: one dish at a time, a new dish replacing the last, the same
+dish never twice. Its dice were rolled once, in the cookbook, so everyone who eats it gets the same,
+and the card says what was rolled. What the module can't apply by itself, the card lists, for you to
+apply by hand. A dish that raises maximum hit points heals by as much, and a long rest wakes the
+character at the raised maximum; a dish's exhaustion is added once and stays until rests remove it.
+The player's page in the app shows what became of each dish. Tested with dnd5e 6.1.2.
 
 ### Players' own effects
 
 Turn **Allow Players to disable & remove their own active effects** on for a campaign, on its Player
 actions tab, and its players can turn off and delete, from their character's Effects tab in the app,
 the effects their party put on their own character: those from a spell or feature of a character a
-player owns, their own or an ally's, such as an ally's Bless or Invisibility, and a dish's. They can
-also turn off an item's temporary effect, such as Rage, but never delete it, which would change the
-item for good. They turn back on only what they turned off from the app: an effect you turned off
-stays off. Never an effect from a monster or an NPC, one made on the character's sheet, such as a
-boon or curse you gave them there, a condition, or a concentration, which they end with End as
-before, nor what their own concentration keeps up on them. It's off by default, apart from players'
-rolls, under D&D Fifth Edition 5 and 6. Nothing is posted in chat; the change shows on the
-character's sheet, in Foundry and in the app.
+player owns, their own or an ally's, such as an ally's Bless or Invisibility, and a dish's; their
+own Rage too, which on dnd5e 6.1 is on them only once it's applied, as from its card. They can also
+turn off an item's own temporary effect, one that works from the item with nothing applied, but
+never delete it, which would change the item for good. They turn back on only what they turned off
+from the app: an effect you turned off stays off. Never an effect from a monster or an NPC, one made
+on the character's sheet, such as a boon or curse you gave them there, a condition, or a
+concentration, which they end with End as before, nor what their own concentration keeps up on them.
+It's off by default, apart from players' rolls, under D&D Fifth Edition. Nothing is posted in chat;
+the change shows on the character's sheet, in Foundry and in the app.
 
 ### Wild Shape
 
@@ -908,7 +913,7 @@ or in Foundry, what the druid spent or gained in form, uses, hit dice, spell slo
 effects others put on the form and the like, is kept, and an effect taken off the form is taken off
 the druid, on top of anything done to the druid meanwhile, such as a party's Long Rest. Only a form
 dnd5e made of the druid is followed, ended or returned: a player's own actor flagged by hand to look
-like one never is. It's off by default, apart from players' rolls, under D&D Fifth Edition 5 and 6.
+like one never is. It's off by default, apart from players' rolls, under D&D Fifth Edition.
 A 2014 druid's Wild Shape stays in Foundry, and so does any other transformation's form, such as
 Polymorph's, cast from the app since 0.59.0 or not: the app shows the form, and you return it in
 Foundry.
@@ -925,31 +930,31 @@ the app, as they could on its sheet here, for what happens outside any action ("
 floor and take 4 damage"): their own character's, its Wild Shape form's while it's shaped, and their
 companions'. **Allow Players to change their hit points from the app**, on the campaign's Player
 actions tab, is **on by default**, for campaigns saved before 0.44.0 too, apart from players' rolls,
-under D&D Fifth Edition 5 and 6; untick it to keep hit points yours. It's just the numbers, one
+under D&D Fifth Edition; untick it to keep hit points yours. It's just the numbers, one
 update on your Foundry: no damage types, resistances, rolls or Midi-QOL workflow, and nothing posted
 in chat; the change shows on the sheet and in dnd5e's floating numbers over the token. A change is
 made only from the numbers the player saw: if they changed in Foundry meanwhile, it's refused and
 the app shows them as they are. dnd5e still does what it does for any change of hit points: it asks
 for a concentration check when they go down, asked in the app where the campaign asks its players
-for their saves, resets death saves on the way up from 0, and under dnd5e 6 applies its downed
-conditions in combat where its Auto-Apply Downed setting asks; and, where **Allow Players to use
-Wild Shape from the app** is on, a 2024 druid's form set to 0 ends, as at 0 any other way. The
-Gamemaster's page in the app doesn't offer it: you change hit points here.
+for their saves, resets death saves on the way up from 0, and applies its downed conditions in
+combat where its Auto-Apply Downed setting asks; and, where **Allow Players to use Wild Shape from
+the app** is on, a 2024 druid's form set to 0 ends, as at 0 any other way. The Gamemaster's page in
+the app doesn't offer it: you change hit points here.
 
 ### Other creatures' health
 
 Since 0.50.0 a campaign's players can see in the app how hurt the other creatures in a fight are.
 **Allow Players to see other creatures' health in the app**, on the campaign's Player actions tab,
 is **off by default**, for campaigns saved before 0.50.0 too, apart from players' rolls, under D&D
-Fifth Edition 5 and 6. With it on, each creature in a fight that isn't the party's shows one word on
+Fifth Edition. With it on, each creature in a fight that isn't the party's shows one word on
 its row of the app's Combat tab, and in the turn panel on its turn: **Unhurt** at its maximum,
-**Hurt** below it, **Bloodied** at dnd5e's Bloodied threshold (half its hit points; under dnd5e 6
-the creature's own, which an effect can change, and never a vehicle's) and **Down** at 0. Temporary
-hit points don't count, as in dnd5e. Where dnd5e's *Bloodied Status* is *Never Display*, Bloodied
-isn't used: Hurt instead. *Only Display for Allies* doesn't hide it: the switch is your own
-permission for the app. Tick **Show their hit points too**, nested under it and off by default too,
-and those creatures show their hit points instead, out of their maximum and with any temporary hit
-points, as the party's do; it gives away how much each can still take.
+**Hurt** below it, **Bloodied** at dnd5e's Bloodied threshold (half its hit points, unless an effect
+on the creature changes that; never a vehicle) and **Down** at 0. Temporary hit points don't count,
+as in dnd5e. Where dnd5e's *Bloodied Status* is *Never Display*, Bloodied isn't used: Hurt instead.
+*Only Display for Friendly Tokens* doesn't hide it: the switch is your own permission for the app.
+Tick **Show their hit points too**, nested under it and off by default too, and those creatures show
+their hit points instead, out of their maximum and with any temporary hit points, as the party's do;
+it gives away how much each can still take.
 
 The party is the campaign's characters, their companions and any creature a player owns: their rows
 show their hit points as before, never a word. Never shown: a hidden combatant, a creature whose
@@ -975,15 +980,15 @@ sees the same in the app.
 
 - **dnd5e's attacks:** while dnd5e's **Attack Result Visibility** is "Show only results" or "Show
   results & target ACs" (under **Configure Visibility** in dnd5e's system settings). A target
-  under total cover is drawn as your dnd5e draws it: hit under dnd5e 5 unless the attack fumbled,
-  missed under dnd5e 6. With Midi-QOL active, dnd5e's card draws no hits and misses of its own:
-  only an attack at one target is told, by whether its total is coloured as a hit, while Midi's
-  **Color code Hit/Miss/Save Display** is on and **Only highlight critical/fumble hits** off.
+  under total cover is missed, as dnd5e's card draws it. With Midi-QOL active, dnd5e's card draws no
+  hits and misses of its own: only an attack at one target is told, by whether its total is colored
+  as a hit, while Midi's **Color code Hit/Miss/Save Display** is on and **Only highlight
+  critical/fumble hits** off.
 - **Saves and checks,** whatever asked for them: dnd5e's save card, a roll request, a
   concentration card, Midi-QOL's card, a description's link, or nothing. dnd5e's **Challenge
   Visibility** decides by whose card it is, or whose roll where there's no card: "Show all" shows
   everyone; "Show only from other players" shows everyone a player's and no one the Gamemaster's;
-  "Show none" shows only the player whose card or roll it is, and the app tells only their
+  "Hide all" shows only the player whose card or roll it is, and the app tells only their
   characters. dnd5e's default Challenge Visibility ("Show only from other players") already shows
   everyone whether each creature saved against a save card a player posted, and so does the app.
   With Midi-QOL active, only while Color code Hit/Miss/Save Display is on and Only highlight
@@ -992,7 +997,7 @@ sees the same in the app.
   - hits and misses once Midi has checked them, with **Auto check if attack hits target** "Check -
     all see result" and Attack Result Visibility showing results;
   - for an attack at one target, with Auto check if attack hits target "None" or "Check - all see
-    result", also by the colour of its total against the target's armor class, with Attack Result
+    result", also by the color of its total against the target's armor class, with Attack Result
     Visibility showing results, Color code Hit/Miss/Save Display on and Only highlight
     critical/fumble hits off; and on the Gamemaster's, by Midi's own hit and miss words, under
     **GM Attack Roll Display** "Hit/Miss Only" or "Hit/Miss/Critical/Fumble", whatever Attack
@@ -1000,7 +1005,9 @@ sees the same in the app.
   - who saved, under **Auto check Saves** "Save - All see result only", "Save - All see result +
     save total" or "Save - All see Result + Rolls": a player's character where Challenge
     Visibility is "Show all" or "Show only from other players", any other creature only under
-    "Show all", whoever's card it is.
+    "Show all", whoever's card it is. Against an attack's save nobody it missed is told as having
+    failed, and with Auto check if attack hits target "None", where Midi doesn't say whom it hit,
+    nobody at all: only who saved.
 
 Out of the box, dnd5e's Attack Result Visibility ("Hide all") hides every hit and miss, and Midi's
 Auto check Saves ("Off") every save on its cards, so turn those on to see them in the app, or set
@@ -1012,11 +1019,13 @@ rolls still go only to those who may read them, and the Gamemaster's rolls on Mi
 trimmed as Midi has them. Where Midi's Auto check if attack hits target is "None", which checks no
 hits, each target is judged against the armor class Midi writes on its card, so a Shield cast after
 the roll isn't counted; Midi records no saves on its card under Auto check Saves "Off", so those
-show only where they're rolled, as dnd5e's. With
-Gamemaster-only information off, the Gamemaster's attack and damage rolls on Midi-QOL's cards arrive
-trimmed as Midi-QOL's GM Attack Roll Display and GM Damage Roll Display show them to players. With
-**GM-only details** on, every result is sent, whatever Foundry shows players, as armor class is, and
-every roll whole; where Midi checks no hits, by each target's armor class too.
+show only where they're rolled, as dnd5e's. With Gamemaster-only information off, the Gamemaster's
+attack and damage rolls on Midi-QOL's cards arrive trimmed as Midi-QOL's GM Attack Roll Display and
+GM Damage Roll Display show them to players, and since 0.65.0 so does such a roll on any other
+message, as a macro's, but not on dnd5e's own card of it; a save Midi rolls for a creature no player
+owns comes with no more of its number than Auto check Saves shows players. With **GM-only details**
+on, every result is sent, whatever Foundry shows players, as armor class is, and every roll whole;
+where Midi checks no hits, by each target's armor class too.
 
 ### Saves the game asks for
 
@@ -1033,8 +1042,7 @@ the card shows whether they saved.
   the app asks no one; see [Descriptions that roll](#descriptions-that-roll).
 - **Only what the player could click.** A card whispered to you alone asks no one. The DC, and
   whether they saved, are shown in the app only where dnd5e's Challenge Visibility would show the
-  player on the card, and the DC never where the card hides it from everyone, as a request for a
-  link with `hideDC` does.
+  player on the card.
 - **A failed concentration check ends concentration**, all of it, as dnd5e's card does. Players can
   also end a concentration from the app themselves; see [Concentration, charges and Heroic
   Inspiration](#concentration-charges-and-heroic-inspiration). Once a character no longer
@@ -1072,7 +1080,9 @@ the card shows whether they saved.
 - **A character in Wild Shape**, or transformed otherwise, is asked for the saves the game asks of
   the form, since 0.40.0: a card at the form's token, the form's concentration check, or Midi-QOL's
   save of it shows on the character's own page in the app, the player rolls it there, and the game
-  rolls it on the form, whose save it is, closing the character's request.
+  rolls it on the form, whose save it is, closing the character's request. Where the form has ended
+  before they answer a card at it, the game rolls the save on the character, since 0.65.0; before,
+  it was refused.
 - **Companions**, since 0.41.0, with an app that reads them: the saves the game asks of a companion
   are asked in the app, on its own sheet, as a character's are, and the character's sheet says so; a
   Gamemaster's request in chat asks the characters only. A card at a companion asks it where every
@@ -1089,9 +1099,7 @@ With **Players roll in the app** ticked, players can act in the app on what thei
 character's descriptions call for: a spell's "DC 15 Dexterity saving throw", a cloak's "DC 15
 Strength (Athletics) check" or "8d6 fire damage", dnd5e's save, check, skill, tool, damage and
 healing links, or a `[[/r 1d4]]` in their biography. The conditions a description names, such as
-Prone, are marked in every campaign, for the app to show their rules. Under dnd5e 6 players can
-only roll a description's save or check themselves for now: asking the table and rolling a
-description's damage or roll aren't offered yet.
+Prone, are marked in every campaign, for the app to show their rules.
 
 - **Asking the table.** A player can ask the table for a description's saving throw or check:
   dnd5e's own roll request card is posted in Foundry, from their character, naming where it's from,
@@ -1100,8 +1108,7 @@ description's damage or roll aren't offered yet.
   No one is asked in the app, and anyone in Foundry may click it, as on a request you post. A
   character can ask once in 10 seconds, and for the same link once in 30. Never for one in a secret
   section of the description, which the card would show everyone. One whose DC its author hid
-  (`hideDC`) is asked for with its DC shown no one, as dnd5e's own request does, and rolls from it
-  are judged against it.
+  (`hideDC`) is asked for with no DC, so that the card gives none away: you judge the rolls.
 - **Their own save.** A player can roll the save themselves, with their dice, against its DC, as if
   they had clicked it in the description, so the card shows whether they saved; against one its
   author hid too, which the app is never told. A concentration check is rolled as one, with War
@@ -1136,10 +1143,12 @@ description's damage or roll aren't offered yet.
   damage dialog offers none, and with what it adds, such as a weapon's critical damage. One whose
   critical hit throws extra dice, as a melee weapon does for a character with Savage Attacks or
   Brutal Critical, or whose critical damage has dice of its own, is offered with those dice, thrown
-  with the weapon's first die, as dnd5e throws them. Before 0.32.0 a critical hit's followed Midi's
-  rules for your rolls too, which might add those dice at their most, leave them out, or roll them
-  apart, when the app offered no critical hit for a description. Changes aren't offered where the
-  self-test found damage isn't changed as expected.
+  with the weapon's first die, as dnd5e throws them, but not under Powerful Critical. Damage that
+  dnd5e rolls as one roll of two kinds, as a weapon's with Divine Favor's radiant die, isn't offered
+  as a critical hit's either. The weapon's own row in the app rolls both. Before 0.32.0 a critical
+  hit's followed Midi's rules for your rolls too, which might add those dice at their most, leave
+  them out, or roll them apart, when the app offered no critical hit for a description. Changes
+  aren't offered where the self-test found damage isn't changed as expected.
 - **Rolls**, such as `[[/r 1d4]]`, are rolled with their dice on a card naming where they're from.
   One with a die the app doesn't roll, such as a d3, is refused.
 - **Dice Foundry rolls again, keeps or counts**, such as `[[/damage 2d6r<=2 + 7]]` or
@@ -1216,8 +1225,12 @@ With **GM-only details** off, the listener receives what players could see:
 | Foundry settings | Versions, this campaign's switches, the visibility settings that decide chat results, and what players see, for the campaign's Gamemaster only; never a secret, address or token. |
 | Attack targets | Name only; armor class is withheld. Whether an attack hit each, only where Foundry shows players: dnd5e's *Attack Result Visibility*, and with Midi-QOL its *Auto check if attack hits target*, its highlights and its *GM Attack Roll Display*; or for every target with *Hit/miss and save results in the app* "Always show them to players" ([Hit, miss and save results](#hit-miss-and-save-results)). |
 | Success or failure against a DC | Left out of roll summaries, so a hidden DC is not revealed. A save or check says whether it succeeded only as dnd5e's *Challenge Visibility* shows players for its card or roll, to its author's characters alone where it shows only them, and with Midi-QOL only while Midi keeps dnd5e's highlight; Midi-QOL's card says who saved only where Midi shows players it, a player's character's under "Show all" or "Show only from other players", any other only under "Show all". With *Hit/miss and save results in the app* "Always show them to players", every save and check's success or failure, to everyone, still without the DC. |
-| The Gamemaster's rolls on Midi-QOL's cards | Trimmed as Midi-QOL's *GM Attack Roll Display* and *GM Damage Roll Display* show them to players: without the formula, dice or total each hides. |
-| DCs on chat cards | A card's text, and a roll request's DC, as dnd5e's *Challenge Visibility* shows players: of the two labels its buttons have, with the DC and without, only the one players see; never a DC the card shows no one, as a request for a link with `hideDC`. A card's content goes with no button's DC, without labels with DCs players don't see, and with Midi-QOL's sections of hits and saves, drawn for you with armor classes and DCs, emptied; and its `system` data, as dnd5e 6 keeps a card's, with no target's armor class, no button's DC, a card's or a roll request's or concentration check's, and no request's DC. |
+| The Gamemaster's rolls on Midi-QOL's cards | Trimmed as Midi-QOL's *GM Attack Roll Display* and *GM Damage Roll Display* show them to players: without the formula, dice or total each hides; since 0.65.0 on any other message that may hold one too, as a macro's, but not on dnd5e's own card of the roll. |
+| Saves and checks Midi-QOL hides | Since 0.65.0, a roll it shows players as "??" goes without formula, dice and total, and a save it rolls for a creature no player owns with only what its *Auto check Saves* shows players. |
+| DCs on chat cards | A card's text, and a roll request's DC, as dnd5e's *Challenge Visibility* shows players: of the two labels its buttons have, with the DC and without, only the one players see. A card's content goes with no button's DC, without labels with DCs players don't see, and with Midi-QOL's sections of hits and saves, drawn for you with armor classes and DCs, emptied. |
+| A message's own data in Foundry (`system`) | No, since 0.65.0: dnd5e 6 keeps armor classes and DCs there, and Midi-QOL what it notes of each creature. |
+| The description of an item with nothing to use, shown in chat | Yes, since 0.65.0, but where dnd5e's *Conceal NPC Descriptions* hides it from players. |
+| A day passing | That it did, since 0.65.0 without the dice of what each creature regained. |
 | Token dispositions | Friendly, neutral or hostile, as players see a token's border; never Secret, nor a hidden token's. |
 
 Every chat message carries an `audience` listing which players, and which of the campaign's
@@ -1230,11 +1243,12 @@ Gamemaster-only information switched on.
   dice, unnamed, with no Skip.
 - **A die bonus no effect explains**, typed into the character in Foundry, or a bonus the table
   narrates without applying it, is rolled by Foundry, or added with Modify Roll.
-- **An effect's die on only some kinds of attack** (melee or ranged, weapon or spell) is rolled by
-  Foundry; Bless's and Bane's are on every attack.
+- **An effect's die on only some kinds of attack** (melee or ranged, weapon or spell), or on the
+  attacks of one ability, is rolled by Foundry; Bless's and Bane's are on every attack.
 - **An effect's die that isn't one plain die term**, such as `1d4 + 1` or one written with roll
-  data, or a d20, is rolled by Foundry.
-- **Under dnd5e 6**, no effect's die is asked for (dnd5e 6 comes with v1.0).
+  data, or a d20, is rolled by Foundry, and so is one that a bonus rule, new in dnd5e 6, adds.
+- **A bonus that such a rule gives to one kind of damage** goes by the kind that damage was last
+  rolled as, not by the one the player picks in the app.
 - **Bardic Inspiration isn't offered** on what Midi-QOL asks, with typing off, on a roll not sent to
   the table, or on initiative (which can't fail): Modify Roll's extra dice, or the Gamemaster in
   Foundry. The 2014 Bardic Inspiration, which leaves no effect, and Midi-QOL's own Bardic
@@ -1266,11 +1280,13 @@ Gamemaster-only information switched on.
 - **A world on the legacy (2014) rules:** a Bardic Inspiration item that doesn't say its rules
   counts as 2014's and isn't offered; dnd5e's 2024 compendium feature is.
 - **Advantage the game adds as the roll is made**, such as Midi-QOL's from a target, takes Foundry's
-  d20s, Elven Accuracy's among them, and a Halfling's reroll of those stays Foundry's.
+  d20s, Elven Accuracy's among them, and a Halfling's reroll of those stays Foundry's. So does the
+  advantage dnd5e 6 lets an effect give on every attack, or on every saving throw: the roll has it,
+  though the app's sheet doesn't say so.
 - **A die skipped for the game** isn't in the app's own total, which says so; the tray's table total
   has it.
-- **An exploding die** typed in has its extra die asked of the player since 0.44.0, under dnd5e 5;
-  under dnd5e 6, or where the app doesn't take the dice the game rolls later, Foundry throws it.
+- **An exploding die** typed in has its extra die asked of the player since 0.44.0; where the app
+  doesn't take the dice the game rolls later, Foundry throws it.
 - **Midi-QOL's optional bonuses**, its Bardic Inspiration among them, are offered on the
   Gamemaster's screen after the roll, with Foundry's dice.
 - **Bane where the game nests a lone negative die** (checked by the self-test) is rolled by Foundry.
@@ -1372,7 +1388,7 @@ Gamemaster-only information switched on.
 - **Damage on its own never spends the action itself,** and with Spend off it counts nothing, a
   Bonus Action or reaction included.
 - **A spend between the check and the spend** (another device spending the same slot in that moment)
-  can leave the damage rolled with nothing spent; the tray and Foundry's card say so.
+  can leave the damage rolled with nothing spent; the player's tray says so.
 - **A companion shared by several characters** is asked a save card's save only where every one of
   their players can read the card.
 - **A Gamemaster's request for a save posted in chat** asks the campaign's characters, not their
@@ -1397,6 +1413,8 @@ Gamemaster-only information switched on.
   character's next, or until the app refuses another. The refused post itself isn't sent again.
 - **Players' attacks and spells with Midi-QOL set your targets** while each is made, one at a
   time, then put them back.
+- **An attack that Midi-QOL hands on to a use for each of its targets** isn't followed: the app says
+  at once that the attack wasn't made, though Midi goes on with it in Foundry.
 - **Midi-QOL's request for a target's save is wrapped** on Gamemasters' browsers, its workflow's
   `queueTargetSaveRoll`, through libWrapper when it's active, so that a save for a character open
   in the app can be asked there; any other is Midi's own at once. A Midi-QOL without it is left
@@ -1432,7 +1450,7 @@ Gamemaster-only information switched on.
   on the active scene; it shows at once, marked on another scene, to an app from v0.51.0.
 - **View the active scene while companions act:** Foundry, and Midi-QOL, find a creature's token on
   your canvas.
-- **With dnd5e's *Automatic Recharge* on,** Foundry rolls a companion's recharge at the start of its
+- **With dnd5e's *Recharge Abilities* on,** Foundry rolls a companion's recharge at the start of its
   turn.
 - **With Midi-QOL's *Auto Remove Summoned Creature*,** a summon's tab goes when its summoner's
   concentration ends, for one placed in the cast's own workflow; one placed later from the card's
@@ -1450,7 +1468,7 @@ Gamemaster-only information switched on.
   connected, a character's initiative set meanwhile is followed once one connects, or reloads, by
   each of its companions but one whose initiative you changed since the module last set it.
 - **A companion acting right after its character rolls its spent recharge at the start of its
-  turn,** as dnd5e does, unless the world's Auto Recharge is off.
+  turn,** as dnd5e does, unless its *Recharge Abilities* is off.
 - **With Midi-QOL, a turn ended from the app first waits up to 10 seconds** for any use or damage
   from the app, any player's, that is still using your targets, then ends.
 - **With no Gamemaster connected nothing is made from the app,** End Turn included.
@@ -1476,8 +1494,8 @@ Gamemaster-only information switched on.
 - **In Foundry a player who owns their character can already turn off or delete any effect on it**
   from dnd5e's sheet; **Allow Players to disable & remove their own active effects** governs the
   app alone.
-- **Turning an effect back on is offered only after the app turned it off:** Rage starts in Foundry,
-  or by using its feature.
+- **Turning an effect back on is offered only after the app turned it off:** Rage starts by using
+  its feature, and is on the character once it's applied, as from its card.
 - **Under Midi-QOL, deleting an effect another character's concentration keeps up** can end that
   concentration once no one else holds it, as Midi does on the active Gamemaster's Foundry.
 - **A dish's effect deleted from the app can't be served again from its card:** the card lists the
@@ -1521,7 +1539,64 @@ In Foundry (or on The Forge), install by manifest URL:
 https://github.com/lambersond/fvtt-sending-stone/releases/latest/download/module.json
 ```
 
-Foundry lists it as **illagria/sending-stone**, from 0.37.0. Its id, and the folder name below, is still `sending-stone`.
+It needs Foundry VTT 14 and dnd5e 6.1 or later. Foundry lists it as **illagria/sending-stone**, from
+0.37.0. Its id, and the folder name below, is still `sending-stone`. What's new in each version is
+in the app's
+[CHANGELOG.md](https://github.com/lambersond/sending-stone-player/blob/main/CHANGELOG.md).
+
+For a world that stays on dnd5e 5, or one of another game system, whose chat and combat events it
+sent, install 0.64.0, the last version that works with either, by a manifest URL of its own:
+
+```
+https://github.com/lambersond/fvtt-sending-stone/releases/download/v0.64.0/module.json
+```
+
+Then lock it to that version, where your host lets you, or leave its **Update** alone: every version
+looks for updates where the latest is, and from 0.65.0 on that one sends nothing under dnd5e 5, and
+nothing under another game system, where Foundry no longer turns it on and the module can't say why.
+
+### Moving a world to dnd5e 6
+
+From 0.65.0 Sending Stone works on dnd5e 6, from 6.1 on, and, where a world uses Midi-QOL, with its
+14.7; 14.8 isn't supported yet. The move goes in one direction: once dnd5e 6 has opened a world,
+dnd5e 5 must not open it again.
+
+1. **Stop the world, and back it up.** It's the only way back. Write down the version of Foundry, of
+   dnd5e and of each module, and each character's armor class, speed and hit points. Back up any
+   module of your own that holds compendiums too, as dnd5e 6 rewrites those as well, and every other
+   dnd5e world on the same Foundry, as each moves the next time a Gamemaster opens it.
+2. **Update Foundry,** to 14.371, on an earlier day if you like. Then back up again before the next
+   step: going back goes to that backup.
+3. **Turn Sending Stone off,** and whatever else is made for dnd5e, but for a module of your own
+   that only holds compendiums, before dnd5e 6 opens the world: dnd5e then rewrites the old chat,
+   which Sending Stone, left on, would send to the app again.
+4. **Install dnd5e 6.1,** then DAE 14.6 and Midi-QOL 14.7 where the world uses them, and whatever
+   else you turned off that has a version for dnd5e 6.1: one at a time, with the world stopped, each
+   turned on and looked at in the world before the next.
+5. **Install Sending Stone last,** and turn it on. Its campaigns, companions and notes are as they
+   were, and your players have nothing to do. Then lock each of them to its version, where your host
+   lets you.
+
+The same steps for a world on The Forge, each with what to see before the next, are in the app's
+repository:
+[The move](https://github.com/lambersond/sending-stone-player/blob/main/docs/plans/batch-26/the-move.md).
+
+A character's numbers may be lower afterwards. On dnd5e 6.1 an effect that one of its item's
+activities applies no longer works by itself: a warlock with Armor of Shadows goes from armor class
+15 to 12, until it's used and its effect applied from the card. That's dnd5e's own change, not
+Sending Stone's.
+
+**Keep Sending Stone off in a copy of the world,** such as one you try the move on. Opened with it
+on, at the same address and in the same browser, the copy *is* your campaign to the app: its
+characters, chat and notes take the place of the real ones, and what your players do meanwhile goes
+to the copy.
+
+**To go back,** stop the world, with no browser tab left open on it, and don't open it. Back it up
+as it is first, under another name: the old backup writes over what was played since the move. Put
+dnd5e and every module you updated back to the version you wrote down, and Sending Stone to 0.64.0,
+by its own manifest URL above; then put back the last backup from before dnd5e 6, not a later one, of
+the world and of all you backed up with it, and only then open a world. The app works with 0.64.0 as
+well, so nothing in it needs changing.
 
 ### Local development
 
@@ -1571,11 +1646,11 @@ workflow checks the archive, and fails the release where it holds any of them, o
 | `scripts/characters.mjs` | A campaign's characters and who owns them; a character's players, those who own it by name, else those it's assigned to: from 0.45.0 for its companions, from 0.46.0 for what its campaign is sent of other players and a dish's card, and from 0.47.0 for who a roll from the app is made as |
 | `scripts/typed-dice.mjs` | Whether a character's player may type in what their own dice show in the app: its primary players, and core's Make Manual Rolls permission |
 | `scripts/sheet.mjs` | A character's sheet under dnd5e: abilities, saves, skills, tools and the like |
-| `scripts/sheet-features.mjs` | A character's classes and features, grouped as dnd5e's Features tab groups them |
+| `scripts/sheet-features.mjs` | A character's classes and features, grouped as dnd5e's Features tab groups them, from 0.65.0 without those it hides |
 | `scripts/sheet-effects.mjs` | A character's conditions and effects, as dnd5e shows them to its player, and what it concentrates on, as a prompt's label too, with the ability its own concentration check is rolled with; from 0.39.0, what its player may do to each effect from the app |
 | `scripts/sheet-effect-dice.mjs` | From 0.42.0, the dice a character's effects add to its d20 rolls, as dnd5e will add them, named by the spell or item they come from, for a player typing in their dice; from 0.42.1, the Bardic Inspiration an effect offers |
-| `scripts/sheet-inventory.mjs` | A character's inventory: items by type, containers, currency, from 0.49.0 each coin with its rate, encumbrance and attunement |
-| `scripts/sheet-spells.mjs` | A character's spellcasting and spellbook, sectioned as dnd5e sections it, and the pool a slot is spent or restored from; from 0.42.1, each class's count of prepared spells, and whether a spell is prepared, as the app may change it |
+| `scripts/sheet-inventory.mjs` | A character's inventory: items by type, from 0.65.0 without those dnd5e's own sheet hides, containers, currency, from 0.49.0 each coin with its rate, encumbrance and attunement |
+| `scripts/sheet-spells.mjs` | A character's spellcasting and spellbook, sectioned as dnd5e sections it, from 0.65.0 without the spells it hides, and the pool a slot is spent or restored from; from 0.42.1, each class's count of prepared spells, and whether a spell is prepared, as the app may change it |
 | `scripts/sheet-details.mjs` | A character's biography, personality and details, traits, tools and death saves |
 | `scripts/sheet-actions.mjs` | A character's actions, listed as Tidy 5e's Actions tab lists them, an item in a section for each kind of action it has |
 | `scripts/sheet-favorites.mjs` | A character's favorites, as dnd5e's sheet shows them under Favorites; and the feature each old-style resource stands for; whether one would be listed, for the app's to be added |
@@ -1586,7 +1661,7 @@ workflow checks the archive, and fails the release where it holds any of them, o
 | `scripts/sheet-texts.mjs` | Sheets' descriptions: enriched, their links marked, hashed, and sent only when a campaign lacks them; a group's without secrets and without links to act on, under hashes of their own |
 | `scripts/sheet-links.mjs` | The links in a description the app can act on, marked as its own spans, and one read back from a description by its number; from 0.60.0 the words plain text is read by, the names of the game's abilities, skills, damage types and conditions, which a description's hash holds |
 | `scripts/check-abilities.mjs` | Which abilities a check sent to a campaign's app may be made with, from 0.52.0: dnd5e's six to an app before 0.52.0, and any the game has, by a key the app takes, to one that reads them. It imports nothing: every script that sends a check, from the sheets up, asks it |
-| `scripts/target-counts.mjs` | How many targets a use is made at past its count, from 0.56.0: which campaigns' apps send more and read which counts the game holds, and where Midi-QOL holds a use to its count, a formula as Midi reads one or any count while its Requires Targets is "always"; from 0.57.0, whether Midi-QOL reads a creature as in a fight for its Requires Targets, as its own `isInCombat` does; and, from 0.62.0, which transformations Midi-QOL makes only at their targets (`midiTransformsTargets`): its own, but under dnd5e 6 not one of mode "form", which dnd5e puts on its user. It imports midi-economy.mjs and, for dnd5e's generation, dnd5e-generation.mjs: the sheets mark those uses, and the uses refuse past them, and refuse at no one a transformation Midi makes only at its targets |
+| `scripts/target-counts.mjs` | How many targets a use is made at past its count, from 0.56.0: which campaigns' apps send more and read which counts the game holds, and where Midi-QOL holds a use to its count, a formula as Midi reads one or any count while its Requires Targets is "always"; from 0.57.0, whether Midi-QOL reads a creature as in a fight for its Requires Targets, as its own `isInCombat` does; and, from 0.62.0, which transformations Midi-QOL makes only at their targets (`midiTransformsTargets`): its own, but not one of mode "form", which dnd5e puts on its user. It imports midi-economy.mjs and, for dnd5e's generation, dnd5e-generation.mjs: the sheets mark those uses, and the uses refuse past them, and refuse at no one a transformation Midi makes only at its targets |
 | `scripts/in-foundry.mjs` | Which campaigns' apps read uses finished in Foundry, from 0.58.0: a summoning whose creature isn't found, or a transformation into one set creature, used from the app as it is, its card left for the Gamemaster to finish; and from 0.61.0 in which format: for an app that reads 2, any spell's activity of any kind it doesn't use itself, read by its structure; and from 0.62.0, for an app that reads 3, which of the uses made as they are the game makes only at someone (`someone`). It imports nothing: the sheets mark those uses for those apps, and the uses take them from them |
 | `scripts/feature-slots.mjs` | Which campaigns' apps read the spell slot a feature's or an item's activity spends, from 0.59.0, such as Wild Companion's, and may choose a higher one where its activity scales by the slot's level; and from 0.61.0 in which format: for an app that reads 2, the levels one that gives a slot back, such as Font of Magic's, may give it back at, and their costs. It imports nothing: the sheets name the slot for those apps, and the uses take the level chosen from them |
 | `scripts/held-at.mjs` | Which campaigns' apps read the level a held spell's later parts are used at, from 0.61.0: while a character concentrates on a leveled spell, not one an item casts, each of its activities after the first, used at the level the spell was cast at and spending no slot, is named so on the sheet (`heldAt`); and from 0.63.0 in which format: for an app that reads 2, what the character concentrates on says that level too, where it's known (`level`), and which of those activities spend a slot while the spell isn't held (`spendsSlot`). It imports nothing: the sheets name these for those apps |
@@ -1598,7 +1673,8 @@ workflow checks the archive, and fails the release where it holds any of them, o
 | `scripts/creatures.mjs` | A campaign's characters' companions, from 0.36.0: the creatures each summoned, while their tokens are on the active scene (from 0.51.0, for an app that reads them there, on every scene, each saying whether it's away), and the NPCs its players own by name, its players from 0.45.0 those who own it by name, else those it's assigned to, each read as its live actor, a token's synthetic actor for an unlinked token; from 0.54.0, for an app that reads them, the Gamemaster's constant companions, each with its copy now: a token of it, else dnd5e's linked copy of it kept for a summon, else the NPC marked, from 0.62.0 each listed once, its other tokens folded into it, and from 0.63.0 those of its NPC by dnd5e's copy read from its other end; their keys, the characters each is a companion of, and the creature a command names; and the format each campaign's app reads them in, as its latest answer said |
 | `scripts/creature-sync.mjs` | Sending each campaign's companions to an app that reads them: the list in its hello and in `companions.listed` when it changes, each companion's sheet in `companion.updated` after the hello and when it changes, without secrets where its players don't own it in Foundry; from 0.41.0, whether the app reads what the game asks of companions (by the format `creatures.mjs` keeps), and who left the list, for the prompts; from 0.54.0, for an app that reads them, the constant companions too, a sheet sent again, and its prompts told, as its copy changes |
 | `scripts/chat.mjs` | Chat hooks, and which campaigns a message belongs to: from 0.45.0, not a public one that's another campaign's alone as it's made, nor its edits |
-| `scripts/chat-data.mjs` | Chat message serialization and audience, its GM roll, and each roll's damage marks: whether it's damage, its type's label, its part of Midi-QOL's card and a bonus's name, and whether it's the attack; whether an attack hit each target, who saved and whether a save or check succeeded, by the rules of `results.mjs`; dnd5e 6's typed messages, and their data without what players don't see; its content without what cards keep from players; the Gamemaster's rolls on Midi-QOL's cards trimmed as Midi shows them to players; from 0.64.0, whether a use's damage was rolled from its card in Foundry |
+| `scripts/chat-data.mjs` | Chat message serialization and audience, its GM roll, and each roll's damage marks: whether it's damage, its type's label, its part of Midi-QOL's card and a bonus's name, and whether it's the attack; whether an attack hit each target, who saved and whether a save or check succeeded, by the rules of `results.mjs`; dnd5e's messages by their types, with the words of a roll request, a check to keep concentrating and an item with nothing to use, and, from 0.65.0, their own data only with Gamemaster-only information on; its content without what cards keep from players; the Gamemaster's rolls on Midi-QOL's cards trimmed as Midi shows them to players; from 0.64.0, whether a use's damage was rolled from its card in Foundry |
+| `scripts/midi-card.mjs` | Midi-QOL's card and its workflow, from 0.65.0: which messages are its card, whatever their type, whom its attack hit and who saved, which rolls it may keep from players, and which state its workflow is in; the chat, the results' rules, the asks, the sheets and the uses all read these here |
 | `scripts/results.mjs` | The rules of what players see of chat results, as dnd5e and Midi-QOL show them, or always where the Gamemaster has players told so, read once per message, and the verdict on them that Manage Campaigns and the app show; whether an attack hit its target, and whether a character's player may see a card's DC |
 | `scripts/foundry-settings.mjs` | A campaign's Foundry settings for its Gamemaster in the app: versions, its switches, the visibility settings that decide chat results and the verdict; sent again when one changes or a listed group is renamed or deleted, and after a hello if they changed while it was on its way |
 | `scripts/combat.mjs` | Combat hooks |
@@ -1614,11 +1690,12 @@ workflow checks the archive, and fails the release where it holds any of them, o
 | `scripts/command-checks.mjs` | What the kinds' checks of a command ask in common: from 0.60.0 each kind's own fields, of every kind that isn't a roll, the plain roll and a dice ask's answer, and whether a command names any field a roll or another kind names; whether it throws no dice, whether a value is a plain object or an id; and hit points' check whole, with the paths its two fields are kept at; a script below `command-rolls.mjs`, which asks it that check as it asks `journals.mjs` a note's |
 | `scripts/command-links.mjs` | Finding the link a player's command names in its character's descriptions, as the module sent them: above the sheet and its texts, which it imports, and in no script that calls it, so that the harness can wrap it (`test/fvtt/texts-hooks.mjs`) with no caller going round the wrapper |
 | `scripts/command-texts.mjs` | Asking the table for a description's save or check, and rolling a description's damage, healing or roll with a player's dice |
-| `scripts/command-uses.mjs` | Making a player's attack, spell or feature and its damage or healing, through dnd5e's cards or Midi-QOL's workflow; a spell an item casts at the level chosen; check activities, and forwards used through the activity they name; an enchant activity used, by dnd5e's card or Midi-QOL's workflow, with what `command-enchant.mjs` chose and applies; from 0.54.0 a summon activity cast with nothing placed; from 0.58.0 a summoning whose creature isn't found, or a transformation into one set creature, used as it is, its card left for the Gamemaster to finish; from 0.59.0 an activity of a feature or an item spending a spell slot at the level of the slot chosen (from 0.61.0 giving one back at it too, and what else it spends checked at that level), and a transformation with a choice cast at the targets picked, with the way and creature chosen, as `command-transform.mjs` checks and answers them, under Midi-QOL one whose target is Self at its user's token; from 0.61.0 any spell's activity of any kind used as it is, for an app that reads it, through a free casting too, dnd5e taking the first profile or enchantment it offers, and one used as it is, from any app, at the player's targets; a held spell's later part at the level the spell was cast at, spending no slot and beginning no concentration, under Midi-QOL too, and from 0.64.0 not made where the app counts on the spell being held and it no longer is, but for one that never spends a slot; under dnd5e 6, the picks named in the card's own `system.targets` and in its attack's and its later damage's; the card of an area use or attack from the app, not used as it is, left without dnd5e's Place Template, Place area's place (`area-check.mjs`), the picks kept on it; from 0.62.0, under Midi-QOL, its own transformation used as it is on its user alone, of any mode, at its user's token, which isn't counted against its count, and one used as it is refused at no one only where Midi makes it only at its targets (`midiTransformsTargets`); and for `area-check.mjs`, the activity a card was made with and the use kept on it, whether Midi-QOL is making a use and what its Auto Target and its own area around a use's user are, and the Gamemaster's targets, read and set |
+| `scripts/command-uses.mjs` | Making a player's attack, spell or feature and its damage or healing, through dnd5e's cards or Midi-QOL's workflow; a spell an item casts at the level chosen; check activities, and forwards used through the activity they name; an enchant activity used, by dnd5e's card or Midi-QOL's workflow, with what `command-enchant.mjs` chose and applies; from 0.54.0 a summon activity cast with nothing placed; from 0.58.0 a summoning whose creature isn't found, or a transformation into one set creature, used as it is, its card left for the Gamemaster to finish; from 0.59.0 an activity of a feature or an item spending a spell slot at the level of the slot chosen (from 0.61.0 giving one back at it too, and what else it spends checked at that level), and a transformation with a choice cast at the targets picked, with the way and creature chosen, as `command-transform.mjs` checks and answers them, under Midi-QOL one whose target is Self at its user's token; from 0.61.0 any spell's activity of any kind used as it is, for an app that reads it, through a free casting too, dnd5e taking the first profile or enchantment it offers, and one used as it is, from any app, at the player's targets; a held spell's later part at the level the spell was cast at, spending no slot and beginning no concentration, under Midi-QOL too, and from 0.64.0 not made where the app counts on the spell being held and it no longer is, but for one that never spends a slot; the picks named in the card's own `system.targets` and in its attack's and its later damage's; the card of an area use or attack from the app, not used as it is, left without dnd5e's Place Template, Place area's place (`area-check.mjs`), the picks kept on it; from 0.62.0, under Midi-QOL, its own transformation used as it is on its user alone, of any mode, at its user's token, which isn't counted against its count, and one used as it is refused at no one only where Midi makes it only at its targets (`midiTransformsTargets`); and for `area-check.mjs`, the activity a card was made with and the use kept on it, whether Midi-QOL is making a use and what its Auto Target and its own area around a use's user are, and the Gamemaster's targets, read and set |
 | `scripts/area-check.mjs` | From 0.61.0, Place area on the card of an area use or attack from the app, for the Gamemaster, where dnd5e's rules would show Place Template, read from the activity and never from a list of spells: the area placed as dnd5e places it, unlinked under Midi-QOL and, where Midi's Auto Target is on, offered once the use's damage is rolled, or at once where the app rolls none of it, and the Gamemaster's targets put back after it; who it catches, by any part of each token's space, written on the card as a line with Select those inside and Place again, and checked again when the area moves; and, under Midi-QOL where the card keeps Midi's Place Measured Template, as where Auto Target was off as it was cast, the line telling the two apart |
 | `scripts/command-alone.mjs` | An action's damage or healing on its own, dnd5e's card with no targets for the Gamemaster to apply, and a spent recharge rolled, each with the player's dice, outside Midi-QOL's workflow; from 0.41.0, at the level, in the attack mode and with the ammunition chosen, spending what its use would where asked; from 0.61.0, a held spell's later part at the level the spell was cast at, spending no slot; from 0.63.0, damage or healing that is a number alone, with no dice |
 | `scripts/midi-economy.mjs` | Midi-QOL's Bonus Actions and reactions, from 0.41.0: whether Midi makes uses and enforces them for an actor, whether one is used, and marking one used, for uses, damage on its own and Wild Shape; from 0.53.0, which encounter a creature fights in, which a use at its user reads too, and taking off at its next turn there a mark written in an encounter you don't have up; and from 0.56.0 which activities are Midi's, read by the uses and the sheets' marks alike |
-| `scripts/dnd5e-generation.mjs` | Which generation of dnd5e the world runs, 5 or 6, by the first number of the system's version: from 0.60.0 for every script that asks, among them damage on its own, a plain roll, the dishes, how hurt a creature is and which of a chat card's uuids dnd5e stores, for a Wild Shape form's cards |
+| `scripts/dnd5e-generation.mjs` | Which generation of dnd5e the world runs, by the first number of the system's version: from 0.60.0 for every script that asks, among them damage on its own, a plain roll, how hurt a creature is and which of a chat card's uuids dnd5e stores, for a Wild Shape form's cards; and from 0.65.0 whether it's 6, the one the module's own rolls were tried on, for what writes dnd5e's own data or goes by its names: effects' dice, a description's rolls, an item's checks, dishes and the dice asked later, none of them made under a dnd5e 7 |
+| `scripts/dnd5e-release.mjs` | From 0.65.0: whether the world's dnd5e is older than 6.1, the first the module works under, as module.json names it too; there the module registers nothing, and tells each Gamemaster once, as the world loads |
 | `scripts/command-enchant.mjs` | Enchant activities (Magic Weapon, Shillelagh, Flame Tongue…) on the character's own items: the profile and item a use is made with, as the player chose them, the enchantment applied as the card's tray would, and enchantments ended; sending a character's sheet ahead of what a command changed |
 | `scripts/command-summon.mjs` | Summoning from the app, from 0.54.0: the creature, type and size a use names, checked at the level it's cast at; written on its card where dnd5e would ask; and chosen beforehand in dnd5e's dialog when that card's Summon button is clicked; from 0.58.0 the creatures a summoning by Challenge Rating may summon, listed for its player or, from 0.61.0, the Gamemaster, from the campaign's Summoned and transformed creatures come from, the one a use names checked and noted on its card, and placed from its Summon button without dnd5e's compendium browser; from 0.59.0, by the same kind, a transformation's by Challenge Rating, through `command-transform.mjs` |
 | `scripts/command-transform.mjs` | Transformations with a choice from the app, from 0.59.0: the way and creature a use names, checked at the level it's cast at; noted on its card, and answered to dnd5e or Midi-QOL as it's cast in place of dnd5e's compendium browser; whether a card notes its creature as it should, by a compendium Actor's uuid and a name of 1 to 200 characters, which `command-summon.mjs` asks of a summoning's card too; the creatures one by Challenge Rating may become, listed for `command-summon.mjs`; and a Shift-click on its card's Transform, which opens the browser for another |
@@ -1635,7 +1712,7 @@ workflow checks the archive, and fails the release where it holds any of them, o
 | `scripts/command-prepare.mjs` | Preparing and unpreparing a character's spells from the app, as dnd5e's menu does; nothing posted |
 | `scripts/command-effects.mjs` | A player's own effects turned off, on and deleted from the app, from 0.39.0, by the campaign's switch under dnd5e: fetching them from an app that takes them; each checked against what `sheet-effects.mjs` says its player may do, written with the mark of the app's own Turn off, and read again; the hook that clears the mark on any other change; nothing posted |
 | `scripts/command-hit-points.mjs` | Hit points and temporary hit points set from the app, from 0.44.0, by the campaign's switch, on by default, under dnd5e: fetching them from an app that takes them; the character's, its form's or a companion's, each field only from the number the app showed, within the maximum the sheet shows, one plain update read again; nothing posted |
-| `scripts/command-plain.mjs` | A plain roll of the app's dice tray, from 0.44.0, wherever players' rolls are made: its formula from the dice and the number added, made by dnd5e's basic roll with the player's dice, its card dnd5e 5's generic roll or dnd5e 6's generic message |
+| `scripts/command-plain.mjs` | A plain roll of the app's dice tray, from 0.44.0, wherever players' rolls are made: its formula from the dice and the number added, made by dnd5e's basic roll with the player's dice, its card dnd5e's generic message |
 | `scripts/pack-creatures.mjs` | The creatures an Actor compendium's index lists, never loading one, from 0.58.0 a script of its own: the fields they're judged and shown by, their size, armor class and speeds as the sheet labels them, and the folders whose creatures are a spell's, an item's or a summon's; read alike by Wild Shape's Beasts, a summoning's creatures and, from 0.59.0, a transformation's; and from 0.59.0 the compendiums a campaign's players choose a creature from, and those of their creatures that fit, listed strongest first |
 | `scripts/wild-shape-effects.mjs` | Which of a Wild Shape form's effects come back with the druid, from 0.49.0: those gained in form, told from the creature's own and the form's own doing, and those of the druid's taken off it; from 0.58.0 a concentration begun in form and what it keeps up, an effect of the druid's changed on the form, and the status effects that come back as conditions do |
 | `scripts/wild-shape-cards.mjs` | From 0.59.0, a Wild Shape form's chat cards of the druid's own items pointed at her own copy as the form is deleted, on the bridge, so that their buttons find her spell after the return, and the app's damage does, but for a Midi-QOL use, whose workflow was the form's. A script of its own as the one part of Wild Shape that writes chat messages, which `wild-shape.mjs` calls |
@@ -1643,11 +1720,12 @@ workflow checks the archive, and fails the release where it holds any of them, o
 | `scripts/wild-shape-hooks.mjs` | Wild Shape's hooks, from 0.40.0, and the watch that ends each form when it's due, on the bridge: as world time moves, as a form or its effects change, when a character's queue of commands settles, and when a browser becomes the one that sends; from 0.54.0, also on the bridge, a known form's source and the settings that decide whether one from anywhere is used from the app; from 0.58.0, on the bridge, a concentration of the druid's ended on her or her form ended on the other, and on the client that made it, a change to one of her effects on the form noted |
 | `scripts/sheet-wild-shape.mjs` | A 2024 druid's `wildShape` block and a transformed character's `form` on the sheet, from 0.40.0 |
 | `scripts/command-wildshape.mjs` | Wild Shape from the app, from 0.40.0, by the campaign's switch under dnd5e: what its hello says of it; `transform`, `revert`, `learn` and `forms`, every check before any write; the use spent on the character's own feature and refunded where the change doesn't happen; dnd5e's own change with the module's numbers; the chat lines, from 0.60.0 with "a" or "an" before a form's name as it's said, by the app's own rule |
-| `scripts/command-dishes.mjs` | Dishes from the Magical Recipe Book, from 0.38.0: whether a campaign takes them, by its own switch under dnd5e 5, and what its hello says of them; each dish command posted once as its card, answered again from its card or its tombstone |
+| `scripts/command-dishes.mjs` | Dishes from the Magical Recipe Book, from 0.38.0: whether a campaign takes them, by its own switch under dnd5e, and what its hello says of them; each dish command posted once as its card, answered again from its card or its tombstone |
 | `scripts/dish-card.mjs` | A dish's card, whispered to the Gamemasters and the campaign's players: its words, its buttons for Gamemasters, what became of it for anyone, the dialog of who ate it, serving it and setting it aside; which apps take dishes, and telling them what was decided, again after a drop and after every hello; deleted cards' tombstones; one dish effect per character |
-| `scripts/dish-effects.mjs` | A dish's Active Effect: its changes on dnd5e 5.3.3's paths, its one-offs, its duration and flags; whether the system is one dishes are taken under, dnd5e 5; cookbook strings made inert for enrichers; dish effects ended once their time has passed; the long rest's top-up |
+| `scripts/dish-effects.mjs` | A dish's Active Effect: its changes on dnd5e 6's paths, its one-offs, its duration and flags; whether the system is one dishes are taken under, dnd5e 6; cookbook strings made inert for enrichers; dish effects ended once their time has passed; the long rest's top-up |
+| `scripts/exhaustion.mjs` | From 0.65.0: setting a character's exhaustion, a dish's levels (`dish-card.mjs`) and those a druid brings back from a form (`wild-shape.mjs`) alike. dnd5e 6 keeps it twice, as the condition's level, which counts, and as a number stored on the character: the number is written, and the condition follows it; where the number is that level already, as after a click on the condition, the condition is changed instead. It imports nothing |
 | `scripts/dice-plan.mjs` | Giving a player's roll the dice they rolled, Elven Accuracy's third d20 too, planning damage's dice as the world rolls them, an app roll's critical hits as dnd5e makes them, and the self-test that it works; from 0.42.0, the dice a typed roll's effects add, by faces and sign, and its rerolls kept at the table, each with its own self-test; from 0.44.0, a later roll's dice given per term, a die thrown again waiting for its value where the throw before it was its player's, and dnd5e's dice costs told by the use's spending, the module's own check of one, and Midi-QOL's of a use from the app, Foundry's computer dice; from 0.49.0, so is Midi-QOL's check of a reaction it looks for; from 0.53.0, so is its check of a use where it spends without its dialog, and of the activity it pairs with an attack; from 0.64.0, a number of dice or a size written as a sum worked out before the dice are planned or counted |
-| `scripts/later-dice.mjs` | From 0.44.0, under dnd5e 5, the dice the game rolls later asked of a player typing theirs: a typed roll's run, bound to its Midi-QOL workflow; which rolls are its, by their subject, workflow, a use's own spending (its consumption hooks, and Midi's check of a workflow's other activity's consumption) and Midi's bonus damage; whether Midi-QOL rolls an actor's damage itself, at its average, so that none of it is asked, for `command-uses.mjs` too; one ask per step, or per die thrown again, a minute's wait, the Gamemaster's window with Roll it now, the answers and their refusals, what the watchdog doesn't count, the hello's list, and its self-test; from 0.64.0, their numbers of dice worked out first, so that every die is asked |
+| `scripts/later-dice.mjs` | From 0.44.0, the dice the game rolls later asked of a player typing theirs: a typed roll's run, bound to its Midi-QOL workflow; which rolls are its, by their subject, workflow, a use's own spending (its consumption hooks, and Midi's check of a workflow's other activity's consumption) and Midi's bonus damage; whether Midi-QOL rolls an actor's damage itself, at its average, so that none of it is asked, for `command-uses.mjs` too; one ask per step, or per die thrown again, a minute's wait, the Gamemaster's window with Roll it now, the answers and their refusals, what the watchdog doesn't count, the hello's list, and its self-test; from 0.64.0, their numbers of dice worked out first, so that every die is asked |
 | `scripts/apps/settings-window.mjs` | The settings window: General, Modules, each campaign's players, party, from 0.54.0 companions, player actions and connection test, what its players see in chat, and the Roster; and from 0.39.0 the links to the module's issue forms at the end of its side |
 | `scripts/apps/help-window.mjs` | From 0.39.0, Configure Settings' Report a bug or request a feature, which any user may open: the links to the module's issue forms |
 | `scripts/issue-links.mjs` | From 0.39.0, the module's bug and feature forms on GitHub, the bug form's with the module's, Foundry's and the system's versions filled in |
@@ -1656,6 +1734,6 @@ workflow checks the archive, and fails the release where it holds any of them, o
 | `templates/help.hbs` | From 0.39.0, the window with the links to the module's issue forms |
 | `icons/` | The module's own icons: a dish's badge, and a boon's and a bane's effect |
 | `tools/echo-listener.mjs` | Stand-in listener for development |
-| `test/` | The harness: the module's scripts run in Node against stand-ins for Foundry and Midi-QOL and dnd5e's real dice ([test/README.md](test/README.md)); the app's e2e uses its stand-ins too; and the guard on the scripts' imports, which `npm test` runs first |
+| `test/` | The harness: the module's scripts run in Node against stand-ins for Foundry and Midi-QOL and against dnd5e's own code ([test/README.md](test/README.md)); the app's e2e uses its stand-ins too; and the guard on the scripts' imports, which `npm test` runs first |
 | `PROTOCOL.md` | Event envelope and payload reference |
 | `CLAUDE.md` | For whoever changes the module, a person or Claude: the layers its scripts stand in and what may import what, where state and a new command's check and run go, how the harness is kept, and the module's other standing rules |

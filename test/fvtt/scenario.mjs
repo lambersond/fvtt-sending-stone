@@ -119,20 +119,21 @@ settings.set('chatScope', 'all')
 ok("'its characters' messages only' sends a campaign just what its characters said")
 
 // ---- Chat cards that ask for a save, and their DCs ----
-// dnd5e's cards as its templates render them: a roll request (roll-request-card.hbs, with
-// createRollLabel's labels), and a save's and a check's activity cards (activity-card.hbs, with
-// save.mjs's and check.mjs's labels).
-CONFIG.DND5E = { abilities: Object.fromEntries([['str', 'Strength'], ['dex', 'Dexterity'], ['con', 'Constitution']].map(([key, label]) => [key, { label }])) }
-// A request for a link whose author hid its DC (hideDC) keeps the DC on its button, marked so, and
-// labels it without the DC either way (enrichers.mjs: handlePostRequest, createRollLabel).
-const requestHtml = (buttons) => `<div class="chat-card request-card">
-    <div class="card-buttons">
-        ${buttons.map(({ ability, dc, type = 'save', hideDC = false }) => `<button data-type="${type}"${ability ? ` data-ability="${ability}"` : ''}${dc ? ` data-dc="${dc}"` : ''}${hideDC ? ' data-hide-dc="true"' : ''} data-format="${type === 'save' ? 'long' : 'short'}" data-action="rollRequest" data-visibility="all">
-            <span class="visible-dc"><i class="fas fa-shield-heart"></i>${(dc && !hideDC) ? `DC ${dc} ` : ''}${CONFIG.DND5E.abilities[ability]?.label ?? 'Concentration '}${type === 'save' ? ' saving throw' : ''}</span>
-            <span class="hidden-dc"><i class="fas fa-shield-heart"></i>${CONFIG.DND5E.abilities[ability]?.label ?? 'Concentration '}${type === 'save' ? ' saving throw' : ''}</span>
-        </button>`).join('\n        ')}
-    </div>
-</div>`
+// A request as dnd5e posts it for a link (D6 enrichers.mjs:1778-1814), its buttons in its data and
+// labeled as createRollLabel does (:1596-1657); and a save's and a check's activity cards
+// (activity-card.hbs, with save.mjs's and check.mjs's labels).
+CONFIG.DND5E = { abilities: Object.fromEntries([['str', 'Strength'], ['dex', 'Dexterity'], ['con', 'Constitution'], ['int', 'Intelligence'], ['wis', 'Wisdom'], ['cha', 'Charisma'], ['hon', 'Honor']].map(([key, label]) => [key, { label }])) }
+CONFIG.DND5E.skills = { ath: { label: 'Athletics', ability: 'str' }, acr: { label: 'Acrobatics', ability: 'dex' }, slt: { label: 'Sleight of Hand', ability: 'dex' }, prc: { label: 'Perception', ability: 'wis' } }
+CONFIG.DND5E.tools = { thief: { ability: 'dex', id: 'Compendium.dnd5e.equipment24.Item.phbtulThievesToo' } }
+CONFIG.DND5E.vehicleTypes = { water: 'Water Vehicle' }
+const keyLabel = (key, { trait }) => ((trait === 'tool') ? ({ thief: "Thieves' Tools", water: 'Water Vehicle' })[key] : undefined) ?? key
+const createRollLabel = ({ type, ability, skill, tool, dc, hideDC }) => {
+  const named = (type === 'concentration') ? 'Concentration' : (CONFIG.DND5E.abilities[ability]?.label ?? '')
+  const using = skill ? CONFIG.DND5E.skills[skill]?.label : (tool && keyLabel(tool, { trait: 'tool' }))
+  return `${(dc && !hideDC) ? `DC ${dc} ` : ''}${using ? `${named} (${using})` : named}${{ save: ' saving throw', concentration: '' }[type] ?? ' check'}`
+}
+globalThis.dnd5e = { documents: { Trait: { keyLabel } }, enrichers: { createRollLabel } }
+const request = (type, buttons) => ({ type: 'prompt', content: '', system: { broadcast: true, buttons: buttons.map(button => ({ type, visibility: 'all', ...button })) } })
 const activityHtml = (name, buttons) => `<div class="chat-card activation-card">
     <section class="card-header description collapsible">
         <header class="summary">
@@ -170,91 +171,57 @@ const alice = users.get('alice')
 const fromAlice = { author: alice, _source: { author: 'alice' }, speakerActor: thorin, speaker: { actor: 'thorin' }, alias: 'Thorin' }
 
 settings.set('challengeVisibility', 'player')
-let sent2 = await card('r1', { content: requestHtml([{ ability: 'dex', dc: 15 }]) })
+let sent2 = await card('r1', request('save', [{ ability: 'dex', dc: 15 }]))
 assert.deepEqual([sent2.ask, sent2.text], [{ type: 'save', abilities: ['dex'] }, 'Dexterity saving throw'])
-sent2 = await card('r2', { content: requestHtml([{ ability: 'dex', dc: 15 }]), ...fromAlice })
+sent2 = await card('r2', { ...request('save', [{ ability: 'dex', dc: 15 }]), ...fromAlice })
 assert.deepEqual([sent2.ask, sent2.text], [{ type: 'save', abilities: ['dex'], dc: 15 }, 'DC 15 Dexterity saving throw'])
-sent2 = await card('r3', { content: requestHtml([{ ability: 'str', dc: 20 }, { ability: 'dex', dc: 20 }]) })
-assert.deepEqual([sent2.ask, sent2.text], [{ type: 'save', abilities: ['str', 'dex'] }, 'Strength saving throw Dexterity saving throw'])
-sent2 = await card('r4', { content: requestHtml([{ type: 'concentration', dc: 10 }]) })
+sent2 = await card('r3', request('save', [{ ability: 'str', dc: 20 }, { ability: 'dex', dc: 20 }]))
+assert.deepEqual([sent2.ask, sent2.text], [{ type: 'save', abilities: ['str', 'dex'] }, 'Strength saving throw\nDexterity saving throw'])
+sent2 = await card('r4', request('concentration', [{ dc: 10 }]))
 assert.deepEqual([sent2.ask, sent2.text], [{ type: 'concentration', abilities: [] }, 'Concentration'])
 settings.set('challengeVisibility', 'all')
-sent2 = await card('r5', { content: requestHtml([{ ability: 'dex', dc: 15 }]) })
+sent2 = await card('r5', request('save', [{ ability: 'dex', dc: 15 }]))
 assert.deepEqual([sent2.ask, sent2.text], [{ type: 'save', abilities: ['dex'], dc: 15 }, 'DC 15 Dexterity saving throw'])
-// One whose author hid its DC shows it no one, under Show all too, and from a player too; nor does
-// any card whose labels with and without the DC are the same.
-sent2 = await card('r5h', { content: requestHtml([{ ability: 'dex', dc: 15, hideDC: true }]) })
-assert.deepEqual([sent2.ask, sent2.text], [{ type: 'save', abilities: ['dex'] }, 'Dexterity saving throw'])
-sent2 = await card('r5i', { content: requestHtml([{ type: 'concentration', dc: 12, hideDC: true }]), ...fromAlice })
-assert.deepEqual([sent2.ask, sent2.text], [{ type: 'concentration', abilities: [] }, 'Concentration'])
-sent2 = await card('r5j', { content: requestHtml([{ ability: 'dex', dc: 15 }]).replace('DC 15 Dexterity', 'Dexterity') })
-assert.deepEqual([sent2.ask, sent2.text], [{ type: 'save', abilities: ['dex'] }, 'Dexterity saving throw'])
 settings.set('challengeVisibility', 'none')
-sent2 = await card('r6', { content: requestHtml([{ ability: 'dex', dc: 15 }]), ...fromAlice })
+sent2 = await card('r6', { ...request('save', [{ ability: 'dex', dc: 15 }]), ...fromAlice })
 assert.deepEqual([sent2.ask, sent2.text], [{ type: 'save', abilities: ['dex'] }, 'Dexterity saving throw'])
 settings.set('challengeVisibility', 'player')
-ok("a roll request card tells the app what it asks, its DC and its text's one label only where dnd5e's Challenge Visibility shows players, and never a DC the card hides")
+ok("a roll request card tells the app what it asks, its DC and its text's one label only where dnd5e's Challenge Visibility shows players")
 
-sent2 = await card('r7', { content: requestHtml([{ ability: 'constructor', dc: 15 }, { ability: 'dex', dc: 15 }]) })
+sent2 = await card('r7', request('save', [{ ability: 'constructor', dc: 15 }, { ability: 'dex', dc: 15 }]))
 assert.deepEqual(sent2.ask, { type: 'save', abilities: ['dex'] })
 sent2 = await card('r8', {
-  content: requestHtml([{ ability: 'dex', dc: 11 }]), ...fromAlice,
+  ...request('save', [{ ability: 'dex', dc: 11 }]), ...fromAlice,
   flavor: 'EDITOR.DND5E.Inline.RollRequest: &lt;b&gt;Fire &amp; Ice&lt;/b&gt;',
   flags: { 'sending-stone': { request: 'req-1', ask: { actorId: 'thorin', text: '00000000e00001', link: 0 } } },
 })
 assert.deepEqual(sent2.ask, { type: 'save', abilities: ['dex'], dc: 11, label: '<b>Fire & Ice</b>' })
-assert.equal((await card('r9', { content: requestHtml([{ ability: 'dex', dc: 11 }]), flavor: 'EDITOR.DND5E.Inline.RollRequest: Fake' })).ask.label, undefined)
+assert.equal((await card('r9', { ...request('save', [{ ability: 'dex', dc: 11 }]), flavor: 'EDITOR.DND5E.Inline.RollRequest: Fake' })).ask.label, undefined)
 ok("an ability only dnd5e has is asked; the module's own ask says what asks, unescaped, and no other card does")
 
-// A request for a check, as dnd5e's handlePostRequest makes it for a /check, /skill or /tool link
-// (createCheckRequestButtons, createRequestButton, createRollLabel): a button for each check, with
-// its kind, ability, skill or tool, DC and the short format, and the tool a skill is checked using.
-CONFIG.DND5E.abilities.int = { label: 'Intelligence' }
-CONFIG.DND5E.abilities.wis = { label: 'Wisdom' }
-CONFIG.DND5E.abilities.cha = { label: 'Charisma' }
-CONFIG.DND5E.abilities.hon = { label: 'Honor' }
-CONFIG.DND5E.skills = { ath: { label: 'Athletics', ability: 'str' }, acr: { label: 'Acrobatics', ability: 'dex' }, slt: { label: 'Sleight of Hand', ability: 'dex' }, prc: { label: 'Perception', ability: 'wis' } }
-CONFIG.DND5E.tools = { thief: { ability: 'dex', id: 'Compendium.dnd5e.equipment24.Item.phbtulThievesToo' } }
-CONFIG.DND5E.vehicleTypes = { water: 'Water Vehicle' }
-globalThis.dnd5e = { documents: { Trait: { keyLabel: (key, { trait }) => ((trait === 'tool') ? ({ thief: "Thieves' Tools", water: 'Water Vehicle' })[key] : undefined) ?? key } } }
-const CHECK_ICON = '<i class="dnd5e-icon" data-src="systems/dnd5e/icons/svg/ability-score-improvement.svg"></i>'
-const checkLabel = ({ ability, skill, tool }) => {
-  const named = CONFIG.DND5E.abilities[ability]?.label ?? ''
-  const type = skill ? CONFIG.DND5E.skills[skill]?.label : (tool ? globalThis.dnd5e.documents.Trait.keyLabel(tool, { trait: 'tool' }) : null)
-  return type ? `${named} (${type})` : named
-}
-const checkRequestHtml = buttons => `<div class="chat-card request-card">
-    <div class="card-buttons">
-        ${buttons.map(({ type = 'skill', ability, skill, tool, usingTool, dc, hideDC = false }) => `<button data-type="${type}"${ability ? ` data-ability="${ability}"` : ''}${skill ? ` data-skill="${skill}"` : ''}${tool ? ` data-tool="${tool}"` : ''}${usingTool ? ` data-using-tool="${usingTool}"` : ''}${dc ? ` data-dc="${dc}"` : ''}${hideDC ? ' data-hide-dc="true"' : ''} data-format="short" data-action="rollRequest" data-visibility="all">
-            <span class="visible-dc">${CHECK_ICON}${(dc && !hideDC) ? `DC ${dc} ` : ''}${checkLabel({ ability, skill, tool })}</span>
-            <span class="hidden-dc">${CHECK_ICON}${checkLabel({ ability, skill, tool })}</span>
-        </button>`).join('\n        ')}
-    </div>
-</div>`
+// A request for a check, for a /check, /skill or /tool link: a button for each check, with its kind,
+// ability, skill or tool and DC, and the tool a skill is checked using.
 const athAcr = [{ ability: 'str', skill: 'ath', dc: 12 }, { ability: 'dex', skill: 'acr', dc: 12 }]
 const asAthAcr = { type: 'check', checks: [{ type: 'skill', ability: 'str', skill: 'ath' }, { type: 'skill', ability: 'dex', skill: 'acr' }] }
 settings.set('challengeVisibility', 'player')
 // [[/check skill=ath/acr dc=12]]: the Gamemaster's, its DC hidden from players under "only from
 // other players"; a player's, shown.
-sent2 = await card('c1', { content: checkRequestHtml(athAcr) })
-assert.deepEqual([sent2.ask, sent2.text], [asAthAcr, 'Strength (Athletics) Dexterity (Acrobatics)'])
-sent2 = await card('c2', { content: checkRequestHtml(athAcr), ...fromAlice })
-assert.deepEqual([sent2.ask, sent2.text], [{ ...asAthAcr, dc: 12 }, 'DC 12 Strength (Athletics) DC 12 Dexterity (Acrobatics)'])
+sent2 = await card('c1', request('skill', athAcr))
+assert.deepEqual([sent2.ask, sent2.text], [asAthAcr, 'Strength (Athletics) check\nDexterity (Acrobatics) check'])
+sent2 = await card('c2', { ...request('skill', athAcr), ...fromAlice })
+assert.deepEqual([sent2.ask, sent2.text], [{ ...asAthAcr, dc: 12 }, 'DC 12 Strength (Athletics) check\nDC 12 Dexterity (Acrobatics) check'])
 settings.set('challengeVisibility', 'all')
 // [[/check str 15]], [[/tool thief 15]], [[/check slt thief]] under the 2024 rules, and a kind of
-// vehicle with an ability the author gave it: a tool named as dnd5e names it, never by its label.
-sent2 = await card('c3', { content: checkRequestHtml([{ type: 'check', ability: 'str', dc: 15 }]) })
-assert.deepEqual([sent2.ask, sent2.text], [{ type: 'check', checks: [{ type: 'check', ability: 'str' }], dc: 15 }, 'DC 15 Strength'])
-sent2 = await card('c4', { content: checkRequestHtml([{ type: 'tool', ability: 'dex', tool: 'thief', dc: 15 }]).replaceAll("(Thieves' Tools)", '(Fake Tools)') })
-assert.deepEqual([sent2.ask, sent2.text], [{ type: 'check', checks: [{ type: 'tool', ability: 'dex', tool: 'thief', name: "Thieves' Tools" }], dc: 15 }, 'DC 15 Dexterity (Fake Tools)'])
-sent2 = await card('c5', { content: checkRequestHtml([{ ability: 'dex', skill: 'slt', usingTool: 'thief' }, { type: 'tool', ability: 'int', tool: 'water' }]) })
+// vehicle with an ability the author gave it: a tool named as dnd5e names it.
+sent2 = await card('c3', request('check', [{ ability: 'str', dc: 15 }]))
+assert.deepEqual([sent2.ask, sent2.text], [{ type: 'check', checks: [{ type: 'check', ability: 'str' }], dc: 15 }, 'DC 15 Strength check'])
+sent2 = await card('c4', request('tool', [{ ability: 'dex', tool: 'thief', dc: 15 }]))
+assert.deepEqual([sent2.ask, sent2.text], [{ type: 'check', checks: [{ type: 'tool', ability: 'dex', tool: 'thief', name: "Thieves' Tools" }], dc: 15 }, "DC 15 Dexterity (Thieves' Tools) check"])
+sent2 = await card('c5', request('skill', [{ ability: 'dex', skill: 'slt', usingTool: 'thief' }, { type: 'tool', ability: 'int', tool: 'water' }]))
 assert.deepEqual(sent2.ask, { type: 'check', checks: [{ type: 'skill', ability: 'dex', skill: 'slt' }, { type: 'tool', ability: 'int', tool: 'water', name: 'Water Vehicle' }] })
-// One whose author hid its DC shows it no one, under Show all too.
-sent2 = await card('c6', { content: checkRequestHtml([{ ability: 'str', skill: 'ath', dc: 18, hideDC: true }]) })
-assert.deepEqual([sent2.ask, sent2.text], [{ type: 'check', checks: [{ type: 'skill', ability: 'str', skill: 'ath' }] }, 'Strength (Athletics)'])
 settings.set('challengeVisibility', 'none')
-sent2 = await card('c7', { content: checkRequestHtml(athAcr), ...fromAlice })
-assert.deepEqual([sent2.ask, sent2.text], [asAthAcr, 'Strength (Athletics) Dexterity (Acrobatics)'])
+sent2 = await card('c7', { ...request('skill', athAcr), ...fromAlice })
+assert.deepEqual([sent2.ask, sent2.text], [asAthAcr, 'Strength (Athletics) check\nDexterity (Acrobatics) check'])
 settings.set('challengeVisibility', 'player')
 ok("a check's roll request card tells the app the checks it asks for, an ability, skill or tool, a tool by dnd5e's name for it, and its DC only where players may see it")
 
@@ -263,39 +230,39 @@ ok("a check's roll request card tells the app the checks it asks for, an ability
 // nothing of the app. Changed on purpose (0.52.0, item 65): c8 has no Honor button, Honor being an
 // ability the game has (below), no longer one passed over.
 CONFIG.DND5E.skills['odd.one'] = { label: 'Oddity', ability: 'str' }
-sent2 = await card('c8', { content: checkRequestHtml([{ ability: 'str', skill: 'odd.one' },
+sent2 = await card('c8', request('skill', [{ ability: 'str', skill: 'odd.one' },
   { ability: 'constructor', skill: 'ath' }, { ability: 'str', skill: 'constructor' }, { type: 'tool', ability: 'dex', tool: 'toString' },
   { type: 'check', ability: 'spellcasting' }, { type: 'tool', tool: 'water' }, { type: 'attack', ability: 'dex' }, { skill: 'acr' }, { ability: 'str', skill: 'ath' }, { ability: 'dex', skill: 'ath' },
-]) })
+]))
 assert.deepEqual(sent2.ask, { type: 'check', checks: [{ type: 'skill', ability: 'dex', skill: 'acr' }, { type: 'skill', ability: 'str', skill: 'ath' }] })
 delete CONFIG.DND5E.skills['odd.one']
 // Since 0.52.0 a card is asked whole or not at all: to an app before 0.52.0, one with a check on an
 // ability the game has past the six, Honor, asks nothing of it, never the rest alone.
-assert.equal((await card('c9', { content: checkRequestHtml([{ type: 'check', ability: 'hon' }, { ability: 'str', skill: 'nope' }]) })).ask, null)
-assert.equal((await card('c13', { content: checkRequestHtml([{ ability: 'str', skill: 'ath' }, { type: 'check', ability: 'hon' }]) })).ask, null)
+assert.equal((await card('c9', request('skill', [{ type: 'check', ability: 'hon' }, { ability: 'str', skill: 'nope' }]))).ask, null)
+assert.equal((await card('c13', request('skill', [{ ability: 'str', skill: 'ath' }, { type: 'check', ability: 'hon' }]))).ask, null)
 // A save on any ability the game has is asked, as since 0.17.0: dnd5e's Sanity too.
 CONFIG.DND5E.abilities.san = { label: 'Sanity' }
-assert.deepEqual((await card('c14', { content: requestHtml([{ ability: 'wis', dc: 13 }, { ability: 'san', dc: 13 }]) })).ask, { type: 'save', abilities: ['wis', 'san'] })
+assert.deepEqual((await card('c14', request('save', [{ ability: 'wis', dc: 13 }, { ability: 'san', dc: 13 }]))).ask, { type: 'save', abilities: ['wis', 'san'] })
 // To an app that says it reads checks on any ability, since 0.52.0: Honor, a world's own skill on
 // it and a world's own Luck, whole; c9's Honor, its unknown skill passed over; a save as ever.
 const { noteAnyAbilityFormat } = await import(`${MODULE}/scripts/check-abilities.mjs`)
 noteAnyAbilityFormat('camp-a', { anyAbility: 1 })
 CONFIG.DND5E.abilities.luck = { label: 'Luck' }
 CONFIG.DND5E.skills.eti = { label: 'Etiquette', ability: 'hon' }
-sent2 = await card('c15', { content: checkRequestHtml([{ type: 'check', ability: 'hon', dc: 12 }, { ability: 'hon', skill: 'eti', dc: 12 }, { type: 'check', ability: 'luck', dc: 12 }]) })
+sent2 = await card('c15', request('check', [{ ability: 'hon', dc: 12 }, { type: 'skill', ability: 'hon', skill: 'eti', dc: 12 }, { ability: 'luck', dc: 12 }]))
 assert.deepEqual(sent2.ask, { type: 'check', checks: [{ type: 'check', ability: 'hon' }, { type: 'skill', ability: 'hon', skill: 'eti' }, { type: 'check', ability: 'luck' }] })
-assert.deepEqual((await card('c16', { content: checkRequestHtml([{ type: 'check', ability: 'hon' }, { ability: 'str', skill: 'nope' }]) })).ask, { type: 'check', checks: [{ type: 'check', ability: 'hon' }] })
-assert.deepEqual((await card('c17', { content: requestHtml([{ ability: 'wis', dc: 13 }, { ability: 'san', dc: 13 }]) })).ask, { type: 'save', abilities: ['wis', 'san'] })
+assert.deepEqual((await card('c16', request('skill', [{ type: 'check', ability: 'hon' }, { ability: 'str', skill: 'nope' }]))).ask, { type: 'check', checks: [{ type: 'check', ability: 'hon' }] })
+assert.deepEqual((await card('c17', request('save', [{ ability: 'wis', dc: 13 }, { ability: 'san', dc: 13 }]))).ask, { type: 'save', abilities: ['wis', 'san'] })
 noteAnyAbilityFormat('camp-a', {})
 delete CONFIG.DND5E.abilities.luck
 delete CONFIG.DND5E.skills.eti
 delete CONFIG.DND5E.abilities.san
 const eleven = [...['str', 'dex', 'con', 'int', 'wis', 'cha'].map(ability => ({ type: 'check', ability })),
-  ...['ath', 'acr', 'slt', 'prc'].map(skill => ({ skill, ability: CONFIG.DND5E.skills[skill].ability })), { type: 'tool', ability: 'dex', tool: 'thief' }]
-assert.equal((await card('c10', { content: checkRequestHtml(eleven) })).ask, null)
-assert.equal((await card('c11', { content: checkRequestHtml(eleven.slice(1)) })).ask.checks.length, 10)
+  ...['ath', 'acr', 'slt', 'prc'].map(skill => ({ type: 'skill', skill, ability: CONFIG.DND5E.skills[skill].ability })), { type: 'tool', ability: 'dex', tool: 'thief' }]
+assert.equal((await card('c10', request('check', eleven))).ask, null)
+assert.equal((await card('c11', request('check', eleven.slice(1)))).ask.checks.length, 10)
 // A save's request is asked as a save, though the card has a check's button too.
-sent2 = await card('c12', { content: requestHtml([{ ability: 'dex', dc: 15 }]).replace('</div>\n</div>', `${checkRequestHtml([{ ability: 'str', skill: 'ath' }])}</div>\n</div>`) })
+sent2 = await card('c12', request('save', [{ type: 'skill', ability: 'str', skill: 'ath' }, { ability: 'dex', dc: 15 }]))
 assert.deepEqual(sent2.ask, { type: 'save', abilities: ['dex'] })
 delete CONFIG.DND5E.abilities.hon
 delete globalThis.dnd5e

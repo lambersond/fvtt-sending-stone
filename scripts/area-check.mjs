@@ -1,6 +1,7 @@
 import { MODULE_ID } from "./constants.mjs";
 import { dnd5eGeneration } from "./dnd5e-generation.mjs";
 import { isBridge } from "./bridge-role.mjs";
+import { inState, midiCard, midiWorkflow, workflowOver } from "./midi-card.mjs";
 import {
   cardActivity, currentTargets, midiAreaAroundUser, midiAutoTargetOf, midiQueued, setTargets, storedUseOf
 } from "./command-uses.mjs";
@@ -31,12 +32,6 @@ export const AREA_SLACK = 0.01;
  * @type {{action: string, dataset: {action: string}}}
  */
 const PLACE = { action: "placeTemplate", dataset: { action: "placeTemplate" } };
-
-/**
- * The states a Midi-QOL workflow has ended in, as command-uses.mjs's `workflowSettled` reads them.
- * @type {string[]}
- */
-const ENDED = ["WorkflowState_Completed", "WorkflowState_RollFinished", "WorkflowState_Cleanup"];
 
 /**
  * What of a measured template's data changes its shape or where it is.
@@ -75,7 +70,7 @@ function drawAreaCheck(message, html) {
   const found = placeableUseOf(card);
   if ( !found ) return;
   const settings = globalThis.MidiQOL?.configSettings?.() ?? {};
-  const midi = found.stored.path === "midi";
+  const midi = midiCard(card);
   if ( !settledFor(card, found, settings) ) return;
   const check = checkOf(card);
   const page = html.ownerDocument;
@@ -165,26 +160,27 @@ function placeableUseOf(card) {
   const type = activity?.target?.template?.type;
   if ( !type || !CONFIG.DND5E?.areaTargetTypes?.[type]?.template ) return null;
   if ( activity.shouldHideChatButton?.(PLACE, card) === true ) return null;
-  if ( (stored.path === "midi") && (midiAreaAroundUser(activity) === "template") ) return null;
+  if ( midiCard(card) && (midiAreaAroundUser(activity) === "template") ) return null;
   return { stored, activity };
 }
 
 /**
  * Is a use done with the Gamemaster's targets, so that its area may be placed: always without
  * Midi-QOL or under its Auto Target off; else once its damage is in, or it has none to wait for, and
- * on the bridge, which ran its workflow, once that has ended there too. Another Gamemaster's client
- * never had the workflow, and reads the card alone.
+ * on the bridge, which ran its workflow, once that is over there too, or was rebuilt from the card
+ * after a reload, begun by nothing. Another Gamemaster's client never ran it, and reads the card
+ * alone.
  * @param {ChatMessage} card
  * @param {{stored: object, activity: Activity}} found   What `placeableUseOf` gave.
  * @param {object} settings                              Midi's settings.
  * @returns {boolean}
  */
 function settledFor(card, { stored, activity }, settings) {
-  if ( (stored.path !== "midi") || (midiAutoTargetOf(activity, settings) === "none") ) return true;
+  if ( !midiCard(card) || (midiAutoTargetOf(activity, settings) === "none") ) return true;
   const done = Boolean(card.flags?.[MODULE_ID]?.damage) || (stored.preview === null);
   if ( !done || !isBridge() ) return done;
-  const workflow = globalThis.MidiQOL?.Workflow?.getWorkflow?.(card.uuid);
-  return !workflow || ENDED.some(state => workflow.currentAction === workflow[state]);
+  const workflow = midiWorkflow(card);
+  return !workflow || workflowOver(workflow) || inState(workflow, ["NoAction"]);
 }
 
 /**
@@ -227,8 +223,8 @@ function checkWords(check) {
 async function placeArea(card, button) {
   const found = placeableUseOf(card);
   if ( !found ) return;
-  const { stored, activity } = found;
-  const midi = stored.path === "midi";
+  const { activity } = found;
+  const midi = midiCard(card);
   const settings = globalThis.MidiQOL?.configSettings?.() ?? {};
   // Auto Target as it is now, not as the use was made: whether Midi might target from the area as
   // it's made follows its setting then, so whether a use in flight could be retargeted does too.
@@ -524,7 +520,7 @@ async function selectInside(card, button) {
   };
   button.disabled = true;
   try {
-    await ((storedUseOf(card)?.path === "midi") ? midiQueued(select) : select());
+    await (midiCard(card) ? midiQueued(select) : select());
   } catch (err) {
     console.error(`${MODULE_ID} | Those inside an area couldn't be targeted:`, err);
   } finally {

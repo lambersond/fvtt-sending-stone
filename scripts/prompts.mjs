@@ -1,11 +1,12 @@
 import { EVENTS, MODULE_ID, PROMPT_LIFETIME } from "./constants.mjs";
 import { canSend } from "./bridge-role.mjs";
 import { getCampaigns, prompting } from "./campaigns.mjs";
-import { campaignCharacterId, endedForms, originalOf } from "./characters.mjs";
-import { askedSave, chatAudience } from "./chat-data.mjs";
+import { campaignCharacterId, endedForms, originalOf, speakerCharacterId } from "./characters.mjs";
+import { askedSave, cardSource, chatAudience, savedFrom } from "./chat-data.mjs";
 import { resultsAlways } from "./config.mjs";
 import { companionOfActor, companionPart, creatureKey } from "./creatures.mjs";
 import { companionPromptReader, onCompanionPromptReader, onCompanionsLeft, toldList } from "./creature-sync.mjs";
+import { midiCard } from "./midi-card.mjs";
 import { midiActivities } from "./midi-economy.mjs";
 import { findMidiPrompt, midiCompanionPrompts, midiOpenPrompts, releaseCompanionPrompts } from "./midi-prompts.mjs";
 import { showsChallenge } from "./results.mjs";
@@ -41,10 +42,7 @@ import { send } from "./transport.mjs";
  * @property {string[]} abilities              The abilities it may be rolled with, one for
  *                                             concentration.
  * @property {number|null} dc
- * @property {boolean} hideDC                  Does its card keep its DC from everyone, as dnd5e's
- *                                             request for a link whose author hid it does?
- * @property {boolean} showsDc                 May its player see the DC, unless the card hides it,
- *                                             and whether they saved?
+ * @property {boolean} showsDc                 May its player see the DC, and whether they saved?
  * @property {string|null} label               What asks, such as the spell, or what the character
  *                                             is concentrating on.
  * @property {number} openedAt                 When its card was posted, in milliseconds.
@@ -103,8 +101,7 @@ function companionPrompting(campaign) {
  */
 function leftToMidi(save, message) {
   if ( save.source !== "save" ) return false;
-  const workflowCard = (game.modules.get("midi-qol")?.active === true)
-    && (typeof message.flags?.["midi-qol"]?.messageType === "string");
+  const workflowCard = (game.modules.get("midi-qol")?.active === true) && midiCard(message);
   if ( !midiActivities() && !workflowCard ) return false;
   return globalThis.MidiQOL?.configSettings?.()?.autoCheckSaves !== "none";
 }
@@ -122,14 +119,15 @@ function overTimeAction(message) {
 
 /**
  * Whom a card asks a save of: the campaign's characters, of those whose players can read it: the one
- * concentrating, for dnd5e's concentration card, while they still concentrate on what it asked
- * about, as `concentratesSince` has it; the targets of a save's card; and, for a request a
- * Gamemaster posts in chat, every one. Since 0.41.0, where the campaign asks companions' saves, the
- * companions it was last told of too, each matched by its live actor: the one concentrating, whoever
- * its card is whispered to, as a concentration check gives nothing away; and a save card's targets,
- * where every character it's a companion of has a player who can read the card; never by a request.
- * Each once, with the actor its save is described by, the id part its prompt names, and the id it's
- * filed under, its key for a companion.
+ * who speaks it, for a card that asks no one else, and for dnd5e's concentration check while they
+ * still concentrate on what it asked about, as `concentratesSince` has it; the targets of a save's
+ * card; and, for a request a Gamemaster posts in chat, every one. Since 0.41.0, where the campaign
+ * asks companions' saves, the companions it was last told of too, each matched by its live actor: the
+ * one who speaks it, whoever the card is whispered to, as a concentration check gives nothing away;
+ * and a save card's targets, where every character it's a companion of has a player who can read the
+ * card; never by a request. Since 0.65.0 a character is asked what a form of theirs was, though the
+ * form has ended since (`endedForms`). Each once, with the actor its save is described by, the id part
+ * its prompt names, and the id it's filed under, its key for a companion.
  * @param {ChatMessage} message
  * @param {AskedSave} save
  * @param {Campaign} campaign
@@ -149,16 +147,18 @@ function askedOf(message, save, campaign) {
     }
   };
   switch ( save.source ) {
-    case "concentration":
-      if ( concentratesSince(message.speakerActor, message) ) {
-        character(campaignCharacterId(message.speakerActor, campaign));
+    case "concentration": {
+      const id = speakerCharacterId(message, campaign);
+      if ( (save.type !== "concentration") || concentratesSince(message.speakerActor ?? game.actors.get(id), message) ) {
+        character(id);
         companion(message.speakerActor, () => true);
       }
       break;
+    }
     case "save":
-      for ( const target of message.flags?.dnd5e?.targets ?? [] ) {
-        const actor = actorOf(target?.uuid);
-        character(campaignCharacterId(actor, campaign));
+      for ( const uuid of cardSource(message).targets ) {
+        const actor = actorOf(uuid);
+        character(campaignCharacterId(actor, campaign) ?? endedForms.get(String(uuid).split(".").at(-1)));
         companion(actor, entry => entry.of.every(id => readers.has(id)));
       }
       break;
@@ -173,7 +173,8 @@ function askedOf(message, save, campaign) {
  * Does a character still concentrate on what a concentration card asked them about, since module
  * 0.29.0: on something they began concentrating on no later than the card was posted, as both
  * documents' server clocks have it? Ended, as from the app, it asks them no more; and nor does it
- * once they concentrate on something new instead, which the card never asked about. An effect, or
+ * once they concentrate on something new instead, which the card never asked about. Since 0.65.0 what
+ * a form holds a copy of began when the character's own did, not when the form was made. An effect, or
  * a card, whose time can't be read is taken to be what the card asked about.
  * @param {Actor|null|undefined} actor
  * @param {ChatMessage} message   dnd5e's concentration card.
@@ -182,7 +183,7 @@ function askedOf(message, save, campaign) {
 function concentratesSince(actor, message) {
   const asked = message._stats?.createdTime;
   return Array.from(actor?.concentration?.effects ?? []).some(effect => {
-    const begun = effect._stats?.createdTime;
+    const begun = (originalOf(actor)?.effects.get(effect.id) ?? effect)._stats?.createdTime;
     return !Number.isFinite(begun) || !Number.isFinite(asked) || (begun <= asked);
   });
 }
@@ -242,7 +243,6 @@ function describePrompt(message, save, { actor, part, actorId }) {
     type: save.type,
     abilities,
     dc: save.dc,
-    hideDC: save.hideDC === true,
     showsDc: showsChallenge(message, actor),
     label: labelOf(message, save, actor),
     openedAt,
@@ -251,8 +251,8 @@ function describePrompt(message, save, { actor, part, actorId }) {
 }
 
 /**
- * What asks a character for a save: the spell or feature whose card it is, or what they're
- * concentrating on.
+ * What asks a character for a save: the spell or feature whose card it is, by the name its card keeps
+ * where it was used up in the casting, or what they're concentrating on.
  * @param {ChatMessage} message
  * @param {AskedSave} save
  * @param {Actor} actor
@@ -260,11 +260,11 @@ function describePrompt(message, save, { actor, part, actorId }) {
  */
 function labelOf(message, save, actor) {
   if ( save.source === "save" ) {
-    const uuid = message.flags?.dnd5e?.item?.uuid;
+    const { uuid, name } = cardSource(message).item ?? {};
     try {
-      return (uuid && fromUuidSync(uuid)?.name) || null;
+      return (uuid && fromUuidSync(uuid)?.name) || name || null;
     } catch {
-      return null;
+      return name || null;
     }
   }
   return (save.type === "concentration") ? concentratingOn(actor) : null;
@@ -317,13 +317,11 @@ function partsOf(message) {
  * @returns {boolean}
  */
 function answered(messageId, part) {
-  return game.messages.contents.some(message => (message.flags?.dnd5e?.originatingMessage === messageId)
-    && (message.flags?.dnd5e?.roll?.type === "save") && partsOf(message).has(part));
+  return game.messages.contents.some(message => (savedFrom(message) === messageId) && partsOf(message).has(part));
 }
 
 /**
- * A prompt as a campaign is told of it: its DC only where its player may see it, and never where its
- * card keeps it from everyone.
+ * A prompt as a campaign is told of it: its DC only where its player may see it.
  * @param {RollPrompt} prompt
  * @returns {object}
  */
@@ -334,7 +332,7 @@ function summarizePrompt(prompt) {
     messageId: prompt.messageId,
     type: prompt.type,
     abilities: prompt.abilities,
-    dc: (prompt.showsDc && !prompt.hideDC) ? prompt.dc : null,
+    dc: prompt.showsDc ? prompt.dc : null,
     label: prompt.label,
     openedAt: new Date(prompt.openedAt).toISOString(),
     expiresAt: new Date(prompt.expiresAt).toISOString()
@@ -415,8 +413,8 @@ function onCreateMessage(message) {
  * @param {ChatMessage} message
  */
 function closeAnswered(message) {
-  const origin = message.flags?.dnd5e?.originatingMessage;
-  if ( !origin || (message.flags?.dnd5e?.roll?.type !== "save") ) return;
+  const origin = savedFrom(message);
+  if ( !origin ) return;
   const reason = message.flags?.[MODULE_ID]?.request ? "answered" : "rolled";
   for ( const part of partsOf(message) ) closePrompt(promptId(origin, part), reason);
 }

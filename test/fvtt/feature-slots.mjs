@@ -1,28 +1,26 @@
-// A feature's spell slot (module 0.59.0): the spell slot an activity of anything but a spell
-// spends, as a druid's Wild Companion's "Summon with Spell Slot" does, named on the sheets built
-// for an app that reads it (`spellSlot`), with the levels dnd5e's usage dialog lets it spend where
-// its activity scales by the slot's level; none to an app that doesn't, byte for byte as before;
-// and the use from the app at the level chosen, spent as dnd5e's dialog spends it, its card scaled
-// to it, or refused "slot" for one it can't spend, nothing spent. A slot given back, as Font of
-// Magic's Regain Spell Slot gives one, is never named to an app at `featureSlots` 1, and one sent
-// for it is ignored; since module 0.61.0, to an app at 2, it's named (`slotBack`), with the levels
-// the character has slots of and what each costs, and one sent for it is given back at that level,
-// what else it spends worked out there, or refused, nothing spent (item 144). An item at a fixed
-// spell level, as a scroll written above its spell's own, is named the slot dnd5e spends once it
-// raises its use, and spends it (item 145). The real module; dnd5e 5.3.3's real dice classes, or
-// 6.0.5's with DND5E6=1; dnd5e's actors, items and activities ported (actor5e.mjs, activity5e.mjs);
-// scenes and tokens as v14 has them (token-core.mjs); with MIDI=1, midi-fake.mjs's workflow; a
-// stand-in Foundry core and app. Run with --import ./unref-timers.mjs --import
-// ./dnd5e-register.mjs, and SLIM_CHECK=1 (every full sheet posted slims and expands back).
+// A feature's spell slot (module 0.59.0): the spell slot an activity of anything but a spell spends, as
+// a druid's Wild Companion's "Summon with Spell Slot" does, named on the sheets built for an app that
+// reads it (`spellSlot`), with the levels dnd5e's usage dialog lets it spend where its activity scales
+// by the slot's level; none to an app that doesn't, byte for byte as before; and the use from the app
+// at the level chosen, spent as dnd5e's dialog spends it, its card scaled to it, or refused "slot" for
+// one it can't spend, nothing spent. A slot given back, as Font of Magic's Regain Spell Slot gives one,
+// is never named to an app at `featureSlots` 1, and one sent for it is ignored; since module 0.61.0, to
+// an app at 2, it's named (`slotBack`), with the levels the character has slots of and what each costs,
+// and one sent for it is given back at that level, what else it spends worked out there, or refused,
+// nothing spent (item 144). An item at a fixed spell level, as a scroll written above its spell's own,
+// is named the slot dnd5e spends once it raises its use, and spends it (item 145). The real module;
+// dnd5e's real dice classes; dnd5e's actors, items and activities ported (actor5e.mjs, activity5e.mjs);
+// scenes and tokens as v14 has them (token-core.mjs); with MIDI=1, midi-fake.mjs's workflow; a stand-in
+// Foundry core and app. Run with --import ./unref-timers.mjs --import ./dnd5e-register.mjs, and
+// SLIM_CHECK=1 (every full sheet posted slims and expands back).
 import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
 import { settings, user, users, actors } from './stub.mjs'
-import { DND5E5, DND5E6 as DND5E6_ROOT } from './paths.mjs'
+import { DND5E } from './paths.mjs'
 
 const MODULE = process.env.MODULE_DIR
 const MIDI = Boolean(process.env.MIDI)
-const DND5E6 = Boolean(process.env.DND5E6)
-const DND5E = DND5E6 ? `${DND5E6_ROOT}/module/dice` : `${DND5E5}/module/dice`
+const DICE = `${DND5E}/module/dice`
 let oks = 0
 const ok = message => { oks++; console.log('ok -', message) }
 
@@ -52,14 +50,13 @@ Date.now = () => realNow() + clock
 
 // ---- dnd5e ----
 const { messages } = await import('./dice-core.mjs')
-const { default: BasicDie } = await import(`${DND5E}/basic-die.mjs`)
-const { default: BasicRoll } = await import(`${DND5E}/basic-roll.mjs`)
-const { default: D20Die } = await import(`${DND5E}/d20-die.mjs`)
-const { default: D20Roll } = await import(`${DND5E}/d20-roll.mjs`)
-const { default: DamageRoll } = await import(`${DND5E}/damage-roll.mjs`)
+const { default: BasicDie } = await import(`${DICE}/basic-die.mjs`)
+const { default: BasicRoll } = await import(`${DICE}/basic-roll.mjs`)
+const { default: D20Die } = await import(`${DICE}/d20-die.mjs`)
+const { default: D20Roll } = await import(`${DICE}/d20-roll.mjs`)
+const { default: DamageRoll } = await import(`${DICE}/damage-roll.mjs`)
 Object.assign(CONFIG.Dice, { BasicDie, BasicRoll, D20Die, D20Roll, DamageRoll })
 CONFIG.Dice.terms.d = BasicDie
-if (DND5E6) game.system.version = '6.0.5'
 CONFIG.DND5E = {
   skills: { prc: { label: 'Perception', ability: 'wis' } },
   tools: {},
@@ -85,7 +82,6 @@ Object.assign(game.i18n.translations, {
 game.i18n.format = function (key, data = {}) {
   return this.localize(key).replace(/\{(\w+)\}/g, (match, name) => ((name in data) ? String(data[name]) : match))
 }
-globalThis._loc ??= (key, data) => (data ? game.i18n.format(key, data) : game.i18n.localize(key))
 
 const { Actor5e } = await import('./actor5e.mjs')
 const { AttackActivity, SaveActivity, DamageActivity, HealActivity, equip } = await import('./activity5e.mjs')
@@ -95,15 +91,7 @@ globalThis.dnd5e = {
   dice: { DamageRoll, simplifyRollFormula: formula => String(formula ?? '').trim() },
   utils: { formatCR: value => ((value === null) ? '—' : ({ 0.125: '⅛', 0.25: '¼', 0.5: '½' }[value] ?? String(value))) },
   documents: { activity: { AttackActivity, SaveActivity, DamageActivity, HealActivity } },
-  registry: {
-    messages: {
-      get(id, type) {
-        return [...messages.values()].filter(m => (m.flags?.dnd5e?.originatingMessage === id) && (m.flags?.dnd5e?.roll?.type === type))
-      },
-    },
-  },
 }
-globalThis.Item = { implementation: class { constructor(data) { Object.assign(this, data); this.system ??= {} } } }
 foundry.utils.escapeHTML ??= value => String(value).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#x27;' })[ch])
 foundry.applications.ux.TextEditor = { implementation: { async enrichHTML(html) { return String(html ?? '') } } }
 
@@ -654,7 +642,7 @@ async function refused(item, activity, fields = {}, campaign = 'camp-a') {
   // Through the forward, which spends none, unscaled: dnd5e scales nothing with a forward that can't
   // scale as its cause, and the module hands Midi-QOL no scaling. A slot it can't spend isn't refused.
   const free = await made('stormStrike', 'ssFree', { slot: 'spell3' })
-  assert.deepEqual([free.spent, free.card?.system?.scaling], [{}, undefined], 'the forward spends no slot, its card unscaled')
+  assert.deepEqual([free.spent, free.card?.system?.scaling], [{}, 0], 'the forward spends no slot, its card unscaled')
   if (MIDI) assert.equal(free.usage?.scaling, undefined, "Midi's usage unscaled")
   await thorin.items.get('stormStrike').update({ 'system.activities.ssFree.uses.spent': 0 })
   assert.deepEqual((await made('stormStrike', 'ssFree', { slot: 'pact' })).spent, {}, 'the forward at "pact" made, spending none')
@@ -782,5 +770,5 @@ const setPoints = (spent, actorId = 'thorin') => actors.get(actorId).items.get('
   setSlots()
   ok('S16: from an app at featureSlots 2, Regain Spell Slot with no slot, or null, gives a 1st back for 2 points')
 }
-console.log(`feature-slots${MIDI ? ' (Midi)' : ''}${DND5E6 ? ' (dnd5e 6)' : ''}: done, ${oks} ok`)
+console.log(`feature-slots${MIDI ? ' (Midi)' : ''} (dnd5e 6): done, ${oks} ok`)
 process.exit(0)

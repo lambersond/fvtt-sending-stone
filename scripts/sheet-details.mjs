@@ -160,7 +160,8 @@ function sensesOf(senses) {
 }
 
 /**
- * Speeds, such as Walk 25 ft and Fly 60 ft. dnd5e 6 keeps them under movement.speeds.
+ * Speeds, such as Walk 25 ft and Fly 60 ft. dnd5e 6 keeps them under movement.speeds. Since 0.65.0
+ * none that dnd5e's own sheet leaves out, as its Jump.
  * @param {object} [movement]
  * @returns {string[]}
  */
@@ -170,7 +171,7 @@ function speedsOf(movement) {
   const units = movementUnit(movement.units);
   return Object.entries(CONFIG.DND5E?.movementTypes ?? {}).flatMap(([key, config]) => {
     const value = finite(speeds[key]);
-    if ( !value ) return [];
+    if ( !value || config?.hidden ) return [];
     let label = localize(config?.label ?? config);
     if ( (key === "fly") && movement.hover ) label = game.i18n.format("DND5E.MOVEMENT.HoverSpeed", { speed: label });
     return [`${label} ${value} ${units}`.trim()];

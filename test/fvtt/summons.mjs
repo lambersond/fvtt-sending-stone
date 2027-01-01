@@ -1,34 +1,31 @@
 // Summon activities cast from the app (module 0.54.0): what a reader's sheet says of them, the
 // creatures, types and sizes each offers at each level, labelled as dnd5e's dialog labels them; the
-// cast, through dnd5e's own use with nothing placed, the slot or use spent and concentration begun;
-// the player's choice of creature written on the card where dnd5e would ask, and chosen beforehand
-// in dnd5e's dialog when the card's Summon button is clicked; and what an older app is sent. The real
-// module; dnd5e 5.3.3's real dice classes, or 6.0.5's with DND5E6=1; dnd5e's actors, items and
-// activities ported (actor5e.mjs, activity5e.mjs, its summon activity, card and usage dialog among
-// them); scenes and tokens as v14 has them (token-core.mjs); with MIDI=1, midi-fake.mjs's workflow;
-// a stand-in Foundry core and app. Run with --import ./unref-timers.mjs --import
-// ./dnd5e-register.mjs, and SLIM_CHECK=1 (every full sheet posted slims and expands back).
-// Since constant companions (module 0.54.0, item 98), U19: a Steel Defender the Gamemaster marked
-// Thorin's constant companion, placed from its card, listed as that companion.
-// Since module 0.58.0 (item 130), U20-U27, in Riverlands, a campaign whose app answers summons: 2:
-// a character's own summoning by Challenge Rating marked choosable, never a companion's or a Cast
-// row's; the hello's summonCreatures; the creatures such a summoning may summon at a level listed from
-// the campaign's Summoned and transformed creatures come from (transform5e.mjs's Actor compendium
-// stand-in), and every listing refused; on a queue of its own; a use naming its creature, checked
-// again as it's cast, its card naming it; and U26, the card's Summon button placing that creature
-// without dnd5e's compendium browser, which a Shift-click, another band, or a creature no longer
-// found opens as before.
-// Since module 0.61.0 (item 135), U29: the Gamemaster's listing answered as the player's, and their
-// cast with the creature chosen there placed from its card.
+// cast, through dnd5e's own use with nothing placed, the slot or use spent and concentration begun; the
+// player's choice of creature written on the card where dnd5e would ask, and chosen beforehand in
+// dnd5e's dialog when the card's Summon button is clicked; and what an older app is sent. The real
+// module; dnd5e's real dice classes; dnd5e's actors, items and activities ported (actor5e.mjs,
+// activity5e.mjs, its summon activity, card and usage dialog among them); scenes and tokens as v14 has
+// them (token-core.mjs); with MIDI=1, midi-fake.mjs's workflow; a stand-in Foundry core and app. Run
+// with --import ./unref-timers.mjs --import ./dnd5e-register.mjs, and SLIM_CHECK=1 (every full sheet
+// posted slims and expands back). Since constant companions (module 0.54.0, item 98), U19: a Steel
+// Defender the Gamemaster marked Thorin's constant companion, placed from its card, listed as that
+// companion. Since module 0.58.0 (item 130), U20-U27, in Riverlands, a campaign whose app answers
+// summons: 2: a character's own summoning by Challenge Rating marked choosable, never a companion's or
+// a Cast row's; the hello's summonCreatures; the creatures such a summoning may summon at a level
+// listed from the campaign's Summoned and transformed creatures come from (transform5e.mjs's Actor
+// compendium stand-in), and every listing refused; on a queue of its own; a use naming its creature,
+// checked again as it's cast, its card naming it; and U26, the card's Summon button placing that
+// creature without dnd5e's compendium browser, which a Shift-click, another band, or a creature no
+// longer found opens as before. Since module 0.61.0 (item 135), U29: the Gamemaster's listing answered
+// as the player's, and their cast with the creature chosen there placed from its card.
 import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
 import { settings, user, users, actors } from './stub.mjs'
-import { DND5E5, DND5E6 as DND5E6_ROOT } from './paths.mjs'
+import { DND5E } from './paths.mjs'
 
 const MODULE = process.env.MODULE_DIR
 const MIDI = Boolean(process.env.MIDI)
-const DND5E6 = Boolean(process.env.DND5E6)
-const DND5E = DND5E6 ? `${DND5E6_ROOT}/module/dice` : `${DND5E5}/module/dice`
+const DICE = `${DND5E}/module/dice`
 let oks = 0
 const ok = message => { oks++; console.log('ok -', message) }
 
@@ -59,14 +56,13 @@ Date.now = () => realNow() + clock
 
 // ---- dnd5e ----
 const { messages } = await import('./dice-core.mjs')
-const { default: BasicDie } = await import(`${DND5E}/basic-die.mjs`)
-const { default: BasicRoll } = await import(`${DND5E}/basic-roll.mjs`)
-const { default: D20Die } = await import(`${DND5E}/d20-die.mjs`)
-const { default: D20Roll } = await import(`${DND5E}/d20-roll.mjs`)
-const { default: DamageRoll } = await import(`${DND5E}/damage-roll.mjs`)
+const { default: BasicDie } = await import(`${DICE}/basic-die.mjs`)
+const { default: BasicRoll } = await import(`${DICE}/basic-roll.mjs`)
+const { default: D20Die } = await import(`${DICE}/d20-die.mjs`)
+const { default: D20Roll } = await import(`${DICE}/d20-roll.mjs`)
+const { default: DamageRoll } = await import(`${DICE}/damage-roll.mjs`)
 Object.assign(CONFIG.Dice, { BasicDie, BasicRoll, D20Die, D20Roll, DamageRoll })
 CONFIG.Dice.terms.d = BasicDie
-if (DND5E6) game.system.version = '6.0.5'
 CONFIG.DND5E = {
   skills: { prc: { label: 'Perception', ability: 'wis' } },
   tools: {},
@@ -102,7 +98,6 @@ Object.assign(game.i18n.translations, {
 game.i18n.format = function (key, data = {}) {
   return this.localize(key).replace(/\{(\w+)\}/g, (match, name) => ((name in data) ? String(data[name]) : match))
 }
-globalThis._loc ??= (key, data) => (data ? game.i18n.format(key, data) : game.i18n.localize(key))
 // Since module 0.58.0, the module's own words for a creature chosen, as its lang/en.json has them.
 const { readFileSync } = await import('node:fs')
 const moduleWords = JSON.parse(readFileSync(`${MODULE}/lang/en.json`, 'utf8')).SENDINGSTONE
@@ -151,15 +146,7 @@ globalThis.dnd5e = {
     },
   },
   documents: { activity: { AttackActivity, SaveActivity, DamageActivity, HealActivity } },
-  registry: {
-    messages: {
-      get(id, type) {
-        return [...messages.values()].filter(m => (m.flags?.dnd5e?.originatingMessage === id) && (m.flags?.dnd5e?.roll?.type === type))
-      },
-    },
-  },
 }
-globalThis.Item = { implementation: class { constructor(data) { Object.assign(this, data); this.system ??= {} } } }
 foundry.utils.escapeHTML ??= value => String(value).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#x27;' })[ch])
 foundry.applications.ux.TextEditor = { implementation: { async enrichHTML(html) { return String(html ?? '') } } }
 
@@ -189,15 +176,16 @@ const MONSTER = name => Object.keys(CREATURES).find(uuid => CREATURES[uuid].name
 // the campaigns tick, holds Beasts of every Challenge Rating a case reads (the Giant Ape's 7 one Conjure
 // Fey summons cast at the 7th and not at its own 6th), a Fey, a summon's spirit in a Summons folder
 // and a character; `pool.other`, never ticked, a Beast. Each saved as dnd5e saves it,
-// its speeds under `movement.speeds` under dnd5e 6 (movement-field.mjs:22), its armor class natural
-// or by Dexterity.
+// its speeds under `movement.speeds` (movement-field.mjs:22), its armor class natural or by Dexterity.
 const { PackStandIn, packs } = await import('./transform5e.mjs')
 game.packs = packs
+// dnd5e 6 stores no calc (data/actor/templates/attributes.mjs:185-210): a natural armor class is one of its `calcs`.
+const storedAc = ac => ({ flat: ac.flat ?? null, ...((ac.calc === 'natural') && { calcs: ['natural'] }) })
 const poolCreature = (_id, name, cr, type, size, { ac = { calc: 'default' }, dex = 10, speeds = { walk: '30' }, folder = null, kind = 'npc' } = {}) => ({
   _id, name, type: kind, img: `icons/${_id}.webp`, folder,
   system: {
     abilities: { dex: { value: dex } },
-    attributes: { ac, movement: DND5E6 ? { speeds, units: null, hover: false } : { ...speeds, units: null, hover: false } },
+    attributes: { ac: storedAc(ac), movement: { speeds, units: null, hover: false } },
     details: { cr, type: { value: type } }, traits: { size },
   },
 })
@@ -696,8 +684,8 @@ const usesOf = (actor, item) => actor.items.get(item).system.uses.spent
 const concentratingOn = (actor, item) => [...actor.concentration.effects.values()].filter(e => e.flags.dnd5e.item.id === item)
 const refusalOf = made => [made.status, made.reason, made.error ?? null]
 const cardsMade = () => messages.size
-/** The Summon button on a card's content, as the card draws it under each release. */
-const summonButton = card => /data-action="placeSummons"/.test(String(card?.content ?? ''))
+/** Whether a card has dnd5e's Summon button. */
+const summonButton = card => (card?.system?.buttons ?? []).some(button => button.action === 'placeSummons')
 // What the cards' Summon buttons have placed so far: a use from the app places nothing.
 let placedSeen = 0
 const nothingPlaced = () => { assert.equal(screen.summons, 0, 'dnd5e placed nothing as it was used'); assert.equal(screen.placed.length, placedSeen, 'nothing placed') }
@@ -761,7 +749,7 @@ let airCard = null
   await Hooks.callAll('dnd5e.renderChatMessage', owlCard, html)
   const lines = linesOf(html)
   assert.deepEqual(lines.map(line => line.textContent), ['Chosen on Sending Stone: Owl (Fey)'], 'one line')
-  assert.ok(lines[0].nextElementSibling?.matches(DND5E6 ? 'section.icon-row' : '.card-buttons'), 'just before the buttons')
+  assert.ok(lines[0].nextElementSibling?.matches('section.icon-row'), 'just before the buttons')
   ok("Find Familiar cast from the app as Owl, Fey, the Gamemaster able to summon and a scene up: a 1st-level slot spent, its card Alice's with dnd5e's Summon button, flagged with the Owl and Fey labelled \"Owl\", nothing placed; done, a summon's use, no damage; the card drawn twice says once, before its buttons, \"Chosen on Sending Stone: Owl (Fey)\"")
 }
 
@@ -1129,32 +1117,26 @@ if (MIDI) {
 }
 
 /* -------------------------------------------- */
-/*  U16, U17: the card as each release, and each viewer, draws it */
+/*  U16, U17: the card as each viewer draws it       */
 /* -------------------------------------------- */
 
-if (DND5E6) {
+{
   const html = await renderCard(owlCard)
   const button = html.querySelector('section.icon-row button[data-action="placeSummons"][data-index]')
-  assert.ok(button, "6.0.5's Summon button, in its icon row")
+  assert.ok(button, 'the Summon button, in its icon row')
   assert.equal(linesOf(html)[0]?.nextElementSibling, button.closest('section.icon-row'), 'the line before the row')
-  ok("under dnd5e 6 the card's Summon button is 6.0.5's, in its icon row, the line before it; its click has the choice chosen (U8)")
+  ok("the card's Summon button is in its icon row, the line before it; its click has the choice chosen (U8)")
 }
 {
-  // Alice, who may not summon, is shown the card without the Summon button (hidden under 5.3.3,
-  // left out under 6.0.5), and the line all the same.
+  // Alice, who may not summon, is shown the card without the Summon button, and the line all the same.
   const content = await summonCardHtml(owlCard, { asGm: false })
   const html = await renderCard(Object.assign(Object.create(owlCard), { content }), { asGm: false })
   const lines = linesOf(html)
   assert.equal(lines.length, 1, 'one line')
-  if (DND5E6) {
-    assert.equal(html.querySelector('[data-action="placeSummons"]'), null, 'no Summon button')
-    assert.equal(lines[0].parentElement, html.querySelector('.message-content .chat-card'), 'at the end of the card')
-    assert.equal(html.querySelector('.message-content .chat-card').lastElementChild, lines[0])
-  } else {
-    assert.equal(html.querySelector('[data-action="placeSummons"]').hidden, true, 'its Summon button hidden')
-    assert.ok(lines[0].nextElementSibling?.matches('.card-buttons'), 'before its buttons')
-  }
-  ok("drawn for Alice, who may not summon: the line once, before the hidden Summon button's row under dnd5e 5.3.3, at the end of the card under 6.0.5, which leaves the button out")
+  assert.equal(html.querySelector('[data-action="placeSummons"]'), null, 'no Summon button')
+  assert.equal(lines[0].parentElement, html.querySelector('.message-content .chat-card'), 'at the end of the card')
+  assert.equal(html.querySelector('.message-content .chat-card').lastElementChild, lines[0])
+  ok("drawn for Alice, who may not summon: the line once, at the end of the card, as dnd5e leaves the button out")
 }
 
 /* -------------------------------------------- */
@@ -1370,6 +1352,14 @@ const lineWords = async (made, { asGm = true } = {}) => linesOf(await renderCard
   assert.deepEqual(['Wolf', 'Panther', 'Owl'].map(name => [name, creature(name).size, creature(name).cr, creature(name).ac, creature(name).speeds]), [
     ['Wolf', 'Medium', 0.25, 13, ['Walk 40 ft']], ['Panther', 'Medium', 0.25, 12, ['Walk 50 ft', 'Climb 40 ft']], ['Owl', 'Tiny', 0, 11, ['Walk 5 ft', 'Fly 60 ft']],
   ], 'natural armor or by Dexterity, every speed')
+  // Since module 0.65.0, each way dnd5e 6 stores an armor class, then as it was before: null where it
+  // takes more than the index has to work it out.
+  const { indexAc } = await import(`${MODULE}/scripts/pack-creatures.mjs`)
+  const acOf = ac => indexAc({ system: { attributes: { ac }, abilities: { dex: { value: 14 } } } })
+  assert.deepEqual([
+    { override: 17, flat: 13, calcs: ['natural'] }, { flat: 13, calcs: ['natural'] }, { calcs: ['unarmored', 'armored'] }, {}, { calcs: ['unarmored', 'armored', 'mage'] },
+    { calc: 'natural', flat: 13 }, { calc: 'flat', flat: 15 }, { calc: 'default' }, { calc: 'mage' },
+  ].map(acOf), [17, 13, 12, 12, null, 13, 15, 12, null], 'an armor class, however it is stored')
   assert.deepEqual([cardsMade(), slots(thorin)], [cards, before], 'nothing posted, nothing spent')
   // Conjure Fey at the 7th: Beasts and Fey of 7 or lower, the Giant Ape, the Giant Elk and the Blink
   // Dog among them; at its own 6th, of 6 or lower, as it's cast there: not the Giant Ape.
@@ -1697,5 +1687,5 @@ const lineWords = async (made, { asGm = true } = {}) => linesOf(await renderCard
   ok("U29 (module 0.61.0): the Gamemaster's listing of Conjure Animals at the 3rd answered as the player's, U22's Beasts, nothing posted or spent, its messages none; their cast with the Brown Bear made as the player's, a slot spent, its card naming it, among the result's messages, and its Summon placing two Brown Bears without the browser")
 }
 
-console.log(`summons${MIDI ? ' (Midi)' : ''}${DND5E6 ? ' (dnd5e 6)' : ''}: done, ${oks} ok`)
+console.log(`summons${MIDI ? ' (Midi)' : ''} (dnd5e 6): done, ${oks} ok`)
 process.exit(0)

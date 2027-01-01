@@ -2,9 +2,10 @@
  * Which of a Wild Shape form's effects come back with the druid, since module 0.49.0, as plain data:
  * those gained in form, told from the effects the form was made with (hers, the creature's own and
  * dnd5e's own for the change) and from the form's own doing; and which of hers have run out on it.
- * dnd5e's return keeps no effect and offers no setting for it, in 5.3.3 or 6.0.5. Since module 0.58.0
- * a concentration begun in form too, and what it keeps up, pointed at her own copy; and an effect of
- * hers changed on the form, as the form left it; and the status effects kept as conditions are.
+ * dnd5e's return keeps no effect and offers no setting for it, in 6.1.2 as before it. Since module
+ * 0.58.0 a concentration begun in form too, and what it keeps up, pointed at her own copy; and an
+ * effect of hers changed on the form, as the form left it; and the status effects kept as conditions
+ * are.
  *
  * A script of its own so that the rule is read apart from the writes, which wild-shape.mjs makes:
  * nothing here writes, and it reads nothing of the module's.
@@ -254,7 +255,8 @@ function asHers(data, chain, uuid) {
  * put on her, each with its own id and its time left: each on the form's own actor that the form
  * wasn't made with (her own it carried, and `formEffects`), hasn't run out, and is on an item she
  * holds by its id (`flags.dnd5e.item.id`), as a spell of hers the form kept is; its `origin`,
- * `description`, and dnd5e's item and activity naming her own copy (`hersIn`). One on an item she
+ * `description`, and dnd5e's item and activity naming her own copy (`hersIn`), and its
+ * `system.origin`, where dnd5e 6 moves the `origin` of one begun under dnd5e 5. One on an item she
  * doesn't hold is the creature's own, and ends with the form. None where the baseline has no
  * `formEffects`, as one recorded before 0.49.0. Each is read on its own: one that can't be read is
  * named in `unread` with what it threw, as `gainedOf` does.
@@ -280,9 +282,8 @@ export function begunInForm(form, baseline, chain, original) {
     }
   }
   const held = heldOf(original, begun.map(data => data._id));
-  for ( const data of begun ) {
-    for ( const path of ["origin", "description", "flags.dnd5e.item.uuid", "flags.dnd5e.activity.uuid"] ) hersAt(data, path, chain, original.uuid, held);
-  }
+  const paths = ["origin", "system.origin", "description", "flags.dnd5e.item.uuid", "flags.dnd5e.activity.uuid"];
+  for ( const data of begun ) for ( const path of paths ) hersAt(data, path, chain, original.uuid, held);
   return { moved: begun, unread };
 }
 

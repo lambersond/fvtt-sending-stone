@@ -1,24 +1,20 @@
-// Spending charges and Heroic Inspiration from the app (module 0.29.0): the sheet's counters, which
-// it says may be spent, and what each use spends; the spend and inspiration commands, their
-// refusals, the line each posts in chat, and the Gamemaster's, marked theirs; and since 0.42.1 the
-// spellSlot command, one of the character's spell slots spent or restored; and since 0.58.0 the
-// restore command, so many of a counter's uses spent given back, under DND5E6=1 on dnd5e 6.0.5's
-// dice and version too. The real module and
-// its language file, dnd5e 5.3.3's real dice classes, dnd5e's items and activities ported
-// (activity5e.mjs), a stand-in Foundry core and app. Under X=1 the attack self-test fails, as this
-// world has no damage rolls; under MIDI=1 it passes, Midi-QOL makes items' uses, and the Gamemaster
-// has turned its integration off: either way players may not attack here now, and still spend
-// their charges, which need neither. Run with --import ./unref-timers.mjs --import ./dnd5e-register.mjs.
+// Spending charges and Heroic Inspiration from the app (module 0.29.0): the sheet's counters, which it
+// says may be spent, and what each use spends; the spend and inspiration commands, their refusals, the
+// line each posts in chat, and the Gamemaster's, marked theirs; and since 0.42.1 the spellSlot command,
+// one of the character's spell slots spent or restored; and since 0.58.0 the restore command, so many
+// of a counter's uses spent given back. The real module and its language file, dnd5e's real dice
+// classes, dnd5e's items and activities ported (activity5e.mjs), a stand-in Foundry core and app. Under
+// X=1 the attack self-test fails, as this world has no damage rolls; under MIDI=1 it passes, Midi-QOL
+// makes items' uses, and the Gamemaster has turned its integration off: either way players may not
+// attack here now, and still spend their charges, which need neither. Run with --import
+// ./unref-timers.mjs --import ./dnd5e-register.mjs.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { settings, user, actors } from './stub.mjs'
 
 const MODULE = process.env.MODULE_DIR
-import { DND5E5, DND5E6 as DND5E6_ROOT } from './paths.mjs'
-// Since module 0.58.0, under DND5E6=1, dnd5e 6.0.5's dice and version: it keeps activities' uses as
-// its own, which charges restored meet.
-const DND5E6 = Boolean(process.env.DND5E6)
-const DND5E = DND5E6 ? `${DND5E6_ROOT}/module/dice` : `${DND5E5}/module/dice`
+import { DND5E } from './paths.mjs'
+const DICE = `${DND5E}/module/dice`
 const MIDI = Boolean(process.env.MIDI)
 const ok = message => console.log('ok -', message)
 
@@ -39,16 +35,15 @@ globalThis.Hooks = {
 const realSetTimeout = globalThis.setTimeout
 globalThis.setTimeout = (fn, ms = 0, ...args) => realSetTimeout(fn, ms >= 1000 ? ms / 100 : ms, ...args)
 globalThis.document = { hidden: false }
-if (DND5E6) game.system.version = '6.0.5'
 
 const { messages } = await import('./dice-core.mjs')
-const { default: BasicDie } = await import(`${DND5E}/basic-die.mjs`)
-const { default: BasicRoll } = await import(`${DND5E}/basic-roll.mjs`)
-const { default: D20Die } = await import(`${DND5E}/d20-die.mjs`)
-const { default: D20Roll } = await import(`${DND5E}/d20-roll.mjs`)
+const { default: BasicDie } = await import(`${DICE}/basic-die.mjs`)
+const { default: BasicRoll } = await import(`${DICE}/basic-roll.mjs`)
+const { default: D20Die } = await import(`${DICE}/d20-die.mjs`)
+const { default: D20Roll } = await import(`${DICE}/d20-roll.mjs`)
 Object.assign(CONFIG.Dice, { BasicDie, BasicRoll, D20Die, D20Roll })
 // Under MIDI=1 only, damage rolls, which the attack self-test needs.
-if (MIDI) CONFIG.Dice.DamageRoll = (await import(`${DND5E}/damage-roll.mjs`)).default
+if (MIDI) CONFIG.Dice.DamageRoll = (await import(`${DICE}/damage-roll.mjs`)).default
 CONFIG.Dice.terms.d = BasicDie
 CONFIG.DND5E = {
   skills: { prc: { label: 'Perception', ability: 'wis' } },
@@ -77,7 +72,6 @@ const { Actor5e } = await import('./actor5e.mjs')
 const { AttackActivity, SaveActivity, DamageActivity, HealActivity, equip } = await import('./activity5e.mjs')
 const { installMidi } = await import('./midi-fake.mjs')
 globalThis.dnd5e = { settings: { rulesVersion: 'modern' }, documents: { activity: { AttackActivity, SaveActivity, DamageActivity, HealActivity } } }
-globalThis.Item = { implementation: class { constructor(data) { Object.assign(this, data); this.system ??= {} } } }
 
 // ---- The world ----
 const users = game.users
@@ -351,10 +345,12 @@ for (const [counter, why] of [
   [{ item: 'potion', activity: 'quaff' }, 'an activity of one used up as it runs out'],
   [{ item: 'hellish', activity: 'rebuke-cast' }, "a spell's activity"],
 ]) assert.deepEqual(refusal(await spend(counter, 1)), ['failed', 'uses', null], why)
+thorin.hiddenItems = new Set(['beads'])
 for (const [counter, why] of [
   [{ item: 'gone' }, 'an item not the character\'s'], [{ item: 'legacy', activity: 'gone' }, 'an activity not the item\'s'],
-  [{ item: 'legacy', activity: 'veiled' }, 'an activity its player can\'t see'],
+  [{ item: 'legacy', activity: 'veiled' }, 'an activity its player can\'t see'], [{ item: 'beads' }, 'an item an effect hides'],
 ]) assert.deepEqual(refusal(await spend(counter, 1)), ['failed', 'item', null], why)
+delete thorin.hiddenItems
 assert.equal(writes.length, unchanged)
 ok("refuses what may not be spent so: an unidentified item's, a potion's, a spell's, their activities' own, one without uses, an unnamed or empty resource; and what isn't the character's to see")
 
@@ -646,5 +642,5 @@ made = await spend({ item: 'beads' }, 1)
 assert.equal(made.result.status, 'done')
 ok(`refused where the Gamemaster doesn't let players attack, or the dice aren't ready; made while attacks can't be made here only for ${MIDI ? "Midi's integration being off" : 'the attack self-test'}`)
 
-console.log(`${MIDI ? 'midi' : 'dnd5e'}${DND5E6 ? ' (dnd5e 6)' : ''}: done`)
+console.log(`${MIDI ? 'midi' : 'dnd5e'} (dnd5e 6): done`)
 process.exit(0)

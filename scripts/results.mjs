@@ -1,12 +1,13 @@
 import { characterPlayers, originalOf } from "./characters.mjs";
 import { chatEnabled, includeGmContent, resultsAlways } from "./config.mjs";
+import { midiMayHide } from "./midi-card.mjs";
 
 /**
  * What players see in chat of hits, misses, saves and checks, and of a Gamemaster's rolls on
- * Midi-QOL's cards: since 0.30.0 the one place every rule of it is, as dnd5e 5.3.3 and 6.0.5 and
- * Midi-QOL v14 draw their cards for a player who isn't a Gamemaster. chat-data.mjs tells each
- * message by these, and the verdict says the same of the world's settings, by the very same
- * functions, so that the two can't drift apart.
+ * Midi-QOL's cards: since 0.30.0 the one place every rule of it is, as dnd5e 6 and Midi-QOL v14 draw
+ * their cards for a player who isn't a Gamemaster. chat-data.mjs tells each message by these, and the
+ * verdict says the same of the world's settings, by the very same functions, so that the two can't
+ * drift apart.
  *
  * Every setting is read as it's set now, once per message, or once for a verdict.
  *
@@ -159,15 +160,6 @@ function asString(value) {
   return (typeof value === "string") ? value : undefined;
 }
 
-/**
- * Is a message one of Midi-QOL's workflow cards, as Midi marks it?
- * @param {ChatMessage} message
- * @returns {boolean}
- */
-export function midiCard(message) {
-  return typeof message?.flags?.["midi-qol"]?.messageType === "string";
-}
-
 /* -------------------------------------------- */
 /*  The rules                                   */
 /* -------------------------------------------- */
@@ -184,8 +176,8 @@ export function resultsTold(rules) {
 }
 
 /**
- * Do players see whether dnd5e's attack hit, as its Attack Result Visibility has it (D5
- * documents/chat-message.mjs:208, 442-444)?
+ * Do players see whether dnd5e's attack hit, as its Attack Result Visibility has it (D6
+ * data/chat-message/attack-message-data.mjs:80-82, 131-133)?
  * @param {ResultRules} rules
  * @returns {boolean}
  */
@@ -253,7 +245,7 @@ function midiMarked(rules) {
 
 /**
  * Who sees whether a save or check against a card succeeded, by the card's author, as dnd5e's
- * Challenge Visibility has it (D5 documents/chat-message.mjs:60-67): everyone, on every card or on
+ * Challenge Visibility has it (D6 documents/chat-message.mjs:73-80): everyone, on every card or on
  * players'; only the player whose card it is; or no player.
  * @param {ResultRules} rules
  * @param {{isGM: boolean}|null|undefined} author   The user who made the card, or the roll itself.
@@ -310,9 +302,10 @@ export function midiSaveSeen(rules, actor) {
 
 /**
  * How a Gamemaster's rolls on Midi-QOL's card are trimmed for players, as its GM Attack Roll Display
- * and GM Damage Roll Display trim them (MQX ChatMessageMidi:297-367, 560-621). Null where nothing is:
- * with Gamemaster-only information sent, without Midi, on another card, one by a player, or with
- * both displays in full.
+ * and GM Damage Roll Display trim them (MQX ChatMessageMidi:297-367, 560-621); since 0.65.0 on any
+ * message that may be one, though not known for it (`midiMayHide`), so that a roll they hide is never
+ * told. Null where nothing is: with Gamemaster-only information sent, without Midi, on another card,
+ * one by a player, or with both displays in full.
  * @param {ResultRules} rules
  * @param {ChatMessage} message
  * @returns {{attack: string, damage: string, marked: boolean, hits: boolean, fake: boolean,
@@ -320,8 +313,9 @@ export function midiSaveSeen(rules, actor) {
  */
 export function gmRollTrim(rules, message) {
   const midi = rules.midi;
-  if ( rules.gmContent || (midi === null) || !midiCard(message) || (message.author?.isGM !== true) ) return null;
+  if ( rules.gmContent || (midi === null) || (message.author?.isGM !== true) ) return null;
   if ( (midi.gmAttackDisplay === "full") && (midi.gmDamageDisplay === "full") ) return null;
+  if ( !midiMayHide(message) ) return null;
   return {
     attack: midi.gmAttackDisplay,
     damage: midi.gmDamageDisplay,

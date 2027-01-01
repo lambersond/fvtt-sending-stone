@@ -4,8 +4,9 @@
 // fast-forwarding, messages) is dnd5e's own D20Roll.build, loaded for real. A character's hit dice
 // are dnd5e's own HitDice, over class stand-ins; an NPC's are its own, as dnd5e prepares them.
 
-import { DND5E5 } from './paths.mjs'
-const { default: HitDice } = await import(`${DND5E5}/module/documents/actor/hit-dice.mjs`)
+import { DND5E } from './paths.mjs'
+const { default: HitDice } = await import(`${DND5E}/module/documents/actor/hit-dice.mjs`)
+const { default: D20RollModificationField } = await import(`${DND5E}/module/data/shared/d20-roll-modification-field.mjs`)
 
 const { mergeObject, deepClone } = foundry.utils
 
@@ -30,6 +31,14 @@ function classItem(actor, { identifier, denomination, levels, spent = 0 }) {
 const modeFlags = mode => ({ advantage: mode > 0, disadvantage: mode < 0 })
 
 /**
+ * What an actor's fields add to a roll, put together by dnd5e's own D20RollModificationField.
+ * @param {Actor5e} actor
+ * @param {string[]} paths   As dnd5e's documents/actor/actor.mjs names them for each kind of roll.
+ * @returns {string}
+ */
+const bonusOf = (actor, paths) => D20RollModificationField.combineFields(actor.system, paths).bonus
+
+/**
  * proficiency.mjs: a proficiency, as dnd5e's Proficiency class gives it, flat (never as dice):
  * the bonus times the multiplier, rounded down unless it says otherwise.
  */
@@ -51,9 +60,8 @@ export class Actor5e {
     for (const key of ['str', 'dex', 'con', 'int', 'wis', 'cha']) {
       abilities[key] = {
         mod: mods[key] ?? 0, value: 10 + 2 * (mods[key] ?? 0),
-        check: { roll: { mode: 0 } }, save: { roll: { mode: 0 } },
+        check: { roll: { mode: 0, bonus: '' } }, save: { roll: { mode: 0, bonus: '' } },
         checkProf: { hasProficiency: false }, saveProf: { hasProficiency: key === 'con', term: String(prof) },
-        bonuses: { check: '', save: '' },
       }
     }
     this.system = {
@@ -62,20 +70,21 @@ export class Actor5e {
       // proficiency, a tool's doubled for Tool Expertise; Jack of All Trades isn't ported.
       skills: Object.fromEntries(Object.entries(skills).map(([key, skill]) => [key, {
         ability: skill.ability, value: skill.value ?? 1, effectValue: skill.value ?? 1, prof: proficiency(prof, skill.value ?? 1),
-        roll: { mode: skill.mode ?? 0, max: null, min: null }, bonuses: { check: '' },
+        roll: { mode: skill.mode ?? 0, max: null, min: null, bonus: '' },
       }])),
       tools: Object.fromEntries(Object.entries(tools).map(([key, tool]) => [key, {
         ability: tool.ability, value: tool.value ?? 1, effectValue: tool.value ?? 1,
         prof: proficiency(prof, (((tool.value ?? 1) === 1) && flags.toolExpertise) ? 2 : (tool.value ?? 1)),
-        roll: { mode: 0, max: null, min: null }, bonuses: { check: '' },
+        roll: { mode: 0, max: null, min: null, bonus: '' },
       }])),
       attributes: {
         prof,
         hp: hp ?? { value: 30, max: 40, temp: 0 },
-        death: death ?? { success: 0, failure: 0, roll: { mode: 0 }, bonuses: { save: '' } },
-        init: { ability: 'dex', mod: mods.dex ?? 0, prof: { hasProficiency: false }, bonus: 0, roll: { mode: init.mode ?? 0 } },
+        death: death ?? { success: 0, failure: 0, roll: { mode: 0, bonus: '' } },
+        init: { ability: 'dex', mod: mods.dex ?? 0, prof: { hasProficiency: false }, roll: { mode: init.mode ?? 0, bonus: '' } },
       },
-      bonuses: { abilities: { check: bonuses.check ?? '', save: bonuses.save ?? '', skill: '' } },
+      // creature.mjs and common.mjs: what's added to each kind of roll, `<kind>.bonus`; activity5e.mjs's `equip` gives attacks and damage theirs.
+      rolls: { ability: { check: { bonus: bonuses.check ?? '' }, save: { bonus: bonuses.save ?? '' }, skill: { bonus: '' }, tool: { bonus: '' } }, attack: {}, damage: {} },
     }
     this.hasPlayerOwner = owners.length > 0
     // attributes.mjs:360: what hit points can be healed up to.
@@ -152,7 +161,6 @@ export class Actor5e {
       ability: relevant?.ability ?? (type === 'skill' ? skillConfig.ability : toolConfig?.ability),
       halflingLucky: this.getFlag('dnd5e', 'halflingLucky'),
       reliableTalent: (relevant?.value >= 1) && this.getFlag('dnd5e', 'reliableTalent'),
-      elvenAccuracy: this.getFlag('dnd5e', 'elvenAccuracy'),
     }, config)
     rollConfig.hookNames = [...(config.hookNames ?? []), type, 'abilityCheck', 'd20Test']
     rollConfig.rolls = [CONFIG.Dice.D20Roll.mergeConfigs({
@@ -170,7 +178,8 @@ export class Actor5e {
     const messageConfig = mergeObject({
       create: true,
       data: {
-        flags: { dnd5e: { messageType: 'roll', roll: { [`${type}Id`]: config[type], type } } },
+        // actor.mjs:1483-1492 of 6.1.2.
+        type: 'check', system: { ability: abilityId, skill: config.skill, tool: config.tool },
         flavor: `${label} Check`,
         speaker: ChatMessage.getSpeaker({ actor: this }),
       },
@@ -183,7 +192,6 @@ export class Actor5e {
   }
 
   _buildSkillToolConfig(type, process, config) {
-    const relevant = type === 'skill' ? this.system.skills?.[process.skill] : this.system.tools?.[process.tool]
     const abilityId = process.ability
     const ability = this.system.abilities?.[abilityId]
     // actor.mjs:1371: the proficiency of the skill and the tool it's checked using together.
@@ -191,11 +199,8 @@ export class Actor5e {
     const { parts, data } = CONFIG.Dice.D20Roll.constructParts({
       mod: ability?.mod,
       prof: prof.hasProficiency ? prof.term : null,
-      [`${config[type]}Bonus`]: relevant?.bonuses?.check,
       extraBonus: process.bonus,
-      [`${abilityId}CheckBonus`]: ability?.bonuses?.check,
-      [`${type}Bonus`]: this.system.bonuses?.abilities?.[type],
-      abilityCheckBonus: this.system.bonuses?.abilities?.check,
+      ruleBonus: bonusOf(this, [`abilities.${abilityId}.check.roll`, 'rolls.ability.check', `rolls.ability.${type}`, `${type}s.${process[type]}.roll`]),
     }, { ...this.getRollData() })
     config.parts = [...(config.parts ?? []), ...parts]
     config.data = { ...data, ...(config.data ?? {}) }
@@ -230,8 +235,7 @@ export class Actor5e {
     const { parts, data } = CONFIG.Dice.D20Roll.constructParts({
       mod: ability?.mod,
       prof: ability?.[`${type}Prof`].hasProficiency ? ability[`${type}Prof`].term : null,
-      [`${config.ability}${type.capitalize()}Bonus`]: ability?.bonuses[type],
-      [`${type}Bonus`]: this.system.bonuses?.abilities?.[type],
+      ruleBonus: bonusOf(this, [`abilities.${config.ability}.${type}.roll`, `rolls.ability.${type}`]),
     }, this.getRollData())
     const options = {
       advantage: ability?.[type]?.roll.mode === CONFIG.Dice.D20Roll.ADV_MODE.ADVANTAGE,
@@ -248,7 +252,7 @@ export class Actor5e {
     const messageConfig = mergeObject({
       create: true,
       data: {
-        flags: { dnd5e: { messageType: 'roll', roll: { ability: config.ability, type: type === 'check' ? 'ability' : 'save' } } },
+        type, system: { ability: config.ability },
         flavor: `${abilityConfig?.label ?? ''} ${type === 'check' ? 'Check' : 'Saving Throw'}`,
         speaker: ChatMessage.getSpeaker({ actor: this }),
       },
@@ -276,7 +280,7 @@ export class Actor5e {
       advantage: death.roll.mode === CONFIG.Dice.D20Roll.ADV_MODE.ADVANTAGE,
       disadvantage: death.roll.mode === CONFIG.Dice.D20Roll.ADV_MODE.DISADVANTAGE,
     }
-    if (death.bonuses.save) parts.push(death.bonuses.save)
+    if (death.roll.bonus) parts.push(death.roll.bonus)
 
     const rollConfig = mergeObject({ target: 10 }, config)
     rollConfig.hookNames = [...(config.hookNames ?? []), 'deathSave']
@@ -286,7 +290,7 @@ export class Actor5e {
 
     const dialogConfig = deepClone(dialog)
     const messageConfig = mergeObject({
-      data: { flags: { dnd5e: { roll: { type: 'death' } } }, flavor: 'Death Saving Throw' },
+      data: { system: { type: 'death' }, flavor: 'Death Saving Throw' },
     }, message)
 
     const rolls = await this.rollSavingThrow(rollConfig, dialogConfig, messageConfig)
@@ -298,27 +302,21 @@ export class Actor5e {
       const successes = (death.success || 0) + 1
       if (roll.isCritical) {
         details.updates = { 'system.attributes.death.success': 0, 'system.attributes.death.failure': 0, 'system.attributes.hp.value': 1 }
-        details.chatString = 'DND5E.DeathSaveCriticalSuccess'
+        details.outcome = 'revive'
       } else if (successes === 3) {
         details.updates = { 'system.attributes.death.success': 0, 'system.attributes.death.failure': 0 }
-        details.chatString = 'DND5E.DeathSaveSuccess'
+        details.outcome = 'stable'
       } else details.updates = { 'system.attributes.death.success': Math.clamp(successes, 0, 3) }
     } else {
       const failures = (death.failure || 0) + (roll.isFumble ? 2 : 1)
       details.updates = { 'system.attributes.death.failure': Math.clamp(failures, 0, 3) }
-      if (failures >= 3) details.chatString = 'DND5E.DeathSaveFailure'
+      if (failures >= 3) details.outcome = 'death'
     }
     if (Hooks.call('dnd5e.rollDeathSave', rolls, details) === false) return rolls
     if (!foundry.utils.isEmpty(details.updates)) await this.update(details.updates)
-    // actor.mjs:1677-1695: the outcome's own message, made without the roll's flags, then the hook
-    // that hands it on.
-    let resultsMessage
-    if (details.chatString) {
-      const chatData = { content: details.chatString, speaker: messageConfig.speaker ?? ChatMessage.getSpeaker({ actor: this }) }
-      ChatMessage.applyRollMode(chatData, messageConfig.rollMode ?? CONFIG.Dice.BasicRoll.getMessageMode())
-      resultsMessage = await ChatMessage.create(chatData)
-    }
-    Hooks.callAll('dnd5e.postRollDeathSave', rolls, { message: resultsMessage, subject: this })
+    const card = roll.parent
+    if (card) await card.update({ 'system.deltas': { actor: [], item: {} }, 'system.outcome': details.outcome ?? null })
+    Hooks.callAll('dnd5e.postRollDeathSave', rolls, { message: card, subject: this })
     return rolls
   }
 
@@ -381,7 +379,7 @@ export class Actor5e {
         speaker: ChatMessage.implementation.getSpeaker({ actor: this }),
         flavor,
         title: `${flavor}: ${this.name}`,
-        'flags.dnd5e.roll': { type: 'hitDie' },
+        type: 'hitDie',
       },
     }, message)
 
@@ -435,9 +433,7 @@ export class Actor5e {
     const { parts, data } = CONFIG.Dice.D20Roll.constructParts({
       mod: init?.mod,
       prof: init.prof.hasProficiency ? init.prof.term : null,
-      initiativeBonus: init.bonus,
-      [`${abilityId}AbilityCheckBonus`]: ability?.bonuses?.check,
-      abilityCheckBonus: this.system.bonuses?.abilities?.check,
+      ruleBonus: bonusOf(this, [`abilities.${abilityId}.check.roll`, 'attributes.init.roll', 'rolls.ability.check']),
     }, this.getRollData())
     const { advantage, disadvantage } = modeFlags(init.roll.mode + (ability?.check.roll.mode ?? 0))
     options = mergeObject({
@@ -492,6 +488,8 @@ export async function rollCombatInitiative(ids, { messageOptions = {}, messageMo
       speaker: ChatMessage.getSpeaker({ actor: combatant.actor }),
       flavor: `${combatant.name} rolls for Initiative!`,
       flags: { 'core.initiativeRoll': true },
+      // chat-message.mjs:655-668 of 6.1.2.
+      type: 'check', system: { ability: combatant.actor.system.attributes?.init?.ability || 'dex', type: 'initiative' },
     }, messageOptions)
     await ChatMessage.create({ ...data, rolls: [roll] }, { messageMode: messageMode ?? messageOptions.rollMode })
   }

@@ -1,17 +1,17 @@
-// Players' rolls from the app, made in the game: the real module, dnd5e 5.3.3's real dice classes
-// (D20Roll, D20Die, BasicRoll, BasicDie), a stand-in Foundry core and dnd5e actor, and a stand-in
-// app. Run with --import ./dnd5e-register.mjs. LIBWRAPPER=1 wraps through a stand-in libWrapper;
-// OMIT_ROOT=1 leaves _root off a roll's own dice; BREAK_MIN=1 has the min modifier do nothing, so
-// that the hit die self-test fails; BREAK_REROLL=1 rolls a reroll or an explosion as a first throw,
-// with dnd5e's damage rolls in the world, so that the attack self-test fails (module 0.22.0).
+// Players' rolls from the app, made in the game: the real module, dnd5e's real dice classes (D20Roll,
+// D20Die, BasicRoll, BasicDie), a stand-in Foundry core and dnd5e actor, and a stand-in app. Run with
+// --import ./dnd5e-register.mjs. LIBWRAPPER=1 wraps through a stand-in libWrapper; OMIT_ROOT=1 leaves
+// _root off a roll's own dice; BREAK_MIN=1 has the min modifier do nothing, so that the hit die
+// self-test fails; BREAK_REROLL=1 rolls a reroll or an explosion as a first throw, with dnd5e's damage
+// rolls in the world, so that the attack self-test fails (module 0.22.0).
 import assert from 'node:assert/strict'
 import { combat, combatant, settle, settings, user, users, actors, message as fakeMessage } from './stub.mjs'
 import { JSDOM } from 'jsdom'
 import { find, openSettings, view } from './settings-app.mjs'
 
 const MODULE = process.env.MODULE_DIR
-import { DND5E5 } from './paths.mjs'
-const DND5E = `${DND5E5}/module/dice`
+import { DND5E } from './paths.mjs'
+const DICE = `${DND5E}/module/dice`
 const ok = message => console.log('ok -', message)
 
 // Foundry's hooks: callAll and call run their handlers at once, as Foundry's do.
@@ -36,14 +36,14 @@ if (process.env.OMIT_ROOT) core.omitRoot = true
 if (process.env.BREAK_MIN) core.breakMinimum = true
 if (process.env.BREAK_REROLL) core.breakReroll = true
 
-const { default: BasicDie } = await import(`${DND5E}/basic-die.mjs`)
-const { default: BasicRoll } = await import(`${DND5E}/basic-roll.mjs`)
-const { default: D20Die } = await import(`${DND5E}/d20-die.mjs`)
-const { default: D20Roll } = await import(`${DND5E}/d20-roll.mjs`)
+const { default: BasicDie } = await import(`${DICE}/basic-die.mjs`)
+const { default: BasicRoll } = await import(`${DICE}/basic-roll.mjs`)
+const { default: D20Die } = await import(`${DICE}/d20-die.mjs`)
+const { default: D20Roll } = await import(`${DICE}/d20-roll.mjs`)
 Object.assign(CONFIG.Dice, { BasicDie, BasicRoll, D20Die, D20Roll })
 // dnd5e's damage rolls, for the attack self-test to reach its dice with modifiers; this world has
 // none otherwise, so its attacks are never offered.
-if (process.env.BREAK_REROLL) CONFIG.Dice.DamageRoll = (await import(`${DND5E}/damage-roll.mjs`)).default
+if (process.env.BREAK_REROLL) CONFIG.Dice.DamageRoll = (await import(`${DICE}/damage-roll.mjs`)).default
 CONFIG.Dice.terms.d = BasicDie
 CONFIG.DND5E = {
   skills: {
@@ -234,13 +234,13 @@ const checks = ['skill', 'tool', 'ability', 'save', 'death', 'initiative', 'hitD
 const concentration = ['endConcentration', 'endTurn', 'undoEndTurn']
 // A description's own roll is offered with the rest; asking the table needs dnd5e's roll labels, and
 // a description's damage the attack self-test, which this world has neither of.
-const texts = ['textRoll']
+const texts = ['ask', 'textRoll']
 const hellos = Object.fromEntries(app.events.filter(e => e.type === 'bridge.hello').map(e => [e.campaign.title, e.data.features]))
 if (process.env.BREAK_MIN) {
   // A Foundry whose min modifier does nothing can't raise a hit die to the least it heals.
   assert.deepEqual([diceStatus.ready, diceStatus.hitDice], [true, false])
   assert.match(diceStatus.hitDiceError, /hit die, 1d8min4 - 3, came to -1/)
-  assert.deepEqual(hellos.Ashlands.rolls.kinds, [...checks.filter(kind => !['hitDie', 'hitDice'].includes(kind)), ...concentration, 'textRoll'])
+  assert.deepEqual(hellos.Ashlands.rolls.kinds, [...checks.filter(kind => !['hitDie', 'hitDice'].includes(kind)), ...concentration, 'ask', 'textRoll'])
   const spent = await roll({ actorId: 'gimli', kind: 'hitDie', key: undefined, denomination: 'd10', dice: [{ faces: 10, results: [5] }] })
   assert.deepEqual([spent.result.status, spent.result.reason, spent.message], ['failed', 'self-test', undefined])
   const many = await roll({
@@ -265,7 +265,7 @@ if (process.env.BREAK_REROLL) {
 }
 assert.equal(diceStatus.ready, true, `self-test: ${diceStatus.error}`)
 assert.equal(diceStatus.hitDice, true, `hit die self-test: ${diceStatus.hitDiceError}`)
-// Under dnd5e 5.x, a check activity's checks may be rolled for it (module 0.21.0); attacks needn't be.
+// A check activity's checks may be rolled for it (module 0.21.0; under dnd5e 6 since 0.65.0); attacks needn't be.
 // Since module 0.32.0 `features.transfers` says whether a party's things may be sent and distributed,
 // and since 0.33.0 `features.removals` that an item may be removed from a character, with no switch;
 // since 0.34.0 `features.notes` that journal notes are kept, under any system, with none made yet.
@@ -318,7 +318,7 @@ assert.deepEqual(hellos, {
   Ashlands: { rolls: { enabled: true, kinds: [...checks, ...concentration, ...texts], reason: null, modifiers: false, areaAttacks: false, prompts: false, activityChecks: true, signedDice: true, selfTargets: false, gmRolls: true, gmRollMessages: true, manualDice: false, midiPrompts: false, aloneChoices: false, companionPrompts: false, effectDice: false, keptRerolls: false, diceAsks: false, diceAsksReason: 'manualDice', anyAbility: true, summons: true, moreTargets: false, transforms: true, gmCreatures: true, asIsTargets: true, areaCheck: true, heldUses: true }, transfers: { enabled: false, kinds: [], reason: 'off', partySends: false, distribute: false, handOut: false, change: false, handOutParties: false }, removals: { enabled: true, kinds: ['remove'], reason: null }, notes: { enabled: true, kinds: ['personal', 'party'], reason: null, journals: [], orders: true, changes: true }, companions: { kinds: [...checks, ...concentration, ...texts].filter(kind => !UNTAKEN.includes(kind)), initiative: 'own', away: true, constant: true }, favorites: { enabled: true, kinds: ['favorite'], reason: null, orders: true }, dishes: { enabled: false, kinds: [], reason: 'off', versions: [] }, effects: { enabled: false, kinds: [], reason: 'off' }, wildShape: { enabled: false, kinds: [], reason: 'off' }, hitPoints: HIT_POINTS, coins: COINS, health: HEALTH },
   Mirkwood: { rolls: { enabled: false, kinds: [], reason: 'off', modifiers: false, areaAttacks: false, prompts: false, activityChecks: false, signedDice: false, selfTargets: false, gmRolls: false, gmRollMessages: false, manualDice: false, midiPrompts: false, aloneChoices: false, companionPrompts: false, effectDice: false, keptRerolls: false, diceAsks: false, diceAsksReason: 'manualDice', anyAbility: true, summons: true, moreTargets: false, transforms: true, gmCreatures: true, asIsTargets: true, areaCheck: true, heldUses: true }, transfers: { enabled: false, kinds: [], reason: 'off', partySends: false, distribute: false, handOut: false, change: false, handOutParties: false }, removals: { enabled: true, kinds: ['remove'], reason: null }, notes: { enabled: true, kinds: ['personal', 'party'], reason: null, journals: [], orders: true, changes: true }, companions: { kinds: [], initiative: 'own', away: true, constant: true }, favorites: { enabled: true, kinds: ['favorite'], reason: null, orders: true }, dishes: { enabled: false, kinds: [], reason: 'off', versions: [] }, effects: { enabled: false, kinds: [], reason: 'off' }, wildShape: { enabled: false, kinds: [], reason: 'off' }, hitPoints: HIT_POINTS, coins: COINS, health: HEALTH },
 })
-ok("passes its self-test, hit dice's too, and tells each campaign whether its players' rolls are made here: a utility's formula always, a hit die once its self-test has passed, a check activity's checks under dnd5e 5, and the Gamemaster's as a character wherever rolls are made")
+ok("passes its self-test, hit dice's too, and tells each campaign whether its players' rolls are made here: a utility's formula always, a hit die once its self-test has passed, a check activity's checks, and the Gamemaster's as a character wherever rolls are made")
 if (process.env.LIBWRAPPER) {
   assert.deepEqual(wrapped, [
     { pkg: 'sending-stone', target: 'foundry.dice.terms.DiceTerm.prototype._roll', type: 'MIXED' },
@@ -375,13 +375,13 @@ assert.equal(made.roll.hasAdvantage, false)
 assert.deepEqual(faces(made.roll), [[17]])
 ok("advantage the game doesn't give leaves the player's second d20 unused")
 
-thorin.system.bonuses.abilities.check = '1d4'
+thorin.system.rolls.ability.check.bonus = '1d4'
 made = await roll({
   explicit: true,
   extras: [{ sign: 1, count: 1, sides: 4 }, { sign: -1, flat: 1 }, { sign: 1, count: 2, sides: 6 }],
   dice: [{ faces: 20, results: [10] }, { faces: 4, results: [2] }, { faces: 6, results: [5, 1] }],
 })
-thorin.system.bonuses.abilities.check = ''
+thorin.system.rolls.ability.check.bonus = ''
 assert.match(made.roll.formula, /^1d20 \+ 1d4 - 1 \+ 2d6 \+ 2 \+ 3 \+ 1d4$/)
 assert.deepEqual(faces(made.roll).slice(0, 3), [[10], [2], [5, 1]])
 assert.equal(made.roll.dice[3].results.length, 1)
@@ -396,19 +396,12 @@ assert.equal(made.roll.dice[0].results.length, 2)
 assert.equal(made.roll.dice[0].results[1].active, true)
 ok("a Halfling's reroll of the player's 1 is Foundry's")
 
-thorin.flags.dnd5e.elvenAccuracy = true
-made = await roll({ mode: 1, explicit: true, dice: [{ faces: 20, results: [6, 4] }] })
-thorin.flags.dnd5e.elvenAccuracy = false
-assert.equal(made.roll.dice[0].results.length, 3)
-assert.deepEqual(made.roll.dice[0].results.slice(0, 2).map(r => r.result), [6, 4])
-ok("Elven Accuracy's third d20 is Foundry's")
-
 made = await roll({ kind: 'tool', key: 'thief', dice: [{ faces: 20, results: [8] }] })
-assert.deepEqual([made.result.status, made.message.flags.dnd5e.roll.type, faces(made.roll)], ['done', 'tool', [[8]]])
+assert.deepEqual([made.result.status, made.message.type, faces(made.roll)], ['done', 'check', [[8]]])
 made = await roll({ kind: 'ability', key: 'str', dice: [{ faces: 20, results: [5] }] })
-assert.deepEqual([made.message.flags.dnd5e.roll.type, made.roll.total], ['ability', 9])
+assert.deepEqual([made.message.type, made.roll.total], ['check', 9])
 made = await roll({ kind: 'save', key: 'con', dice: [{ faces: 20, results: [11] }] })
-assert.deepEqual([made.message.flags.dnd5e.roll.type, made.roll.formula, made.roll.total], ['save', '1d20 + 0 + 3', 14])
+assert.deepEqual([made.message.type, made.roll.formula, made.roll.total], ['save', '1d20 + 0 + 3', 14])
 ok('makes tool checks, ability checks and saving throws')
 
 made = await roll({ actorId: 'vex', dice: [{ faces: 20, results: [3] }] })
@@ -437,9 +430,9 @@ thorin.system.attributes.hp.value = 0
 thorin.system.attributes.death.success = 1
 made = await roll({ kind: 'death', key: undefined, dice: [{ faces: 20, results: [15] }] })
 assert.deepEqual(faces(made.roll), [[15]])
-assert.equal(made.message.flags.dnd5e.roll.type, 'death')
+assert.equal(made.message.type, 'save')
 assert.equal(thorin.system.attributes.death.success, 2)
-made = await roll({ kind: 'death', key: undefined, dice: [{ faces: 20, results: [20] }] })
+await roll({ kind: 'death', key: undefined, dice: [{ faces: 20, results: [20] }] })
 assert.equal(thorin.system.attributes.hp.value, 1)
 ok('makes death saving throws, which mark successes and revive on a 20, as dnd5e does')
 
@@ -533,7 +526,7 @@ assert.equal(made.result.status, 'done', JSON.stringify(made.result))
 assert.deepEqual([made.roll.formula, made.roll.total, faces(made.roll)], ['1d10 + 2', 9, [[7]]])
 assert.deepEqual([made.result.healed, made.result.hitDie, hpOf(gimli), spentOf()], [9, undefined, 19, [1, 0]])
 assert.deepEqual(made.result.rolls.map(r => [r.formula, r.total, r.dice[0].results]), [['1d10 + 2', 9, [{ result: 7, active: true }]]])
-assert.equal(made.message.flags.dnd5e.roll.type, 'hitDie')
+assert.equal(made.message.type, 'hitDie')
 assert.equal(made.roll.options.rollType, 'hitDie')
 assert.deepEqual(made.message.flags['sending-stone'], { request: made.asked.id })
 assert.deepEqual([made.message.author.id, made.message.speaker.actor, made.message.whisper], ['carol', 'gimli', []])
@@ -632,7 +625,7 @@ const rested = (hp = 10) => {
 rested()
 let many = await hitDice([['d10', [7, 3]], ['d6', [5]]])
 let cards = cardsOf(many.asked.id)
-assert.deepEqual(cards.map(m => [m.flags['sending-stone'], m.flags.dnd5e.roll.type, m.author.id, m.rolls.length, m.rolls[0].formula, m.rolls[0].total, faces(m.rolls[0])]), [
+assert.deepEqual(cards.map(m => [m.flags['sending-stone'], m.type, m.author.id, m.rolls.length, m.rolls[0].formula, m.rolls[0].total, faces(m.rolls[0])]), [
   [{ request: many.asked.id }, 'hitDie', 'carol', 1, '1d10 + 2', 9, [[7]]],
   [{ request: many.asked.id }, 'hitDie', 'carol', 1, '1d10 + 2', 5, [[3]]],
   [{ request: many.asked.id }, 'hitDie', 'carol', 1, '1d6 + 2', 7, [[5]]],
@@ -895,7 +888,6 @@ ok("a character's roll after hit dice spent at once waits for all of them")
 
 // ---- The Gamemaster's rolls as a character (module 0.23.0) ----
 {
-  const { findMessage } = await import(`${MODULE}/scripts/command-rolls.mjs`)
   const flagsOf = message => message?.flags['sending-stone']
   const chatOf = (type, id) => app.events.filter(e => e.type === type && e.campaign.id === 'camp-a' && e.data.message?.id === id).map(e => e.data.message)
   const bare = ({ id, messageId, messages, ...rest }) => rest
@@ -954,7 +946,7 @@ ok("a character's roll after hit dice spent at once waits for all of them")
   // A hit die, and each card of hit dice spent at once.
   rested()
   made = await hitDie('d10', 6, { by: 'gm' })
-  assert.deepEqual([made.result.status, flagsOf(made.message), made.message.author.id, made.message.flags.dnd5e.roll.type], ['done', { request: made.asked.id, by: 'gm' }, 'carol', 'hitDie'])
+  assert.deepEqual([made.result.status, flagsOf(made.message), made.message.author.id, made.message.type], ['done', { request: made.asked.id, by: 'gm' }, 'carol', 'hitDie'])
   made = await hitDie('d10', 6)
   assert.deepEqual(flagsOf(made.message), { request: made.asked.id })
   rested()
@@ -967,46 +959,22 @@ ok("a character's roll after hit dice spent at once waits for all of them")
   rested()
   ok("flags the Gamemaster's save, tool and ability checks, initiative, hit die and every card of hit dice spent at once by them, and none of the player's")
 
-  // Death saves: dnd5e 5.3 tells what came of one in a message of its own, which is the
-  // Gamemaster's too; the roll is still the message the command made.
+  // Death saves: dnd5e writes what came of one on the roll's own card (D6 documents/actor/actor.mjs:1804),
+  // so the Gamemaster's is one message, theirs, and since module 0.65.0 the app is told how it ended them.
   const dying = (failure = 0) => Object.assign(thorin.system.attributes, { hp: { ...thorin.system.attributes.hp, value: 0 }, death: { ...thorin.system.attributes.death, success: 0, failure } })
-  const outcomeOf = made => {
-    const all = [...messages.values()]
-    return all.slice(all.indexOf(made.message) + 1).find(m => m.speaker?.actor === 'thorin' && /DeathSave/.test(m.content))
+  for (const [natural, failure, outcome] of [[20, 0, 'revive'], [4, 2, 'death'], [12, 0, undefined]]) {
+    dying(failure)
+    const quiet = messages.size
+    made = await roll({ kind: 'death', key: undefined, dice: [{ faces: 20, results: [natural] }], by: 'gm' })
+    assert.deepEqual([made.result.status, messages.size, flagsOf(made.message)], ['done', quiet + 1, { request: made.asked.id, by: 'gm' }])
+    const told = chatOf('chat.message.updated', made.message.id).at(-1)
+    assert.deepEqual([told.dnd5e.roll, told.gmRoll], [{ type: 'death', ...(outcome && { outcome }) }, made.asked.id])
   }
-  dying()
-  made = await roll({ kind: 'death', key: undefined, dice: [{ faces: 20, results: [20] }], by: 'gm' })
-  let outcome = outcomeOf(made)
-  assert.deepEqual([made.result.status, thorin.system.attributes.hp.value, outcome?.content], ['done', 1, 'DND5E.DeathSaveCriticalSuccess'])
-  assert.deepEqual(flagsOf(made.message), { request: made.asked.id, by: 'gm' })
-  assert.deepEqual(flagsOf(outcome), { outcome: made.asked.id, by: 'gm' })
-  assert.equal(findMessage(made.asked.id), made.message)
-  assert.equal(made.result.messageId, made.message.id)
-  assert.deepEqual(chatOf('chat.message.updated', outcome.id).map(m => m.gmRoll), [made.asked.id])
-  const told = app.events.findIndex(e => e.type === 'command.result' && e.data.id === made.asked.id)
-  assert.ok(app.events.findIndex(e => e.type === 'chat.message.updated' && e.data.message?.id === outcome.id) < told)
-  dying(2)
-  made = await roll({ kind: 'death', key: undefined, dice: [{ faces: 20, results: [4] }], by: 'gm' })
-  outcome = outcomeOf(made)
-  assert.deepEqual([made.result.status, thorin.system.attributes.death.failure, outcome?.content], ['done', 3, 'DND5E.DeathSaveFailure'])
-  assert.deepEqual([flagsOf(made.message), flagsOf(outcome), findMessage(made.asked.id)], [{ request: made.asked.id, by: 'gm' }, { outcome: made.asked.id, by: 'gm' }, made.message])
-  // One that ends nothing has no message of its own.
-  dying()
-  const quiet = messages.size
-  made = await roll({ kind: 'death', key: undefined, dice: [{ faces: 20, results: [12] }], by: 'gm' })
-  assert.deepEqual([made.result.status, thorin.system.attributes.death.success, messages.size, flagsOf(made.message)], ['done', 1, quiet + 1, { request: made.asked.id, by: 'gm' }])
-  // The player's: their roll flagged as ever, and dnd5e's message left as dnd5e made it.
-  dying()
-  made = await roll({ kind: 'death', key: undefined, dice: [{ faces: 20, results: [20] }] })
-  outcome = outcomeOf(made)
-  assert.deepEqual([flagsOf(made.message), outcome?.content, flagsOf(outcome), findMessage(made.asked.id)], [{ request: made.asked.id }, 'DND5E.DeathSaveCriticalSuccess', undefined, made.message])
-  assert.deepEqual(chatOf('chat.message.created', outcome.id).map(m => 'gmRoll' in m), [false])
-  assert.equal(registry.get('dnd5e.postRollDeathSave')?.length ?? 0, 0)
-  ok("the Gamemaster's death save marks dnd5e 5.3's message of a revival or a death as theirs too, by its outcome, before the app is told, and its roll is still the command's message; the player's is left as dnd5e makes it")
+  ok("a death save is one message, the Gamemaster's marked theirs, and since module 0.65.0 the app is told how it ended them")
 
   // ---- The messages a Gamemaster's roll made, listed in its result (module 0.25.0) ----
   // Every message it made, in the order made, as each is sent with gmRoll: its roll, each card of
-  // hit dice, a death save's outcome, and on a late result those made by then. Never a player's own
+  // hit dice, and on a late result those made by then. Never a player's own
   // message with the roll's flags copied, posted or marked from their browser as each is made, nor
   // another roll's; none at all on a player's roll's result.
   const forged = []
@@ -1042,13 +1010,10 @@ ok("a character's roll after hit dice spent at once waits for all of them")
     const player = await roll({ ...fields, dice: [{ faces: 20, results: [12] }] })
     assert.equal('messages' in player.result, false, JSON.stringify(fields))
   }
-  // A death save that ends nothing; one whose outcome dnd5e 5.3 posts, marked after.
-  dying()
-  made = await byGm({ kind: 'death', key: undefined, dice: [{ faces: 20, results: [12] }] })
-  assert.deepEqual(made.result.messages, [made.message.id])
+  // A death save, its outcome on its own card.
   dying()
   made = await byGm({ kind: 'death', key: undefined, dice: [{ faces: 20, results: [20] }] })
-  assert.deepEqual(made.result.messages, [made.message.id, outcomeOf(made).id])
+  assert.deepEqual(made.result.messages, [made.message.id])
   // Refused, it made none.
   made = await byGm({ kind: 'death', key: undefined, dice: [{ faces: 20, results: [20] }] })
   assert.deepEqual([made.result.status, made.result.reason, made.result.messages], ['failed', 'not-dying', []])
@@ -1107,14 +1072,14 @@ ok("a character's roll after hit dice spent at once waits for all of them")
   Hooks.off('createChatMessage', forge)
   assert.ok((forged.length >= 16) && forged.some(id => id.startsWith('marked')))
   assert.ok(gmResults.every(result => result.messages.every(id => !forged.includes(id) && messages.get(id) && flagsOf(messages.get(id)).by === 'gm')))
-  ok("a Gamemaster's roll's result lists every message it made, in order, at most 20: its roll, a death save's outcome, each card of hit dice, those made by its late result, none when refused; never a player's copy posted as it's made, nor another roll's made at once; a player's has none")
+  ok("a Gamemaster's roll's result lists every message it made, in order, at most 20: its roll, each card of hit dice, those made by its late result, none when refused; never a player's copy posted as it's made, nor another roll's made at once; a player's has none")
 
-  // serializeMessage: gmRoll is the request, use or outcome a message flagged the Gamemaster's names.
+  // serializeMessage: gmRoll is the request or use a message flagged the Gamemaster's names.
   const { serializeMessage } = await import(`${MODULE}/scripts/chat-data.mjs`)
   const { getCampaigns: campaignsNow } = await import(`${MODULE}/scripts/campaigns.mjs`)
   const ashlands = campaignsNow().find(campaign => campaign.id === 'camp-a')
   for (const [flags, gmRoll] of [
-    [{ request: 'r-1', by: 'gm' }, 'r-1'], [{ use: 'u-1', by: 'gm' }, 'u-1'], [{ outcome: 'o-1', by: 'gm' }, 'o-1'],
+    [{ request: 'r-1', by: 'gm' }, 'r-1'], [{ use: 'u-1', by: 'gm' }, 'u-1'],
     [{ request: 'r-2', ask: { actorId: 'thorin', text: 'abc', link: 0 }, by: 'gm' }, 'r-2'],
     [{ request: 'r-3' }, undefined], [{ use: 'u-3' }, undefined], [{ by: 'gm' }, undefined], [{ request: 'r-4', by: 'player' }, undefined],
     [{ request: 7, by: 'gm' }, undefined], [null, undefined],
@@ -1122,7 +1087,7 @@ ok("a character's roll after hit dice spent at once waits for all of them")
     const serialized = serializeMessage(fakeMessage('m-gm', { flags: flags ? { 'sending-stone': flags } : {} }), ashlands)
     assert.deepEqual(['gmRoll' in serialized, serialized.gmRoll], [gmRoll !== undefined, gmRoll], JSON.stringify(flags))
   }
-  ok("a message flagged the Gamemaster's is serialized with gmRoll, the roll, use or outcome it names; a player's or a plain one has none")
+  ok("a message flagged the Gamemaster's is serialized with gmRoll, the roll or use it names; a player's or a plain one has none")
 
   // The badge on the card: "GM" for the Gamemaster's, set as text; the player's as ever; none on another.
   const { window } = new JSDOM('')
@@ -1159,11 +1124,27 @@ ok("a character's roll after hit dice spent at once waits for all of them")
     markAppRoll({ flags: { 'sending-stone': { request: 'r', by: 'gm' } } }, html)
     game.i18n.localize = localize
     assert.deepEqual([html.querySelector('b'), html.querySelector('.sending-stone-gm span').textContent], [null, '<b>GM</b>'])
+    // A save rolled from a card, which dnd5e draws as a row on that card, its own message hidden (6.1.2's
+    // chat-message.mjs:167-172, usage-card.hbs and save-summary.hbs): each marked there, by its creature's name.
+    const rows = [['Thorin', { request: 'r' }], ['Vex', { request: 'r', typed: true }], ['Pip', { request: 'r', by: 'gm' }], ['Goblin', null]]
+    const asking = card()
+    const content = asking.appendChild(window.document.createElement('div'))
+    content.className = 'message-content'
+    content.innerHTML = rows.map(([name, flags]) => {
+      messages.set(`save-of-${name}`, fakeMessage(`save-of-${name}`, { flags: flags ? { 'sending-stone': flags } : {} }))
+      return `<div class="card-summary" data-message-id="save-of-${name}"><section class="icon-row save-summary with-buttons"><i class="fa-fw fa-solid fa-dice"></i><ul class="pills unlist"><li class="pill target transparent">${name}</li></ul><button></button></section></div>`
+    }).join('') + '<div class="card-summary" data-message-id="deleted"><section class="icon-row"></section></div>'
+    markAppRoll({ flags: {} }, asking)
+    markAppRoll({ flags: {} }, asking)
+    assert.deepEqual([...asking.querySelectorAll('.sending-stone-badge')].map(badge => [badge.closest('.card-summary')?.dataset.messageId, badge.getAttribute('aria-label')]),
+      [['save-of-Thorin', 'SENDINGSTONE.Roll.Badge'], ['save-of-Vex', 'SENDINGSTONE.Roll.BadgeTyped'], ['save-of-Pip', 'SENDINGSTONE.Roll.BadgeGM']])
+    assert.ok([...asking.querySelectorAll('.sending-stone-badge')].every(badge => badge.parentElement.matches('.pill.target') && !badge.previousSibling), "before its creature's name")
+    for (const [name] of rows) messages.delete(`save-of-${name}`)
   } finally {
     delete globalThis.HTMLElement
     delete globalThis.document
   }
-  ok('marks the Gamemaster\'s card "GM", its label theirs, as text; the player\'s as ever; and no card without the flags')
+  ok('marks the Gamemaster\'s card "GM", its label theirs, as text; the player\'s as ever; and no card without the flags; and since module 0.65.0 a save on the row dnd5e draws of it on the card it was rolled from')
 }
 
 // ---- What the player sees ----

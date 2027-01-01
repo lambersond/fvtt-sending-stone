@@ -4,8 +4,9 @@
 // its kind. Shown: told to all; partial: told for the matching author, target or one-target case
 // alone; hidden: not told, with no outcome, save, check or readers at all. X=1 without Midi-QOL;
 // MIDI=1 with every Auto Check Hits, Auto Check Saves, Color code and Only highlight critical, and
-// apart from them every GM Attack Roll Display and GM Damage Roll Display. The world is
-// results-world.mjs. Run with --import ./unref-timers.mjs --import ./dnd5e-register.mjs.
+// apart from them every GM Attack Roll Display and GM Damage Roll Display. The messages are as dnd5e 6
+// and Midi-QOL 14.7 post them; the world is results-world.mjs. Run with --import ./unref-timers.mjs
+// --import ./dnd5e-register.mjs.
 //
 // Module 0.31.0 (its contract §4.7.4): each combination under "Hit/miss and save results in the app"
 // Follow and Always; under Always with GM-only details off, every line but the Gamemaster's rolls,
@@ -21,46 +22,72 @@ const { told } = await start()
 const { resultsVerdict } = await import(`${process.env.MODULE_DIR}/scripts/results.mjs`)
 
 // ---- The messages, made once; told again under each combination ----
+const listed = targets => targets.map(({ name, uuid, ac }) => ({ name, actor: uuid, ac, token: tok[uuid.split('.')[1]] }))
 const attackAt = async targets => ChatMessage.create({
-  author: 'gm', speaker: speakerOf(goblin),
+  author: 'gm', speaker: speakerOf(goblin), type: 'attack', system: { targets: listed(targets) },
   rolls: [await d20(15, { attack: true, target: (targets.length === 1) ? targets[0].ac : undefined })],
-  flags: { dnd5e: { roll: { type: 'attack' }, targets } },
 })
 const atPc = await attackAt([descriptor(vex, 12)])
 const atTwo = await attackAt([descriptor(vex, 12), descriptor(thorin, 14)])
-const midiCard = async ({ author, by, targets, rolls = [], flags }) => ChatMessage.create({
-  author, speaker: by ? speakerOf(by) : { actor: null, alias: 'Trap' }, rolls, content: '',
-  flags: { 'midi-qol': { messageType: 'attack', ...flags }, dnd5e: { targets } },
-})
-const checked = { GMOnlyAttackRoll: false, isHit: true }
+/**
+ * Midi-QOL's own card, past everything it does, its workflow in memory: whom an attack `hit`, or who `saved`, the others
+ * having failed. As its author's papers have it (midi-cards.mjs tries every shape): a use with no attack has every target
+ * among those hit; where Midi checks no hits none is, and where it checks no saves every one failed.
+ */
+const workflows = new Map()
+if (MIDI) globalThis.MidiQOL.Workflow = { getWorkflow: uuid => workflows.get(uuid) }
+const setOf = uuids => Object.assign(new Set(uuids.map(uuid => ({ document: { uuid } }))), { uuids })
+const midiCard = async ({ author, by, targets, rolls = [], hit, saved, isCritical = false }) => {
+  const source = (id, name, type) => ({ id, name, type, img: 'a.webp', uuid: `Actor.thorin.Item.${id}` })
+  const system = {
+    activity: source('axe.Activity.atk', 'Attack', 'attack'), item: source('axe', 'Battleaxe', 'weapon'), targets: listed(targets),
+    buttons: [], cause: '', deltas: null, effects: [], level: null, scaling: 0, midi: { state: { isCritical, isFumble: false }, attackRollCount: 1 },
+  }
+  const message = await ChatMessage.create({
+    author, speaker: by ? speakerOf(by) : { actor: null, alias: 'Trap' }, rolls, content: '', type: 'midi-qol.usage',
+    system: { ...system, toObject: () => structuredClone(system) },
+  })
+  const all = system.targets.map(target => target.token)
+  const checksSaves = () => midiSettings.autoCheckSaves !== 'none'
+  workflows.set(message.uuid, {
+    currentAction() {}, nameForState: () => 'Completed', suspended: false, outcome: 'ok', hasSave: Boolean(saved), activity: {},
+    targets: setOf(all), hitTargetsEC: setOf([]), isHit: Boolean(hit), isCritical, isFumble: false,
+    get whisperAttackCard() { return ['whisper', 'gmOnly'].includes(midiSettings.autoCheckHit) },
+    get hitTargets() { return setOf(!hit ? all : (midiSettings.autoCheckHit === 'none') ? [] : hit) },
+    get saves() { return setOf((saved && checksSaves()) ? saved : []) },
+    get failedSaves() { return setOf(!saved ? [] : checksSaves() ? all.filter(uuid => !saved.includes(uuid)) : all) },
+  })
+  return message
+}
 const h1 = await midiCard({
-  author: 'alice', by: thorin, targets: [descriptor(goblin), descriptor(orc)], rolls: [await d20(14, { midi: true })],
-  flags: { ...checked, hitTargetUuids: [tok.goblin], targets: [{ uuid: tok.goblin }, { uuid: tok.orc }] },
+  author: 'alice', by: thorin, targets: [descriptor(goblin), descriptor(orc)], rolls: [await d20(14, { midi: true })], hit: [tok.goblin],
 })
 const oneTarget = (author, by, at, token) => d20(14, { midi: true, target: 15 }).then(roll => midiCard({
-  author, by, targets: [descriptor(at)], rolls: [roll], flags: { ...checked, hitTargetUuids: [token], targets: [{ uuid: token }] },
+  author, by, targets: [descriptor(at)], rolls: [roll], hit: [token],
 }))
 const h2p = await oneTarget('alice', thorin, orc, tok.orc)
 const h2g = await oneTarget('gm', goblin, vex, tok.vex)
-const saveCard = (author, by) => ChatMessage.create({ author, speaker: speakerOf(by), content: '<button data-action="rollSave" data-ability="dex" data-dc="13">DEX</button>', flags: { dnd5e: { messageType: 'usage' } } })
-const rollFrom = async (card, type = 'save', roll = { ability: 'dex' }) => ChatMessage.create({
+const saveCard = (author, by) => ChatMessage.create({
+  author, speaker: speakerOf(by), type: 'usage',
+  system: { targets: [], buttons: [{ action: 'rollSave', visibility: 'all', dataset: { ability: 'dex', dc: 13 }, label: { value: 'DC 13 DEX', hidden: 'DEX' } }] },
+})
+const rollFrom = async (card, type = 'save', system = { ability: 'dex' }) => ChatMessage.create({
   author: 'alice', speaker: speakerOf(thorin), rolls: [await d20(14, { formula: '1d20 + 2', target: 13 })],
-  flags: { dnd5e: { roll: { type, ...roll }, originatingMessage: card.id } },
+  type, system: { type: 'ability', targets: [], origin: card.id, ...system },
 })
 const sGm = await rollFrom(await saveCard('gm', goblin))
 const sPl = await rollFrom(await saveCard('bob', vex))
-const request = await ChatMessage.create({ author: 'bob', speaker: { actor: null, alias: 'Request' }, content: '<button data-action="rollRequest" data-type="skill" data-skill="prc" data-ability="wis" data-dc="12">Perception</button>' })
-const cPl = await rollFrom(request, 'skill', { skillId: 'prc', ability: 'wis' })
-const mSaves = await midiCard({
-  author: 'gm', by: goblin, targets: [descriptor(vex, 15, true), descriptor(orc, 15, false)],
-  flags: { messageType: 'saves', saveUuids: [tok.vex], failedSaveUuids: [tok.orc] },
+const request = await ChatMessage.create({
+  author: 'bob', speaker: { actor: null, alias: 'Request' }, type: 'prompt',
+  system: { broadcast: true, buttons: [{ type: 'skill', ability: 'wis', skill: 'prc', dc: 12, format: 'long', visibility: 'all' }] },
 })
-const m13g = await rollFrom(await midiCard({ author: 'gm', by: goblin, targets: [descriptor(thorin)], flags: { messageType: 'saves' } }))
-const m13p = await rollFrom(await midiCard({ author: 'bob', by: vex, targets: [descriptor(thorin)], flags: { messageType: 'saves' } }))
+const cPl = await rollFrom(request, 'check', { ability: 'wis', skill: 'prc' })
+const mSaves = await midiCard({ author: 'gm', by: goblin, targets: [descriptor(vex), descriptor(orc)], saved: [tok.vex] })
+const m13g = await rollFrom(await midiCard({ author: 'gm', by: goblin, targets: [descriptor(thorin)] }))
+const m13p = await rollFrom(await midiCard({ author: 'bob', by: vex, targets: [descriptor(thorin)] }))
 const gmCard = await midiCard({
-  author: 'gm', by: goblin, targets: [descriptor(vex)],
+  author: 'gm', by: goblin, targets: [descriptor(vex)], hit: [tok.vex], isCritical: true,
   rolls: [await d20(20, { midi: true, target: 15 }), await damage('1d6 + 2', 'fire', { thrown: [4] }), await damage('2d6', 'cold', { section: 'otherDamage', thrown: [2, 3] })],
-  flags: { ...checked, hitTargetUuids: [tok.vex], targets: [{ uuid: tok.vex }], isCritical: true },
 })
 
 // ---- What each is told ----

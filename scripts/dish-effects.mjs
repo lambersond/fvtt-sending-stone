@@ -1,19 +1,19 @@
 import { MODULE_ID, MOST_DISH_LIST } from "./constants.mjs";
 import { isBridge } from "./bridge-role.mjs";
-import { dnd5eGeneration } from "./dnd5e-generation.mjs";
+import { dnd5eTried } from "./dnd5e-generation.mjs";
 
 /**
  * The effect a dish from the Magical Recipe Book leaves on each character a Gamemaster serves it to,
  * since module 0.38.0: one Active Effect holding every change the module can map, written in Foundry
- * v14's own form, `system.changes`, on dnd5e 5.3.3's paths; and at most two one-off changes, healing
+ * v14's own form, `system.changes`, on dnd5e 6's paths; and at most two one-off changes, healing
  * and exhaustion, made once when it's applied. A change the module can't map is never applied but
  * kept, and shown on the card, so the Gamemaster can make it by hand; one bad change never refuses
  * the dish.
  *
  * Its dice were rolled once, in the cookbook, so every character gets the same value, and nothing
  * here rolls. It lasts the time the cookbook says, 24 hours of game time today, and the module
- * deletes it when that has passed, on the bridge, as nothing else here does: core marks it expired,
- * and dnd5e 5.3.3 has no expiry code. One character holds one dish effect at a time: a new dish's
+ * deletes it when that has passed, on the bridge: core marks it expired, and dnd5e deletes an expired
+ * one itself only out of a fight. One character holds one dish effect at a time: a new dish's
  * replaces it. What the cookbook sends is anyone's who holds a link code, so each of its strings is
  * made inert for Foundry's and dnd5e's enrichers wherever it's shown.
  */
@@ -81,15 +81,11 @@ function secondsOf(duration) {
 /* -------------------------------------------- */
 
 /**
- * Is the system one dishes are taken under: dnd5e 5, whose paths the mapping writes. dnd5e 6.0.5
- * shims the bonus keys the mapping writes (D6 documents/active-effect.mjs:75-101), so 6 is off as a
- * choice of scope, untested, its exhaustion and its expiry being its own (D6
- * documents/active-effect.mjs:803-807). 5.3.3 is the 5.x tested, the harness's pin, so the README
- * names it as the version tested rather than this refusing other 5.x releases.
+ * Is the system one dishes are taken under: a dnd5e whose paths the mapping writes?
  * @returns {boolean}
  */
 export function dishSystem() {
-  return (game.system.id === "dnd5e") && (dnd5eGeneration() === 5);
+  return dnd5eTried();
 }
 
 /**
@@ -120,7 +116,7 @@ const ATTACKS = ["mwak", "rwak", "msak", "rsak"];
 const FORMULA = /^(\d+\+)?\d*d\d+(\+\d+)?$/;
 
 /**
- * One change of a dish as dnd5e 5.3.3's effect changes, every value a string and every change of the
+ * One change of a dish as dnd5e 6's effect changes, every value a string and every change of the
  * initial phase; none for exhaustion, which is a one-off; or, for a kind this module doesn't know or
  * one that fails its check, why it's skipped.
  * @param {object} change
@@ -149,12 +145,12 @@ function mapChange(change, units) {
       // No one key holds every attack's bonus: one for each kind of attack. A damage bonus is added
       // only to an attack's first damage part, which the card says.
       if ( ["attack", "damage"].includes(change.roll) ) {
-        return { changes: ATTACKS.map(kind => add(`system.bonuses.${kind}.${change.roll}`, change.value)) };
+        return { changes: ATTACKS.map(kind => add(`system.rolls.${change.roll}.${kind}.bonus`, change.value)) };
       }
-      if ( change.roll === "check" ) return { changes: [add("system.bonuses.abilities.check", change.value)] };
-      // A death save adds the saving throws' bonus as well as its own (D5 documents/actor/actor.mjs:1490,
-      // :1613), so one key adds it once to each.
-      if ( change.roll === "save" ) return { changes: [add("system.bonuses.abilities.save", change.value)] };
+      if ( change.roll === "check" ) return { changes: [add("system.rolls.ability.check.bonus", change.value)] };
+      // A death save adds the saving throws' bonus as well as its own (D6 documents/actor/actor.mjs:1673,
+      // :1748), so one key adds it once to each.
+      if ( change.roll === "save" ) return { changes: [add("system.rolls.ability.save.bonus", change.value)] };
       return invalid;
     }
     case "maxHitPoints": {
@@ -178,7 +174,7 @@ function mapChange(change, units) {
     case "sense": {
       const { sense, range } = change;
       if ( !keyOf("senses", sense) || !Number.isInteger(range) || (range < 1) || (range > 5280) ) return invalid;
-      const converted = Math.round(dnd5e.utils.convertLength(range, "ft", units, { strict: false }));
+      const converted = Math.round(dnd5e.utils.convertLength(range, "ft", { to: units, strict: false, legacy: false }).value);
       // The larger range is kept, the character's own or the dish's.
       return { changes: [{ ...add(`system.attributes.senses.ranges.${sense}`, converted), type: "upgrade" }] };
     }
@@ -338,11 +334,10 @@ function dueAt(effect) {
  * End every dish effect whose time has passed, on every world actor, a character taken out of its
  * campaign since among them: on the bridge alone, as world time moves and when this client takes
  * over as the bridge, as time may have moved while no client looked. Whatever the campaign's switch
- * or the system, so a world whose switch went off, or a dnd5e 6 world holding a dish from a 5.x one,
- * still loses its dishes. Core marks an expired effect and suppresses it (expiryAction `update`);
- * the module deletes it, as nothing else here does: the module shows an expired effect as inactive,
- * and dnd5e 5.3.3 has no expiry code. One deleted meanwhile is done, and a delete that throws never
- * stops the rest.
+ * or the system, so a world whose switch went off, or one of another system or dnd5e since, still
+ * loses its dishes. Core marks an expired effect and suppresses it (expiryAction `update`); the
+ * module deletes it, as it shows an expired effect as inactive, and dnd5e deletes one itself only out
+ * of a fight. One deleted meanwhile is done, and a delete that throws never stops the rest.
  * @returns {Promise<{deleted: string[], failed: string[]}>}   The effects deleted, and those whose
  *   delete threw, by id.
  */

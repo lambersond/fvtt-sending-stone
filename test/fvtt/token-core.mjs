@@ -459,6 +459,33 @@ export function combatOf(id, combatants = []) {
     return made
   }
 
+  /**
+   * Since module 0.65.0, dnd5e 6.1.2's Combat5e#rollInitiative over core's (documents/combat.mjs:62-94),
+   * its setting to roll once for creatures alike on, as it comes: until the fight has begun, one alike
+   * another that has an initiative takes that one's, its own roll never made. Creatures are alike by
+   * their combatant's `getInitiativeGroupingKey` (documents/combatant.mjs:77-81): of one actor, their
+   * tokens not linked to it, with the same formula and disposition.
+   */
+  const coreRoll = made.rollInitiative
+  const keyOf = cb => {
+    if (Object.hasOwn(cb, 'getInitiativeGroupingKey')) return cb.getInitiativeGroupingKey()
+    if (!cb.token?.baseActor || cb.token.actorLink) return null
+    return `${cb.token.baseActor.id}:${cb.token.disposition}:${cb.actor.getInitiativeRoll().formula}`
+  }
+  made.rollInitiative = async (ids, options) => {
+    const rolled = {}
+    const derived = []
+    for (const cbId of ids) {
+      const key = keyOf(made.combatants.get(cbId)) ?? cbId
+      const like = made.started ? null : made.combatants.find(cb => (keyOf(cb) === key) && Number.isFinite(cb.initiative))
+      if (like ?? rolled[key]) derived.push([cbId, like?.id ?? rolled[key]])
+      else rolled[key] = cbId
+    }
+    await coreRoll(Object.values(rolled), options)
+    await write(derived.map(([_id, from]) => ({ _id, initiative: made.combatants.get(from).initiative })), { turnEvents: false })
+    return made
+  }
+
   /** Core's HistoryData of the turn as it stands (T14/client/documents/combat.d.mts:1026-1031). */
   const history = () => {
     const cb = made.combatant ?? null

@@ -16,15 +16,17 @@ for; [test/README.md](test/README.md), how the harness works. Neither is repeate
 The scripts stand in seven layers, bottom to top:
 
 1. **Ground.** What the rest reads: constants and settings, the campaigns, the dice a roll is given,
-   which abilities checks are sent on, which dnd5e runs and which other modules (the author's own,
-   Midi-QOL's Bonus Actions and reactions, and how many targets it holds a use to), which apps send
-   a use more targets than its count, which apps read uses finished in Foundry and which read the
-   spell slot a feature spends or gives back and the level a held spell's later parts are used at,
-   which client sends, the issue forms' links, and what the commands' checks ask in common.
+   which abilities checks are sent on, which dnd5e runs and whether it's too old for the module, and
+   which other modules (the author's own, and of Midi-QOL its card and its workflow, its Bonus
+   Actions and reactions, and how many targets it holds a use to), which apps send a use more
+   targets than its count, which apps read uses finished in Foundry and which read the spell slot a
+   feature spends or gives back and the level a held spell's later parts are used at, which client
+   sends, the issue forms' links, and what the commands' checks ask in common.
 2. **The post.** The queue that posts events, and what became of each post.
 3. **The game.** Which characters and parties are a campaign's, who may type a character's dice, its
    combats as it is told them and how hurt a creature in them is, the rules of what players are
-   shown of results, a dish's effects, and the rule of paying in coins.
+   shown of results, a dish's effects, how a character's exhaustion is set, and the rule of paying
+   in coins.
 4. **Sheets.** A character's or a party's sheet as plain data, with its descriptions and their
    links, and the creatures its summonings and transformations offer; the creatures a compendium's
    index lists, read alike for Wild Shape's Beasts, a summoning's and a transformation's, and the
@@ -99,8 +101,10 @@ those too. No script holds an `import()`: each imports what it needs at its top.
 ## 5. Nothing runs as a script loads, outside `module.mjs`
 
 - **No statement runs as a script loads but `module.mjs`'s own:** its seam registrations, then its
-  hooks (`init`, `ready` and its `Hooks.on` lines). No other script registers a hook as it loads: a
-  function does that `module.mjs` calls from `init` or `ready` (`register…Hooks`, `install…`).
+  two hooks, `init` and `ready`, which under a dnd5e too old for the module register nothing and
+  only tell its Gamemasters so; its `Hooks.on` lines are in `init`. No other script registers a hook
+  as it loads: a function does that `module.mjs` calls from `init` or `ready` (`register…Hooks`,
+  `install…`).
 - **A top-level initialiser reads only a global, its own script, or a constant of a script it
   imports,** which, with no loop, has always loaded first (`sheet-actions.mjs`'s `SECTIONS` reads
   `sheet-rolls.mjs`'s `ACTION_KINDS`). So the order scripts load in decides nothing.
@@ -142,16 +146,16 @@ those too. No script holds an `import()`: each imports what it needs at its top.
 ## 8. The harness
 
 - `npm ci` and `npm run test:setup` once; then **`npm test`: the guard, then every run in
-  `test/harness-all.sh`,** under dnd5e 5.3.3 and, in its `DND5E6=1` runs, 6.0.5: it needs both. One
-  run alone: `npm run harness:one -- rolls BREAK_ROLL=1`.
+  `test/harness-all.sh`,** under dnd5e 6.1.2, whose own code the stand-ins load. One run alone:
+  `npm run harness:one -- rolls BREAK_ROLL=1`.
 - **A change to what the module does comes with its harness cases,** in its area's
-  `test/fvtt/<area>.mjs`, under both releases where they differ. A change that only moves code
-  changes no assertion: only the import lines that name what moved. The app's e2e imports
-  `test/fvtt/`'s stand-ins too: a change to one can break it.
-- **test/README.md's counts stay true:** "59 harnesses, 148 runs" changes with `harness-all.sh`.
-- **The dnd5e checkouts are read-only:** `test:setup` fetches them at pinned SHAs into
-  `.cache/dnd5e/` (or set `DND5E5_DIR` and `DND5E6_DIR`). Never edit or commit them; a pin moves in
-  `test/pins.env` alone.
+  `test/fvtt/<area>.mjs`. A change that only moves code changes no assertion: only the import lines
+  that name what moved. The app's e2e imports `test/fvtt/`'s stand-ins too: a change to one can
+  break it.
+- **test/README.md's counts stay true:** "61 harnesses, 112 runs" changes with `harness-all.sh`.
+- **The dnd5e checkout is read-only:** `test:setup` fetches it at its pinned SHA into
+  `.cache/dnd5e/` (or set `DND5E_DIR`). Never edit or commit it; the pin moves in `test/pins.env`
+  alone.
 
 ## 9. Standing rules
 

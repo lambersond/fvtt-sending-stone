@@ -10,6 +10,7 @@ import {
   deleteHeld, dishChanges, dishEffectData, dishEffectsOf, dishSystem, durationOf, expireDishEffects, inert, rolledLine,
   rolledOf
 } from "./dish-effects.mjs";
+import { setExhaustion } from "./exhaustion.mjs";
 import { send } from "./transport.mjs";
 
 /**
@@ -180,7 +181,7 @@ function cardContext(command, cook) {
     const mapped = dishChanges(effect.changes);
     notes.push(...mapped.rolled.map(rolled => inert(rolledLine(rolled))));
     notes.push(...mapped.skipped.map(({ type }) => format("SENDINGSTONE.Dish.NotApplied", { type: inert(type) })));
-    if ( mapped.changes.some(change => /^system\.bonuses\.\w+\.damage$/.test(change.key)) ) {
+    if ( mapped.changes.some(change => change.key.startsWith("system.rolls.damage.")) ) {
       notes.push(localize("SENDINGSTONE.Dish.AttackDamage"));
     }
     if ( mapped.changes.some(change => change.key.startsWith("system.attributes.senses.ranges.")) ) {
@@ -233,7 +234,7 @@ function lasting(seconds) {
 /* -------------------------------------------- */
 
 /**
- * Draw what became of a dish, on its card, as its state now is, under dnd5e 5, whose paths its
+ * Draw what became of a dish, on its card, as its state now is, under a dnd5e whose paths its
  * effect writes: once eaten, who ate it, with what each regained or gained; once set aside, by whom.
  * Since 0.39.0 on any client, a player's among them; the buttons on a Gamemaster's alone: while it
  * waits, Apply… or, for a standard dish, Who ate it…, and Set aside; once eaten, Apply to others….
@@ -489,7 +490,7 @@ async function serveNow(message, actorIds) {
           { ...data, start: ActiveEffect.implementation.getEffectStart() }, { parent: actor });
         if ( !effect ) throw new Error("The dish's effect was not created");
         if ( healed > 0 ) await actor.update({ "system.attributes.hp.value": value + healed });
-        if ( exhaustion > 0 ) await actor.update({ "system.attributes.exhaustion": exhausted });
+        if ( exhaustion > 0 ) await setExhaustion(actor, exhausted);
         served.push({ actorId: actor.id, name: actor.name, effectId: effect.id, replaced, healed, exhaustion, skipped });
       } catch (err) {
         console.error(`${MODULE_ID} | Could not serve ${body.dish.recipe} to ${actor.name}`, err);
